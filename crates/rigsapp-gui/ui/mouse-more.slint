@@ -1,0 +1,261 @@
+// What a mouse also keeps in the profile shown (its name, small sideways moves straightened,
+// when a wireless mouse rests), each only if this mouse has it: placed in the sections of the
+// mouse page (mouse-page.slint).
+//
+// The program fills `MouseMoreEditor` and answers its callbacks. Kept in the mouse like the
+// rest of its page.
+
+import { MouseDrawing } from "drawings.slint";
+import { DrawnModel, ModelDrawing } from "model.slint";
+import { LineEdit } from "field.slint";
+import { Theme } from "theme.slint";
+import { Hint, SettingRow, SliderLine, SwitchRow } from "parts.slint";
+import { MouseDelay, MouseTuning } from "types.slint";
+import { Segments } from "widgets.slint";
+
+export struct MouseMore {
+    // A profile of the mouse is shown, and can be changed.
+    enabled: bool,
+    profile: int,
+    has-name: bool,
+    name: string,
+    has-tuning: bool,
+    has-snapping: bool,
+    snapping: bool,
+    has-sleep: bool,
+    // In seconds.
+    save-power: int,
+    switch-off: int,
+}
+
+export global MouseMoreEditor {
+    in property <MouseMore> more;
+    // With `has-tuning`.
+    in property <MouseTuning> tuning;
+    callback set-name(string);
+    callback set-snapping(bool);
+    callback set-sleep(int, int);
+    callback set-debounce(int);
+    // One of `lift-offs` (from 0).
+    callback set-lift-off(int);
+    callback set-ripple(bool);
+    callback set-motion-sync(bool);
+    // A delay (its id) and its seconds.
+    callback set-delay(string, int);
+
+    public pure function time(seconds: float) -> string {
+        return seconds < 90 ? @tr("{} s", round(seconds)) : @tr("{} min", round(seconds / 60));
+    }
+}
+
+// How the sensor reads the moves.
+export component SensorLines inherits VerticalLayout {
+    property <MouseMore> more: MouseMoreEditor.more;
+    property <MouseTuning> tuning: MouseMoreEditor.tuning;
+
+    if root.more.has-snapping: SwitchRow {
+        text: @tr("Angle snapping (straightens your lines)");
+        detail: @tr("For drawing or aiming along a line.");
+        enabled: root.more.enabled;
+        checked: root.more.snapping;
+        toggled(on) => {
+            MouseMoreEditor.set-snapping(on);
+        }
+    }
+    if root.more.has-tuning: SettingRow {
+        text: @tr("Lift-off distance (mm)");
+        enabled: root.more.enabled;
+        Segments {
+            options: root.tuning.lift-offs;
+            current: root.tuning.lift-off;
+            enabled: root.more.enabled;
+            label: @tr("Lift-off distance (mm)");
+            chosen(index) => {
+                MouseMoreEditor.set-lift-off(index);
+            }
+        }
+    }
+    if root.more.has-tuning: SwitchRow {
+        text: @tr("Ripple Control (smoother at high DPI)");
+        enabled: root.more.enabled;
+        checked: root.tuning.ripple;
+        toggled(on) => {
+            MouseMoreEditor.set-ripple(on);
+        }
+    }
+    if root.more.has-tuning && root.tuning.has-motion-sync: SwitchRow {
+        text: @tr("Motion Sync (moves in step with the PC)");
+        detail: @tr("Steadier, for a tiny delay.");
+        enabled: root.more.enabled;
+        checked: root.tuning.motion-sync;
+        toggled(on) => {
+            MouseMoreEditor.set-motion-sync(on);
+        }
+    }
+}
+
+// How soon a second click counts.
+export component DebounceLine inherits VerticalLayout {
+    property <MouseTuning> tuning: MouseMoreEditor.tuning;
+
+    spacing: 10px;
+    SliderLine {
+        text: @tr("Ignore accidental double clicks (debounce)");
+        enabled: MouseMoreEditor.more.enabled;
+        minimum: root.tuning.debounce-min;
+        maximum: root.tuning.debounce-max;
+        default-value: root.tuning.debounce-min;
+        value: root.tuning.debounce;
+        value-text: @tr("{} ms", round(self.shown));
+        changed(ms) => {
+            MouseMoreEditor.set-debounce(round(ms));
+        }
+    }
+    Hint {
+        text: @tr("Longer: no more double clicks from a worn button. Shorter: faster clicks.");
+    }
+}
+
+// One moment of a mouse left alone: less and less of its light.
+component Moment inherits VerticalLayout {
+    in property <DrawnModel> drawn;
+    // From 1, in use, to 0.
+    in property <float> light;
+    in property <string> text;
+
+    spacing: 10px;
+    width: 104px;
+    Rectangle {
+        height: 116px;
+        if root.drawn.units > 0: ModelDrawing {
+            model: root.drawn;
+            height: 100px;
+            width: self.height * root.drawn.units / root.drawn.tall;
+            opacity: 0.3 + 0.7 * root.light;
+        }
+        if root.drawn.units <= 0: MouseDrawing {
+            width: 50px;
+            opacity: 0.3 + 0.7 * root.light;
+        }
+    }
+    Text {
+        text: root.text;
+        font-weight: 600;
+        color: root.light > 0 ? Theme.text : Theme.text-label;
+        horizontal-alignment: center;
+    }
+}
+
+// The time from one to the next, on its line.
+component Until {
+    in property <string> text;
+    in property <brush> colours;
+
+    horizontal-stretch: 1;
+    min-width: 60px;
+    Rectangle {
+        y: 56px;
+        height: 2px;
+        border-radius: 2px;
+        background: root.colours;
+    }
+    Text {
+        y: 32px;
+        width: 100%;
+        text: root.text;
+        color: Theme.text-soft;
+        horizontal-alignment: center;
+    }
+}
+
+// When a wireless mouse left alone rests.
+export component RestLines inherits VerticalLayout {
+    in property <DrawnModel> drawn;
+    property <MouseMore> more: MouseMoreEditor.more;
+    property <MouseTuning> tuning: MouseMoreEditor.tuning;
+
+    pure function delay-text(delay: string) -> string {
+        return delay == "radio" ? @tr("Over its receiver: light sleep after") : delay == "radio-deep" ? @tr("Over its receiver: deep sleep after") : delay == "bluetooth" ? @tr("Over Bluetooth: light sleep after") : @tr("Over Bluetooth: deep sleep after");
+    }
+
+    spacing: 20px;
+    if root.more.has-sleep: HorizontalLayout {
+        padding-top: 16px;
+        padding-bottom: 12px;
+        spacing: 4px;
+        Moment { drawn: root.drawn; light: 1; text: @tr("You’re playing"); }
+        Until { text: MouseMoreEditor.time(root.more.save-power); colours: @linear-gradient(90deg, Theme.ok, Theme.ok.with-alpha(0.4)); }
+        Moment { drawn: root.drawn; light: 0.35; text: @tr("It dozes off"); }
+        Until { text: MouseMoreEditor.time(root.more.switch-off); colours: @linear-gradient(90deg, Theme.ok.with-alpha(0.4), Theme.line); }
+        Moment { drawn: root.drawn; light: 0; text: @tr("It’s asleep"); }
+    }
+    if root.more.has-sleep: SliderLine {
+        text: @tr("Save battery when idle for");
+        enabled: root.more.enabled;
+        minimum: 10;
+        maximum: 1800;
+        log: true;
+        default-value: 60;
+        value: root.more.save-power;
+        value-text: MouseMoreEditor.time(self.shown);
+        changed(seconds) => {
+            MouseMoreEditor.set-sleep(round(seconds), root.more.switch-off);
+        }
+    }
+    if root.more.has-sleep: SliderLine {
+        text: @tr("Then turn off after");
+        enabled: root.more.enabled;
+        minimum: 60;
+        maximum: 7200;
+        log: true;
+        default-value: 300;
+        value: root.more.switch-off;
+        value-text: MouseMoreEditor.time(self.shown);
+        changed(seconds) => {
+            MouseMoreEditor.set-sleep(root.more.save-power, round(seconds));
+        }
+    }
+    if root.more.has-tuning: VerticalLayout {
+        spacing: 20px;
+        for delay in root.tuning.delays: SliderLine {
+            text: root.delay-text(delay.delay);
+            enabled: root.more.enabled;
+            minimum: 0;
+            maximum: root.tuning.delay-max;
+            step: 10;
+            default-value: delay.seconds;
+            value: delay.seconds;
+            value-text: self.shown < 1 ? @tr("Never") : MouseMoreEditor.time(self.shown);
+            changed(seconds) => {
+                MouseMoreEditor.set-delay(delay.delay, round(seconds));
+            }
+        }
+    }
+    if root.more.has-sleep || root.more.has-tuning: Hint {
+        text: @tr("Move it or click to wake it up.");
+    }
+}
+
+// The name the profile shown has in the mouse.
+export component ProfileName inherits LineEdit {
+    property <MouseMore> more: MouseMoreEditor.more;
+    property <string> kept: root.more.name;
+
+    text: root.more.name;
+    enabled: root.more.enabled;
+    placeholder-text: @tr("Name of profile {} (24 characters max)", root.more.profile);
+    accessible-label: @tr("Name of the profile in the mouse");
+    changed kept => {
+        if (self.text != self.kept) {
+            self.text = self.kept;
+        }
+    }
+    accepted(text) => {
+        MouseMoreEditor.set-name(text);
+    }
+    changed has-focus => {
+        if (!self.has-focus && self.text != self.kept) {
+            MouseMoreEditor.set-name(self.text);
+        }
+    }
+}

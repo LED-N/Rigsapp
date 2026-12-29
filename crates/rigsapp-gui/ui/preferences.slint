@@ -1,0 +1,311 @@
+// The settings of Rigsapp itself.
+
+import { BackdropSettings } from "background.slint";
+import { AboutSlint } from "std-widgets.slint";
+import { CableSetup, Readiness, SetupCheck } from "readiness.slint";
+import { Delivery, UpdateDetails, UpdateNews, VersionLine } from "updates.slint";
+import { CopiesDetails, HealthDetails } from "health.slint";
+import { Theme } from "theme.slint";
+import { LinkButton, SecondaryButton } from "widgets.slint";
+import { Room } from "room.slint";
+import { Welcome } from "welcome-start.slint";
+import { Drawers, Hint, PageFoot, PageTitle, Selector, SettingTile } from "parts.slint";
+
+export global Preferences {
+    // The group open under the settings; -1: none.
+    in-out property <int> open: -1;
+    in-out property <bool> start;
+    in-out property <bool> taskbar-battery;
+    // Same as Windows, English, French.
+    in-out property <int> language;
+    in-out property <bool> changing;
+    in-out property <bool> exporting;
+    in-out property <string> result;
+    in-out property <string> file;
+    in-out property <string> credits;
+    callback autostart(bool);
+    callback taskbar(bool);
+    callback speak(int);
+    callback diagnostic();
+    callback folder(string);
+}
+component Trouble inherits Hint {
+    color: Theme.warning;
+}
+
+// A folder of RigsApp's, to open in Explorer.
+component FolderTile inherits SettingTile {
+    callback opened();
+
+    hue: Theme.kind-pc;
+    HorizontalLayout {
+        padding-top: 8px;
+        alignment: start;
+        SecondaryButton {
+            text: @tr("folder" => "Open");
+            enabled: root.enabled;
+            clicked => { root.opened(); }
+        }
+    }
+}
+
+component About inherits VerticalLayout {
+    in property <string> version;
+    property <bool> licences;
+
+    spacing: 12px;
+    Text {
+        text: @tr("About RigsApp") + " " + root.version;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        alignment: start;
+        AboutSlint { }
+    }
+    Hint { text: @tr("Built with Slint. Controller support includes code adapted from SteamlessController and ViGEmClient."); }
+    Hint { text: @tr("The makers’ logos belong to them and only show who made a device. RigsApp isn’t affiliated with any of them."); }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: root.licences ? @tr("Hide licenses") : @tr("Third-party licenses");
+            tight: true;
+            clicked => { root.licences = !root.licences; }
+        }
+    }
+    if root.licences: Hint {
+        text: Preferences.credits;
+        font-size: Theme.small-size;
+    }
+}
+
+export component PreferencesPage inherits VerticalLayout {
+    in property <string> version;
+    in property <bool> connected;
+    in property <bool> demo;
+    in property <int> count;
+    in property <length> page-width;
+    property <bool> wide: root.page-width >= 720px;
+    // The tiles, side by side.
+    property <int> columns: root.page-width >= 940px ? 3 : root.wide ? 2 : 1;
+    property <bool> about;
+    callback open-page(int);
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            title: @tr("Settings");
+            horizontal-stretch: 1;
+        }
+        VersionLine { version: root.version; }
+    }
+    if Delivery.issue != "" || (Delivery.online && Delivery.ready != ""): UpdateNews { }
+    BackdropSettings { page-width: root.page-width; }
+    GridLayout {
+        spacing: 12px;
+        SettingTile {
+            row: floor(0 / root.columns);
+            col: mod(0, root.columns);
+            icon: "windows-logo";
+            hue: Theme.kind-web;
+            title: @tr("Start with Windows");
+            detail: @tr("Your settings are back as soon as your PC is on.");
+            switched: true;
+            checked: Preferences.start;
+            lit: Preferences.start;
+            enabled: root.connected && !Preferences.changing;
+            toggled(on) => { Preferences.autostart(on); }
+        }
+        SettingTile {
+            row: floor(1 / root.columns);
+            col: mod(1, root.columns);
+            icon: "battery-high";
+            hue: Theme.kind-key;
+            title: @tr("Batteries in the taskbar");
+            detail: @tr("Battery level of your wireless devices, next to the clock.");
+            switched: true;
+            checked: Preferences.taskbar-battery;
+            lit: Preferences.taskbar-battery;
+            enabled: root.connected && !Preferences.changing;
+            toggled(on) => { Preferences.taskbar(on); }
+        }
+        SettingTile {
+            row: floor(2 / root.columns);
+            col: mod(2, root.columns);
+            icon: "globe";
+            hue: Theme.kind-click;
+            title: @tr("Language");
+            detail: @tr("Of the window, the menu next to the clock and the notifications.");
+            VerticalLayout {
+                padding-top: 6px;
+                Selector {
+                    label: @tr("Language");
+                    // Each language in its own words: found by whoever reads only that one.
+                    options: [@tr("Same as Windows"), "English", "Français"];
+                    current: Preferences.language;
+                    chosen(index) => { Preferences.speak(index); }
+                }
+            }
+        }
+        SettingTile {
+            row: floor(3 / root.columns);
+            col: mod(3, root.columns);
+            icon: "microphone";
+            hue: Theme.kind-media;
+            title: @tr("Virtual microphone");
+            detail: SetupCheck.cable ? @tr("In your voice apps and games, choose “CABLE Output” as the microphone.") : @tr("It carries your voice, with its effects, to your voice apps and games.");
+            lit: root.connected && SetupCheck.cable;
+            if root.connected && (SetupCheck.cable || !SetupCheck.installer): Text {
+                text: SetupCheck.cable ? @tr("Ready") : @tr("Not installed");
+                font-weight: 600;
+                color: SetupCheck.cable ? Theme.ok : Theme.text-soft;
+            }
+            if root.connected && !SetupCheck.cable && SetupCheck.installer: CableSetup { }
+        }
+        SettingTile {
+            row: floor(4 / root.columns);
+            col: mod(4, root.columns);
+            icon: "lamp";
+            hue: Theme.kind-pc;
+            title: @tr("Connected lamps");
+            detail: @tr("Philips Hue, Nanoleaf, Govee and Elgato, with the same light as your devices or their own.");
+            lit: Room.linked > 0;
+            HorizontalLayout {
+                padding-top: 8px;
+                alignment: start;
+                SecondaryButton {
+                    text: Room.linked > 0 ? @tr("Open my lamps") : @tr("Add lamps");
+                    enabled: root.connected;
+                    clicked => { root.open-page(15); }
+                }
+            }
+        }
+        SettingTile {
+            row: floor(5 / root.columns);
+            col: mod(5, root.columns);
+            icon: "lifebuoy";
+            hue: Theme.kind-macro;
+            title: @tr("Something not working?");
+            detail: @tr("One file to send to whoever helps you, without your name or any serial numbers. It stays on this PC until you send it.");
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 18px;
+                alignment: start;
+                SecondaryButton {
+                    text: Preferences.exporting ? @tr("Creating…") : @tr("Create report");
+                    enabled: root.connected && !root.demo && !Preferences.exporting;
+                    clicked => { Preferences.diagnostic(); }
+                }
+                if SetupCheck.guide: LinkButton {
+                    text: @tr("Read the guide");
+                    clicked => { SetupCheck.read(); }
+                }
+            }
+        }
+    }
+    if Preferences.result == "startup": Trouble { text: @tr("Couldn’t change this. Check the connection to the service."); }
+    if Preferences.result == "taskbar": Trouble { text: @tr("Couldn’t change the taskbar display. Check the connection to the service."); }
+    if Preferences.result == "language": Trouble { text: @tr("Couldn’t save the language."); }
+    if Preferences.result == "saved": SettingTile {
+        icon: "file-text";
+        hue: Theme.kind-macro;
+        title: @tr("Your report is ready");
+        detail: @tr("Have a look before you send it: it holds the versions, your devices and what RigsApp wrote in its logs.");
+        HorizontalLayout {
+            padding-top: 8px;
+            spacing: 18px;
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Read it");
+                clicked => { Preferences.folder("read-report"); }
+            }
+            LinkButton {
+                text: @tr("Show the file");
+                clicked => { Preferences.folder("show-report"); }
+            }
+        }
+    }
+    if Preferences.result == "failed": Trouble { text: @tr("Couldn’t save the report."); }
+    VerticalLayout {
+        spacing: 16px;
+        Drawers {
+            tabs: [
+                { icon: "heartbeat", hue: Theme.kind-web, there: true, name: @tr("Health"), value: @tr("Memory and state") },
+                { icon: "arrow-counter-clockwise", hue: Theme.kind-macro, there: true, name: @tr("Copies"), value: @tr("Of all your settings") },
+                { icon: "folder", hue: Theme.kind-pc, there: true, name: @tr("Versions and files"), value: "RigsApp " + root.version },
+            ];
+            open: Preferences.open;
+            chosen(index) => { Preferences.open = index; }
+        }
+        if Preferences.open == 0: VerticalLayout {
+            spacing: 20px;
+            HealthDetails { wide: root.wide; }
+            VerticalLayout {
+                spacing: 10px;
+                Text {
+                    text: @tr("What works on this PC");
+                    font-size: Theme.heading-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Readiness {
+                    connected: root.connected;
+                    wide: root.wide;
+                }
+            }
+        }
+        if Preferences.open == 1: CopiesDetails { demo: root.demo; }
+        if Preferences.open == 2: VerticalLayout {
+            spacing: 12px;
+            UpdateDetails { wide: root.wide; }
+            GridLayout {
+                spacing: 12px;
+                FolderTile {
+                    row: 0;
+                    col: 0;
+                    icon: "gear";
+                    title: @tr("Settings folder");
+                    detail: @tr("Profiles, voices, macros: they belong to your Windows account.");
+                    enabled: !root.demo;
+                    opened => { Preferences.folder("config"); }
+                }
+                FolderTile {
+                    row: root.wide ? 0 : 1;
+                    col: root.wide ? 1 : 0;
+                    icon: "floppy-disk";
+                    title: @tr("Backups");
+                    detail: @tr("What your devices held before RigsApp changed it. They stay on this PC.");
+                    enabled: !root.demo;
+                    opened => { Preferences.folder("backups"); }
+                }
+                FolderTile {
+                    row: root.wide ? 0 : 2;
+                    col: root.wide ? 2 : 0;
+                    icon: "lifebuoy";
+                    title: @tr("Reports");
+                    detail: @tr("Those you created to get help.");
+                    enabled: !root.demo;
+                    opened => { Preferences.folder("diagnostics"); }
+                }
+            }
+        }
+    }
+    PageFoot {
+        ruled: false;
+        folds: false;
+        undoes: false;
+        if root.connected: LinkButton {
+            text: @tr("Show the first steps again");
+            tight: true;
+            clicked => { Welcome.start(); }
+        }
+        LinkButton {
+            text: @tr("About and licenses");
+            tight: true;
+            clicked => { root.about = !root.about; }
+        }
+    }
+    if root.about: About { version: root.version; }
+}

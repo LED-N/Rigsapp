@@ -1,0 +1,877 @@
+// The webcam page: what the camera films, always in sight, and beside it one section at a time:
+// what is behind the user, the picture, the framing, the light. A setting the camera does not
+// have is not shown.
+import { LineEdit } from "field.slint";
+import { Glyph } from "glyph.slint";
+import { Theme } from "theme.slint";
+import { Banner, Icon, LinkButton, PrimaryButton, SecondaryButton, Slider, Switch } from "widgets.slint";
+import { Folder, PageFoot, PageTitle, SectionBar, SectionTab, Sections, Selector, StripTile, SwitchRow, WordSlider } from "parts.slint";
+import { Pill } from "mouse.slint";
+import { DriverFolder } from "drivers.slint";
+
+export struct WebcamSetting {
+    // "exposure", "brightness"… (`Control::id`).
+    id: string,
+    value: int,
+    minimum: int,
+    maximum: int,
+    step: int,
+    default-value: int,
+    // The camera chooses the value; whether it can.
+    auto: bool,
+    can-auto: bool,
+    // The camera would ignore it (the gain, while the exposure is automatic).
+    enabled: bool,
+}
+
+// The user's own, and whether the camera is set so now.
+export struct WebcamPreset {
+    name: string,
+    current: bool,
+}
+
+// What can be put behind the person.
+export struct WebcamBackground {
+    // "off", "blur", a wall drawn by Rigsapp ("charcoal"…), or "own": the user's picture.
+    id: string,
+    // Empty for the first two, and for "own" while there is none.
+    picture: image,
+}
+
+export global Webcam {
+    in-out property <[string]> cameras;
+    in-out property <int> selected: -1;
+    // The webcams were looked for.
+    in-out property <bool> ready;
+    in-out property <[WebcamSetting]> light;
+    in-out property <[WebcamSetting]> picture;
+    in-out property <[WebcamSetting]> framing;
+    // The looks this camera can take, and the one it has ("" none).
+    in-out property <[string]> looks;
+    in-out property <string> look;
+    in-out property <[WebcamPreset]> presets;
+    // Rigsapp changes the picture itself: a zoom, a mirror, colours…
+    in-out property <bool> adjusted;
+    // "off", "starting", "on", or why it stopped: "busy", "denied", "gone", "failed".
+    in-out property <string> preview: "off";
+    // The programs that keep the webcam, when it is "busy" and Windows names them.
+    in-out property <string> holder;
+    in-out property <image> frame;
+    // The webcam is no longer set as it was when the page opened.
+    in-out property <bool> can-undo;
+    // "unread", "unset", "unsaved", "effects"…, or nothing; and Windows' words.
+    in-out property <string> problem;
+    in-out property <string> details;
+
+    in-out property <[WebcamBackground]> backgrounds;
+    // The plain colour chosen, now or last; and the user's picture, if there is one.
+    in-out property <image> wall;
+    in-out property <image> own;
+    in-out property <string> background: "off";
+    // From 1 to 100.
+    in-out property <int> blur: 60;
+    // Whether every program films with it: "absent", "present", "outdated", "working" (being
+    // added or taken off).
+    in-out property <string> effects: "absent";
+    // The setup that adds it is there.
+    in-out property <bool> installer;
+
+    callback set-background(string);
+    callback set-blur(int);
+    callback open-picture();
+    callback set-effects(bool);
+    callback watch(bool);
+    callback choose(int);
+    callback set(string, int, bool);
+    callback set-look(string);
+    callback use-preset(string);
+    callback save-preset(string);
+    callback delete-preset(string);
+    callback reset();
+    callback undo();
+    callback show-preview(bool);
+    callback retry();
+    callback privacy-settings();
+
+    out property <string> icon: "M4 7h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM16 11l6-3v8l-6-3";
+
+    public pure function name(id: string) -> string {
+        return id == "exposure" ? @tr("Exposure") : id == "gain" ? @tr("Gain") : id == "low-light" ? @tr("More light in the dark") :
+            id == "anti-flicker" ? @tr("Anti-flicker") : id == "backlight" ? @tr("Backlight compensation") :
+            id == "white-balance" ? @tr("White balance") : id == "brightness" ? @tr("Brightness") :
+            id == "contrast" ? @tr("Contrast") : id == "saturation" ? @tr("Saturation") : id == "hue" ? @tr("Hue") :
+            id == "gamma" ? @tr("Gamma") : id == "sharpness" ? @tr("Sharpness") : id == "focus" ? @tr("Focus") :
+            id == "zoom" ? @tr("Zoom") : id == "pan" ? @tr("Left and right") : id == "tilt" ? @tr("Up and down") :
+            id == "roll" ? @tr("Rotation") : id == "iris" ? @tr("Aperture") : id == "colour" ? @tr("Colors") :
+            id == "digital-zoom" || id == "software-zoom" ? @tr("Digital zoom") : id == "software-pan" ? @tr("Left and right") :
+            id == "software-tilt" ? @tr("Up and down") : id == "auto-framing" ? @tr("Follow me (auto framing)") : id == "mirror" ? @tr("Mirror") :
+            id == "upside-down" ? @tr("Webcam upside down") : id == "tint" ? @tr("Tint") : id == "vibrance" ? @tr("Vibrance") :
+            @tr("Shadows");
+    }
+
+    // What a slider goes from and to, where its colours say it.
+    public pure function tinted(id: string) -> bool {
+        return id == "white-balance" || id == "brightness" || id == "exposure" || id == "gain" || id == "gamma" || id == "shadows" || id == "saturation" || id == "vibrance" || id == "hue" || id == "tint";
+    }
+    public pure function colours(id: string) -> brush {
+        return id == "white-balance" ? @linear-gradient(90deg, #5EA8FF, #E8EDF2 50%, #FFA54A)
+            : id == "saturation" || id == "vibrance" ? @linear-gradient(90deg, #75787B, #A87A8E 50%, #FF3D8B)
+            : id == "hue" ? @linear-gradient(90deg, #45D3E0, #5EB1FF 25%, #B082F7 50%, #FF7EB6 75%, #FF9F4D)
+            : id == "tint" ? @linear-gradient(90deg, #63D18F, #E8EDF2 50%, #FF7EB6)
+            : @linear-gradient(90deg, #303336, #FFF3D0);
+    }
+
+    public pure function background-name(id: string) -> string {
+        return id == "off" ? @tr("webcam background" => "None") : id == "blur" ? @tr("Blur") : id == "charcoal" ? @tr("Charcoal") :
+            id == "grey" ? @tr("Light gray") : id == "blue" ? @tr("Slate blue") : id == "sand" ? @tr("Sand") :
+            id == "green" ? @tr("Green screen") : @tr("My picture");
+    }
+
+    public pure function look-name(id: string) -> string {
+        return id == "natural" ? @tr("Natural") : id == "warm" ? @tr("Warm") : id == "cool" ? @tr("Cool") :
+            id == "vivid" ? @tr("Vivid") : id == "soft" ? @tr("Soft") : @tr("Black and white");
+    }
+
+    public pure function value(id: string, v: float) -> string {
+        if (id == "exposure") {
+            return v < 0 ? "1/" + round(pow(2, -v)) + " s" : round(pow(2, v)) + " s";
+        }
+        return id == "white-balance" ? round(v) + " K" : id == "software-zoom" ? @tr("{}%", round(v)) : round(v) + "";
+    }
+}
+
+component ControlRow {
+    in property <WebcamSetting> setting;
+    property <string> title: Webcam.name(root.setting.id);
+
+    if root.setting.id == "anti-flicker": VerticalLayout {
+        spacing: 7px;
+        Text { text: root.title; color: Theme.text-soft; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            for choice in [@tr("Off"), "50 Hz", "60 Hz", @tr("Automatic")]: choices := VerticalLayout {
+                property <int> index: choice == "50 Hz" ? 1 : choice == "60 Hz" ? 2 : choice == @tr("Off") ? 0 : 3;
+                if choices.index <= root.setting.maximum && choices.index >= root.setting.minimum: Pill {
+                    small: true;
+                    text: choice;
+                    chosen: root.setting.value == choices.index;
+                    clicked => { Webcam.set(root.setting.id, choices.index, false); }
+                }
+            }
+        }
+    }
+    if root.setting.id != "anti-flicker" && root.setting.maximum - root.setting.minimum == 1: HorizontalLayout {
+        spacing: 10px;
+        Text { text: root.title; color: Theme.text-soft; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+        Switch {
+            small: true;
+            label: root.title;
+            enabled: root.setting.enabled;
+            checked: root.setting.value == root.setting.maximum;
+            toggled(on) => { Webcam.set(root.setting.id, on ? root.setting.maximum : root.setting.minimum, false); }
+        }
+    }
+    if root.setting.id != "anti-flicker" && root.setting.maximum - root.setting.minimum > 1: VerticalLayout {
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 8px;
+            height: 26px;
+            Text { text: root.title; color: Theme.text-soft; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+            if !root.setting.auto: Text {
+                text: Webcam.value(root.setting.id, slider.shown);
+                color: root.setting.enabled ? Theme.accent : Theme.text-label;
+                vertical-alignment: center;
+            }
+            if root.setting.can-auto: VerticalLayout {
+                alignment: center;
+                Pill {
+                    small: true;
+                    text: @tr("Automatic");
+                    chosen: root.setting.auto;
+                    clicked => { Webcam.set(root.setting.id, root.setting.value, !root.setting.auto); }
+                }
+            }
+        }
+        slider := Slider {
+            label: root.title;
+            enabled: root.setting.enabled && !root.setting.auto;
+            value: root.setting.value;
+            minimum: root.setting.minimum;
+            maximum: root.setting.maximum;
+            step: root.setting.step;
+            default-value: root.setting.default-value;
+            value-text: Webcam.value(root.setting.id, self.shown);
+            coloured: Webcam.tinted(root.setting.id);
+            colours: Webcam.colours(root.setting.id);
+            changed(v) => { Webcam.set(root.setting.id, round(v), false); }
+        }
+    }
+}
+
+// The room behind the user in the small pictures: sharp or not.
+component Room {
+    in property <bool> blurred;
+    property <float> u: root.width / 1px / 160;
+    width: 100%;
+    height: 100%;
+
+    Rectangle {
+        background: @linear-gradient(180deg, #41454E 0%, #41454E 68%, #2B2D30 69%, #2B2D30 100%);
+    }
+    for pane in 2: Rectangle {
+        x: (12 + pane * 19) * root.u * 1px;
+        y: 13px * root.u;
+        width: 17px * root.u;
+        height: 40px * root.u;
+        background: root.blurred ? #5B6780 : #71809C;
+    }
+    if !root.blurred: Rectangle {
+        x: 108px * root.u;
+        y: 23px * root.u;
+        width: 42px * root.u;
+        height: 1.5px * root.u;
+        background: #25272A;
+    }
+    for book in [{ at: 110, tint: #B2745C }, { at: 116, tint: #7C9A72 }, { at: 122, tint: #8E6FA8 }]: Rectangle {
+        x: book.at * root.u * 1px;
+        y: 13px * root.u;
+        width: 5px * root.u;
+        height: 10px * root.u;
+        background: book.tint;
+        opacity: root.blurred ? 0 : 1;
+    }
+    // Out of focus: soft spots of the same colours.
+    if root.blurred: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 62px * root.u;
+        height: 68px * root.u;
+        background: @radial-gradient(circle, #6B7994 0%, #5B678088 45%, #41454E00 72%);
+    }
+    if root.blurred: Rectangle {
+        x: 100px * root.u;
+        y: 0px;
+        width: 40px * root.u;
+        height: 40px * root.u;
+        background: @radial-gradient(circle, #A5786A 0%, #7D6F8877 45%, #41454E00 72%);
+    }
+    if root.blurred: Rectangle {
+        x: 124px * root.u;
+        y: 18px * root.u;
+        width: 32px * root.u;
+        height: 32px * root.u;
+        background: @radial-gradient(circle, #D9A456 0%, #A5814E88 45%, #41454E00 72%);
+    }
+}
+
+// The user, as a shape.
+component Someone inherits Path {
+    viewbox-width: 160;
+    viewbox-height: 90;
+    commands: "M65 41a15 17 0 1 0 30 0a15 17 0 1 0-30 0";
+    fill: #8C9094;
+}
+
+// One background: what it looks like, and its name below.
+component BackgroundTile {
+    in property <string> name;
+    // "off", "blur" or "picture".
+    in property <string> kind;
+    in property <image> picture;
+    in property <bool> chosen;
+    // Without the user on it.
+    in property <bool> bare;
+    callback clicked();
+    property <bool> empty: root.kind == "picture" && root.picture.width == 0;
+
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    height: screen.height + 26px;
+    screen := Rectangle {
+        y: 0px;
+        height: self.width * 9 / 16;
+        border-radius: Theme.radius;
+        clip: true;
+        background: touch.has-hover ? Theme.control-hover : Theme.control;
+        if root.kind != "picture": Room { blurred: root.kind == "blur"; }
+        if root.kind == "picture" && !root.empty: Image {
+            width: parent.width; height: parent.height;
+            source: root.picture;
+            image-fit: cover;
+        }
+        if !root.bare && !root.empty: Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 160;
+            viewbox-height: 90;
+            commands: "M40 90C42 72 60 66 72 65V56H88V65C100 66 118 72 120 90Z";
+            fill: #1B1C1E;
+        }
+        if !root.bare && !root.empty: Someone { width: parent.width; height: parent.height; }
+        if root.empty: Icon {
+            width: 22px; height: 22px;
+            commands: "M12 5v14M5 12h14";
+        }
+        if focus.has-focus || touch.has-hover: Rectangle {
+            border-radius: Theme.radius;
+            border-width: focus.has-focus ? 2px : 1px;
+            border-color: focus.has-focus ? Theme.accent : Theme.control-border;
+        }
+        // Only its foot is coloured: no frame.
+        if root.chosen: Rectangle {
+            y: parent.height - self.height;
+            height: 4px;
+            background: Theme.accent;
+        }
+    }
+    Text {
+        y: screen.height + 6px;
+        width: parent.width;
+        text: root.name;
+        font-weight: root.chosen ? 600 : 400;
+        color: root.chosen ? Theme.text : Theme.text-soft;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == "\n") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Small inherits Text {
+    color: Theme.text-label;
+    font-size: Theme.small-size;
+    wrap: word-wrap;
+}
+
+component Backgrounds inherits VerticalLayout {
+    in property <length> room;
+    // The plain colours are shown.
+    property <bool> walls;
+    property <bool> wall: Webcam.background != "off" && Webcam.background != "blur" && Webcam.background != "own";
+    // Two by two beside the preview, all four under it.
+    property <int> columns: root.room >= 520px ? 4 : 2;
+    property <length> cell: (root.room - (root.columns - 1) * 12px) / root.columns;
+    property <length> tall: root.cell * 9 / 16 + 26px;
+
+    spacing: 14px;
+    alignment: start;
+    Rectangle {
+        height: root.columns == 4 ? root.tall : 2 * root.tall + 12px;
+        BackgroundTile {
+            x: 0px;
+            y: 0px;
+            width: root.cell;
+            kind: "off";
+            name: Webcam.background-name("off");
+            chosen: Webcam.background == "off";
+            clicked => { root.walls = false; Webcam.set-background("off"); }
+        }
+        BackgroundTile {
+            x: root.cell + 12px;
+            y: 0px;
+            width: root.cell;
+            kind: "blur";
+            name: Webcam.background-name("blur");
+            chosen: Webcam.background == "blur";
+            clicked => { root.walls = false; Webcam.set-background("blur"); }
+        }
+        BackgroundTile {
+            x: root.columns == 4 ? 2 * (root.cell + 12px) : 0px;
+            y: root.columns == 4 ? 0px : root.tall + 12px;
+            width: root.cell;
+            kind: "picture";
+            picture: Webcam.wall;
+            name: @tr("Color…");
+            chosen: root.wall;
+            clicked => { root.walls = !root.walls; }
+        }
+        BackgroundTile {
+            x: root.columns == 4 ? 3 * (root.cell + 12px) : root.cell + 12px;
+            y: root.columns == 4 ? 0px : root.tall + 12px;
+            width: root.cell;
+            kind: "picture";
+            picture: Webcam.own;
+            name: @tr("My picture…");
+            chosen: Webcam.background == "own";
+            clicked => {
+                root.walls = false;
+                // Once it is there, a second click takes another.
+                if (Webcam.background == "own") {
+                    Webcam.open-picture();
+                } else {
+                    Webcam.set-background("own");
+                }
+            }
+        }
+    }
+    if root.walls || root.wall: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        for one in Webcam.backgrounds: HorizontalLayout {
+            if one.id != "off" && one.id != "blur" && one.id != "own": BackgroundTile {
+                width: min(74px, (root.room - 32px) / 5);
+                bare: true;
+                kind: "picture";
+                picture: one.picture;
+                name: Webcam.background-name(one.id);
+                chosen: one.id == Webcam.background;
+                clicked => { Webcam.set-background(one.id); }
+            }
+        }
+    }
+    if Webcam.background == "blur": WordSlider {
+        text: @tr("Blur strength");
+        low: @tr("Light blur");
+        high: @tr("Strong");
+        value: Webcam.blur;
+        minimum: 1;
+        default-value: 60;
+        changed(v) => { Webcam.set-blur(round(v)); }
+    }
+    if Webcam.background == "own": Small {
+        text: @tr("Click your picture again to choose another one.");
+    }
+    if Webcam.effects == "present": VerticalLayout {
+        spacing: 8px;
+        Small {
+            text: @tr("Discord, OBS, your browser… all get your webcam with these effects. RigsApp doesn’t need to stay open.");
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton { text: @tr("Restore the webcam"); tight: true; clicked => { Webcam.set-effects(false); } }
+        }
+    }
+    if Webcam.effects == "working": Text {
+        text: @tr("Accept the Windows prompt, it only asks once. The test takes about 30 seconds. If a program was filming, turn its camera off and on again afterwards.");
+        color: Theme.text-secondary;
+        wrap: word-wrap;
+    }
+    if Webcam.effects == "outdated" || (Webcam.effects == "absent" && (Webcam.background != "off" || Webcam.adjusted)): VerticalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            spacing: 3px;
+            Text {
+                text: Webcam.effects == "outdated" ? @tr("A newer version of the effects is ready.") : @tr("Only the preview shows these effects for now.");
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+            if !Webcam.installer: Small {
+                text: @tr("RigsApp’s setup program is missing. Reinstall RigsApp to turn this on everywhere.");
+            }
+        }
+        if Webcam.installer: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                tight: true;
+                text: Webcam.effects == "outdated" ? @tr("Update the effects") : @tr("Show them in the other programs");
+                clicked => { Webcam.set-effects(true); }
+            }
+        }
+    }
+}
+
+// Someone in the light of a look.
+component Portrait inherits Rectangle {
+    in property <brush> room;
+    in property <color> skin;
+    in property <color> hair;
+    in property <color> shirt;
+
+    background: root.room;
+    border-radius: 2px;
+    clip: true;
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 90;
+        viewbox-height: 60;
+        commands: "M18 60C19 49 31 46 40 44V38H50V44C59 46 71 49 72 60Z";
+        fill: root.shirt;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 90;
+        viewbox-height: 60;
+        commands: "M33 25C33 13 38 8 45 8C52 8 57 13 57 25C57 35 52 42 45 42C38 42 33 35 33 25Z";
+        fill: root.skin;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 90;
+        viewbox-height: 60;
+        commands: "M32 26C29 11 37 5 46 5C56 5 61 13 58 26C57 20 54 17 50 16C44 18 37 17 34 19Z";
+        fill: root.hair;
+    }
+}
+
+// A look: someone in it, and its name.
+component LookTile inherits StripTile {
+    in property <string> look;
+
+    tall: 60px;
+    text: Webcam.look-name(root.look);
+    chosen: Webcam.look == root.look;
+    clicked => {
+        Webcam.set-look(root.look);
+    }
+    Portrait {
+        room: root.look == "natural" ? @linear-gradient(160deg, #8C98A3, #5C656E) :
+            root.look == "warm" ? @linear-gradient(160deg, #D89A5E, #8A4F2C) :
+            root.look == "cool" ? @linear-gradient(160deg, #8DB4DC, #3F608A) :
+            root.look == "vivid" ? @linear-gradient(160deg, #2FA8E0, #7A3BD1) :
+            root.look == "soft" ? @linear-gradient(160deg, #CFC5C8, #A3979D) :
+            @linear-gradient(160deg, #A2A4A6, #4A4C4E);
+        skin: root.look == "natural" ? #DDB08F : root.look == "warm" ? #F0B077 : root.look == "cool" ? #CDB4AE : root.look == "vivid" ? #F5A270 : root.look == "soft" ? #E8CDBE : #C6C8CA;
+        hair: root.look == "natural" ? #3B2C25 : root.look == "warm" ? #4A2A17 : root.look == "cool" ? #2A2C38 : root.look == "vivid" ? #33170F : root.look == "soft" ? #6E5F5B : #232527;
+        shirt: root.look == "natural" ? #38506B : root.look == "warm" ? #6B3F31 : root.look == "cool" ? #26456E : root.look == "vivid" ? #E0234E : root.look == "soft" ? #8993A6 : #3A3C3E;
+    }
+}
+
+component LookRow inherits HorizontalLayout {
+    in property <int> first;
+    in property <length> room;
+    alignment: start;
+    spacing: 10px;
+    for column in 3: Rectangle {
+        property <int> index: root.first + column;
+        width: (root.room - 20px) / 3;
+        height: 100px;
+        if self.index < Webcam.looks.length: LookTile {
+            width: parent.width;
+            look: Webcam.looks[parent.index];
+        }
+    }
+}
+
+// How bright, a ready-made look, then each colour setting.
+component Picture inherits VerticalLayout {
+    in property <length> room;
+    property <bool> fine;
+
+    alignment: start;
+    spacing: 10px;
+    if Webcam.looks.length > 0: LookRow { first: 0; room: root.room; }
+    if Webcam.looks.length > 3: LookRow { first: 3; room: root.room; }
+    VerticalLayout {
+        for one in Webcam.picture: VerticalLayout {
+            if one.id == "brightness": WordSlider {
+                text: @tr("Light");
+                low: @tr("Dark");
+                high: @tr("Bright");
+                label-width: 90px;
+                coloured: true;
+                colours: Webcam.colours("brightness");
+                enabled: one.enabled && !one.auto;
+                value: one.value;
+                minimum: one.minimum;
+                maximum: one.maximum;
+                step: one.step;
+                default-value: one.default-value;
+                changed(v) => { Webcam.set(one.id, round(v), false); }
+            }
+        }
+    }
+    if Webcam.picture.length > 0: Folder {
+        icon: "palette";
+        hue: Theme.kind-media;
+        title: @tr("Adjust colors one by one");
+        open: root.fine;
+        fold => { root.fine = !root.fine; }
+        if root.fine: VerticalLayout {
+            for setting in Webcam.picture: VerticalLayout {
+                if setting.id != "brightness": VerticalLayout {
+                    padding-bottom: 10px;
+                    ControlRow { setting: setting; }
+                }
+            }
+        }
+    }
+}
+
+// What the picture shows of the room.
+component Framing inherits VerticalLayout {
+    alignment: start;
+    for one in Webcam.framing: VerticalLayout {
+        if one.id == "zoom" || one.id == "digital-zoom" || one.id == "software-zoom": WordSlider {
+            text: @tr("Zoom");
+            low: @tr("Wide");
+            high: @tr("Near");
+            label-width: 90px;
+            enabled: one.enabled && !one.auto;
+            value: one.value;
+            minimum: one.minimum;
+            maximum: one.maximum;
+            step: one.step;
+            default-value: one.default-value;
+            changed(v) => { Webcam.set(one.id, round(v), false); }
+        }
+    }
+    for one in Webcam.framing: VerticalLayout {
+        if one.id == "auto-framing" || one.id == "mirror": SwitchRow {
+            text: one.id == "mirror" ? @tr("Mirror effect") : @tr("Follow me");
+            detail: one.id == "mirror" ? "" : @tr("The picture stays centered on you.");
+            checked: one.value != 0;
+            enabled: one.enabled;
+            toggled(on) => { Webcam.set(one.id, on ? 1 : 0, false); }
+        }
+    }
+    for one in Webcam.framing: VerticalLayout {
+        if one.id != "zoom" && one.id != "digital-zoom" && one.id != "software-zoom" && one.id != "auto-framing" && one.id != "mirror": VerticalLayout {
+            padding-top: 10px;
+            ControlRow { setting: one; }
+        }
+    }
+}
+
+// The camera's settings and Rigsapp's, kept under a name.
+component Presets inherits VerticalLayout {
+    in property <length> inner;
+    property <int> columns: max(2, floor((root.inner + 8px) / 180px));
+    property <length> cell: (root.inner - (root.columns - 1) * 8px) / root.columns;
+    // A saved one empties the field.
+    property <int> count: Webcam.presets.length;
+    changed count => { name.text = ""; }
+
+    spacing: 8px;
+    for row in ceil(Webcam.presets.length / root.columns): HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        for column in root.columns: cell := Rectangle {
+            property <int> index: row * root.columns + column;
+            width: root.cell;
+            height: 30px;
+            if cell.index < Webcam.presets.length: HorizontalLayout {
+                spacing: 2px;
+                Pill {
+                    horizontal-stretch: 1;
+                    text: Webcam.presets[cell.index].name;
+                    chosen: Webcam.presets[cell.index].current;
+                    clicked => { Webcam.use-preset(Webcam.presets[cell.index].name); }
+                }
+                LinkButton {
+                    text: @tr("Delete");
+                    clicked => { Webcam.delete-preset(Webcam.presets[cell.index].name); }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        name := LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: @tr("Name for the current settings");
+            accessible-label: @tr("Name for the current settings");
+            accepted(text) => { Webcam.save-preset(text); }
+        }
+        SecondaryButton {
+            text: @tr("Save");
+            enabled: name.text != "";
+            clicked => { Webcam.save-preset(name.text); }
+        }
+    }
+}
+
+component Preview inherits Rectangle {
+    property <bool> running: Webcam.preview == "on" || Webcam.preview == "starting";
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: root.running ? 0px : 1px;
+        border-color: Theme.line;
+        background: Theme.panel;
+        clip: true;
+        if Webcam.preview == "on": Image {
+            width: parent.width; height: parent.height;
+            source: Webcam.frame;
+            image-fit: contain;
+            accessible-role: image;
+            accessible-label: @tr("Preview");
+        }
+        if !root.running: VerticalLayout {
+            alignment: center;
+            spacing: 12px;
+            padding: 24px;
+            HorizontalLayout {
+                alignment: center;
+                Glyph {
+                    name: "webcam"; // icon
+                    hue: Webcam.preview == "off" ? Theme.kind-click : Theme.warning;
+                    side: 44px;
+                }
+            }
+            if Webcam.preview != "off": Text {
+                text: Webcam.preview == "busy" && Webcam.holder != "" ? @tr("{} is using the webcam. The settings still work: check the result in that program.", Webcam.holder) :
+                    Webcam.preview == "busy" ? @tr("Windows can’t start the webcam. Close any programs that may be using it, or unplug it and plug it back in.") :
+                    Webcam.preview == "denied" ? @tr("Windows is blocking desktop apps from using the camera.") :
+                    Webcam.preview == "gone" ? @tr("The webcam was unplugged.") : @tr("The webcam isn’t sending any picture.");
+                color: Theme.warning;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            if Webcam.preview == "off": Text {
+                text: @tr("The camera only films while the preview is showing. Nothing is recorded.");
+                color: Theme.text-secondary;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: center;
+                spacing: 8px;
+                PrimaryButton {
+                    enabled: Webcam.effects != "working";
+                    text: Webcam.preview == "off" ? @tr("Show the preview") : @tr("Try again");
+                    clicked => { Webcam.show-preview(true); }
+                }
+                if Webcam.preview == "denied": SecondaryButton {
+                    text: @tr("Windows settings");
+                    clicked => { Webcam.privacy-settings(); }
+                }
+            }
+        }
+        if Webcam.preview == "on": SecondaryButton {
+            x: parent.width - self.width - 14px;
+            y: parent.height - self.height - 14px;
+            over-picture: true;
+            text: @tr("Stop the preview");
+            clicked => { Webcam.show-preview(false); }
+        }
+        if Webcam.preview == "starting": Text {
+            text: @tr("Starting the webcam…");
+            color: Theme.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component WebcamPage inherits VerticalLayout {
+    in property <length> page-width;
+    // `page-width` leaves 16 px that this page fills, like its first line.
+    property <length> full-width: root.page-width + 16px;
+    property <bool> wide: root.full-width >= 700px;
+    property <bool> present: Webcam.selected >= 0;
+    property <length> gap: 36px;
+    property <length> main: root.wide ? (root.full-width - root.gap) * 0.625 : root.full-width;
+    property <length> side: root.wide ? root.full-width - root.gap - root.main : root.full-width;
+    property <string> camera: Webcam.selected >= 0 && Webcam.selected < Webcam.cameras.length ? Webcam.cameras[Webcam.selected] : "";
+    property <[SectionTab]> tabs: [
+        { id: 0, icon: "image", hue: Theme.kind-macro, name: @tr("webcam" => "Background"), value: Webcam.background-name(Webcam.background), there: true },
+        { id: 1, icon: "palette", hue: Theme.kind-media, name: @tr("Picture"), value: Webcam.look != "" ? Webcam.look-name(Webcam.look) : @tr("My settings"), there: Webcam.picture.length + Webcam.looks.length > 0 },
+        { id: 2, icon: "frame-corners", hue: Theme.kind-click, name: @tr("Framing"), value: @tr("Zoom, mirror"), there: Webcam.framing.length > 0 },
+        { id: 3, icon: "sun", hue: Theme.kind-pc, name: @tr("Light"), value: Webcam.light[0].auto ? @tr("Automatic") : @tr("Manual"), there: Webcam.light.length > 0 },
+        { id: 4, icon: "floppy-disk", hue: Theme.kind-key, name: @tr("My presets"), value: Webcam.presets.length > 0 ? Webcam.presets.length : @tr("None yet"), there: true },
+    ];
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            horizontal-stretch: 1;
+            title: @tr("Webcam");
+            device: root.camera;
+            detail: !root.present ? "" : Webcam.effects == "present" ? @tr("{}, with these effects in every program", root.camera) : root.camera;
+        }
+        if Webcam.cameras.length > 1: VerticalLayout {
+            alignment: center;
+            Selector {
+                width: 260px;
+                label: @tr("Webcam");
+                options: Webcam.cameras;
+                current: Webcam.selected;
+                chosen(index) => { Webcam.choose(index); }
+            }
+        }
+    }
+    if Webcam.problem != "": Banner {
+        tone: "error";
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text {
+                    text: Webcam.problem == "busy" ? @tr("Your PC is too busy for the background right now") : Webcam.problem == "effects" ? @tr("The effects couldn’t be changed in the other programs.") : Webcam.problem == "background" ? @tr("This background couldn’t be applied:") : Webcam.problem == "preset" ? @tr("The presets couldn’t be changed:") : Webcam.problem == "unread" ? @tr("The webcam couldn’t be read:") :
+                        Webcam.problem == "unsaved" ? @tr("The webcam is set, but RigsApp couldn’t save its settings:") :
+                        @tr("The webcam couldn’t be changed:");
+                    color: Theme.text;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text { text: Webcam.problem == "busy" ? @tr("The other programs show what’s behind you. The background comes back by itself.") : Webcam.problem == "effects" ? @tr("RigsApp tested the webcam and stopped there. Its message explained why. The preview still shows your effects.") : Webcam.details; color: Theme.text-soft; wrap: word-wrap; }
+            }
+            // The effects have their own link, beside the backgrounds.
+            if Webcam.problem != "effects": VerticalLayout {
+                alignment: center;
+                SecondaryButton { text: @tr("Try again"); clicked => { Webcam.retry(); } }
+            }
+        }
+    }
+    if !root.present: Text {
+        text: Webcam.ready ? @tr("No webcam plugged in.") : @tr("Checking devices…");
+        color: Theme.text-secondary;
+        wrap: word-wrap;
+    }
+    if root.present: SectionBar {
+        tabs: root.tabs;
+        current: Sections.open;
+        chosen(id) => { Sections.open = id; }
+    }
+    // The picture stays in sight whatever is being set.
+    if root.present: Rectangle {
+        height: root.wide ? max(films.preferred-height, choices.preferred-height) : films.preferred-height + 24px + choices.preferred-height;
+        films := VerticalLayout {
+            x: 0px; y: 0px;
+            width: root.main;
+            height: self.preferred-height;
+            spacing: 8px;
+            Preview { height: root.main * 9 / 16; }
+            if Webcam.preview == "on": Small {
+                text: @tr("The preview is mirrored. Black picture? Check the webcam’s privacy cover.");
+            }
+        }
+        choices := VerticalLayout {
+            x: root.wide ? root.main + root.gap : 0px;
+            y: root.wide ? 0px : films.preferred-height + 24px;
+            width: root.side;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 14px;
+            if Sections.open == 0: Backgrounds { room: root.side; }
+            if Sections.open == 1: Picture { room: root.side; }
+            if Sections.open == 2: Framing { }
+            if Sections.open == 3: VerticalLayout {
+                spacing: 10px;
+                for setting in Webcam.light: ControlRow { setting: setting; }
+            }
+            if Sections.open == 4: Presets { inner: root.side; }
+            if Sections.open == 4: HorizontalLayout {
+                alignment: start;
+                LinkButton { text: @tr("Factory settings"); tight: true; clicked => { Webcam.reset(); } }
+            }
+            if Sections.open == 4: DriverFolder { page: 10; subject: root.camera; }
+        }
+    }
+    if root.present: PageFoot {
+        folds: false;
+        can-undo: Webcam.can-undo;
+        undo => { Webcam.undo(); }
+    }
+}

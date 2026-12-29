@@ -1,0 +1,484 @@
+// The microphone's effects one by one: those of its voice (a preset) on the left, in
+// processing order, each under what it is for; the chosen one on the right, each setting with a
+// few words on what it does; an equalizer's bands; back to the default settings.
+//
+// The program fills `PresetEditor` and answers its callbacks: a global rather than properties
+// passed down page by page (as a C++ singleton, but its properties can be bound to).
+
+import { Theme } from "theme.slint";
+import { Glyph } from "glyph.slint";
+import { PresetBand, PresetCard, PresetEffect, PresetSetting, VoiceChoice, VoiceDial } from "types.slint";
+import { Format, Icon, IconButton, LinkButton, SecondaryButton, Slider, Switch } from "widgets.slint";
+import { Rule, Selector } from "parts.slint";
+
+// Effects and bands are numbered by their position, from 0.
+export global PresetEditor {
+    in property <PresetCard> preset;
+    in property <[PresetEffect]> effects;
+    // The voices to choose from, the one in use, and the sliders that adjust it (0 to 100).
+    in property <[VoiceChoice]> voices;
+    // How many of them are among the first choices.
+    in property <int> places;
+    in property <VoiceChoice> voice;
+    in property <[VoiceDial]> dials;
+    // What the others hear: "silent", "faint", "good", "clipping".
+    in property <string> heard: "silent";
+    // Changes when another preset is shown.
+    in-out property <int> generation;
+
+    // A slider's `kind`, 0 to 100.
+    callback turn-dial(string, float);
+    callback set-effect-on(int, bool);
+    // An effect, a setting's key, its new value.
+    callback set-setting(int, string, float);
+    // Every setting of an effect back to its default (an equalizer: every band flat).
+    callback reset-effect(int);
+    callback set-band-on(int, int, bool);
+    callback set-band-kind(int, int, string);
+    callback set-band-setting(int, int, string, float);
+    callback add-band(int);
+    callback remove-band(int, int);
+    // The preset as it is now, under a new name.
+    callback save-as(string);
+    // The user's own preset of that name.
+    callback delete-preset(string);
+    // The user's version of one of Rigsapp's presets back to Rigsapp's settings.
+    callback restore-original();
+}
+
+// The names of what a preset holds, translated.
+export global PresetText {
+    // The shapes of an equalizer's bands, in the order of the list shown.
+    out property <[string]> band-kinds: ["peak", "low-shelf", "high-shelf", "low-pass", "high-pass", "notch", "band-pass"];
+    out property <[string]> band-kind-names: [@tr("Bell"), @tr("Low shelf"), @tr("High shelf"), @tr("Low-pass"), @tr("High-pass"), @tr("Notch"), @tr("Band-pass")];
+
+    public pure function band-kind-index(kind: string) -> int {
+        return kind == "peak" ? 0 : kind == "low-shelf" ? 1 : kind == "high-shelf" ? 2 : kind == "low-pass" ? 3 : kind == "high-pass" ? 4 : kind == "notch" ? 5 : kind == "band-pass" ? 6 : -1;
+    }
+
+    public pure function band-kind-name(kind: string) -> string {
+        return PresetText.band-kind-index(kind) >= 0 ? PresetText.band-kind-names[PresetText.band-kind-index(kind)] : kind;
+    }
+
+    public pure function effect-name(kind: string) -> string {
+        return kind == "high-pass" ? @tr("High-pass filter") : kind == "low-pass" ? @tr("Low-pass filter") : kind == "isolate" ? @tr("Voice isolation") : kind == "denoise" ? @tr("Noise removal") : kind == "leveler" ? @tr("Automatic level") : kind == "auto-tone" ? @tr("Automatic tone") : kind == "gate" ? @tr("Gate") : kind == "eq" ? @tr("Equalizer") : kind == "compressor" ? @tr("Compressor") : kind == "de-esser" ? @tr("De-esser") : kind == "limiter" ? @tr("Limiter") : kind == "gain" ? @tr("Gain") : kind;
+    }
+
+    // What an effect is for, in plain words: its name on the page.
+    public pure function effect-icon(kind: string) -> string {
+        return kind == "isolate" ? "user-sound" : kind == "denoise" ? "wind" : kind == "high-pass" ? "wave-sine" : kind == "low-pass" ? "waves" : kind == "leveler" ? "ruler" : kind == "auto-tone" ? "sparkle" : kind == "gate" ? "moon" : kind == "eq" ? "faders" : kind == "compressor" ? "arrows-in-line-vertical" : kind == "de-esser" ? "wave-sawtooth" : kind == "limiter" ? "shield-check" : "speaker-high"; // icon
+    }
+
+    // What it works on: the noise, the tone, how loud.
+    public pure function effect-hue(kind: string) -> color {
+        return kind == "isolate" || kind == "denoise" || kind == "high-pass" || kind == "low-pass" || kind == "gate" ? Theme.kind-web
+            : kind == "auto-tone" || kind == "eq" || kind == "de-esser" ? Theme.kind-media : Theme.kind-key;
+    }
+
+    public pure function effect-plain(kind: string) -> string {
+        return kind == "high-pass" ? @tr("Low rumbles") : kind == "low-pass" ? @tr("Hiss") : kind == "isolate" ? @tr("Just your voice") : kind == "denoise" ? @tr("Background noise") : kind == "leveler" ? @tr("Same volume near or far") : kind == "auto-tone" ? @tr("Clear with any microphone") : kind == "gate" ? @tr("Silence when you stop talking") : kind == "eq" ? @tr("Tone of your voice") : kind == "compressor" ? @tr("Gap between loud and quiet") : kind == "de-esser" ? @tr("Harsh “s” sounds") : kind == "limiter" ? @tr("No distortion") : kind == "gain" ? @tr("Volume of your voice") : PresetText.effect-name(kind);
+    }
+
+    public pure function effect-about(kind: string) -> string {
+        return kind == "high-pass" ? @tr("Removes anything lower than your voice: desk knocks, footsteps, breath on the microphone.") : kind == "low-pass" ? @tr("Removes anything higher than your voice, like a constant hiss.") : kind == "isolate" ? @tr("Keeps only your voice, even if you type or knock on your desk while talking. Your voice arrives slightly later (40 ms).") : kind == "denoise" ? @tr("Removes fan, PC and keyboard noise. If your microphone has no noise, your voice isn’t touched.") : kind == "leveler" ? @tr("Turns your volume up or down automatically as you move away from the microphone or closer to it.") : kind == "auto-tone" ? @tr("Listens to your voice and corrects how your microphone changes it: too dull, too sharp or too deep.") : kind == "gate" ? @tr("Turns the microphone down as soon as you stop talking.") : kind == "eq" ? @tr("More or less bass, middle or treble in your voice.") : kind == "compressor" ? @tr("Turns you down when you raise your voice, so whispers stay audible and shouts stay bearable.") : kind == "de-esser" ? @tr("Softens the harsh “s”, “ch” and “f” sounds.") : kind == "limiter" ? @tr("If you shout or laugh loudly, it stops the sound from distorting.") : kind == "gain" ? @tr("Raises or lowers the volume.") : "";
+    }
+
+    public pure function setting-name(kind: string, key: string) -> string {
+        return key == "frequency_hz" ? (kind == "de-esser" ? @tr("Target sounds") : kind == "eq" ? @tr("Pitch") : @tr("Limit")) : key == "slope_db" ? @tr("Firmness") : key == "max_reduction_db" ? @tr("Strength") : key == "gate_reduction_db" ? @tr("Drop between sentences") : key == "max_change_db" ? @tr("Maximum correction") : key == "gate_threshold" ? @tr("Sensitivity") : key == "gate_hold_ms" || key == "hold_ms" ? @tr("Hold") : key == "gate_release_ms" ? @tr("Fade-out") : key == "target_db" ? @tr("Target volume") : key == "max_boost_db" ? @tr("Maximum boost") : key == "max_cut_db" ? @tr("Maximum cut") : key == "memory_s" ? @tr("Listening time") : key == "voice_floor_db" ? @tr("Quietest voice") : key == "voice_range_db" ? @tr("Gap ignored") : key == "threshold_db" ? @tr("Threshold") : key == "ratio" ? (kind == "gate" ? @tr("Firmness") : @tr("Strength")) : key == "knee_db" ? @tr("Smoothness") : key == "attack_ms" ? (kind == "gate" ? @tr("Opening") : @tr("Reaction")) : key == "release_ms" ? (kind == "gate" ? @tr("Fade-out") : @tr("Release time")) : key == "makeup_db" ? @tr("Output volume") : key == "ceiling_db" ? @tr("Ceiling") : key == "lookahead_ms" ? @tr("Lookahead") : key == "gain_db" ? @tr("Volume") : key == "q" ? @tr("Narrowness") : key;
+    }
+
+    // A few words after its name.
+    public pure function setting-hint(kind: string, key: string) -> string {
+        return key == "frequency_hz" ? (kind == "high-pass" ? @tr("everything lower is removed") : kind == "low-pass" ? @tr("everything higher is removed") : kind == "de-esser" ? @tr("from this pitch up") : @tr("low on the left, high on the right")) : key == "slope_db" ? @tr("higher: sharper cut") : key == "max_reduction_db" ? (kind == "isolate" || kind == "denoise" ? @tr("how much the noise is turned down") : kind == "gate" ? @tr("how much the microphone is turned down") : @tr("how much they’re softened")) : key == "gate_reduction_db" ? @tr("when you aren’t talking") : key == "max_change_db" ? @tr("higher: further from the microphone’s own sound") : key == "gate_threshold" ? @tr("higher: needs a clearer voice") : key == "gate_hold_ms" || key == "hold_ms" ? @tr("before turning down, after your last word") : key == "gate_release_ms" ? @tr("slower: less noticeable") : key == "target_db" ? @tr("the level your voice is brought to") : key == "max_boost_db" ? @tr("when you are far away") : key == "max_cut_db" ? @tr("when you are close") : key == "memory_s" ? @tr("longer: slower changes") : key == "voice_floor_db" ? @tr("anything quieter isn’t your voice") : key == "voice_range_db" ? @tr("sounds much quieter than your voice don’t count") : key == "threshold_db" ? (kind == "gate" ? @tr("below, the microphone is turned down") : kind == "de-esser" ? @tr("lower: acts more often") : @tr("above, your voice is turned down")) : key == "ratio" ? (kind == "gate" ? @tr("higher: cleaner silence") : @tr("how much loud moments are turned down")) : key == "knee_db" ? @tr("higher: more gradual start") : key == "attack_ms" ? (kind == "gate" ? @tr("time to open when you talk") : @tr("time before it acts")) : key == "release_ms" ? (kind == "gate" ? @tr("slower: less noticeable") : @tr("time to let go")) : key == "makeup_db" ? @tr("brings everything back up") : key == "ceiling_db" ? @tr("the sound never goes higher") : key == "lookahead_ms" ? @tr("sees loud sounds coming, but adds the same delay") : key == "q" ? @tr("higher: fewer sounds around it") : "";
+    }
+
+    // What an equalizer's band acts on.
+    public pure function band-name(frequency: float) -> string {
+        return frequency < 200 ? @tr("Bass") : frequency < 500 ? @tr("Warmth") : frequency < 2000 ? @tr("Middle") : frequency < 7000 ? @tr("Clarity") : @tr("Treble");
+    }
+}
+
+// A setting: its name, what it does, its value, its slider.
+component SettingLine inherits VerticalLayout {
+    in property <PresetSetting> setting;
+    // The effect it belongs to.
+    in property <string> kind;
+    in property <bool> enabled: true;
+    in property <string> name: PresetText.setting-name(root.kind, root.setting.key);
+    callback changed(float);
+
+    spacing: 2px;
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: root.name;
+            font-weight: 600;
+            color: root.enabled ? Theme.text : Theme.text-label;
+        }
+        Text {
+            text: PresetText.setting-hint(root.kind, root.setting.key);
+            color: Theme.text-label;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        Text {
+            text: Format.with-unit(slider.shown, root.setting.step, root.setting.unit);
+            color: root.enabled ? Theme.text : Theme.text-label;
+            horizontal-alignment: right;
+        }
+    }
+    slider := Slider {
+        value: root.setting.value;
+        minimum: root.setting.minimum;
+        maximum: root.setting.maximum;
+        step: root.setting.step;
+        default-value: root.setting.default-value;
+        log: root.setting.log;
+        enabled: root.enabled;
+        label: root.name;
+        value-text: Format.with-unit(root.setting.value, root.setting.step, root.setting.unit);
+        changed(value) => {
+            root.changed(value);
+        }
+    }
+}
+
+// A band of an equalizer: what it acts on, its switch, its settings; its shape and its place
+// once opened.
+component BandLine inherits VerticalLayout {
+    in property <PresetBand> band;
+    // Its position, from 0, and that of its effect.
+    in property <int> index;
+    in property <int> effect;
+    in property <bool> enabled: true;
+    in property <bool> open;
+    callback toggle-open();
+
+    property <string> name: PresetText.band-name(root.band.frequency);
+
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                small: true;
+                checked: root.band.on;
+                enabled: root.enabled;
+                label: root.name;
+                toggled(on) => {
+                    PresetEditor.set-band-on(root.effect, root.index, on);
+                }
+            }
+        }
+        Text {
+            text: root.name;
+            font-weight: 600;
+            color: root.band.on && root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+        }
+        Text {
+            text: Format.with-unit(root.band.frequency, 1, "hz");
+            color: Theme.text-label;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: root.open ? @tr("Close") : @tr("Change it");
+                font-size: Theme.small-size;
+                tight: true;
+                clicked => {
+                    root.toggle-open();
+                }
+            }
+        }
+    }
+    for setting in root.band.main-settings: SettingLine {
+        setting: setting;
+        kind: "eq";
+        enabled: root.enabled && root.band.on;
+        changed(value) => {
+            PresetEditor.set-band-setting(root.effect, root.index, setting.key, value);
+        }
+    }
+    if root.open: VerticalLayout {
+        spacing: 10px;
+        for setting in root.band.more-settings: SettingLine {
+            setting: setting;
+            kind: "eq";
+            enabled: root.enabled && root.band.on;
+            changed(value) => {
+                PresetEditor.set-band-setting(root.effect, root.index, setting.key, value);
+            }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Text {
+                text: @tr("Shape");
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            Selector {
+                horizontal-stretch: 1;
+                label: @tr("Shape");
+                enabled: root.enabled;
+                options: PresetText.band-kind-names;
+                current: PresetText.band-kind-index(root.band.kind);
+                chosen(index) => {
+                    PresetEditor.set-band-kind(root.effect, root.index, PresetText.band-kinds[index]);
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                LinkButton {
+                    text: @tr("Remove");
+                    font-size: Theme.small-size;
+                    tight: true;
+                    clicked => {
+                        PresetEditor.remove-band(root.effect, root.index);
+                    }
+                }
+            }
+        }
+    }
+    Rule { }
+}
+
+// The chosen effect: what it does, its settings.
+component EffectDetail inherits VerticalLayout {
+    in property <PresetEffect> effect;
+    // Its position, from 0.
+    in property <int> index;
+    // Its name is already above it (in a list that opens in place).
+    in property <bool> named;
+
+    property <bool> eq: root.effect.kind == "eq";
+    // The band whose shape and place show; -1: none.
+    property <int> open-band: -1;
+
+    changed index => {
+        root.open-band = -1;
+    }
+
+    spacing: 14px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.named ? PresetText.effect-about(root.effect.kind) : PresetText.effect-plain(root.effect.kind);
+            font-size: root.named ? Theme.text-size : Theme.heading-size;
+            font-weight: root.named ? 400 : 600;
+            color: root.named ? Theme.text-soft : Theme.text;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        if !root.effect.at-default: VerticalLayout {
+            alignment: start;
+            LinkButton {
+                text: root.eq ? @tr("Flatten everything") : @tr("Reset to default");
+                font-size: Theme.small-size;
+                tight: true;
+                clicked => {
+                    PresetEditor.reset-effect(root.index);
+                }
+            }
+        }
+    }
+    if !root.named: Text {
+        text: PresetText.effect-about(root.effect.kind);
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    for setting in root.effect.main-settings: SettingLine {
+        setting: setting;
+        kind: root.effect.kind;
+        enabled: root.effect.on;
+        changed(value) => {
+            PresetEditor.set-setting(root.index, setting.key, value);
+        }
+    }
+    for setting in root.effect.more-settings: SettingLine {
+        setting: setting;
+        kind: root.effect.kind;
+        enabled: root.effect.on;
+        changed(value) => {
+            PresetEditor.set-setting(root.index, setting.key, value);
+        }
+    }
+    for band[band-index] in root.effect.bands: BandLine {
+        band: band;
+        index: band-index;
+        effect: root.index;
+        enabled: root.effect.on;
+        open: root.open-band == band-index;
+        toggle-open => {
+            root.open-band = root.open-band == band-index ? -1 : band-index;
+        }
+    }
+    if root.eq && root.effect.bands.length == 0: Text {
+        text: @tr("Nothing is changed. Your voice goes through as is.");
+        color: Theme.text-label;
+        wrap: word-wrap;
+    }
+    if root.eq: HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: @tr("Add another band");
+            // As many as the service takes.
+            enabled: root.effect.on && root.effect.bands.length < 16;
+            clicked => {
+                root.open-band = root.effect.bands.length;
+                PresetEditor.add-band(root.index);
+            }
+        }
+    }
+}
+
+// An effect in the list: what it is for, its usual name, its switch.
+component EffectRow {
+    in property <PresetEffect> effect;
+    in property <bool> chosen;
+    callback clicked();
+    callback toggled(bool);
+
+    property <string> name: PresetText.effect-plain(root.effect.kind);
+
+    height: 52px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: PresetText.effect-name(root.effect.kind);
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        background: root.chosen ? Theme.control-hover : touch.has-hover ? Theme.nav-hover : transparent;
+    }
+    if root.chosen: Rectangle {
+        x: 0;
+        width: 3px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 20px;
+                name: PresetText.effect-icon(root.effect.kind);
+                hue: root.effect.on ? PresetText.effect-hue(root.effect.kind) : Theme.kind-none;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.name;
+                font-weight: 600;
+                color: root.effect.on ? Theme.text : Theme.text-label;
+                overflow: elide;
+            }
+            Text {
+                text: PresetText.effect-name(root.effect.kind);
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                small: true;
+                checked: root.effect.on;
+                label: root.name;
+                toggled(on) => {
+                    root.toggled(on);
+                }
+            }
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// The effects of the voice, one shown at a time: beside the list, or in it on a narrow page.
+export component EffectsPanel inherits HorizontalLayout {
+    in property <bool> wide;
+
+    // The effect shown, by its position; the noise removal first, the one most often looked for.
+    property <int> shown: PresetEditor.effects.length > 1 ? 1 : 0;
+    property <int> generation: PresetEditor.generation;
+
+    changed generation => {
+        root.shown = PresetEditor.effects.length > 1 ? 1 : 0;
+    }
+
+    spacing: 28px;
+    VerticalLayout {
+        min-width: root.wide ? 300px : 0px;
+        max-width: root.wide ? 300px : 10000px;
+        horizontal-stretch: root.wide ? 0 : 1;
+        alignment: start;
+        for effect[index] in PresetEditor.effects: VerticalLayout {
+            EffectRow {
+                effect: effect;
+                chosen: root.shown == index;
+                clicked => {
+                    root.shown = index;
+                }
+                toggled(on) => {
+                    root.shown = index;
+                    PresetEditor.set-effect-on(index, on);
+                }
+            }
+            if !root.wide && root.shown == index: VerticalLayout {
+                padding-top: 14px;
+                padding-bottom: 18px;
+                padding-left: 14px;
+                EffectDetail {
+                    effect: effect;
+                    index: index;
+                    named: true;
+                }
+            }
+        }
+    }
+    if root.wide && root.shown < PresetEditor.effects.length: VerticalLayout {
+        padding-top: 14px;
+        horizontal-stretch: 1;
+        EffectDetail {
+            effect: PresetEditor.effects[root.shown];
+            index: root.shown;
+        }
+    }
+}

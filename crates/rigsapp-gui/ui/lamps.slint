@@ -1,0 +1,277 @@
+// The other lights of the PC: those Windows hands to a program (Dynamic Lighting), and those of
+// OpenRGB while it runs. Shown among the lights inside the PC (`case.slint`).
+
+import { BrandedName } from "brands.slint";
+import { Hardware, Lamp, LightStyle } from "hardware.slint";
+import { ColourRow } from "lighting.slint";
+import { Theme } from "theme.slint";
+import { LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { Block, Hint, Selector, StripTile, SwitchRow, WordSlider } from "parts.slint";
+
+// A light of the PC. What is chosen shows on it at once; OpenRGB's wait for "Apply".
+component LampPanel inherits VerticalLayout {
+    in property <Lamp> lamp;
+    in property <length> room;
+    property <LightStyle> applied: root.lamp.style;
+    property <bool> known: !root.lamp.sdk && root.applied.first != "";
+    property <string> first-colour: "#7353F0";
+    property <string> last-colour: "#00D2FF";
+    property <bool> fade;
+    property <int> level: 60;
+    property <int> effect;
+    property <int> pace: 2;
+    property <bool> reverse;
+    property <bool> directional: effect == 3 || effect == 4 || effect == 5;
+    property <bool> gradient-switch: effect == 0 || effect == 1 || effect == 6;
+    property <bool> two: effect != 4 && (root.fade || effect == 2 || effect == 3 || effect == 5);
+    property <LightStyle> draft: {
+        first: root.effect == 4 ? "#7353F0" : root.first-colour,
+        last: root.effect == 4 ? "#00D2FF" : root.two ? root.last-colour : root.first-colour,
+        level: root.level, effect: root.effect, pace: root.pace, reverse: root.directional && root.reverse,
+    };
+    property <string> device: root.lamp.key;
+    property <int> undone: Hardware.undone;
+    property <float> columns: root.room >= 960px ? 8 : 4;
+    property <[{effect: int, fade: bool, text: string}]> tiles: root.lamp.sdk ? [
+        { effect: 0, fade: false, text: @tr("Steady") },
+        { effect: 0, fade: true, text: @tr("Gradient") },
+    ] : [
+        { effect: 0, fade: false, text: @tr("Steady") },
+        { effect: 1, fade: false, text: @tr("Breathing") },
+        { effect: 3, fade: true, text: @tr("Wave") },
+        { effect: 4, fade: false, text: @tr("Rainbow") },
+        { effect: 6, fade: false, text: @tr("Stars") },
+        { effect: 0, fade: true, text: @tr("Gradient") },
+        { effect: 2, fade: true, text: @tr("Color fade") },
+        { effect: 5, fade: true, text: @tr("Rain") },
+    ];
+
+    // The light as it is: another light never takes over what was chosen for this one.
+    function restore() {
+        if (root.known) {
+            root.effect = root.applied.effect;
+            root.pace = root.applied.pace;
+            root.reverse = root.applied.reverse;
+            root.fade = root.applied.first != root.applied.last;
+            root.first-colour = root.applied.first;
+            if (root.fade) {
+                root.last-colour = root.applied.last;
+            }
+            root.level = root.applied.level;
+        }
+    }
+    function touched() {
+        if (!root.lamp.sdk) {
+            wait.restart();
+        }
+    }
+    init => {
+        root.restore();
+    }
+    changed device => {
+        wait.stop();
+        root.restore();
+    }
+    changed undone => {
+        wait.stop();
+        root.restore();
+    }
+    changed applied => {
+        if (!wait.running) {
+            root.restore();
+        }
+    }
+
+    // A slider being dragged sends its last place only.
+    wait := Timer {
+        interval: 180ms;
+        running: false;
+        triggered => {
+            self.stop();
+            Hardware.paint(root.lamp.key, root.draft);
+        }
+    }
+    spacing: 14px;
+    Rectangle {
+        height: ceil(root.tiles.length / root.columns) * 86px - 10px;
+        for tile[index] in root.tiles: StripTile {
+            x: mod(index, root.columns) * (parent.width + 10px) / root.columns;
+            y: floor(index / root.columns) * 86px;
+            width: (parent.width + 10px) / root.columns - 10px;
+            text: tile.text;
+            chosen: root.effect == tile.effect && (tile.effect != 0 || root.fade == tile.fade) && (root.lamp.active || root.lamp.sdk);
+            effect: tile.effect == 0 ? (tile.fade ? "gradient" : "fixed") : tile.effect == 1 ? "breathing" : tile.effect == 2 ? "fade" : tile.effect == 3 ? "wave-two" : tile.effect == 4 ? "wave" : tile.effect == 5 ? "rain" : "starlight";
+            first: tile.effect == 6 ? #FFFFFF : Hardware.preview(root.first-colour);
+            second: Hardware.preview(root.last-colour);
+            clicked => {
+                root.effect = tile.effect;
+                root.fade = tile.fade;
+                root.touched();
+            }
+        }
+    }
+    if root.effect != 4: ColourRow {
+        title: root.two ? @tr("First color") : @tr("Color");
+        colour: Hardware.preview(root.first-colour);
+        unlit: false;
+        room: root.room;
+        picked(colour) => {
+            root.first-colour = Hardware.hex(colour);
+            root.touched();
+        }
+        typed(text) => {
+            root.first-colour = "#" + text;
+            root.touched();
+        }
+    }
+    if root.two: ColourRow {
+        title: @tr("Last color");
+        colour: Hardware.preview(root.last-colour);
+        unlit: false;
+        room: root.room;
+        picked(colour) => {
+            root.last-colour = Hardware.hex(colour);
+            root.touched();
+        }
+        typed(text) => {
+            root.last-colour = "#" + text;
+            root.touched();
+        }
+    }
+    HorizontalLayout {
+        spacing: 40px;
+        if root.effect > 0: WordSlider {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            label-width: 90px;
+            text: @tr("Speed");
+            low: @tr("Slow");
+            high: @tr("Fast");
+            maximum: 5;
+            default-value: 3;
+            value: 5 - root.pace;
+            changed(value) => {
+                root.pace = 5 - round(value);
+                root.touched();
+            }
+        }
+        WordSlider {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            label-width: 90px;
+            text: @tr("Brightness");
+            low: @tr("Dark");
+            high: @tr("Bright");
+            default-value: 60;
+            value: root.level;
+            changed(value) => {
+                root.level = round(value);
+                root.touched();
+            }
+        }
+    }
+    if !root.lamp.sdk && root.directional: SwitchRow {
+        text: @tr("Reversed");
+        checked: root.reverse;
+        toggled(on) => {
+            root.reverse = on;
+            root.touched();
+        }
+    }
+    if !root.lamp.sdk && (root.effect == 1 || root.effect == 6): SwitchRow {
+        text: @tr("Two colors");
+        checked: root.fade;
+        toggled(on) => {
+            root.fade = on;
+            root.touched();
+        }
+    }
+    if root.lamp.sdk || root.lamp.active: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        if root.lamp.sdk: PrimaryButton {
+            text: @tr("Apply");
+            enabled: !Hardware.sdk-busy && root.lamp.writable;
+            clicked => {
+                Hardware.sdk-paint(root.lamp.key, root.first-colour, root.fade ? root.last-colour : root.first-colour, root.level);
+            }
+        }
+        SecondaryButton {
+            text: root.lamp.sdk ? @tr("Restore") : @tr("Give the lights back to Windows");
+            enabled: root.lamp.sdk ? !Hardware.sdk-busy && root.lamp.active : true;
+            clicked => {
+                if (root.lamp.sdk) {
+                    Hardware.sdk-undo(root.lamp.key);
+                } else {
+                    Hardware.release(root.lamp.key);
+                }
+            }
+        }
+    }
+}
+
+export component PcLamps inherits VerticalLayout {
+    in property <length> room;
+    property <int> chosen;
+    property <int> shown: min(root.chosen, Hardware.lamps.length - 1);
+
+    spacing: 14px;
+    HorizontalLayout {
+        alignment: start;
+        if Hardware.lamps.length == 1: BrandedName { device: Hardware.lamps[0].name; }
+        if Hardware.lamps.length > 1: Selector {
+            width: 240px;
+            label: @tr("PC lights");
+            // A number before each: two may have the same name.
+            options: Hardware.lamp-names;
+            current: root.shown;
+            chosen(index) => {
+                root.chosen = index;
+            }
+        }
+    }
+    LampPanel {
+        lamp: Hardware.lamps[root.shown];
+        room: root.room;
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Windows lighting settings");
+            tight: true;
+            clicked => { Hardware.lighting-settings(); }
+        }
+    }
+}
+
+// Shown only while OpenRGB runs: Rigsapp needs no other program for the lights it knows.
+export component OpenRgbPanel inherits VerticalLayout {
+    in property <length> room;
+    spacing: 12px;
+    Hint {
+        text: @tr("Optional. Start the OpenRGB SDK server on this PC and select Direct mode. Only local port 6742 is used.");
+    }
+    HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: Hardware.sdk-busy ? @tr("Checking devices…") : @tr("Look for lights in OpenRGB");
+            enabled: !Hardware.sdk-busy;
+            clicked => { Hardware.sdk-scan(); }
+        }
+    }
+    if Hardware.sdk-message != "": Text {
+        color: Hardware.sdk-message == "done" ? Theme.ok : Hardware.sdk-message == "ready" ? Theme.text-label : Theme.warning;
+        wrap: word-wrap;
+        text: Hardware.sdk-message == "done" ? @tr("Colors confirmed by OpenRGB.")
+            : Hardware.sdk-message == "empty" ? @tr("No devices in OpenRGB.")
+            : Hardware.sdk-message == "ready" ? @tr("You can restore the colors during this session, as long as nothing else has changed them.")
+            : Hardware.sdk-message == "hex" ? @tr("Use six hexadecimal digits for each color.")
+            : Hardware.sdk-message == "changed" ? @tr("Couldn’t confirm the change. Check the device and scan again.")
+            : @tr("No compatible local OpenRGB server. Check the SDK server and its port.");
+    }
+    for lamp in Hardware.sdk-lights: Block {
+        title: lamp.name + "   ·   " + lamp.leds + " LED";
+        if lamp.writable: LampPanel { lamp: lamp; room: root.room; }
+        if !lamp.writable: Hint { text: @tr("Read only. A unique device and active per-LED Direct mode are required."); }
+    }
+}

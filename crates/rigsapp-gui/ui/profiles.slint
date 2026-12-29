@@ -1,0 +1,778 @@
+// The profiles: what several devices change together, by a click or with a game.
+
+import { LineEdit } from "field.slint";
+import { Theme } from "theme.slint";
+import { IconButton, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { Advanced, Choice, Hint, PageFoot, PageTitle, Selector, SettingRow } from "parts.slint";
+import { Glyph } from "glyph.slint";
+import { DevicePicture } from "devices.slint";
+import { KeysDrawing } from "model.slint";
+import { Gear, KeyCap } from "types.slint";
+import { ColourRow } from "lighting.slint";
+import { SetupEditor } from "setup.slint";
+import { ShareLines } from "share.slint";
+
+// What a profile changes on one device.
+export struct ProfilePart {
+    id: string,
+    name: string,
+    // A mouse: `number` is the profile of its memory; a keyboard: its colours.
+    mouse: bool,
+    plugged: bool,
+    set: bool,
+    number: int,
+    colour: color,
+    strip: [color],
+    gear: Gear,
+    // A keyboard: its keys in the colours of this profile, and its size in keys.
+    keys: [KeyCap],
+    columns: float,
+    rows: float,
+}
+
+export struct ProfileRow {
+    name: string,
+    // Its file can be read; it changes something, and all of it can be applied.
+    readable: bool,
+    valid: bool,
+    empty: bool,
+    // The programs it is applied for by itself, and what these games are called.
+    programs: [string],
+    games: [string],
+    // It has Windows' pointer, wheel and key repeat.
+    windows: bool,
+    // In `Scenes.voices`; -1: a voice that is gone, `missing-voice`.
+    voice: int,
+    missing-voice: string,
+    parts: [ProfilePart],
+    // One of its mice, one of its keyboards is changed; the colours of that keyboard.
+    mouse: bool,
+    keyboard: bool,
+    strip: [color],
+}
+
+export global Scenes {
+    out property <string> keep: @tr("Doesn’t change");
+    in-out property <[ProfileRow]> rows;
+    // The one shown.
+    in-out property <int> current;
+    // The voices by their names, and the presets behind them; the first: left alone.
+    in-out property <[string]> voices;
+    in-out property <[string]> presets;
+    in-out property <bool> busy;
+    // Why the last change was refused.
+    in-out property <string> result;
+    in-out property <bool> can-undo;
+    // The page is opened: undoing goes back to what is there now.
+    callback open();
+    callback reload();
+    callback undo();
+    callback folder();
+    // The name, and the profile it is a copy of ("": none).
+    callback create(string, string);
+    callback rename(string, string);
+    callback delete(string);
+    // The profile, then the program ("": chosen in Windows' dialog).
+    callback add-program(string, string);
+    callback remove-program(string, string);
+    callback keep-windows(string, bool);
+    callback set-voice(string, string);
+    // The profile, the device, and the profile of its memory (0: left alone).
+    callback set-onboard(string, string, int);
+    callback set-colour(string, string, color);
+    callback type-colour(string, string, string);
+    callback leave-alone(string, string);
+}
+
+component InUse inherits HorizontalLayout {
+    horizontal-stretch: 0;
+    spacing: 7px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 7px;
+            height: 7px;
+            border-radius: 4px;
+            background: Theme.ok;
+        }
+    }
+    Text {
+        text: @tr("in use");
+        color: Theme.text-soft;
+        vertical-alignment: center;
+    }
+}
+
+component Strip inherits Rectangle {
+    in property <[color]> colours;
+    height: 6px;
+    border-radius: 3px;
+    clip: true;
+    for colour[index] in root.colours: Rectangle {
+        x: index * parent.width / root.colours.length;
+        width: parent.width / root.colours.length;
+        background: colour;
+    }
+}
+
+component Entry inherits VerticalLayout {
+    in property <ProfileRow> profile;
+    in property <bool> chosen;
+    in property <bool> active;
+    callback clicked();
+    property <string> when: !root.profile.readable ? @tr("Its file can’t be read") :
+        root.profile.games.length == 0 ? @tr("When you choose it") :
+        root.profile.games.length == 1 ? @tr("With {}", root.profile.games[0]) :
+        root.profile.games.length == 2 ? @tr("With {} and 1 other game", root.profile.games[0]) :
+        @tr("With {} and {} other games", root.profile.games[0], root.profile.games.length - 1);
+
+    Rectangle {
+        accessible-role: button;
+        accessible-label: root.profile.name;
+        accessible-description: root.when;
+        accessible-checkable: true;
+        accessible-checked: root.chosen;
+        accessible-action-default => { root.clicked(); }
+        border-radius: Theme.radius;
+        background: root.chosen ? Theme.nav-selected : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        if root.chosen: Rectangle {
+            x: 0;
+            width: 3px;
+            border-top-left-radius: Theme.radius;
+            border-bottom-left-radius: Theme.radius;
+            background: Theme.accent;
+        }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 14px;
+            padding-top: 13px;
+            padding-bottom: 13px;
+            spacing: 13px;
+            VerticalLayout {
+                alignment: start;
+                Glyph {
+                    side: 28px;
+                    name: !root.profile.readable ? "question" : root.profile.games.length > 0 ? "game-controller" : "hand-tap"; // icon
+                    hue: !root.profile.readable ? Theme.warning : root.profile.games.length > 0 ? Theme.kind-device : Theme.kind-click;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: root.profile.name;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                if root.active: HorizontalLayout {
+                    alignment: start;
+                    InUse { }
+                }
+                Text {
+                    text: root.when;
+                    color: root.profile.readable ? Theme.text-label : Theme.warning;
+                    wrap: word-wrap;
+                }
+                // What it changes, at a glance.
+                if !root.profile.empty: HorizontalLayout {
+                    padding-top: 8px;
+                    spacing: 9px;
+                    alignment: start;
+                    if root.profile.mouse: Glyph {
+                        side: 18px;
+                        name: "mouse";
+                        hue: Theme.kind-click;
+                    }
+                    if root.profile.keyboard: Glyph {
+                        side: 18px;
+                        name: "keyboard";
+                        hue: Theme.kind-key;
+                    }
+                    if root.profile.voice != 0: Glyph {
+                        side: 18px;
+                        name: "user-sound";
+                        hue: Theme.kind-media;
+                    }
+                    if root.profile.windows: Glyph {
+                        side: 18px;
+                        name: "cursor-click";
+                        hue: Theme.kind-web;
+                    }
+                    if root.profile.strip.length > 0: VerticalLayout {
+                        alignment: center;
+                        Strip {
+                            width: 56px;
+                            colours: root.profile.strip;
+                        }
+                    }
+                }
+            }
+        }
+        focus := FocusScope {
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    root.clicked();
+                    return accept;
+                }
+                reject
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+        if focus.has-focus: Rectangle {
+            border-width: 2px;
+            border-color: Theme.accent;
+            border-radius: Theme.radius;
+        }
+    }
+}
+
+// A name to type: a new profile, a copy, or another name.
+component NameLine inherits VerticalLayout {
+    in property <string> title;
+    in property <string> done;
+    in-out property <string> name;
+    callback accepted(string);
+    callback cancelled();
+
+    spacing: 10px;
+    Text {
+        text: root.title;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        typed := LineEdit {
+            horizontal-stretch: 1;
+            text <=> root.name;
+            placeholder-text: @tr("Profile name");
+            accessible-label: @tr("Profile name");
+            accepted(text) => {
+                if (text != "") {
+                    root.accepted(text);
+                }
+            }
+        }
+        PrimaryButton {
+            text: root.done;
+            enabled: typed.text != "" && !Scenes.busy;
+            clicked => { root.accepted(typed.text); }
+        }
+        SecondaryButton {
+            text: @tr("Cancel");
+            clicked => { root.cancelled(); }
+        }
+    }
+}
+
+component GameChip inherits Rectangle {
+    in property <string> text;
+    callback removed();
+
+    height: 38px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 4px;
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 20px;
+                name: "game-controller";
+                hue: Theme.kind-device;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 6l12 12M18 6L6 18";
+                label: @tr("Remove {}", root.text);
+                enabled: !Scenes.busy;
+                clicked => { root.removed(); }
+            }
+        }
+    }
+}
+
+component Recent inherits FlexboxLayout {
+    in property <string> name;
+    spacing-horizontal: 10px;
+    spacing-vertical: 10px;
+    for program in SetupEditor.recent: Choice {
+        width: 160px;
+        text: program.name;
+        enabled: !Scenes.busy;
+        clicked => { Scenes.add-program(root.name, program.program); }
+    }
+}
+
+// A game to add: one seen lately, the name of its program, or its file.
+component AddGame inherits VerticalLayout {
+    in property <string> name;
+
+    spacing: 10px;
+    if SetupEditor.recent.length > 0: Recent { name: root.name; }
+    HorizontalLayout {
+        spacing: 10px;
+        typed := LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: @tr("game.exe");
+            accessible-label: @tr("The game’s program");
+            accepted(text) => {
+                if (text != "") {
+                    Scenes.add-program(root.name, text);
+                }
+            }
+        }
+        SecondaryButton {
+            text: @tr("Add");
+            enabled: typed.text != "" && !Scenes.busy;
+            clicked => { Scenes.add-program(root.name, typed.text); }
+        }
+        SecondaryButton {
+            text: @tr("Browse this PC…");
+            enabled: !Scenes.busy;
+            clicked => { Scenes.add-program(root.name, ""); }
+        }
+    }
+}
+
+component Games inherits VerticalLayout {
+    in property <ProfileRow> profile;
+    property <bool> adding;
+    // One was added: nothing more to type.
+    property <int> count: root.profile.programs.length;
+    changed count => { root.adding = false; }
+
+    spacing: 10px;
+    VerticalLayout {
+        spacing: 3px;
+        Text {
+            text: @tr("Switches on with these games");
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Hint { text: @tr("When you leave the game, everything goes back to how it was."); }
+    }
+    FlexboxLayout {
+        spacing-horizontal: 10px;
+        spacing-vertical: 10px;
+        for game[index] in root.profile.games: GameChip {
+            text: game;
+            removed => { Scenes.remove-program(root.profile.name, root.profile.programs[index]); }
+        }
+        Choice {
+            width: 150px;
+            height: 38px;
+            text: @tr("Add a game…");
+            chosen: root.adding;
+            enabled: !Scenes.busy;
+            clicked => { root.adding = !root.adding; }
+        }
+    }
+    if root.adding: AddGame {
+        name: root.profile.name;
+    }
+}
+
+// One thing a profile may change: its picture, dimmed while it is left alone, and the choice.
+component ChangeTile inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> icon;
+    in property <color> hue;
+    in property <Gear> gear;
+    in property <[KeyCap]> keys;
+    in property <float> columns;
+    in property <float> rows;
+    in property <bool> set;
+
+    height: 218px;
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    Rectangle {
+        x: 16px;
+        y: 14px;
+        width: parent.width - 32px;
+        height: 98px;
+        opacity: root.set ? 1 : 0.6;
+        animate opacity { duration: Theme.quick; }
+        if root.icon != "": Glyph {
+            side: 60px;
+            name: root.icon;
+            hue: root.set ? root.hue : Theme.kind-none;
+        }
+        if root.icon == "" && root.columns > 0: KeysDrawing {
+            width: min(parent.width, parent.height * (root.columns + 0.8) / (root.rows + 0.8));
+            keys: root.keys;
+            columns: root.columns;
+            rows: root.rows;
+        }
+        if root.icon == "" && root.columns <= 0: DevicePicture {
+            width: 100%;
+            height: 100%;
+            free: true;
+            gear: root.gear;
+        }
+    }
+    VerticalLayout {
+        y: 120px;
+        height: 90px;
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-bottom: 14px;
+        spacing: 2px;
+        alignment: space-between;
+        VerticalLayout {
+            Text {
+                text: root.title;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            Text {
+                text: root.detail;
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        @children
+    }
+}
+
+// All it may change, side by side.
+component Changes inherits FlexboxLayout {
+    in property <ProfileRow> profile;
+    in property <length> room;
+    // The keyboard whose colour is being chosen; -1: none.
+    in-out property <int> picking: -1;
+    property <length> tile: root.room >= 520px ? (root.room - 12px) / 2 - 0.5px : root.room;
+
+    spacing-horizontal: 12px;
+    spacing-vertical: 12px;
+    for part[index] in root.profile.parts: ChangeTile {
+        width: root.tile;
+        title: part.mouse ? @tr("Mouse") : @tr("Keyboard");
+        detail: part.plugged ? part.name : @tr("{}, not plugged in", part.name);
+        gear: part.gear;
+        keys: part.keys;
+        columns: part.columns;
+        rows: part.rows;
+        set: part.set;
+        if part.mouse: Selector {
+            label: part.name;
+            enabled: !Scenes.busy;
+            options: [Scenes.keep, @tr("Settings #{}", 1), @tr("Settings #{}", 2), @tr("Settings #{}", 3), @tr("Settings #{}", 4), @tr("Settings #{}", 5)];
+            current: part.number;
+            placeholder: @tr("Settings #{}", part.number);
+            chosen(number) => { Scenes.set-onboard(root.profile.name, part.id, number); }
+        }
+        if !part.mouse: HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                if part.set && part.strip.length > 0: Strip { colours: part.strip; }
+                if !part.set: Text {
+                    text: Scenes.keep;
+                    color: Theme.text-label;
+                }
+            }
+            SecondaryButton {
+                width: 90px;
+                text: root.picking == index ? @tr("Close") : @tr("Change");
+                clicked => { root.picking = root.picking == index ? -1 : index; }
+            }
+        }
+    }
+    ChangeTile {
+        width: root.tile;
+        title: @tr("Your voice");
+        detail: @tr("How your voice sounds.");
+        icon: "user-sound";
+        hue: Theme.kind-media;
+        set: root.profile.voice != 0;
+        Selector {
+            label: @tr("Your voice");
+            enabled: !Scenes.busy;
+            options: Scenes.voices;
+            current: root.profile.voice;
+            placeholder: @tr("{} (deleted)", root.profile.missing-voice);
+            chosen(index) => { Scenes.set-voice(root.profile.name, Scenes.presets[index]); }
+        }
+    }
+    ChangeTile {
+        width: root.tile;
+        title: @tr("Windows pointer");
+        detail: @tr("Its speed, the wheel, key repeat.");
+        icon: "cursor-click";
+        hue: Theme.kind-web;
+        set: root.profile.windows;
+        Selector {
+            label: @tr("Windows pointer");
+            enabled: !Scenes.busy;
+            options: [Scenes.keep, @tr("Same as now")];
+            current: root.profile.windows ? 1 : 0;
+            chosen(index) => { Scenes.keep-windows(root.profile.name, index == 1); }
+        }
+    }
+}
+
+// The colour of a keyboard, under the tiles.
+component PartColour inherits VerticalLayout {
+    in property <string> profile;
+    in property <ProfilePart> part;
+    in property <length> room;
+
+    padding-top: 14px;
+    spacing: 12px;
+    ColourRow {
+        known: root.part.set && root.part.strip.length == 1;
+        colour: root.part.colour;
+        enabled: !Scenes.busy;
+        room: root.room;
+        picked(colour) => { Scenes.set-colour(root.profile, root.part.id, colour); }
+        typed(text) => { Scenes.type-colour(root.profile, root.part.id, text); }
+    }
+    Hint { text: @tr("For an effect, or a color on each key: use this profile, then open the Keyboard page. What you choose there is saved in it."); }
+    if root.part.set: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Leave the keyboard as it is");
+            tight: true;
+            clicked => { Scenes.leave-alone(root.profile, root.part.id); }
+        }
+    }
+}
+
+component Detail inherits VerticalLayout {
+    in property <ProfileRow> profile;
+    in property <bool> active;
+    in property <bool> applying;
+    in property <bool> connected;
+    in property <length> room;
+    callback choose();
+    callback copy();
+    property <string> name: root.profile.name;
+    property <bool> renaming;
+    changed name => { root.renaming = false; }
+
+    spacing: 22px;
+    if root.renaming: NameLine {
+        title: @tr("Another name for {}", root.profile.name);
+        done: @tr("Rename");
+        name: root.profile.name;
+        accepted(name) => { Scenes.rename(root.profile.name, name); }
+        cancelled => { root.renaming = false; }
+    }
+    if !root.renaming: HorizontalLayout {
+        spacing: 18px;
+        Text {
+            text: root.profile.name;
+            font-size: Theme.title-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        LinkButton {
+            text: @tr("Rename");
+            tight: true;
+            clicked => { root.renaming = true; }
+        }
+        LinkButton {
+            text: @tr("Duplicate");
+            tight: true;
+            clicked => { root.copy(); }
+        }
+        LinkButton {
+            text: @tr("Delete");
+            tight: true;
+            clicked => { Scenes.delete(root.profile.name); }
+        }
+    }
+    if root.profile.readable: HorizontalLayout {
+        spacing: 16px;
+        if !root.active: PrimaryButton {
+            text: @tr("Use it now");
+            enabled: root.profile.valid && root.connected && !root.applying;
+            clicked => { root.choose(); }
+        }
+        if root.active: InUse { }
+        Hint {
+            text: root.profile.empty ? @tr("Choose what it changes below.") :
+                !root.profile.valid ? @tr("One of its settings is no longer available. Change it below.") :
+                root.active ? @tr("Changes here show right away.") : "";
+            color: root.profile.valid || root.profile.empty ? Theme.text-label : Theme.warning;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    if !root.profile.readable: Hint {
+        text: @tr("There’s a mistake in its file. Fix it in the profiles folder, or delete this profile.");
+        color: Theme.warning;
+    }
+    if root.profile.readable: Games { profile: root.profile; }
+    if root.profile.readable: VerticalLayout {
+        Text {
+            height: 40px;
+            text: @tr("What it changes");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        changes := Changes {
+            profile: root.profile;
+            room: root.room;
+        }
+        if changes.picking >= 0 && changes.picking < root.profile.parts.length: PartColour {
+            profile: root.profile.name;
+            part: root.profile.parts[changes.picking];
+            room: root.room;
+        }
+    }
+}
+
+component List inherits VerticalLayout {
+    in property <string> active;
+    alignment: start;
+    spacing: 8px;
+    for profile[index] in Scenes.rows: Entry {
+        profile: profile;
+        chosen: index == Scenes.current;
+        active: profile.name == root.active;
+        clicked => { Scenes.current = index; }
+    }
+}
+
+export component ProfilesPage inherits VerticalLayout {
+    in property <length> page-width;
+    in property <string> active;
+    in property <bool> applying;
+    in property <bool> connected;
+    callback choose(string);
+    in-out property <bool> creating;
+    property <string> source;
+    property <length> room: root.page-width + 16px;
+    property <bool> wide: root.room >= 760px;
+    property <length> list: 270px;
+    // Created: nothing more to type.
+    property <int> count: Scenes.rows.length;
+    changed count => { root.creating = false; }
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            title: @tr("Profiles");
+            detail: @tr("A profile changes all your devices at once");
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            if !root.creating: SecondaryButton {
+                text: @tr("New profile");
+                clicked => {
+                    root.source = "";
+                    root.creating = true;
+                }
+            }
+        }
+    }
+    if Scenes.result != "": Text {
+        text: Scenes.result == "duplicate" ? @tr("This name is already taken. Choose another.") :
+            Scenes.result == "name" ? @tr("Use up to 40 letters, digits, spaces, dashes or underscores.") :
+            Scenes.result == "invalid" ? @tr("This profile can’t take that setting.") :
+            Scenes.result == "colour" ? @tr("Use six hexadecimal digits for each color.") :
+            Scenes.result == "program" ? @tr("Type the name of the game’s program, like cs2.exe.") :
+            Scenes.result == "taken" ? @tr("Another profile is already used for this game.") :
+            Scenes.result == "windows" ? @tr("Windows didn’t share its settings.") :
+            @tr("Couldn’t read or save the profile.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.creating: NameLine {
+        title: root.source == "" ? @tr("New profile") : @tr("Copy of {}", root.source);
+        done: @tr("Create");
+        accepted(name) => { Scenes.create(name, root.source); }
+        cancelled => { root.creating = false; }
+    }
+    if Scenes.rows.length == 0 && !root.creating: Hint {
+        text: @tr("No profiles yet. Create one for your games, for example: your voice, mouse and keyboard change together, then go back when you leave the game.");
+    }
+    if root.wide && Scenes.rows.length > 0: HorizontalLayout {
+        spacing: 44px;
+        List { width: root.list; active: root.active; }
+        Detail {
+            horizontal-stretch: 1;
+            room: root.room - root.list - 44px;
+            profile: Scenes.rows[Scenes.current];
+            active: self.profile.name == root.active;
+            applying: root.applying;
+            connected: root.connected;
+            choose => { root.choose(self.profile.name); }
+            copy => {
+                root.source = self.profile.name;
+                root.creating = true;
+            }
+        }
+    }
+    if !root.wide && Scenes.rows.length > 0: List { active: root.active; }
+    if !root.wide && Scenes.rows.length > 0: Detail {
+        room: root.room;
+        profile: Scenes.rows[Scenes.current];
+        active: self.profile.name == root.active;
+        applying: root.applying;
+        connected: root.connected;
+        choose => { root.choose(self.profile.name); }
+        copy => {
+            root.source = self.profile.name;
+            root.creating = true;
+        }
+    }
+    ShareLines {
+        page-width: root.room;
+        connected: root.connected;
+    }
+    if Advanced.open: SettingRow {
+        text: @tr("Profile files");
+        detail: @tr("One text file per profile, which you can edit by hand.");
+        HorizontalLayout {
+            spacing: 18px;
+            LinkButton {
+                text: @tr("Reload them");
+                clicked => { Scenes.reload(); }
+            }
+            SecondaryButton {
+                text: @tr("Open folder");
+                clicked => { Scenes.folder(); }
+            }
+        }
+    }
+    PageFoot {
+        ruled: false;
+        can-undo: Scenes.can-undo && !Scenes.busy;
+        undo => { Scenes.undo(); }
+    }
+}

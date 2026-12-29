@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 350" data-kind="lamp">
+  <title>Floor lamp</title>
+  <path class="steel" d="M64 100H66C67.1 100 68 100.9 68 102V336C68 337.1 67.1 338 66 338H64C62.9 338 62 337.1 62 336V102C62 100.9 62.9 100 64 100Z"/>
+  <path class="shell" d="M26 342C26 337 42 334 65 334C88 334 104 337 104 342V349H26Z"/>
+  <path class="led" d="M35 4H95C98 4 100 6 101 9L124 98C125 102 122 105 118 105H12C8 105 5 102 6 98L29 9C30 6 32 4 35 4Z"/>
+</svg>

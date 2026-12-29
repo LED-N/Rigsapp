@@ -1,0 +1,76 @@
+# Logitech G502 HERO, wired.
+#
+# Device description file. Supporting a new device starts with one of these files:
+#   id          one-word identifier typed on the command line (`--device g502`), unique
+#   name        display name
+#   kind        "mouse" | "keyboard"
+#   vendor_id   USB vendor ID (hexadecimal literals are fine)
+#   product_id  USB product ID
+#   wireless_name  optional, for a wireless Logitech device: the name it gives itself, exactly
+#               (`rigsapp-cli battery --report` shows it). It is found by this name behind a
+#               receiver, whose USB ID says nothing of the device paired to it; product_id is
+#               then the device's own USB ID, plugged in by its cable
+#   wireless_id  optional: its ID on the radio, by which it is found whatever its name (HID++
+#               feature 0x0003 gives it, with its cable's ID)
+#   wireless    optional: true for a wireless Logitech device whose name and ID above are not known
+#   untested    true for a device written from documentation, tried by nobody yet: the user is told
+#   [protocol]  `family` selects the protocol, the other keys are that family's parameters:
+#     "logitech-hidpp20"  device_index = HID++ device index when plugged directly (0xFF, which
+#                         is the default); behind a receiver, its slot is found by itself
+#     "corsair-nxp"       no parameters (Corsair keyboards of the K70 RGB / K70 LUX RGB generation)
+#     "steelseries-apex"  no parameters (product_id must be one of `steelseries_apex/boards.rs`)
+#   buttons     optional list of programmable buttons:
+#                 index     position in the protocol (HID++: binding slot of an onboard profile, from 0)
+#                 id        one-word identifier typed on the command line
+#                 name      name shown to the user, in English
+#                 fr        optional: the same in French (shown on a French Windows)
+#                 position  optional: where the button is on the interface's drawings of the device,
+#                           approximate: { view = "top" (seen from above, front up) or "left" (the
+#                           left side, front to the left), x = 0..1 (left to right), y = 0..1 (top to
+#                           bottom) }. Buttons without one are listed beside the drawing.
+#   leds        optional list of lighting zones:
+#                 id, name, fr  as for buttons
+#                 zone          zone number in the protocol (HID++: feature 0x8070)
+#                 profile_slot  LED effect slot of the zone in an onboard profile (HID++: 0 or 1)
+#                 position      optional, as for buttons: where the zone's colour is shown
+#   keys        optional list of keys lit one by one (per-key lighting; corsair-nxp only):
+#                 id, name, fr  as for buttons (for a character key, name = the keycap legend)
+#                 label     optional: what the interface writes on the key of its drawing, a few
+#                           characters (the name when left out)
+#                 led       LED index of the key in the protocol (corsair-nxp: 0..143)
+#                 group     optional one-word group ("letters", "numpad"…) to light keys together
+#                 at        optional: where the key is on the interface's drawing of the keyboard,
+#                           in key units (1 = the pitch of a standard key): { x, y = its top left
+#                           corner, from the drawing's; w, h = its width and height, 1 when left
+#                           out }. Keys must not overlap; keys without a place are listed beside
+#                           the drawing.
+#   keys_like   optional, instead of keys: the id of the device whose keys this one has
+
+id = "g502"
+name = "Logitech G502 HERO"
+kind = "mouse"
+vendor_id = 0x046D
+product_id = 0xC08B
+
+buttons = [
+    { index = 0, id = "left", name = "Left button", fr = "Bouton gauche", position = { view = "top", x = 0.32, y = 0.16 } },
+    { index = 1, id = "right", name = "Right button", fr = "Bouton droit", position = { view = "top", x = 0.70, y = 0.16 } },
+    { index = 2, id = "middle", name = "Wheel click", fr = "Clic de la molette", position = { view = "top", x = 0.50, y = 0.14 } },
+    { index = 3, id = "g4", name = "G4 (back)", fr = "G4 (précédent)", position = { view = "left", x = 0.52, y = 0.36 } },
+    { index = 4, id = "g5", name = "G5 (forward)", fr = "G5 (suivant)", position = { view = "left", x = 0.36, y = 0.34 } },
+    { index = 5, id = "g6", name = "G6 (sniper)", fr = "G6 (sniper)", position = { view = "left", x = 0.22, y = 0.46 } },
+    { index = 6, id = "g7", name = "G7 (DPI down)", fr = "G7 (DPI −)", position = { view = "top", x = 0.23, y = 0.24 } },
+    { index = 7, id = "g8", name = "G8 (DPI up)", fr = "G8 (DPI +)", position = { view = "top", x = 0.23, y = 0.18 } },
+    { index = 8, id = "g9", name = "G9 (profile)", fr = "G9 (profil)", position = { view = "top", x = 0.50, y = 0.36 } },
+    { index = 9, id = "tilt-right", name = "Wheel tilt right", fr = "Molette vers la droite", position = { view = "top", x = 0.53, y = 0.22 } },
+    { index = 10, id = "tilt-left", name = "Wheel tilt left", fr = "Molette vers la gauche", position = { view = "top", x = 0.47, y = 0.22 } },
+]
+
+leds = [
+    { id = "dpi", name = "DPI indicator", fr = "Indicateur DPI", zone = 0, profile_slot = 1, position = { view = "top", x = 0.20, y = 0.42 } },
+    { id = "logo", name = "Logo", fr = "Logo", zone = 1, profile_slot = 0, position = { view = "top", x = 0.50, y = 0.72 } },
+]
+
+[protocol]
+family = "logitech-hidpp20"
+device_index = 0xFF

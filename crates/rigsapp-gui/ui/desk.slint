@@ -1,0 +1,48 @@
+// What the window says of the devices plugged in, whatever the page: which ones, which one is
+// shown, how each of them is; and the user's clock.
+
+import { DockEntry, Gear, MicrophoneCard } from "types.slint";
+import { KeyboardEditor } from "keymap.slint";
+
+export { DockEntry }
+
+export global Desk {
+    // The devices at the foot of the window, on every page.
+    in property <[DockEntry]> dock;
+    // Those of them the home page can show.
+    in property <[DockEntry]> plugged;
+    // The device the home page is about: its `key`.
+    in-out property <string> selected;
+    // The user's clock; the weekday counts from Sunday, 0.
+    in property <int> hour;
+    in property <int> minute;
+    in property <int> weekday;
+    in property <int> day;
+    in property <int> month: 1;
+    // A device's key and its id in the device base.
+    callback select(string, string);
+    // Its page is open: that one of the controllers, or of the key decks, which share a page.
+    callback open-one(int, Gear);
+    // A name with each of its words on a line of its own: as wide as its widest word.
+    pure callback one-word-a-line(string) -> string;
+
+    public pure function two(n: int) -> string {
+        return n < 10 ? "0" + n : n;
+    }
+    out property <string> time: root.two(root.hour) + ":" + root.two(root.minute);
+    property <[string]> weekdays: [@tr("Sunday"), @tr("Monday"), @tr("Tuesday"), @tr("Wednesday"), @tr("Thursday"), @tr("Friday"), @tr("Saturday")];
+    property <[string]> months: [@tr("January"), @tr("February"), @tr("March"), @tr("April"), @tr("May"), @tr("June"), @tr("July"), @tr("August"), @tr("September"), @tr("October"), @tr("November"), @tr("December")];
+    out property <string> short-date: root.day == 0 ? "" : @tr("day, month" => "{0} {1}", root.day, root.months[root.month - 1]);
+    out property <string> date: root.day == 0 ? "" : @tr("weekday, day, month" => "{0} {1} {2}", root.weekdays[root.weekday], root.day, root.months[root.month - 1]);
+}
+
+// How a device is, in a few words.
+export component DeviceState {
+    in property <Gear> gear;
+    in property <MicrophoneCard> microphone;
+    property <bool> keyboard-shown: KeyboardEditor.keyboard.read && KeyboardEditor.keyboard.device == root.gear.unit;
+    property <string> microphone-state: root.microphone.muted ? @tr("Muted") : root.microphone.status == "running" ? @tr("On") : root.microphone.status == "starting" ? @tr("Starting…") : root.microphone.status == "problem" ? @tr("Needs attention") : root.microphone.status == "unused" ? @tr("Not set up yet") : @tr("Off");
+    out property <string> battery: root.gear.asleep ? (root.gear.percent >= 0 ? @tr("Asleep, {}%", root.gear.percent) : @tr("Asleep")) : root.gear.percent < 0 ? (root.gear.low ? @tr("Low battery") : "") : root.gear.low ? @tr("{}%, charge soon", root.gear.percent) : root.gear.charging ? @tr("{}%, charging", root.gear.percent) : @tr("Battery at {}%", root.gear.percent);
+    out property <string> text: root.gear.unread ? @tr("Couldn’t be read") : root.gear.page == 1 ? root.microphone-state : root.gear.kind == "mouse" && root.gear.dpi > 0 && !root.gear.low && !root.gear.asleep ? (root.gear.percent >= 0 ? @tr("{} DPI, {}%", root.gear.dpi, root.gear.percent) : @tr("{} DPI", root.gear.dpi)) : root.gear.wireless ? root.battery : root.gear.kind == "webcam" ? @tr("webcam" => "Ready") : root.gear.kind == "keyboard" && root.keyboard-shown && KeyboardEditor.keyboard.profile != "" ? @tr("Colors from profile {}", KeyboardEditor.keyboard.profile) : @tr("Plugged in");
+    out property <bool> warns: root.gear.low || root.gear.unread || (root.gear.page == 1 && root.microphone.status == "problem");
+}

@@ -1,0 +1,22 @@
+// The icons of the pages, all of one family and in one colour each: by their names (the files of
+// `icons/`).
+
+export global Glyphs {
+    // An icon this many pixels wide (the display's), white.
+    pure callback picture(string, int) -> image;
+}
+
+export component Glyph inherits Image {
+    in property <string> name;
+    in property <color> hue;
+    in property <length> side: 24px;
+
+    width: root.side;
+    height: root.side;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    source: Glyphs.picture(root.name, round(root.side / 1phx));
+    colorize: root.hue;
+    image-fit: fill;
+    accessible-role: none;
+}

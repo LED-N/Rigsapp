@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" data-kind="mouse" data-names="magic trackpad|apple magic trackpad">
+  <title>Apple Magic Trackpad</title>
+  <path fill="#B9BDC4" d="M23 1H537C549.1 1 559 10.9 559 23V377C559 389.1 549.1 399 537 399H23C10.9 399 1 389.1 1 377V23C1 10.9 10.9 1 23 1Z"/>
+  <path fill="#F2F3F6" d="M23.4 3H536.6C547.6 3 556.6 12 556.6 23V376C556.6 387 547.6 396 536.6 396H23.4C12.4 396 3.4 387 3.4 376V23C3.4 12 12.4 3 23.4 3Z"/>
+  <path fill="#E6E8EC" d="M21.4 360H538.6C548.5 360 556.6 368.1 556.6 378V378C556.6 387.9 548.5 396 538.6 396H21.4C11.5 396 3.4 387.9 3.4 378V378C3.4 368.1 11.5 360 21.4 360Z"/>
+  <path fill="#F2F3F6" d="M21.4 3H538.6C548.5 3 556.6 11.1 556.6 21V369C556.6 378.9 548.5 387 538.6 387H21.4C11.5 387 3.4 378.9 3.4 369V21C3.4 11.1 11.5 3 21.4 3Z"/>
+  <path class="sheen" d="M120 4H330L180 386H20Z"/>
+  <path class="hit" id="left" d="M20 20H278V380H20Z"/>
+  <path class="hit" id="right" d="M282 20H540V380H282Z"/>
+</svg>

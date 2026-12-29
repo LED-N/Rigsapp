@@ -1,0 +1,1036 @@
+// The data the program gives the window. Each `struct` and `enum` here becomes a Rust type of
+// the same name (fields in snake_case) when building: see src/view.rs.
+
+// Where the window stands with the service.
+export enum Connection {
+    // Looking for it.
+    connecting,
+    // It was not running: being started.
+    starting,
+    connected,
+    // It stopped without saying so (a crash?).
+    lost,
+    // The one running is from another build of Rigsapp.
+    outdated,
+    // It could not be reached or started.
+    unreachable,
+}
+
+// A device of Rigsapp's device base, plugged in.
+export struct DeviceCard {
+    // Its id in the base ("g502").
+    id: string,
+    // "mouse", "keyboard"…
+    kind: string,
+    name: string,
+    // What it says now; known once `details-read`.
+    details-read: bool,
+    // A mouse's onboard profile (1-based); 0 = none (driven by a program).
+    profile: int,
+    // A mouse's DPI; 0 = unknown.
+    dpi: int,
+    // A keyboard's firmware ("3.08").
+    firmware: string,
+    // Why it could not be read.
+    error: string,
+}
+
+// A device plugged in, whoever told of it: an entry of the navigation, a drawing of the home
+// page.
+export struct Gear {
+    // Its page; 0: it has none.
+    page: int,
+    // "mouse", "keyboard", "headset", "webcam", "microphone", "gamepad"; empty: not known.
+    kind: string,
+    // Its id in the device base; empty: not one of its devices.
+    unit: string,
+    // Its model, without its maker; and its full name.
+    name: string,
+    device: string,
+    // The drawing of this very model; empty: the one of its kind.
+    model: string,
+    wireless: bool,
+    // Not answering: asleep, switched off or out of range.
+    asleep: bool,
+    // Its battery, 0-100; -1: not known.
+    percent: int,
+    low: bool,
+    charging: bool,
+    // A mouse's DPI; 0: not known.
+    dpi: int,
+    // It could not be read.
+    unread: bool,
+    // Not the only one of its kind in the navigation.
+    several: bool,
+}
+
+// A device at the foot of the window. `key`: which one it is, the same from one day to
+// the next; empty: it only has a page.
+export struct DockEntry {
+    gear: Gear,
+    key: string,
+}
+
+// One physical HID group or one Windows audio endpoint.
+export struct InventoryRow {
+    page: int,
+    // As the service names it: "mouse", "input", "cooler"…
+    kind: string,
+    name: string,
+    identity: string,
+    status: string,
+    features: string,
+    verified: bool,
+}
+
+// A wireless device and its battery.
+export struct WirelessCard {
+    name: string,
+    transport: string,
+    // "mouse", "headset", "keyboard"; empty when the device does not say.
+    kind: string,
+    // Linked and answering; otherwise asleep, switched off or out of range.
+    connected: bool,
+    // 0-100; -1 = unknown.
+    percent: int,
+    // Only a coarse level: "critical", "low", "good", "full"; empty otherwise.
+    coarse: string,
+    // "discharging", "charging", "charging-slowly", "full", "error", "unknown".
+    charge: string,
+}
+
+// How long a device's battery lasts, in minutes; -1: too little was seen to say.
+export struct BatteryStory {
+    // What follows is about this device; empty: none.
+    device: string,
+    // Its level was seen, at least once: worth a drawing.
+    drawn: bool,
+    // 0-100.
+    percent: int,
+    charging: bool,
+    // Of use.
+    use-left: int,
+    // At the user's pace: days from today (0: today), and that day (0: Sunday).
+    days-left: int,
+    weekday: int,
+    // Of use, full; and before, when it clearly wore out since.
+    full-use: int,
+    full-use-before: int,
+    // Enough was seen to say that it did not.
+    wear-known: bool,
+}
+
+// A day under the curve: the middle of it, from 0 to 1, and how wide a day is.
+export struct BatteryDay {
+    place: float,
+    weekday: int,
+    today: bool,
+}
+
+// What the battery had at a place of the curve.
+export struct BatteryMoment {
+    known: bool,
+    percent: int,
+    weekday: int,
+    hour: int,
+    minute: int,
+}
+
+// A voice to choose on the microphone page: a preset, in plain words.
+export struct VoiceChoice {
+    // Its preset; empty: not made yet (`kind` "made").
+    name: string,
+    // "natural", "radio", "raw" (Rigsapp's own), "made" (by the calibration), "own" (the user's).
+    kind: string,
+    // Several calibrations: which one, from 1; otherwise 0.
+    number: int,
+    // Its place among the first choices, from 0; -1: only in the list of the advanced settings.
+    place: int,
+    chosen: bool,
+    // Made by an older calibration, whose faults it keeps.
+    outdated: bool,
+}
+
+// The service's microphone.
+export struct MicrophoneCard {
+    // A microphone is chosen.
+    present: bool,
+    // Its short name ("Yeti Classic").
+    name: string,
+    on: bool,
+    bypass: bool,
+    preset: string,
+    // The same, as the microphone page names it.
+    voice: VoiceChoice,
+    // "unused" (Rigsapp handles no microphone), "off", "starting", "running", "problem".
+    status: string,
+    // What keeps it from running (the service's words, in English for now).
+    problem: string,
+    // The preset changed since the microphone page opened: "Undo my changes" goes back.
+    can-undo: bool,
+    // Muted in Windows: no program hears it.
+    muted: bool,
+}
+
+// A level meter's reading, 0 (-60 dBFS or less) to 1 (full scale).
+export struct MeterLevel {
+    // The level now, falling back smoothly.
+    level: float,
+    // The highest of the last second.
+    peak: float,
+}
+
+// A message about something the user did, shown above the devices until closed.
+// The wireless headset's own settings, on its page. -1: the headset did not say.
+export struct HeadsetSettingsCard {
+    // Its dongle is plugged in.
+    present: bool,
+    name: string,
+    // The service read it.
+    read: bool,
+    // Switched on and in range.
+    on: bool,
+    // Why it could not be read.
+    error: string,
+    // Its battery, 0-100.
+    percent: int,
+    charging: bool,
+    // 0 or 1.
+    sidetone: int,
+    voice: int,
+    muted: int,
+    // In minutes; 0 = never.
+    auto-off: int,
+    // Its removable microphone is not plugged into it.
+    unplugged: bool,
+}
+
+export enum NoticeKind {
+    none,
+    // The profile `subject` was applied.
+    profile-applied,
+    // Applied, but some parts failed: `lines`.
+    profile-partly,
+    // Not applied: `lines`.
+    profile-failed,
+    // A setting of the microphone could not be changed: `lines`.
+    microphone-failed,
+    // The preset could not be read, changed, saved or deleted: `lines`.
+    preset-failed,
+    // The headset could not play, record or change: `lines`.
+    headset-failed,
+    // A change to the mouse was refused or not written: `lines`.
+    mouse-failed,
+    // The mouse could not be read: `lines`.
+    mouse-unread,
+    // A change to the keyboard was refused or not stored: `lines`.
+    keyboard-failed,
+    // The keyboard could not be read: `lines`.
+    keyboard-unread,
+    // A change to another device was refused: `lines`.
+    device-failed,
+}
+
+export struct PresetSetting {
+    // Its key in the preset file ("threshold_db"): the page gives it its name.
+    key: string,
+    value: float,
+    // A double-click on its slider puts it back.
+    default-value: float,
+    minimum: float,
+    maximum: float,
+    // Values are rounded to it, and shown with as many decimals.
+    step: float,
+    // "db", "dbfs", "hz", "ms", "seconds", "ratio", "probability", "db-per-octave", "q".
+    unit: string,
+    // Its slider moves evenly in ratios rather than in differences (frequencies, times).
+    log: bool,
+}
+
+// A band of an equalizer.
+export struct PresetBand {
+    // "peak", "low-shelf", "high-shelf", "low-pass", "high-pass", "notch", "band-pass".
+    kind: string,
+    on: bool,
+    // Its frequency, which names it on its main slider.
+    frequency: float,
+    // Those its shape has (a pass filter has no gain): the main one (its gain, or its
+    // frequency for a shape without a gain) always shown, the others under "More settings".
+    main-settings: [PresetSetting],
+    more-settings: [PresetSetting],
+}
+
+// An effect of the microphone's preset, in processing order.
+export struct PresetEffect {
+    // "high-pass", "low-pass", "isolate", "denoise", "leveler", "auto-tone", "gate", "eq", "compressor",
+    // "de-esser", "limiter", "gain".
+    kind: string,
+    on: bool,
+    // Its main settings, always shown; the others under "More settings".
+    main-settings: [PresetSetting],
+    more-settings: [PresetSetting],
+    // An equalizer's bands.
+    bands: [PresetBand],
+    // How many settings "More settings" opens (an equalizer: those of its bands).
+    more-count: int,
+    // Every setting at its default (an equalizer: every band flat): nothing to reset.
+    at-default: bool,
+}
+
+export struct HeadsetCard {
+    // "off", "live" (the microphone), "take" (the take, again and again).
+    listening: string,
+    // It plays the voice untouched.
+    bypass: bool,
+    // The output it plays to, short ("HyperX 7.1 Audio"); empty: Windows' default one.
+    output: string,
+    // The take's length in seconds; negative: none.
+    take-seconds: float,
+    recording: bool,
+    // It plays now.
+    playing: bool,
+    // What keeps it from playing (the service's words, in English for now).
+    problem: string,
+    // The user hears their own voice for as long as they want, apart from the test.
+    own-voice: bool,
+    // 5 to 100; 50: the microphone as it is.
+    own-volume: int,
+    own-problem: string,
+}
+
+// The microphone's preset as a whole.
+export struct PresetCard {
+    // Read from the service: until then, nothing to show.
+    read: bool,
+    name: string,
+    // One of Rigsapp's own, untouched.
+    builtin: bool,
+    // The user's own version of one of Rigsapp's: deleting it brings Rigsapp's back.
+    replaces-builtin: bool,
+}
+
+// A slider that adjusts the voice in plain words.
+export struct VoiceDial {
+    // "noise", "volume", "bass", "clarity", "sibilance".
+    kind: string,
+    // 0 to 100.
+    value: float,
+}
+
+export struct MouseCard {
+    // A mouse of Rigsapp's device base is plugged in.
+    present: bool,
+    // Read from the service: until then, nothing to show.
+    read: bool,
+    // Its id in the device base ("g502").
+    device: string,
+    name: string,
+    // It runs on its onboard profiles; otherwise a program drives it (G HUB) and they wait.
+    onboard: bool,
+    // The profile shown (from 1), and what it is.
+    profile: int,
+    profile-enabled: bool,
+    profile-active: bool,
+    // Empty or damaged in the mouse: Rigsapp does not change it.
+    profile-valid: bool,
+    // Changes not written to the mouse yet (a second after the last one).
+    pending: bool,
+    // The profiles changed since the page opened: "Undo my changes" goes back.
+    can-undo: bool,
+    // It has a G-shift layer: a held button gives the others a second action.
+    g-shift: bool,
+    // It has a DPI shift ("sniper") button.
+    dpi-shift: bool,
+    // What its sensor takes.
+    dpi-min: int,
+    dpi-max: int,
+    dpi-step: int,
+    // How many DPI slots a profile holds.
+    dpi-slots: int,
+    // The most labels on one side of each drawing (from above, from the left), and how many
+    // buttons are on no drawing.
+    top-rows: int,
+    left-rows: int,
+    unplaced: int,
+    // How many buttons no longer do what the factory gave them; -1: not known.
+    changed: int,
+    // The sensor's DPI now, on the profile in use; 0: unknown.
+    dpi-in-use: int,
+    // The report rate can be chosen.
+    rates: bool,
+    // Changes tried in RAM only (DPI, lighting), forgotten at the next unplugging; possible on
+    // the profile in use only.
+    ram: bool,
+    ram-possible: bool,
+    // It keeps every change at once, and has settings of its own (`MouseTuning`): only the
+    // profile in use shows, choosing another puts it in use.
+    tuned: bool,
+}
+
+// When a mouse left alone rests, on one of its connections (its id for the service).
+export struct MouseDelay {
+    delay: string,
+    // 0: never.
+    seconds: int,
+}
+
+// What only some mice have.
+export struct MouseTuning {
+    debounce: int,
+    debounce-min: int,
+    debounce-max: int,
+    lift-offs: [string],
+    // From 0; -1: none of them.
+    lift-off: int,
+    ripple: bool,
+    has-motion-sync: bool,
+    motion-sync: bool,
+    delays: [MouseDelay],
+    delay-max: int,
+}
+
+// One of the mouse's onboard profiles, as a chip of the page.
+export struct ProfileChip {
+    number: int,
+    // The profile button goes through it.
+    enabled: bool,
+    // The mouse uses it now.
+    active: bool,
+    // Empty or damaged.
+    valid: bool,
+    // The page shows it.
+    shown: bool,
+}
+
+// A DPI slot of the profile shown (only those in use).
+export struct DpiSlot {
+    // From 0.
+    slot: int,
+    dpi: int,
+    // The profile starts with it.
+    is-default: bool,
+    // Used while the DPI shift button is held.
+    is-shift: bool,
+    // The mouse uses it now.
+    in-use: bool,
+    // The light the mouse shows for it, if it has one.
+    has-colour: bool,
+    colour: color,
+}
+
+// A report rate the mouse takes.
+export struct RateChoice {
+    interval: int,
+    hertz: int,
+    chosen: bool,
+}
+
+// A lighting zone of the profile shown.
+export struct LightingZone {
+    zone: string,
+    name: string,
+    // Its French name; empty: the English one.
+    fr: string,
+    // "off", "fixed", "breathing", "cycle", "unknown" (not understood by Rigsapp: kept).
+    effect: string,
+    // Its colour (white when its effect has none), period and brightness (with defaults when
+    // its effect has none): what another effect starts from.
+    colour: color,
+    period: int,
+    brightness: int,
+    // The effects the zone takes.
+    can-off: bool,
+    can-fixed: bool,
+    can-breathing: bool,
+    can-cycle: bool,
+    // Where it is on the drawing seen from above.
+    placed: bool,
+    x: float,
+    y: float,
+}
+
+// What a mouse button does.
+export struct MouseAction {
+    // "mouse", "key", "media", "special", "macro", "disabled", "unknown" (kept as it is).
+    kind: string,
+    // mouse: its buttons, one bit each; key: its HID usage; media: its consumer usage.
+    code: int,
+    // key: the modifiers held with it (HID bits).
+    modifiers: int,
+    // special: the function's name ("dpi-up").
+    name: string,
+    // key: as the user's keyboard names it ("Ctrl+Q").
+    text: string,
+}
+
+// A button of the mouse, on the layer shown (normal or G-shift).
+export struct MouseButtonRow {
+    button: string,
+    name: string,
+    // Its French name; empty: the English one.
+    fr: string,
+    // The drawing it is on: "top", "left", or "" (listed beside them).
+    view: string,
+    x: float,
+    y: float,
+    // Its outline on that drawing, in the drawing's units; and whether the drawing shows no such
+    // button by itself.
+    shape: string,
+    added: bool,
+    // Its label: left (0) or right (1) of the drawing, its rank there from the top, how many.
+    side: int,
+    row: int,
+    rows: int,
+    action: MouseAction,
+    // What the factory profile gives it, if read and usable.
+    has-factory: bool,
+    factory: MouseAction,
+    // Of a device outside the device base (see DeviceControlRow).
+    control: int,
+    job: string,
+    moves: bool,
+}
+
+// A key of the list of every key.
+export struct KeyChoice {
+    usage: int,
+    // As the user's keyboard names it.
+    name: string,
+    // "letters", "digits", "basic", "symbols", "function", "navigation", "numpad", "modifiers".
+    group: string,
+}
+
+// The keys of one group of the list of every key.
+export struct KeyGroup {
+    group: string,
+    keys: [KeyChoice],
+}
+
+export struct KeyboardCard {
+    // A keyboard of Rigsapp's device base is plugged in.
+    present: bool,
+    // Read from the service: until then, nothing to show.
+    read: bool,
+    // Its id in the device base ("apex").
+    device: string,
+    name: string,
+    firmware: string,
+    // The drawing's size, in key units (1: a letter key); 0: no key has a place.
+    width: float,
+    height: float,
+    // It stores its colours itself; otherwise Rigsapp remembers them and shows them again.
+    stores: bool,
+    // It shows its own lighting, which Rigsapp cannot read: every key is then drawn unlit.
+    own-lighting: bool,
+    // 0 (off) to `max-brightness`; -1: Rigsapp never set it (the keyboard has its own key).
+    brightness: int,
+    max-brightness: int,
+    // The Rigsapp profile that sets this keyboard's colours: it takes the changes too.
+    profile: string,
+    // "RAM only": colours and brightness are shown by the keyboard, never stored.
+    ram: bool,
+    // Changes not stored in the keyboard yet (a second after the last one).
+    pending: bool,
+    // The keyboard changed since the page opened: "Undo my changes" goes back.
+    can-undo: bool,
+    // The vendor's program that runs (iCUE): nothing is stored while it does.
+    vendor-app: string,
+    // Why the last changes were not stored (the service's words, in English for now).
+    not-written: string,
+    // How many keys are chosen, whether they are all the keys, their colour (the first
+    // one's), and whether they have several.
+    chosen: int,
+    all-chosen: bool,
+    // The first ones, by their names.
+    chosen-names: string,
+    colour: color,
+    mixed: bool,
+    // Some keys have no place on the drawing: listed under it.
+    unplaced: bool,
+    // It is quick enough for effects (lighting.slint); otherwise still colours only.
+    effects: bool,
+    // What its other tabs set (setup.slint): how deep its keys act, a second action deeper,
+    // Rapid Tap, what they do, and its small screen.
+    has-depth: bool,
+    has-second: bool,
+    has-tap: bool,
+    has-actions: bool,
+    has-screen: bool,
+    // Its own memory takes a setup when asked.
+    has-memory: bool,
+    // It takes its own lighting back when asked.
+    gives-back: bool,
+    // Nobody tried this model with Rigsapp yet.
+    untested: bool,
+}
+
+// Up to eight colours at their places (0 to 100), for a gradient; the last one repeated.
+export struct LightStrip {
+    c0: color, c1: color, c2: color, c3: color, c4: color, c5: color, c6: color, c7: color,
+    p0: float, p1: float, p2: float, p3: float, p4: float, p5: float, p6: float, p7: float,
+}
+
+// An effect ready to use, by its id.
+export struct LightPreset {
+    preset: string,
+    strip: LightStrip,
+    chosen: bool,
+}
+
+// A colour of the effect shown, at its place (0 to 100).
+export struct LightStop {
+    at: float,
+    colour: color,
+}
+
+// The lighting effects of the keyboard shown (lighting.slint).
+export struct LightCard {
+    // 0: what the keys show, 1: when a key is pressed, 2: when nobody uses the PC,
+    // 3: a match of a game.
+    layer: int,
+    // The effect of the keys chosen (every key when none is), or of the idle lighting: its
+    // kind ("wave"), "still" for the keys' own colours. `mixed`: the keys do not all do the same.
+    motion: string,
+    mixed: bool,
+    strip: LightStrip,
+    // The colour chosen on its scale; every colour of a still key is that key's.
+    stop: int,
+    colour: color,
+    can-add: bool,
+    // A round, in seconds; degrees, 0 to the right, 90 down; percent.
+    period: float,
+    angle: int,
+    size: int,
+    reverse: bool,
+    has-period: bool,
+    has-angle: bool,
+    has-size: bool,
+    has-way: bool,
+    has-colours: bool,
+    // "none", "fade", "line", "ripple"; its length in seconds.
+    echo: string,
+    lasts: float,
+    // "never", "off", "effect"; seconds without anyone.
+    idle: string,
+    after: float,
+    // The effect ready to use that holds is not among the six the page shows first.
+    beyond: bool,
+    // What the whole keyboard shows: the effect ready to use, or ("") the kind of effect; both
+    // empty: several.
+    whole-preset: string,
+    whole-motion: string,
+    // A game's own lighting is shown; `own`: it has one, otherwise the everyday one applies.
+    in-game: bool,
+    own: bool,
+}
+
+// A photo, a GIF or a short video on the keys: the one they play, or else the last one chosen.
+export struct ClipCard {
+    // The file's name; "": none yet, or its clip is gone.
+    name: string,
+    // The keys chosen play it.
+    playing: bool,
+    // It never changes: no speed, no start.
+    still: bool,
+    gone: bool,
+    // A file is being read; why the last one could not be.
+    reading: bool,
+    problem: string,
+    // How many times its own speed.
+    speed: float,
+    // Longer than what is played (`cut`): where that begins, in seconds, and the latest it can;
+    // 0: the file itself is gone.
+    cut: bool,
+    start: float,
+    latest-start: float,
+    // All of the picture, out of shape, instead of filling the keyboard; stronger colours.
+    whole: bool,
+    vivid: bool,
+}
+
+// A key of the keyboard's drawing.
+export struct KeyCap {
+    // Its id in the device base.
+    key: string,
+    name: string,
+    // Its French name, if the device base has one.
+    fr: string,
+    // What the keycap says, in a few characters.
+    label: string,
+    // On the drawing, at `x`, `y`, `w` wide and `h` high, in key units.
+    placed: bool,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    colour: color,
+    // Not black.
+    lit: bool,
+    // Light enough for dark text on it.
+    dark-text: bool,
+    chosen: bool,
+    // What the tab shown says of the key, under its label ("1.8", "Ctrl+C").
+    note: string,
+    // The colour of what it does, on a key that is not lit; none: transparent.
+    hue: color,
+}
+
+// A group of keys of the device base ("letters", "numpad"…).
+export struct KeyCapGroup {
+    group: string,
+    count: int,
+    // All its keys are chosen.
+    chosen: bool,
+}
+
+// What a keyboard with magnetic switches and a small screen does besides its colours, every
+// day or in a game (setup.slint).
+export struct SetupCard {
+    // The keyboard has such keys: its other tabs show.
+    tuned: bool,
+    // Read from the service; if not, why (the service's words).
+    read: bool,
+    error: string,
+    // The keyboard does not follow: why.
+    problem: string,
+    // The game shown (its program, its name); "": every day.
+    program: string,
+    game: string,
+    // The part the tab shows is set here; if not, what is under it applies.
+    part-set: bool,
+    can-undo: bool,
+    // The game can say what happens in it: 0 not asked yet, 1 asked; -1: it cannot.
+    live: int,
+
+    // Depths, in millimetres, of the first key chosen that has one; `deep`: how many of the
+    // keys chosen have one, `mixed`: not all the same. 0: off.
+    deep: int,
+    mixed: bool,
+    // The depth of most keys, and whether some have another.
+    every: float,
+    differs: bool,
+    press: float,
+    rapid: float,
+    second: float,
+    // Rapid Tap is on; the pair the two keys chosen would make ("Q + D"), "" if none.
+    tap: bool,
+    new-pair: string,
+
+    // The layer shown: 0 pressed, 1 with Fn, 2 pressed further.
+    layer: int,
+    // How many of the keys chosen can do something else on it, the name of the only one, and
+    // what they do ("own": what they always did, "several").
+    actionable: int,
+    key-name: string,
+    action: MouseAction,
+    capturing: bool,
+    fn-key: string,
+    // Keys that do something else, on every layer.
+    changes: int,
+    fn-possible: bool,
+
+    // The keyboard's own memory: a backup from before Rigsapp exists, the profile being
+    // written (1 to 5; 0: none), and how the last write ended ("stored", "restored", "failed";
+    // "": none yet).
+    restorable: bool,
+    writing: int,
+    last-write: string,
+    last-profile: int,
+    last-error: string,
+    // Pages of the screen that only Rigsapp can show.
+    live-pages: bool,
+
+    // The screen's page chosen (-1: it has none), how long each stays in seconds.
+    page: int,
+    stay: int,
+    // How many it has, and the kinds of the first two that differ.
+    shows: int,
+    first-page: string,
+    second-page: string,
+    // No room for one more page.
+    full: bool,
+    // The page's picture was just opened: its threshold can be set (-1: scattered points).
+    adjustable: bool,
+    threshold: int,
+}
+
+// A setup to choose ("": every day), or a program that could have one.
+export struct SetupChoice {
+    program: string,
+    name: string,
+    // The keyboard follows it now.
+    in-use: bool,
+}
+
+// Two keys of Rapid Tap.
+export struct TapPair {
+    first: string,
+    second: string,
+    // Which one counts when both are held: the last pressed, the first, the second, neither.
+    mode: int,
+    both: bool,
+}
+
+// A key that does something else than its own.
+export struct KeyShortcut {
+    key: string,
+    name: string,
+    action: MouseAction,
+}
+
+// A key that has the PC do something, once the setup is in the keyboard's own memory.
+export struct KeptKey {
+    name: string,
+    // What it does, as the user named it.
+    action: string,
+    // Why RigsApp must still run for it: "pc", "layer", "release", "mouse", "media", "room",
+    // "unknown"; "": a macro the keyboard plays by itself.
+    needs: string,
+}
+
+// A page of the keyboard's small screen.
+export struct ScreenPage {
+    // "clock", "text", "picture", "system", "music", "batteries", "game".
+    kind: string,
+    text: string,
+    seconds: bool,
+    date: bool,
+    picture: image,
+    // The picture is an animation.
+    moving: bool,
+}
+
+// Something the screen can show: its kind (as `ScreenPage`), and its first page; -1: it does not.
+export struct ScreenKind {
+    kind: string,
+    page: int,
+}
+
+// One picture of an animation, and how long it stays.
+export struct ScreenFrame {
+    picture: image,
+    ms: int,
+}
+
+// The profiles in a keyboard's own memory, one of them shown and changed (onboard.slint).
+export struct OnboardCard {
+    // How many it has (0: none that Rigsapp can change); the one shown and the one in use, from 1.
+    profiles: int,
+    profile: int,
+    active: int,
+    read: bool,
+    // Why it could not be read; why the last write was refused (the service's words).
+    error: string,
+    failed: string,
+    vendor-app: string,
+    // Changes not written yet; "reading", "writing" or ""; how the last write ended: "stored",
+    // "restored" or "".
+    changed: bool,
+    busy: string,
+    done: string,
+    restorable: bool,
+    // 0: lighting, 1: keys, 2: competition mode.
+    part: int,
+
+    // The effect: "still", "gradient", "pulse", "fade", "wave", "rain", "reactive", "ripple";
+    // "": one Rigsapp does not know. Its style: "chosen", "rainbow", "random".
+    effect: string,
+    style: string,
+    can-rainbow: bool,
+    can-random: bool,
+    has-speed: bool,
+    has-direction: bool,
+    reacts: bool,
+    speed: int,
+    // "right", "left", "down", "up".
+    direction: string,
+    on-release: bool,
+    // The colour chosen: of the keys, or of the effect. `scale`: it has several, at their places.
+    has-colour: bool,
+    scale: bool,
+    can-add: bool,
+    stop: int,
+    colour: color,
+
+    // The keys with Fn; how many of the keys chosen can do something else, the name of the only
+    // one, what they do.
+    with-fn: bool,
+    actionable: int,
+    key-name: string,
+    action: MouseAction,
+    capturing: bool,
+    // The next click on the drawing names the key to do.
+    picking: bool,
+
+    // Competition mode: known, the keys chosen all do nothing in it, its colour; its brightness,
+    // -1 when it has none.
+    competition: bool,
+    chosen-off: bool,
+    off: string,
+    random: bool,
+    competition-colour: color,
+    brightness: int,
+}
+
+// Ten colours at their places, for a gradient (the last ones repeat).
+export struct OnboardStrip {
+    c0: color, c1: color, c2: color, c3: color, c4: color, c5: color, c6: color, c7: color, c8: color, c9: color,
+    p0: float, p1: float, p2: float, p3: float, p4: float, p5: float, p6: float, p7: float, p8: float, p9: float,
+}
+
+// A setting of a Logitech device, or of a mouse's profile that few mice have: whatever the
+// device says it has.
+// A controller with settings of its own; `part`: which of them, when it is there twice.
+export struct OwnPadName {
+    name: string,
+    // "", "profiles", "lights".
+    part: string,
+}
+
+// A controller at the top of the controllers page.
+export struct PadTile {
+    gear: Gear,
+    // Its places among `LogitechEditor.pads`; -1: none. What it keeps itself, and the lights and
+    // vibration it forgets.
+    own: int,
+    forgets: int,
+}
+
+export struct DeviceSettingRow {
+    // Whose it is: "device" (the page's), "options" (the mouse page's mouse, outside its
+    // profiles), "profile" (the profile shown).
+    from: string,
+    // Its id ("wheel-mode"), and what it is without its number ("equalizer").
+    setting: string,
+    family: string,
+    // (Of a controller: the place of its value among `values`.)
+    number: int,
+    // Of a controller: the button ("a") or the side ("left") it is about.
+    part: string,
+    // More about it (a frequency in Hz, a DPI, where a light is).
+    detail: int,
+    // "switch", "choice", "range", "light".
+    kind: string,
+    on: bool,
+    value: int,
+    values: [int],
+    minimum: int,
+    maximum: int,
+    step: int,
+    // A light: its effects, the one shown, and what it takes.
+    effects: [string],
+    effect: string,
+    colour: color,
+    // In ms, and in %.
+    period: int,
+    brightness: int,
+}
+
+// A button or a key that can do something else while Rigsapp runs.
+export struct DeviceControlRow {
+    // The maker's number (see rigsapp-ipc/src/logitech.rs); 0: the wheel under the thumb.
+    control: int,
+    // What it does: "own", "nothing", a ready-made one ("copy"), or "" (see `action`).
+    job: string,
+    action: MouseAction,
+    // It also does something when the mouse moves while it is held.
+    moves: bool,
+}
+
+// The lights of such a device that Rigsapp drives.
+export struct DeviceLightCard {
+    present: bool,
+    // "own", or one of `effects`.
+    effect: string,
+    effects: [string],
+    // Of the keys chosen, if any; else what the effect has.
+    colour: color,
+    // In milliseconds, and in %.
+    period: int,
+    brightness: int,
+    direction: string,
+    // An effect takes a duration and a brightness.
+    paced: bool,
+    // Its keys have a colour each: the drawing's size in key units, the keys chosen.
+    keys: bool,
+    width: float,
+    height: float,
+    chosen: int,
+    all-chosen: bool,
+    // They are not all of the same colour.
+    mixed: bool,
+}
+
+// The keys of a Razer or Corsair keyboard, chosen on their drawing: how deep they act, and what they do.
+export struct DeviceKeysCard {
+    present: bool,
+    width: float,
+    height: float,
+    chosen: int,
+    all-chosen: bool,
+    // The only key chosen.
+    key-name: string,
+    // Tenths of a millimetre, of the keys chosen or of all; `travel` 0: always the same depth.
+    travel: int,
+    press: int,
+    // 0: no Rapid Trigger.
+    rapid: int,
+    // They are not all set the same.
+    mixed: bool,
+    // One of them at least can do something else.
+    changes: bool,
+}
+
+// The page of a Logitech, Razer, Corsair or small maker's device that is not in the device base.
+export struct LogitechCard {
+    read: bool,
+    maker: string,
+    // The device does what its buttons were given by itself.
+    alone: bool,
+    // Rigsapp does its lights, its DPI and its buttons itself, from the first choice on.
+    driven: bool,
+    // It keeps everything it is given in its own memory, for good.
+    keeps: bool,
+    // Its buttons can do no key, nor anything of the PC.
+    clicks-only: bool,
+    // They send one key at a time.
+    single-keys: bool,
+    // What it does not say is shown as on a new one.
+    guessed: bool,
+    // Shown, never changed.
+    read-only: bool,
+    // The control chosen is a key of the drawing.
+    of-key: bool,
+    // Its wheel has several modes, and tilts.
+    tilts: bool,
+    name: string,
+    kind: string,
+    connected: bool,
+    // Why it could not be read.
+    error: string,
+    // The maker's program that runs.
+    vendor: string,
+    // The control chosen; -1: none. What it can follow, and the part shown: "press", "up",
+    // "down", "left", "right".
+    control: int,
+    gestures: bool,
+    // The keys G1, G2… are there this many times over (0: none), and the time shown; with
+    // `alone`, the buttons: by themselves, then with Hypershift.
+    key-sets: int,
+    key-set: int,
+    way: string,
+    job: string,
+    action: MouseAction,
+    capturing: bool,
+    // A mouse, with its buttons around its drawing: the drawing's id (empty: any mouse's), the
+    // most labels on one side of each drawing, the buttons on neither.
+    drawing: string,
+    top-rows: int,
+    left-rows: int,
+    unplaced: int,
+    can-undo: bool,
+    // How many buttons and keys do something else than their own work.
+    changed: int,
+    // The depth every key answers at, in tenths of mm; 0: not the same for all.
+    depth: int,
+}

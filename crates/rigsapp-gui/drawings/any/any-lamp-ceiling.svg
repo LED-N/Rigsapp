@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 74" data-kind="lamp">
+  <title>Ceiling lamp</title>
+  <path class="shell" d="M79 0H151C153.2 0 155 1.8 155 4V12C155 14.2 153.2 16 151 16H79C76.8 16 75 14.2 75 12V4C75 1.8 76.8 0 79 0Z"/>
+  <path class="body" d="M20 14H210C216.6 14 222 19.4 222 26V28C222 34.6 216.6 40 210 40H20C13.4 40 8 34.6 8 28V26C8 19.4 13.4 14 20 14Z"/>
+  <path class="led" d="M12 36H218C214 58 170 73 115 73C60 73 16 58 12 36Z"/>
+</svg>

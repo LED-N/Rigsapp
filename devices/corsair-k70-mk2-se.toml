@@ -1,0 +1,14 @@
+# Corsair K70 RGB MK.2 SE: the keys of the K70 RGB MK.2.
+#
+# Written from the documentation: to check on the hardware with `rigsapp-cli led test --device k70mk2se`.
+
+id = "k70mk2se"
+name = "Corsair K70 RGB MK.2 SE"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B6B
+untested = true
+keys_like = "k70mk2"
+
+[protocol]
+family = "corsair-live"

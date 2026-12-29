@@ -1,0 +1,4 @@
+# Rigsapp audio preset "raw": the format is described in voice-clean.toml
+# (`rigsapp-cli audio presets show voice-clean`).
+
+description = "No processing: the microphone as it is, to compare."

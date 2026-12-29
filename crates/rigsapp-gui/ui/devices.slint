@@ -1,0 +1,291 @@
+// What the pages say and draw of a device, whatever its kind.
+
+import { BrandedName } from "brands.slint";
+import { Glyph } from "glyph.slint";
+import { Theme } from "theme.slint";
+import { Gear, InventoryRow } from "types.slint";
+import { LinkButton, SecondaryButton } from "widgets.slint";
+import { SettingRow } from "parts.slint";
+import { KeyboardEditor } from "keymap.slint";
+import { ControllerDrawing, DeviceDrawing, HeadsetDrawing, KeyboardDrawing, MicrophoneDrawing, MouseDrawing, Shades, WebcamDrawing } from "drawings.slint";
+import { DrawnModel, Drawings, KeysDrawing, ModelDrawing } from "model.slint";
+
+// The name of a kind of device.
+export global Kinds {
+    public pure function name(kind: string) -> string {
+        if (kind == "mouse") {
+            return @tr("Mouse");
+        }
+        if (kind == "keyboard") {
+            return @tr("Keyboard");
+        }
+        if (kind == "headset") {
+            return @tr("Headset");
+        }
+        if (kind == "webcam") {
+            return @tr("Webcam");
+        }
+        if (kind == "microphone") {
+            return @tr("Microphone");
+        }
+        if (kind == "gamepad") {
+            return @tr("Controllers");
+        }
+        if (kind == "deck") {
+            return @tr("Key deck");
+        }
+        if (kind == "cooler") {
+            return @tr("Cooling");
+        }
+        @tr("Device")
+    }
+    // The button that opens its page.
+    public pure function settings(kind: string) -> string {
+        if (kind == "mouse") {
+            return @tr("Set up the mouse");
+        }
+        if (kind == "keyboard") {
+            return @tr("Set up the keyboard");
+        }
+        if (kind == "headset") {
+            return @tr("Set up the headset");
+        }
+        if (kind == "webcam") {
+            return @tr("Set up the webcam");
+        }
+        if (kind == "microphone") {
+            return @tr("Set up the microphone");
+        }
+        if (kind == "gamepad") {
+            return @tr("Set up the controller");
+        }
+        if (kind == "deck") {
+            return @tr("Set up the keys");
+        }
+        @tr("Set up the device")
+    }
+}
+
+// A device drawn as large as the room given lets it, at the bottom of it.
+export component DevicePicture {
+    in property <Gear> gear;
+    // Its light: green when it works.
+    in property <color> light: Theme.ok;
+    // A line around it: when it is chosen, or under the pointer.
+    in property <color> around: transparent;
+    property <color> outline: root.around.alpha > 0 ? root.around : Shades.edge;
+    // As large as the drawing of a headset may be.
+    in property <length> widest: 200px;
+    // As large as the room given, whatever it is.
+    in property <bool> free;
+    // What the small screen of a keyboard shows, if it has one.
+    in property <string> screen-text;
+
+    property <bool> keys-known: root.gear.kind == "keyboard" && KeyboardEditor.keyboard.read && KeyboardEditor.keyboard.width > 0 && KeyboardEditor.keyboard.device == root.gear.unit;
+    property <float> key-columns: KeyboardEditor.keyboard.width + 0.8;
+    property <float> key-rows: KeyboardEditor.keyboard.height + 0.8;
+
+    property <DrawnModel> model: Drawings.of(root.gear.model);
+    property <bool> drawn: root.model.units > 0;
+    // The width of its drawing for its height.
+    out property <float> ratio: root.keys-known ? root.key-columns / root.key-rows : root.drawn ? root.model.units / root.model.tall :
+        root.gear.kind == "mouse" ? 200 / 396 : root.gear.kind == "headset" ? 200 / 204 : root.gear.kind == "microphone" ? 90 / 178 :
+        root.gear.kind == "webcam" ? 140 / 68 : root.gear.kind == "gamepad" ? 300 / 212 : root.gear.kind == "keyboard" ? 381 / 141 : 96 / 72;
+
+    pure function widest-of(kind: string) -> length {
+        return kind == "keyboard" ? 440px : kind == "headset" ? root.widest : kind == "gamepad" ? 190px :
+            kind == "webcam" ? 160px : kind == "microphone" ? 110px : 134px;
+    }
+
+    // The width of a drawing of these proportions, `widest` at most.
+    pure function fitting(units: float, tall: float, widest: length) -> length {
+        return min(root.free ? root.width : widest, min(root.width, root.height * units / tall));
+    }
+
+    // The drawing of this very model. A keyboard whose keys are known shows their colours instead.
+    if root.drawn && !root.keys-known: ModelDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(root.model.units, root.model.tall, root.widest-of(root.gear.kind));
+        model: root.model;
+        around: root.around;
+        light: root.light;
+    }
+    if root.gear.kind == "mouse" && !root.drawn: MouseDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(200, 396, 122px);
+        outline: root.outline;
+    }
+    if root.gear.kind == "headset" && !root.drawn: HeadsetDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(200, 204, root.widest);
+        outline: root.outline;
+    }
+    if root.gear.kind == "microphone" && !root.drawn: MicrophoneDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(90, 178, 104px);
+        outline: root.outline;
+        light: root.light;
+    }
+    if root.gear.kind == "webcam" && !root.drawn: WebcamDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(140, 68, 170px);
+        outline: root.outline;
+        light: root.light;
+    }
+    if root.gear.kind == "gamepad" && !root.drawn: ControllerDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(300, 212, 190px);
+        outline: root.outline;
+    }
+    if root.keys-known: KeysDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(root.key-columns, root.key-rows, 440px);
+        keys: KeyboardEditor.keys;
+        columns: KeyboardEditor.keyboard.width;
+        rows: KeyboardEditor.keyboard.height;
+        screen: root.gear.model == "apex";
+        screen-text: root.screen-text;
+        around: root.around;
+    }
+    if root.gear.kind == "keyboard" && !root.keys-known && !root.drawn: KeyboardDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(381, 141, 440px);
+        outline: root.outline;
+    }
+    if (root.gear.page == 0 || root.gear.kind == "deck") && !root.drawn && root.gear.kind != "mouse" && root.gear.kind != "headset" && root.gear.kind != "keyboard": DeviceDrawing {
+        y: parent.height - self.height;
+        width: root.fitting(96, 72, 96px);
+        outline: root.outline;
+    }
+}
+
+component InventoryCard inherits Rectangle {
+    in property <InventoryRow> item;
+    callback open-page(int);
+    property <bool> wrong: root.item.status == "ambiguous" || root.item.status == "missing";
+
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 28px;
+                name: root.item.kind == "mouse" ? "mouse" : root.item.kind == "keyboard" ? "keyboard" : root.item.kind == "headset" ? "headphones" : root.item.kind == "gamepad" ? "game-controller" : root.item.kind == "webcam" ? "webcam" : root.item.kind == "input" ? "microphone" : root.item.kind == "output" ? "speaker-high" : root.item.kind == "cooler" ? "drop" : root.item.page == 8 ? "palette" : "usb"; // icon
+                hue: root.wrong ? Theme.warning : root.item.kind == "mouse" || root.item.kind == "output" ? Theme.kind-click : root.item.kind == "keyboard" ? Theme.kind-key : root.item.kind == "headset" || root.item.kind == "input" ? Theme.kind-media : root.item.kind == "gamepad" ? Theme.kind-device : root.item.kind == "webcam" || root.item.kind == "cooler" ? Theme.kind-web : root.item.page == 8 ? Theme.kind-media : Theme.kind-none;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            BrandedName {
+                device: root.item.name;
+                colour: Theme.text;
+                weight: 600;
+            }
+            if root.item.features != "": Text {
+                text: root.item.features;
+                color: Theme.text-soft;
+                font-size: Theme.small-size;
+                wrap: word-wrap;
+            }
+            if root.item.identity != "": Text {
+                text: root.item.identity;
+                color: Theme.text-label;
+                font-size: Theme.small-size;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: root.item.status == "ambiguous" ? @tr("Multiple matches · locked") :
+                    root.item.status == "missing" ? @tr("Interface unavailable") :
+                    root.item.status == "controls" ? (root.item.verified ? @tr("Device verified") : @tr("Recognized model")) :
+                    root.item.status == "sensor" ? @tr("Sensors") :
+                    root.item.status == "controller" ? @tr("Controllers") :
+                    root.item.status == "audio" ? @tr("Windows audio") :
+                    root.item.status == "battery" ? @tr("Battery reader") : @tr("Detected only");
+                color: root.wrong ? Theme.warning : root.item.verified ? Theme.ok : Theme.text-label;
+                font-size: Theme.small-size;
+                horizontal-alignment: right;
+            }
+            if root.item.page > 0: HorizontalLayout {
+                alignment: end;
+                LinkButton {
+                    text: root.item.page == 6 ? @tr("Controllers") : root.item.page == 7 ? @tr("Audio mixer") : root.item.page == 8 ? @tr("Hardware") : root.item.page == 10 ? @tr("Webcam") : root.item.page == 11 ? @tr("Fans") : @tr("Microphone");
+                    tight: true;
+                    clicked => { root.open-page(root.item.page); }
+                }
+            }
+        }
+    }
+}
+
+// Everything found on this computer, folded away.
+export component InventoryList inherits VerticalLayout {
+    in property <[InventoryRow]> inventory;
+    callback open-page(int);
+    property <bool> open: false;
+
+    spacing: 8px;
+    SettingRow {
+        icon: "usb";
+        hue: Theme.kind-click;
+        text: @tr("Your devices");
+        detail: @tr("{} connected to this PC, including audio.", root.inventory.length);
+        SecondaryButton {
+            text: root.open ? @tr("Hide the list") : @tr("Show the list");
+            clicked => {
+                root.open = !root.open;
+            }
+        }
+    }
+    if root.open: VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: @tr("Audio inputs and outputs are listed separately. Only supported devices have settings.");
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+        }
+        for row in root.inventory: InventoryCard {
+            item: row;
+            open-page(page) => { root.open-page(page); }
+        }
+    }
+}
+
+export global InventoryText {
+    public pure function device-kind(key: string) -> string {
+        if (key == "hid" || key == "hid++") {
+            return key == "hid" ? "HID" : "HID++";
+        }
+        return key == "cooler" ? @tr("Cooling") : key == "webcam" ? @tr("Webcam") : key == "gamepad" ? @tr("Game controller") : Kinds.name(key);
+    }
+    public pure function collection-count(count: int) -> string {
+        return count == 1 ? @tr("1 HID collection") : @tr("{} HID collections", count);
+    }
+
+    public pure function feature(key: string) -> string {
+        return key == "keyboard-mouse" ? @tr("Keyboard and mouse") : key == "virtual" ? @tr("Virtual output") : key == "analog-triggers" ? @tr("Triggers") :
+            key == "Sticks" ? @tr("Sticks") : key == "Fan RPM" ? @tr("Fan speed") :
+            key == "Pump RPM" ? @tr("Pump speed") : key == "°C" ? @tr("Temperature") :
+            key == "motion" ? @tr("Motion sensors") : key == "paddles" ? @tr("Paddles") :
+            key == "manual" ? @tr("Generic HID · manual") : key == "pads" ? @tr("Touchpads") : key == "rumble" ? @tr("Rumble") :
+            key == "rate" ? @tr("Polling rate") : key == "buttons" ? @tr("Buttons") :
+            key == "lighting" ? @tr("Lighting") : key == "brightness" ? @tr("Brightness") :
+            key == "headset" ? @tr("Headset settings") : key == "profiles" ? @tr("Profiles") : key == "battery" ? @tr("Battery") :
+            key == "input" ? @tr("Audio input") : key == "output" ? @tr("Audio output") : key;
+    }
+    public pure function access(key: string) -> string {
+        return key == "ram" ? @tr("temporary") : key == "stored" ? @tr("stored") :
+            key == "both" ? @tr("temporary or stored") : key == "read" ? @tr("read only") : @tr("detected");
+    }
+}

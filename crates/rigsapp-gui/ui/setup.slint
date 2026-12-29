@@ -1,0 +1,1725 @@
+// The other sections of the keyboard page, for a keyboard with magnetic switches and a small
+// screen: how deep its keys act (Rapid Trigger, Rapid Tap), what they do (remapping, the Fn
+// layer, a second action deeper), and what its screen shows; every day or in a game.
+//
+// The program fills `SetupEditor` and answers its callbacks. The keyboard does each change at
+// once; Rigsapp remembers it and gives it again when the keyboard is plugged in. Nothing is
+// written in the keyboard's own memory unless the user asks (`MemoryCard`).
+
+import { Plain, Problem } from "problem.slint";
+import { LineEdit } from "field.slint";
+import { DropMenu, MenuLine, MenuRow } from "menu.slint";
+import { Theme } from "theme.slint";
+import { KeptKey, KeyboardCard, MouseAction, ScreenFrame, ScreenKind, ScreenPage, SetupCard, SetupChoice, TapPair, KeyShortcut } from "types.slint";
+import { IconButton, KeyFocus, LinkButton, SecondaryButton, Segments, Slider, Switch } from "widgets.slint";
+import { Caption, MouseEditor, MouseText, Pill } from "mouse.slint";
+import { Glyph } from "glyph.slint";
+import { Block, Choice, EffectArt, PictureTile, DropButton, Drawers, Folder, ListChoice, Rule, SwitchLine } from "parts.slint";
+import { KeyboardEditor } from "keymap.slint";
+import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
+
+export global SetupEditor {
+    // 0 colours, 1 depths, 2 shortcuts, 3 screen, 4 its own profiles (onboard.slint),
+    // 5 this setup in its memory, 6 what Windows does with it.
+    in property <int> tab;
+    in property <SetupCard> setup;
+    in property <[SetupChoice]> choices;
+    in property <[SetupChoice]> recent;
+    in property <[TapPair]> pairs;
+    in property <[KeyShortcut]> shortcuts;
+    in property <[ScreenPage]> pages;
+    in property <[ScreenKind]> kinds;
+    // A game is being added.
+    in-out property <bool> adding;
+    // The page chosen, when it is an animation.
+    in property <[ScreenFrame]> frames;
+    // The names of the profiles in the keyboard's own memory.
+    in property <[string]> stored;
+    // The keys that have the PC do something: what becomes of them without RigsApp.
+    in property <[KeptKey]> kept-keys;
+
+    public pure function action-text(action: MouseAction) -> string {
+        return action.kind == "pc" ? action.name : MouseText.action-text(action);
+    }
+
+    callback show-tab(int);
+    // The setup of a game (its program), or ("") the everyday one.
+    callback show-setup-of(string);
+    callback add-game(string);
+    callback remove-game();
+    callback connect-game();
+    callback undo();
+    // Writes the setup shown in a profile of the keyboard's memory (1 to 5), or puts that
+    // profile back as it was before Rigsapp.
+    callback store(int, string);
+    // One of the keyboard's own profiles becomes the setup shown.
+    callback import-stored(int);
+    callback restore-stored(int);
+    // The part shown is no longer set here.
+    callback unset();
+
+    // Millimetres, for the keys chosen; `set-rapid(0)`: off; `set-second(true, 0)`: on, at its
+    // usual depth.
+    callback set-press(float);
+    callback set-rapid(float);
+    // The depth and Rapid Trigger (0: off) at once.
+    callback set-feel(float, float);
+    callback set-second(bool, float);
+    callback set-tap(bool);
+    callback add-pair();
+    callback remove-pair(int);
+    callback set-pair-mode(int, int);
+    callback set-pair-both(int, bool);
+
+    callback show-layer(int);
+    // An action for the keys chosen: its kind, code, modifiers and name (as `MouseAction`).
+    callback set-action(string, int, int, string);
+    callback own-action();
+    callback clear-key(string);
+    callback capture(bool);
+    callback set-fn-key();
+
+    callback add-page(string);
+    callback show-page(int);
+    // The screen shows this kind of page, or no longer.
+    callback set-kind(string, bool);
+    callback remove-page();
+    // Later (true) or earlier.
+    callback move-page(bool);
+    callback set-stay(float);
+    callback set-text(string);
+    // With the seconds, with the date.
+    callback set-clock(bool, bool);
+    callback open-picture();
+    // -1: greys made of scattered points.
+    callback set-threshold(float);
+    callback invert();
+    callback erase();
+    // From a point of the screen to another, lit or not.
+    callback paint(float, float, float, float, bool);
+
+    public pure function page-name(kind: string) -> string {
+        return kind == "clock" ? @tr("Clock") : kind == "text" ? @tr("Text") : kind == "picture" ? @tr("Picture") : kind == "system" ? @tr("PC activity") : kind == "music" ? @tr("Music") : kind == "batteries" ? @tr("Batteries") : @tr("Match in progress");
+    }
+
+    public pure function kind-name(kind: string) -> string {
+        return kind == "text" ? @tr("Your text") : kind == "picture" ? @tr("Your picture") : SetupEditor.page-name(kind);
+    }
+
+    public pure function kind-about(kind: string) -> string {
+        return kind == "clock" ? @tr("The time, and the date") : kind == "text" ? @tr("A few words of your own") : kind == "picture" ? @tr("A picture or a GIF") : kind == "system" ? @tr("Processor, graphics card, memory") : kind == "music" ? @tr("What is playing") : kind == "batteries" ? @tr("Your wireless devices") : @tr("Counter-Strike 2, Dota 2");
+    }
+
+    // The picture and the colour of what the screen can show.
+    public pure function kind-icon(kind: string) -> string {
+        return kind == "clock" ? "clock" : kind == "text" ? "text-t" : kind == "picture" ? "image" : kind == "system" ? "cpu" : kind == "music" ? "music-notes" : kind == "batteries" ? "battery-high" : "game-controller"; // icon
+    }
+
+    public pure function kind-hue(kind: string) -> color {
+        return kind == "clock" ? Theme.kind-click : kind == "text" ? Theme.kind-macro : kind == "picture" ? Theme.kind-pc : kind == "system" ? Theme.kind-web : kind == "music" ? Theme.kind-media : kind == "batteries" ? Theme.kind-key : Theme.kind-device;
+    }
+
+    // Barely touched is warm, all the way down is blue (`Theme.depth`).
+    public pure function depth-hue(depth: float) -> color {
+        return depth < 0.3 ? #F66D67 : depth < 0.8 ? #FF9F4D : depth < 1.5 ? #FFD257 : depth < 2.5 ? #63D18F : #5EB1FF;
+    }
+
+    public pure function depth(millimetres: float) -> string {
+        return @tr("{} mm", millimetres.to-fixed(1));
+    }
+}
+
+component Note inherits Text {
+    font-size: Theme.small-size;
+    color: Theme.text-label;
+    wrap: word-wrap;
+}
+
+// A depth: its words, its value, its slider.
+component DepthLine inherits VerticalLayout {
+    in property <string> text;
+    in property <float> value;
+    in property <float> minimum: 0.1;
+    in property <float> maximum: 4.0;
+    in property <float> usual;
+    in property <bool> enabled: true;
+    callback changed(float);
+
+    spacing: 2px;
+    HorizontalLayout {
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: SetupEditor.depth(slider.shown);
+            color: root.enabled ? Theme.text-soft : Theme.text-label;
+        }
+    }
+    slider := Slider {
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: 0.1;
+        default-value: root.usual;
+        enabled: root.enabled;
+        label: root.text;
+        value-text: SetupEditor.depth(root.value);
+        changed(value) => {
+            root.changed(value);
+        }
+    }
+}
+
+// Whose settings show: every day, or a game. In the page's header.
+export component SetupSelector inherits HorizontalLayout {
+    property <SetupCard> setup: SetupEditor.setup;
+
+    spacing: 10px;
+    horizontal-stretch: 0;
+    Text {
+        horizontal-stretch: 0;
+        text: @tr("Settings for");
+        color: Theme.text-label;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        horizontal-stretch: 0;
+        width: 180px;
+        closed := DropButton {
+            width: 100%;
+            shown: root.setup.program == "" ? @tr("Every day") : root.setup.game;
+            label: @tr("Settings for");
+            open => {
+                menu.show();
+            }
+        }
+        menu := DropMenu {
+            property <int> games: SetupEditor.choices.length;
+            width: 100%;
+            height: 100%;
+            count: self.games + (root.setup.program != "" ? 2 : 1);
+            lines: 1;
+            label: @tr("Settings for");
+            picked(index) => {
+                if (index < self.games) {
+                    SetupEditor.adding = false;
+                    SetupEditor.show-setup-of(SetupEditor.choices[index].program);
+                } else if (index == self.games) {
+                    SetupEditor.adding = true;
+                } else {
+                    SetupEditor.remove-game();
+                }
+            }
+            for choice[index] in SetupEditor.choices: MenuRow {
+                place: index;
+                title: choice.program == "" ? @tr("Every day") : choice.name;
+                checked: root.setup.program.to-lowercase() == choice.program.to-lowercase();
+                clicked => {
+                    menu.pick(index);
+                }
+            }
+            MenuLine { }
+            MenuRow {
+                place: menu.games;
+                title: @tr("Add a game…");
+                clicked => {
+                    menu.pick(menu.games);
+                }
+            }
+            if root.setup.program != "": MenuRow {
+                place: menu.games + 1;
+                title: @tr("Remove {}", root.setup.game);
+                clicked => {
+                    menu.pick(menu.games + 1);
+                }
+            }
+        }
+    }
+}
+
+// A game to add: one of the programs in front lately, or its name.
+component AddGame inherits Block {
+    function add(program: string) {
+        SetupEditor.adding = false;
+        SetupEditor.add-game(program);
+    }
+
+    title: @tr("Which game?");
+    Text {
+        text: @tr("Start the game once, then come back and choose it here. Or type its program name.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if SetupEditor.recent.length > 0: FlexboxLayout {
+        spacing-horizontal: 8px;
+        spacing-vertical: 8px;
+        for program in SetupEditor.recent: Choice {
+            width: 150px;
+            text: program.name;
+            clicked => {
+                root.add(program.program);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        typed := LineEdit {
+            width: 240px;
+            placeholder-text: @tr("game.exe");
+            accepted(text) => {
+                root.add(text);
+            }
+        }
+        SecondaryButton {
+            text: @tr("Add");
+            enabled: typed.text != "";
+            clicked => {
+                root.add(typed.text);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Cancel");
+                tight: true;
+                clicked => {
+                    SetupEditor.adding = false;
+                }
+            }
+        }
+    }
+}
+
+// What the part shown comes from, and how to go back to it.
+component PartLine inherits HorizontalLayout {
+    property <SetupCard> setup: SetupEditor.setup;
+    property <bool> in-game: root.setup.program != "";
+
+    spacing: 12px;
+    Note {
+        text: root.setup.part-set ? (root.in-game ? @tr("Used while you’re in {}. Your everyday settings come back automatically.", root.setup.game) : @tr("Set by RigsApp.")) : root.in-game ? @tr("{} uses your everyday settings. Changes here only apply to this game.", root.setup.game) : SetupEditor.tab == 3 ? @tr("The keyboard is showing its own screen.") : @tr("Same as in the keyboard: RigsApp hasn’t changed anything here.");
+        horizontal-stretch: 1;
+    }
+    if root.setup.part-set: LinkButton {
+        text: root.in-game ? @tr("Back to everyday settings") : @tr("Hand it back to the keyboard");
+        font-size: Theme.small-size;
+        tight: true;
+        clicked => {
+            SetupEditor.unset();
+        }
+    }
+}
+
+component TapCard inherits Block {
+    SwitchLine {
+        text: @tr("When two opposite keys are held, only one counts");
+        checked: SetupEditor.setup.tap;
+        enabled: SetupEditor.pairs.length > 0;
+        toggled(on) => {
+            SetupEditor.set-tap(on);
+        }
+    }
+    for pair[index] in SetupEditor.pairs: Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: pair.first + " + " + pair.second;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    commands: "M6 6l12 12M18 6L6 18";
+                    label: @tr("Remove this pair");
+                    clicked => {
+                        SetupEditor.remove-pair(index);
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                for mode in 4: Pill {
+                    small: true;
+                    text: mode == 0 ? @tr("The last one pressed") : mode == 1 ? @tr("Always {}", pair.first) : mode == 2 ? @tr("Always {}", pair.second) : @tr("Neither of them");
+                    chosen: pair.mode == mode;
+                    clicked => {
+                        SetupEditor.set-pair-mode(index, mode);
+                    }
+                }
+            }
+            SwitchLine {
+                text: @tr("Both count when both are fully pressed");
+                checked: pair.both;
+                toggled(on) => {
+                    SetupEditor.set-pair-both(index, on);
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: SetupEditor.setup.new-pair != "" ? @tr("Pair {}", SetupEditor.setup.new-pair) : @tr("Pair two keys");
+            enabled: SetupEditor.setup.new-pair != "";
+            clicked => {
+                SetupEditor.add-pair();
+            }
+        }
+    }
+    Note {
+        text: SetupEditor.pairs.length == 0 ? @tr("Select two keys on the drawing (left and right, for example), then pair them.") : @tr("When both are held, only the key chosen above counts.");
+    }
+    Text {
+        text: @tr("Some games ban it: Counter-Strike 2 kicks players who use a feature like this from its official servers.");
+        font-size: Theme.small-size;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+}
+
+// Every key, for those the keyboard does not have.
+component AllKeys inherits VerticalLayout {
+    in property <bool> enabled;
+    property <int> modifiers;
+
+    pure function has(bit: int) -> bool {
+        return mod(floor(root.modifiers / bit), 2) == 1;
+    }
+
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: @tr("With:");
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            vertical-alignment: center;
+        }
+        for held in [
+            { bit: 1, name: @tr("Ctrl") },
+            { bit: 2, name: @tr("Shift") },
+            { bit: 4, name: @tr("Alt") },
+            { bit: 8, name: @tr("Windows") },
+        ]: Pill {
+            small: true;
+            text: held.name;
+            chosen: root.has(held.bit);
+            clicked => {
+                root.modifiers = root.has(held.bit) ? root.modifiers - held.bit : root.modifiers + held.bit;
+            }
+        }
+    }
+    for group in MouseEditor.key-groups: VerticalLayout {
+        spacing: 5px;
+        Caption {
+            text: MouseText.group-name(group.group);
+        }
+        FlexboxLayout {
+            spacing-horizontal: 5px;
+            spacing-vertical: 5px;
+            for key in group.keys: Pill {
+                small: true;
+                text: key.name;
+                enabled: root.enabled;
+                chosen: SetupEditor.setup.action.kind == "key" && SetupEditor.setup.action.code == key.usage;
+                clicked => {
+                    SetupEditor.set-action("key", key.usage, root.modifiers, "");
+                }
+            }
+        }
+    }
+}
+
+// A click, then the key pressed is what the key chosen sends.
+component CaptureBox inherits Rectangle {
+    in property <bool> ready;
+    property <SetupCard> setup: SetupEditor.setup;
+
+    height: 46px;
+    border-radius: Theme.radius;
+    background: capture.has-hover && root.ready ? Theme.card-hover : Theme.card;
+    border-width: 1px;
+    border-color: root.setup.capturing ? Theme.primary-light : Theme.control-border;
+    opacity: root.ready ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.setup.capturing ? @tr("Waiting for a key") : @tr("Assign a key: click here, then press it");
+    accessible-action-default => {
+        if (root.ready) {
+            SetupEditor.capture(!root.setup.capturing);
+        }
+    }
+    Text {
+        x: 12px;
+        width: parent.width - 24px;
+        text: root.setup.capturing ? @tr("Press a key or combination (Ctrl, Shift, Alt…). Esc to cancel.") : @tr("Click here, then press the key or combination to send.");
+        color: root.setup.capturing ? Theme.text : Theme.text-soft;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+    forward-focus: keyed;
+    keyed := KeyFocus {
+        enabled: root.ready;
+        pressed => {
+            SetupEditor.capture(!root.setup.capturing);
+        }
+    }
+    capture := TouchArea {
+        enabled: root.ready;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            SetupEditor.capture(!root.setup.capturing);
+        }
+    }
+}
+
+// Actions to choose among, two in a line.
+component ActionGrid inherits Rectangle {
+    in property <[MouseAction]> actions;
+    property <int> columns: root.width >= 340px ? 2 : 1;
+    property <length> cell: (root.width + 12px) / root.columns;
+    property <int> lines: ceil(root.actions.length / root.columns);
+
+    height: root.lines * 32px;
+    accessible-role: list;
+    for action[index] in root.actions: ListChoice {
+        x: floor(index / root.lines) * root.cell;
+        y: mod(index, root.lines) * 32px;
+        width: root.cell - 12px;
+        text: SetupEditor.action-text(action);
+        chosen: SetupEditor.setup.action.kind == action.kind && SetupEditor.setup.action.code == action.code && SetupEditor.setup.action.name == action.name;
+        clicked => {
+            SetupEditor.set-action(action.kind, action.code, 0, action.name);
+        }
+    }
+}
+
+component KeyPart inherits VerticalLayout {
+    property <bool> all-keys;
+
+    spacing: 12px;
+    CaptureBox {
+        ready: true;
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: root.all-keys ? @tr("Hide the list of keys") : @tr("Choose from every key…");
+            tight: true;
+            clicked => {
+                root.all-keys = !root.all-keys;
+            }
+        }
+    }
+    if root.all-keys: AllKeys {
+        enabled: true;
+    }
+}
+
+// What the keys chosen do: the kinds of action, one open at a time.
+component ActionPanel inherits VerticalLayout {
+    property <SetupCard> setup: SetupEditor.setup;
+    property <string> kind: root.setup.action.kind;
+    property <bool> ready: root.setup.actionable > 0;
+    // 0: a key, 1: music and volume, 2: Windows and the browser, 3: the mouse, 4: the PC,
+    // 5: nothing; -1: none. The one of what the key does, at first.
+    property <int> part: root.part-of(root.setup.action);
+    property <string> about: root.setup.key-name + root.setup.layer;
+    changed about => {
+        root.part = root.part-of(root.setup.action);
+    }
+    pure function part-of(action: MouseAction) -> int {
+        return action.kind == "key" || action.kind == "own" ? 0 : action.kind == "media" ? (action.code < 300 ? 1 : 2) : action.kind == "mouse" || action.kind == "special" ? 3 : action.kind == "pc" ? 4 : action.kind == "disabled" ? 5 : -1;
+    }
+    function show(part: int) {
+        root.part = part;
+        SetupEditor.capture(false);
+    }
+
+    alignment: start;
+    if !root.ready: Text {
+        text: root.setup.layer == 2 ? @tr("Select keys on the drawing first, from the ones with adjustable depth.") : KeyboardEditor.keyboard.chosen > 0 ? @tr("This key can’t do anything else.") : @tr("Click a key on the drawing to change what it does.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if root.ready: VerticalLayout {
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 60px;
+                height: 60px;
+                border-radius: Theme.radius;
+                background: MouseText.action-hue(root.setup.action).with-alpha(0.14);
+                Glyph {
+                    name: MouseText.action-icon(root.setup.action);
+                    hue: MouseText.action-hue(root.setup.action);
+                    side: 32px;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: root.kind == "own" ? @tr("As it came") : root.kind == "several" ? @tr("These keys don’t all do the same thing.") : SetupEditor.action-text(root.setup.action);
+                    font-size: Theme.title-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: root.setup.actionable == 1 ? @tr("Key {}", root.setup.key-name) : @tr("{} keys", root.setup.actionable);
+                        color: Theme.text-label;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if root.kind != "own": LinkButton {
+                        text: @tr("Reset it");
+                        tight: true;
+                        clicked => {
+                            SetupEditor.own-action();
+                        }
+                    }
+                }
+            }
+        }
+        kinds := Rectangle {
+            property <length> cell: (self.width - 16px) / 3;
+            height: 2 * 74px + 8px;
+            for kind[index] in [
+                { part: 0, icon: "keyboard", name: @tr("Key"), hue: Theme.kind-key },
+                { part: 1, icon: "music-notes", name: @tr("Music"), hue: Theme.kind-media },
+                { part: 2, icon: "globe", name: @tr("Internet"), hue: Theme.kind-web },
+                { part: 3, icon: "mouse", name: @tr("Click"), hue: Theme.kind-click },
+                { part: 4, icon: "app-window", name: @tr("Program, macro"), hue: Theme.kind-pc },
+                { part: 5, icon: "prohibit", name: @tr("Nothing"), hue: Theme.kind-none },
+            ]: PictureTile {
+                x: mod(index, 3) * (kinds.cell + 8px);
+                y: floor(index / 3) * 82px;
+                width: kinds.cell;
+                icon: kind.icon;
+                text: kind.name;
+                hue: kind.hue;
+                chosen: root.part == kind.part;
+                clicked => {
+                    root.show(kind.part);
+                    if (kind.part == 5) {
+                        SetupEditor.set-action("disabled", 0, 0, "");
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            if root.part == 0: KeyPart { }
+            if root.part == 1: ActionGrid {
+                actions: [
+                    { kind: "media", code: 205 },
+                    { kind: "media", code: 181 },
+                    { kind: "media", code: 182 },
+                    { kind: "media", code: 183 },
+                    { kind: "media", code: 226 },
+                    { kind: "media", code: 233 },
+                    { kind: "media", code: 234 },
+                ];
+            }
+            if root.part == 2: ActionGrid {
+                actions: [
+                    { kind: "media", code: 402 },
+                    { kind: "media", code: 547 },
+                    { kind: "media", code: 548 },
+                ];
+            }
+            if root.part == 3: ActionGrid {
+                actions: [
+                    { kind: "mouse", code: 1 },
+                    { kind: "mouse", code: 2 },
+                    { kind: "mouse", code: 4 },
+                    { kind: "mouse", code: 8 },
+                    { kind: "mouse", code: 16 },
+                    { kind: "special", name: "wheel-up" },
+                    { kind: "special", name: "wheel-down" },
+                ];
+            }
+            if root.part == 4: PcActions {
+                enabled: true;
+                given: root.kind == "pc" ? root.setup.action.name : "";
+                give(name) => {
+                    SetupEditor.set-action("pc", 0, 0, name);
+                }
+            }
+            if root.part == 5: Text {
+                text: @tr("This key is off.");
+                color: Theme.text-soft;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            if root.setup.layer == 0 && root.setup.fn-possible: LinkButton {
+                text: @tr("Make it the Fn key");
+                tight: true;
+                clicked => {
+                    SetupEditor.set-fn-key();
+                }
+            }
+        }
+    }
+}
+
+component ShortcutList inherits Block {
+    title: @tr("Changed keys");
+    if SetupEditor.shortcuts.length == 0: Note {
+        text: @tr("None: every key works as usual.");
+    }
+    for shortcut in SetupEditor.shortcuts: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: MouseText.action-icon(shortcut.action);
+                hue: MouseText.action-hue(shortcut.action);
+                side: 18px;
+            }
+        }
+        Text {
+            text: shortcut.name;
+            width: 34%;
+            color: Theme.text;
+            font-weight: 600;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            text: SetupEditor.action-text(shortcut.action);
+            color: Theme.text-soft;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        LinkButton {
+            text: @tr("Reset");
+            tight: true;
+            clicked => {
+                SetupEditor.clear-key(shortcut.key);
+            }
+        }
+    }
+    if SetupEditor.setup.fn-key != "": Note {
+        text: @tr("The key that opens the Fn layer: {}.", SetupEditor.setup.fn-key);
+    }
+}
+
+// One page of the screen, small: a click chooses it.
+component PageThumb inherits Rectangle {
+    in property <ScreenPage> page;
+    in property <int> number;
+    in property <bool> chosen;
+    callback clicked();
+
+    width: 140px;
+    height: 66px;
+    border-radius: 6px;
+    background: root.chosen ? Theme.nav-selected : touch.has-hover ? Theme.control-hover : Theme.control;
+    border-width: root.chosen ? 2px : 1px;
+    border-color: root.chosen ? Theme.primary-light : Theme.control-border;
+    accessible-role: button;
+    accessible-label: root.number + " " + SetupEditor.page-name(root.page.kind);
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Image {
+        x: 6px;
+        y: 5px;
+        width: 128px;
+        height: 40px;
+        source: root.page.picture;
+        image-rendering: pixelated;
+    }
+    Text {
+        y: 47px;
+        x: 6px;
+        width: parent.width - 12px;
+        text: root.number + "  " + SetupEditor.page-name(root.page.kind);
+        font-size: Theme.small-size;
+        color: Theme.text-soft;
+        overflow: elide;
+    }
+    forward-focus: keyed;
+    keyed := KeyFocus {
+        radius: 6px;
+        pressed => {
+            root.clicked();
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The page chosen, large; a picture is drawn on with the pointer.
+component ScreenView inherits Rectangle {
+    in property <ScreenPage> page;
+    property <bool> drawn: root.page.kind == "picture" && !root.page.moving;
+    property <int> frame;
+    property <bool> moves: root.page.moving && SetupEditor.frames.length > 1;
+
+    if root.moves: Rectangle {
+        Timer {
+            running: EffectArt.awake;
+            interval: max(50, SetupEditor.frames[root.frame].ms) * 1ms;
+            triggered => {
+                root.frame = root.frame + 1 < SetupEditor.frames.length ? root.frame + 1 : 0;
+            }
+        }
+    }
+
+    height: self.width * 40 / 128;
+    background: #07080C;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: Theme.control-border;
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.moves && root.frame < SetupEditor.frames.length ? SetupEditor.frames[root.frame].picture : root.page.picture;
+        image-rendering: pixelated;
+        accessible-role: image;
+        accessible-label: SetupEditor.page-name(root.page.kind);
+    }
+    pen := TouchArea {
+        property <float> x0;
+        property <float> y0;
+        // The right button puts points out.
+        property <bool> lit;
+        property <bool> down;
+
+        function here-x() -> float {
+            return self.mouse-x / root.width * 128;
+        }
+        function here-y() -> float {
+            return self.mouse-y / root.height * 40;
+        }
+        function stroke() {
+            SetupEditor.paint(self.x0, self.y0, self.here-x(), self.here-y(), self.lit);
+            self.x0 = self.here-x();
+            self.y0 = self.here-y();
+        }
+
+        enabled: root.drawn;
+        mouse-cursor: root.drawn ? MouseCursor.crosshair : MouseCursor.default;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                self.lit = event.button != PointerEventButton.right;
+                self.down = true;
+                self.x0 = self.here-x();
+                self.y0 = self.here-y();
+                self.stroke();
+            } else if (event.kind == PointerEventKind.move && self.down) {
+                self.stroke();
+            } else if (event.kind != PointerEventKind.move) {
+                self.down = false;
+            }
+        }
+    }
+}
+
+component PageCard inherits Block {
+    in property <ScreenPage> page;
+    property <SetupCard> setup: SetupEditor.setup;
+
+    // Alone of its kind: no number, no place among the others.
+    in property <bool> simple;
+
+    title: root.simple ? SetupEditor.kind-name(root.page.kind) : @tr("Page {0}: {1}", root.setup.page + 1, SetupEditor.page-name(root.page.kind));
+    ScreenView {
+        page: root.page;
+    }
+    if root.page.kind == "text": VerticalLayout {
+        spacing: 6px;
+        words := LineEdit {
+            property <string> kept: root.page.text;
+            text: root.page.text;
+            placeholder-text: @tr("Your text (120 characters max)");
+            changed kept => {
+                if (self.text != self.kept) {
+                    self.text = self.kept;
+                }
+            }
+            edited(text) => {
+                SetupEditor.set-text(text);
+            }
+        }
+        Note {
+            text: @tr("Short texts are written larger.");
+        }
+    }
+    if root.page.kind == "clock": SwitchLine {
+        text: @tr("Show the seconds");
+        checked: root.page.seconds;
+        toggled(on) => {
+            SetupEditor.set-clock(on, root.page.date);
+        }
+    }
+    if root.page.kind == "clock": SwitchLine {
+        text: @tr("Show the date");
+        checked: root.page.date;
+        toggled(on) => {
+            SetupEditor.set-clock(root.page.seconds, on);
+        }
+    }
+    if root.page.kind == "picture": VerticalLayout {
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Open a picture…");
+                clicked => {
+                    SetupEditor.open-picture();
+                }
+            }
+            SecondaryButton {
+                text: @tr("Invert");
+                clicked => {
+                    SetupEditor.invert();
+                }
+            }
+            SecondaryButton {
+                text: @tr("Erase");
+                clicked => {
+                    SetupEditor.erase();
+                }
+            }
+        }
+        if root.setup.adjustable: SwitchLine {
+            text: @tr("Dithered grays");
+            checked: root.setup.threshold < 0;
+            toggled(on) => {
+                SetupEditor.set-threshold(on ? -1 : 128);
+            }
+        }
+        if root.setup.adjustable && root.setup.threshold >= 0: HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: @tr("Lit above");
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            Slider {
+                horizontal-stretch: 1;
+                minimum: 1;
+                maximum: 254;
+                step: 1;
+                default-value: 128;
+                value: root.setup.threshold;
+                label: @tr("Lit above");
+                value-text: root.setup.threshold;
+                changed(value) => {
+                    SetupEditor.set-threshold(value);
+                }
+            }
+        }
+        Note {
+            text: @tr("PNG, JPEG or animated GIF, turned into 128 × 40 black and white dots. Draw on a still picture: left button to draw, right button to erase.");
+        }
+    }
+    if root.page.kind == "system": Note {
+        text: @tr("Processor, graphics card (with its temperature, on NVIDIA cards) and memory, every 2 seconds.");
+    }
+    if root.page.kind == "music": Note {
+        text: @tr("Title and artist of what’s playing (Spotify, a browser…). Skipped when nothing is playing.");
+    }
+    if root.page.kind == "batteries": Note {
+        text: @tr("Battery level of your wireless mouse and headset.");
+    }
+    if root.page.kind == "game": VerticalLayout {
+        spacing: 8px;
+        Note {
+            text: @tr("Health, score, timers…: only for games that share them. League of Legends works right away; the others once “My games”, in the colors, shows their matches. Skipped outside a match.");
+        }
+        if root.setup.live == 0: HorizontalLayout {
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Connect {}", root.setup.game);
+                clicked => {
+                    SetupEditor.connect-game();
+                }
+            }
+        }
+        if root.setup.live == 0: Note {
+            text: @tr("Adds a small file to the game’s settings folder, using a feature of the game itself. Restart the game afterwards.");
+        }
+        if root.setup.live == 1: Text {
+            text: @tr("{} is connected.", root.setup.game);
+            color: Theme.ok;
+            wrap: word-wrap;
+        }
+        if root.setup.live == 1 && root.setup.program.to-lowercase() == "dota2.exe": Note {
+            text: @tr("Dota 2 also needs “-gamestateintegration” in its launch options on Steam.");
+        }
+        if root.setup.live < 0: Note {
+            text: root.setup.program == "" ? @tr("Add the game above, then connect it from its own settings.") : @tr("This game isn’t one of them, or isn’t installed through Steam.");
+        }
+    }
+    if !root.simple: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        LinkButton {
+            text: @tr("Earlier");
+            font-size: Theme.small-size;
+            tight: true;
+            clicked => {
+                SetupEditor.move-page(false);
+            }
+        }
+        LinkButton {
+            text: @tr("Later");
+            font-size: Theme.small-size;
+            tight: true;
+            clicked => {
+                SetupEditor.move-page(true);
+            }
+        }
+        LinkButton {
+            text: @tr("Remove this page");
+            font-size: Theme.small-size;
+            tight: true;
+            clicked => {
+                SetupEditor.remove-page();
+            }
+        }
+    }
+}
+
+// How long each page stays.
+component Stay inherits HorizontalLayout {
+    spacing: 12px;
+    Text {
+        text: @tr("Switch every");
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        slider := Slider {
+            minimum: 2;
+            maximum: 60;
+            step: 1;
+            default-value: 6;
+            value: SetupEditor.setup.stay;
+            label: @tr("Switch every");
+            value-text: @tr("{} s", round(self.shown));
+            changed(seconds) => {
+                SetupEditor.set-stay(seconds);
+            }
+        }
+    }
+    Text {
+        text: @tr("{} s", round(slider.shown));
+        color: Theme.text-soft;
+        vertical-alignment: center;
+        min-width: 34px;
+        horizontal-alignment: right;
+    }
+}
+
+component PagesCard inherits Block {
+    title: @tr("Pages of the screen");
+    if SetupEditor.pages.length > 0: FlexboxLayout {
+        spacing-horizontal: 8px;
+        spacing-vertical: 8px;
+        for page[index] in SetupEditor.pages: PageThumb {
+            page: page;
+            number: index + 1;
+            chosen: index == SetupEditor.setup.page;
+            clicked => {
+                SetupEditor.show-page(index);
+            }
+        }
+    }
+    if SetupEditor.pages.length == 0: Note {
+        text: @tr("Add a page and the screen shows it right away. With several, it cycles through them.");
+    }
+    Caption {
+        text: @tr("Add");
+    }
+    FlexboxLayout {
+        spacing-horizontal: 6px;
+        spacing-vertical: 6px;
+        for kind in ["clock", "text", "picture", "system", "music", "batteries", "game"]: Pill {
+            small: true;
+            text: SetupEditor.page-name(kind);
+            enabled: !SetupEditor.setup.full;
+            clicked => {
+                SetupEditor.add-page(kind);
+            }
+        }
+    }
+    Note {
+        text: @tr("Values in the previews are examples. This screen sleeps along with your PC’s: nothing is sent while it’s locked or off.");
+    }
+}
+
+// Above the drawing: whose setup it is, and where it comes from.
+export component SetupHeader inherits VerticalLayout {
+    spacing: 10px;
+    if SetupEditor.setup.error != "": Problem {
+        text: @tr("The settings of the keys couldn’t be read: {}", Plain.say(SetupEditor.setup.error));
+        cause: SetupEditor.setup.error;
+    }
+    if SetupEditor.setup.error == "" && !SetupEditor.setup.read: Text {
+        text: @tr("Reading the keyboard…");
+        color: Theme.text-secondary;
+    }
+    if SetupEditor.setup.read && SetupEditor.adding: AddGame { }
+    if SetupEditor.setup.read && SetupEditor.adding: Rule { }
+    if SetupEditor.setup.problem != "": Problem {
+        text: @tr("The keyboard isn’t following: {}", Plain.say(SetupEditor.setup.problem));
+        cause: SetupEditor.setup.problem;
+    }
+}
+
+// A key and what becomes of it without RigsApp.
+component KeptTile inherits Rectangle {
+    in property <KeptKey> key;
+    property <bool> kept: root.key.needs == "";
+
+    height: 62px;
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: text;
+    accessible-label: root.key.name + ", " + root.key.action + ", " + state.text;
+    Glyph {
+        x: 14px;
+        y: (parent.height - self.height) / 2;
+        side: 26px;
+        name: root.kept ? "keyboard" : "desktop-tower";
+        hue: root.kept ? Theme.kind-macro : Theme.kind-pc;
+    }
+    HorizontalLayout {
+        x: 54px;
+        y: 12px;
+        width: parent.width - 66px;
+        height: 18px;
+        spacing: 8px;
+        Text {
+            text: root.key.name;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Text {
+            text: root.key.action;
+            color: Theme.text-soft;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    state := Text {
+        x: 54px;
+        y: 33px;
+        width: parent.width - 66px;
+        font-size: Theme.small-size;
+        color: Theme.text-label;
+        overflow: elide;
+        text: root.kept ? @tr("Played by the keyboard") : root.key.needs == "layer" ? @tr("RigsApp open: Fn or deep press") : root.key.needs == "release" ? @tr("RigsApp open: acts on release") : root.key.needs == "mouse" ? @tr("RigsApp open: wheel or other clicks") : root.key.needs == "media" ? @tr("RigsApp open: media keys") : root.key.needs == "room" ? @tr("RigsApp open: no room left") : @tr("Only while RigsApp is open");
+    }
+}
+
+component KeptKeys inherits VerticalLayout {
+    property <int> count: SetupEditor.kept-keys.length;
+    property <int> across: root.width >= 720px ? 3 : 2;
+
+    spacing: 10px;
+    Caption {
+        text: @tr("Macros and actions");
+    }
+    Rectangle {
+        property <length> cell: (self.width - (root.across - 1) * 10px) / root.across;
+        height: ceil(root.count / root.across) * 72px - 10px;
+        for key[index] in SetupEditor.kept-keys: KeptTile {
+            x: mod(index, root.across) * (parent.cell + 10px);
+            y: floor(index / root.across) * 72px;
+            width: parent.cell;
+            key: key;
+        }
+    }
+    // Those the keyboard plays come first.
+    if root.count > 0 && SetupEditor.kept-keys[0].needs == "": Note {
+        text: @tr("Without RigsApp, select this profile on the keyboard: it plays its macros by itself, on any PC. If you change a macro, save the profile again.");
+    }
+}
+
+// The keyboard's own memory: the setup shown, written in one of its profiles.
+export component MemoryCard inherits Block {
+    property <SetupCard> setup: SetupEditor.setup;
+    // The profile chosen, 1 to 5; 0: none yet.
+    property <int> profile;
+    property <string> name;
+
+    Note {
+        text: root.setup.program == "" ? @tr("What the keyboard does without RigsApp, on another PC or a console. Choose where to save your everyday settings.") : @tr("What the keyboard does without RigsApp, on another PC or a console. Choose where to save the settings for {}.", root.setup.game);
+    }
+    Rectangle {
+        property <int> count: max(1, SetupEditor.stored.length);
+        property <length> cell: min(140px, (self.width - (self.count - 1) * 10px) / self.count);
+        height: 108px;
+        for name[index] in SetupEditor.stored: PictureTile {
+            x: index * (parent.cell + 10px);
+            width: parent.cell;
+            height: 108px;
+            side: 44px;
+            emoji: MouseText.profile-emoji(index);
+            text: name;
+            detail: @tr("Profile {}", index + 1);
+            hue: MouseText.profile-hue(index);
+            chosen: root.profile == index + 1;
+            clicked => {
+                root.profile = index + 1;
+            }
+        }
+    }
+    if root.profile != 0 && root.setup.writing == 0: LineEdit {
+        text <=> root.name;
+        placeholder-text: @tr("New name in the keyboard (leave empty and RigsApp picks one)");
+        accessible-label: @tr("New name of the profile in the keyboard");
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        SecondaryButton {
+            text: root.profile == 0 ? @tr("Choose a profile") : @tr("Save to profile {}", root.profile);
+            enabled: root.profile != 0 && root.setup.writing == 0;
+            clicked => {
+                SetupEditor.store(root.profile, root.name);
+                root.name = "";
+            }
+        }
+        if root.profile != 0 && root.setup.restorable && root.setup.writing == 0: VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Restore profile {} to how it was before RigsApp", root.profile);
+                clicked => {
+                    SetupEditor.restore-stored(root.profile);
+                }
+            }
+        }
+    }
+    if root.profile != 0 && root.setup.writing == 0: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: root.setup.program == "" ? @tr("Use its settings here: its depths, shortcuts and screen replace mine") : @tr("Use its settings here for {}: its depths, shortcuts and screen", root.setup.game);
+            tight: true;
+            clicked => {
+                SetupEditor.import-stored(root.profile);
+            }
+        }
+    }
+    if root.setup.writing != 0: Text {
+        text: @tr("Saving profile {}… Keep the keyboard plugged in.", root.setup.writing);
+        color: Theme.text-secondary;
+        font-size: Theme.small-size;
+        wrap: word-wrap;
+    }
+    if root.setup.writing == 0 && root.setup.last-write != "": Text {
+        text: root.setup.last-write == "stored" ? @tr("Profile {} saved and double-checked.", root.setup.last-profile) : root.setup.last-write == "restored" ? @tr("Profile {} is back to how it was before RigsApp.", root.setup.last-profile) : @tr("Profile {0} wasn’t saved: {1}", root.setup.last-profile, root.setup.last-error);
+        color: root.setup.last-write == "failed" ? Theme.warning : Theme.text-secondary;
+        font-size: Theme.small-size;
+        wrap: word-wrap;
+    }
+    Note {
+        text: root.setup.live-pages ? @tr("Replaces that profile, after backing up all five. Colors, and screen pages other than text or a picture, still need RigsApp.") : @tr("Replaces that profile, after backing up all five. Colors still need RigsApp.");
+    }
+    if SetupEditor.kept-keys.length > 0: KeptKeys { }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Open the backups folder");
+            tight: true;
+            clicked => {
+                KeyboardEditor.open-backups();
+            }
+        }
+    }
+}
+
+// A key seen from the side, and where it answers on its way down.
+export component KeyTravel {
+    in property <float> press;
+    in property <string> name;
+    property <color> hue: SetupEditor.depth-hue(root.press);
+    property <length> way: 92px;
+    property <length> top: 36px;
+
+    width: 150px;
+    height: root.top + root.way + 2px;
+    for side in 2: Rectangle {
+        x: 22px + side * 66px;
+        y: root.top;
+        width: 1px;
+        height: root.way;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 12px;
+        width: 88px;
+        height: root.top;
+        y: 0;
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        Text {
+            width: 100%;
+            height: 100%;
+            text: root.name;
+            font-weight: 600;
+            color: Theme.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        y: root.top + root.way;
+        width: 112px;
+        x: 0;
+        height: 1px;
+        background: Theme.control-border;
+    }
+    Rectangle {
+        x: 0;
+        y: root.top + root.way * clamp(root.press / 4, 0, 1);
+        width: 112px;
+        height: 2px;
+        background: root.hue;
+    }
+    // The way down to there.
+    Rectangle {
+        x: 52px;
+        y: root.top;
+        width: 8px;
+        height: root.way * clamp(root.press / 4, 0, 1);
+        background: @linear-gradient(180deg, root.hue.with-alpha(0.1), root.hue.with-alpha(0.7));
+    }
+    Text {
+        x: 120px;
+        y: root.top + root.way * clamp(root.press / 4, 0, 1) - self.height / 2;
+        text: root.press.to-fixed(1);
+        color: root.hue;
+    }
+}
+
+component PressPart inherits HorizontalLayout {
+    in property <bool> ready;
+    property <SetupCard> setup: SetupEditor.setup;
+
+    pure function is(press: float, rapid: float) -> bool {
+        return root.ready && !root.setup.mixed && abs(root.setup.press - press) < 0.05 && abs(root.setup.rapid - rapid) < 0.05;
+    }
+
+    spacing: 24px;
+    KeyTravel {
+        press: press.shown;
+        name: KeyboardEditor.keyboard.chosen == 1 ? KeyboardEditor.keyboard.chosen-names : "";
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 6px;
+        Text {
+            text: @tr("The key responds after");
+            color: Theme.text-label;
+        }
+        Text {
+            text: SetupEditor.depth(press.shown);
+            font-size: Theme.big-size;
+            font-weight: 600;
+            color: root.ready ? SetupEditor.depth-hue(press.shown) : Theme.text-label;
+        }
+        press := Slider {
+            colours: Theme.depth;
+            coloured: true;
+            value: root.setup.press;
+            minimum: 0.1;
+            maximum: 3.9;
+            step: 0.1;
+            default-value: 1.8;
+            enabled: root.ready;
+            label: @tr("The key responds after");
+            value-text: SetupEditor.depth(self.shown);
+            changed(depth) => {
+                SetupEditor.set-press(depth);
+            }
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            Note {
+                text: @tr("Barely touched");
+                wrap: no-wrap;
+            }
+            Note {
+                text: @tr("Pressed all the way");
+                wrap: no-wrap;
+            }
+        }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 8px;
+            for feel in [
+                { icon: "keyboard", title: @tr("For typing"), press: 2.0, rapid: 0.0 },
+                { icon: "scales", title: @tr("Balanced"), press: 1.2, rapid: 0.0 },
+                { icon: "game-controller", title: @tr("For gaming"), press: 0.4, rapid: 0.2 },
+            ]: PictureTile {
+                horizontal-stretch: 1;
+                icon: feel.icon;
+                text: feel.title;
+                hue: SetupEditor.depth-hue(feel.press);
+                chosen: root.is(feel.press, feel.rapid);
+                enabled: root.ready;
+                clicked => {
+                    SetupEditor.set-feel(feel.press, feel.rapid);
+                }
+            }
+        }
+    }
+}
+
+// Rapid Trigger, in plain words; two opposite keys and a second action, folded.
+component ReleasePart inherits VerticalLayout {
+    in property <bool> ready;
+    property <SetupCard> setup: SetupEditor.setup;
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <bool> opposite;
+    property <bool> second;
+
+    alignment: start;
+    HorizontalLayout {
+        spacing: 16px;
+        padding-bottom: 12px;
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: @tr("Quick release");
+                font-weight: 600;
+                color: root.ready ? Theme.text : Theme.text-label;
+            }
+            Note {
+                text: @tr("The key releases as soon as you lift your finger a little (Rapid Trigger).");
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                label: @tr("Quick release");
+                checked: root.setup.rapid > 0;
+                enabled: root.ready;
+                toggled(on) => {
+                    SetupEditor.set-rapid(on ? 0.2 : 0);
+                }
+            }
+        }
+    }
+    if root.setup.rapid > 0: DepthLine {
+        text: @tr("Release and press again after");
+        value: root.setup.rapid;
+        usual: 0.2;
+        enabled: root.ready;
+        changed(depth) => {
+            SetupEditor.set-rapid(depth);
+        }
+    }
+    if root.setup.rapid > 0: Rectangle {
+        height: 12px;
+    }
+    Drawers {
+        tabs: [
+            { icon: "arrows-left-right", hue: Theme.kind-key, there: root.keyboard.has-tap, name: @tr("Two opposite keys"), value: !root.setup.tap || SetupEditor.pairs.length == 0 ? @tr("None") : SetupEditor.pairs[0].first + " + " + SetupEditor.pairs[0].second },
+            { icon: "stack", hue: Theme.kind-macro, there: root.keyboard.has-second, name: @tr("Second action"), value: root.setup.second > 0 ? SetupEditor.depth(root.setup.second) : @tr("None") },
+        ];
+        open: root.opposite ? 0 : root.second ? 1 : -1;
+        chosen(index) => {
+            root.opposite = index == 0;
+            root.second = index == 1;
+        }
+    }
+    if root.opposite && root.keyboard.has-tap: TapCard { }
+
+    if root.second && root.keyboard.has-second: SwitchLine {
+        text: @tr("Press further and the key does something else");
+        checked: root.setup.second > 0;
+        enabled: root.ready;
+        toggled(on) => {
+            SetupEditor.set-second(on, 0);
+        }
+    }
+    if root.second && root.keyboard.has-second && root.setup.second > 0: DepthLine {
+        text: @tr("The second action starts at");
+        value: root.setup.second;
+        minimum: min(4.0, root.setup.press + 0.1);
+        usual: 3.0;
+        enabled: root.ready;
+        changed(depth) => {
+            SetupEditor.set-second(true, depth);
+        }
+    }
+    if root.second && root.keyboard.has-second && root.setup.second > 0: Note {
+        text: @tr("Choose what it does in the “Keys” section, under “Pressed further”.");
+    }
+}
+
+component Response inherits VerticalLayout {
+    in property <bool> wide;
+    property <SetupCard> setup: SetupEditor.setup;
+    property <bool> ready: root.setup.deep > 0;
+
+    spacing: 20px;
+    if !root.ready || root.setup.mixed || root.setup.differs: Note {
+        text: !root.ready ? @tr("These keys have no depth to adjust. Choose others.") : root.setup.mixed ? @tr("These keys have different settings. A change applies to all of them.") : @tr("On each key: its depth in millimeters, R for quick release, 2 for a second action. Warm: a light touch; blue: a deeper press.");
+    }
+    if root.wide: HorizontalLayout {
+        spacing: 48px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            PressPart {
+                ready: root.ready;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            ReleasePart {
+                ready: root.ready;
+            }
+        }
+    }
+    if !root.wide: PressPart {
+        ready: root.ready;
+    }
+    if !root.wide: ReleasePart {
+        ready: root.ready;
+    }
+}
+
+// Something the screen can show, with its switch; a click shows its settings.
+component KindRow {
+    in property <ScreenKind> kind;
+    property <bool> on: root.kind.page >= 0;
+    // Its page is the one shown.
+    property <bool> shown: root.on && SetupEditor.setup.page >= 0 && SetupEditor.pages[SetupEditor.setup.page].kind == root.kind.kind;
+    property <bool> possible: root.on || !SetupEditor.setup.full;
+
+    height: 52px;
+    Rectangle {
+        background: root.shown ? Theme.nav-selected : touch.has-hover ? Theme.nav-hover : transparent;
+    }
+    if root.shown: Rectangle {
+        x: 0;
+        width: 3px;
+        background: Theme.accent;
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    touch := TouchArea {
+        enabled: root.possible;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.on) {
+                SetupEditor.show-page(root.kind.page);
+            } else {
+                SetupEditor.set-kind(root.kind.kind, true);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: SetupEditor.kind-icon(root.kind.kind);
+                hue: root.on ? SetupEditor.kind-hue(root.kind.kind) : Theme.text-label;
+                side: 26px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Text {
+                text: SetupEditor.kind-name(root.kind.kind);
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: SetupEditor.kind-about(root.kind.kind);
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                label: SetupEditor.kind-name(root.kind.kind);
+                checked: root.on;
+                enabled: root.possible;
+                toggled(on) => {
+                    SetupEditor.set-kind(root.kind.kind, on);
+                }
+            }
+        }
+    }
+}
+
+component KindList inherits Block {
+    title: @tr("What do you want to see on it?");
+    VerticalLayout {
+        for kind in SetupEditor.kinds: KindRow {
+            kind: kind;
+        }
+    }
+}
+
+component ShownPage inherits VerticalLayout {
+    // Its place among the others can be changed.
+    in property <bool> placed;
+
+    spacing: 24px;
+    if SetupEditor.setup.page >= 0: PageCard {
+        page: SetupEditor.pages[SetupEditor.setup.page];
+        simple: !root.placed;
+    }
+    if SetupEditor.setup.page < 0: Text {
+        text: @tr("The keyboard is showing its own screen. Turn something on to replace it.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if SetupEditor.pages.length > 1: Block {
+        title: @tr("The {} pages take turns", SetupEditor.pages.length);
+        Stay { }
+    }
+}
+
+component ScreenPart inherits VerticalLayout {
+    in property <bool> wide;
+    property <bool> order;
+
+    spacing: 24px;
+    if root.wide: HorizontalLayout {
+        spacing: 36px;
+        VerticalLayout {
+            alignment: start;
+            width: 320px;
+            KindList { }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            ShownPage {
+                placed: root.order;
+            }
+        }
+    }
+    if !root.wide: KindList { }
+    if !root.wide: ShownPage {
+        placed: root.order;
+    }
+    VerticalLayout {
+        Folder {
+            icon: "stack";
+            hue: Theme.kind-web;
+            title: @tr("Page order");
+            state: SetupEditor.setup.shows == 1 ? @tr("1 page") : @tr("{} pages", SetupEditor.setup.shows);
+            open: root.order;
+            fold => {
+                root.order = !root.order;
+            }
+            if root.order: PagesCard { }
+        }
+    }
+}
+
+component KeysPart inherits VerticalLayout {
+    in property <bool> wide;
+
+    spacing: 20px;
+    HorizontalLayout {
+        alignment: start;
+        Segments {
+            label: @tr("Which press");
+            options: KeyboardEditor.keyboard.has-second ? [@tr("Normal press"), @tr("With Fn"), @tr("Pressed further")] : [@tr("Normal press"), @tr("With Fn")];
+            current: SetupEditor.setup.layer;
+            chosen(index) => {
+                SetupEditor.show-layer(index);
+            }
+        }
+    }
+    if root.wide: HorizontalLayout {
+        spacing: 48px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            ActionPanel { }
+        }
+        VerticalLayout {
+            alignment: start;
+            width: 300px;
+            ShortcutList { }
+        }
+    }
+    if !root.wide: ActionPanel { }
+    if !root.wide: ShortcutList { }
+    if LibraryEditor.open: Rule { }
+    if LibraryEditor.open: LibraryPanel {
+        wide: root.wide;
+    }
+}
+
+// Under the drawing: the section shown.
+export component SetupPanel inherits VerticalLayout {
+    in property <bool> wide;
+
+    spacing: 24px;
+    if SetupEditor.tab == 1: Response {
+        wide: root.wide;
+    }
+    if SetupEditor.tab == 2: KeysPart {
+        wide: root.wide;
+    }
+    if SetupEditor.tab == 3: ScreenPart {
+        wide: root.wide;
+    }
+    PartLine { }
+}

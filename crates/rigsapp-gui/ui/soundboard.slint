@@ -1,0 +1,686 @@
+// The soundboard: the user's own sounds, played into the microphone the others hear, by a click
+// here, a shortcut, or a button of the mouse, of the keyboard or of a deck. One tile per sound,
+// dragged to where it goes; beside them, the settings of the sound chosen, or those of them all.
+//
+// The program fills `SoundsEditor` and answers its callbacks.
+
+import { Plain, Problem } from "problem.slint";
+import { Theme } from "theme.slint";
+import { LineEdit } from "field.slint";
+import { Icon, IconButton, LinkButton, SecondaryButton } from "widgets.slint";
+import { Rule, SwitchRow, WordSlider } from "parts.slint";
+
+export struct SoundRow {
+    id: string,
+    name: string,
+    // The name of its icon, then the icon, white.
+    icon: string,
+    picture: image,
+    // Of its icon in the list.
+    place: int,
+    // "0:04".
+    length: string,
+    // As written on the user's keyboard; empty: none.
+    shortcut: string,
+    // Another program keeps that shortcut.
+    taken: bool,
+    // In percent, up to 200.
+    volume: int,
+    looped: bool,
+    playing: bool,
+    // How much of it was heard, from 0 to 1.
+    progress: float,
+}
+
+export struct SoundIcon {
+    name: string,
+    picture: image,
+}
+
+export global SoundsEditor {
+    // Its section of the microphone page.
+    out property <int> section: 5;
+    in property <[SoundRow]> sounds;
+    // The user's sounds were read.
+    in property <bool> read;
+    in property <bool> playing;
+    // The sound whose settings show; without an `id`: none.
+    in property <SoundRow> chosen;
+    // The user hears them too, how loud (50: as they are).
+    in property <bool> hear;
+    in property <int> hear-volume: 50;
+    in property <string> stop-shortcut;
+    in property <bool> stop-taken;
+    // The next key is the shortcut of: 1 the chosen sound, 2 "stop everything"; 0: no one's.
+    in property <int> waiting;
+    // Files being made into sounds.
+    in property <int> adding;
+    // Why the user's file is not followed.
+    in property <string> problem;
+    // Why the last thing asked was not done, and what it was about.
+    in property <string> refused;
+    in property <string> refused-what;
+    in property <string> error;
+
+    in property <[SoundIcon]> icons;
+
+    // The bars of the sounds playing are to move on.
+    callback tick();
+    // Asks for a file.
+    callback add();
+    // Whether it plays, and whether the user alone hears it.
+    callback play(string, bool, bool);
+    callback stop-all();
+    // Empty: its settings close.
+    callback choose(string);
+    callback rename(string, string);
+    callback set-icon(string, string);
+    callback set-volume(string, int);
+    callback set-loop(string, bool);
+    // To this place in the list, from 0.
+    callback move(string, int);
+    callback remove(string);
+    callback capture(int);
+    // Of the chosen sound, or (`true`) of "stop everything".
+    callback forget-shortcut(bool);
+    callback set-hear(bool);
+    callback set-hear-volume(int);
+
+    public pure function refusal(why: string, what: string) -> string {
+        return why == "needs-ctrl-or-alt" ? @tr("This key is used for typing or playing. Add Alt, or Ctrl and Shift. Number pad keys work on their own.") : why == "used-by-programs" ? @tr("Every program already uses this shortcut. Try Alt, or Ctrl and Shift.") : why == "alt-gr" ? @tr("Ctrl and Alt together type characters. Try Alt alone, or Ctrl and Shift.") : why == "not-a-shortcut" ? @tr("This key can’t be a shortcut.") : why == "taken-by-a-sound" ? @tr("Another of your sounds already has this shortcut.") : why == "taken-by-a-program" ? @tr("Another program already uses this shortcut.") : SoundsEditor.file-refusal(why, what);
+    }
+    pure function file-refusal(why: string, what: string) -> string {
+        return why == "full" ? @tr("You already have 64 sounds. Remove one first.") : why == "too-long" ? @tr("“{}” is too long. The limit is 3 minutes.", what) : why == "silent" ? @tr("“{}” is silent.", what) : why == "unreadable" ? @tr("“{}” can’t be read as a sound.", what) : what != "" ? @tr("“{}” can’t be used. The limit is 40 characters.", what) : @tr("That couldn’t be done.");
+    }
+}
+
+component Warning inherits Text {
+    color: Theme.warning;
+    wrap: word-wrap;
+}
+
+// The colour of a sound comes from its icon.
+global SoundHues {
+    property <[color]> hues: [Theme.kind-device, Theme.kind-media, Theme.kind-pc, Theme.kind-key, Theme.kind-click, Theme.kind-macro, Theme.kind-web];
+    public pure function of(sound: SoundRow) -> color {
+        return root.hues[mod(sound.place, 7)];
+    }
+}
+
+// The icon of a sound, what a click does instead, its name and its shortcut.
+component SoundFace {
+    in property <SoundRow> sound;
+    // The pointer is on it: a click plays it.
+    in property <bool> ready;
+
+    if !root.ready && !root.sound.playing: Image {
+        x: 12px;
+        y: 12px;
+        width: 28px;
+        height: 28px;
+        source: root.sound.picture;
+        colorize: SoundHues.of(root.sound);
+    }
+    if root.ready || root.sound.playing: Icon {
+        x: 12px;
+        y: 12px;
+        width: 28px;
+        height: 28px;
+        commands: root.sound.playing ? "M6 6h12v12H6z" : "M8 5l11 7-11 7z";
+        colour: SoundHues.of(root.sound);
+    }
+    VerticalLayout {
+        x: 12px;
+        y: 44px;
+        width: parent.width - 24px;
+        height: parent.height - 54px;
+        alignment: end;
+        spacing: 3px;
+        name := Text {
+            // Two lines at most.
+            max-height: 36px;
+            text: root.sound.name;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        Text {
+            text: root.sound.taken ? @tr("{}: already used", root.sound.shortcut) : root.sound.shortcut != "" ? root.sound.shortcut : root.sound.length;
+            font-size: Theme.small-size;
+            color: root.sound.taken ? Theme.warning : Theme.text-label;
+            overflow: elide;
+        }
+    }
+}
+
+component SoundTile {
+    in property <SoundRow> sound;
+    in property <bool> chosen;
+    // Another place is being looked for.
+    in property <bool> moving;
+    // Where the pointer is, from the corner of this one.
+    callback dragged(length, length);
+    // `false`: given up.
+    callback dropped(bool);
+    // To the place before (-1) or after (1), from the keyboard.
+    callback step(int);
+
+    accessible-role: button;
+    accessible-label: root.sound.playing ? @tr("Stop {}", root.sound.name) : @tr("Play {}", root.sound.name);
+    accessible-description: root.sound.shortcut;
+    accessible-action-default => {
+        root.press();
+    }
+    forward-focus: focus;
+    function press() {
+        SoundsEditor.play(root.sound.id, !root.sound.playing, false);
+    }
+
+    frame := Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: focus.has-focus ? Theme.accent : root.chosen ? Theme.control-border : Theme.card-border;
+        background: root.sound.playing ? SoundHues.of(root.sound).with-alpha(0.14) : touch.has-hover ? Theme.control-hover : Theme.card;
+        clip: true;
+        // How far it is.
+        if root.sound.playing: Rectangle {
+            x: 0px;
+            y: parent.height - self.height;
+            width: parent.width * root.sound.progress;
+            height: 3px;
+            background: SoundHues.of(root.sound);
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.press();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == Key.LeftArrow || event.text == Key.RightArrow)) {
+                root.step(event.text == Key.LeftArrow ? -1 : 1);
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.moving ? MouseCursor.grabbing : MouseCursor.pointer;
+        moved => {
+            if (root.moving || abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px) {
+                root.dragged(self.mouse-x, self.mouse-y);
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                if (root.moving) {
+                    root.dropped(true);
+                } else {
+                    root.press();
+                }
+            }
+            if (event.kind == PointerEventKind.cancel && root.moving) {
+                root.dropped(false);
+            }
+        }
+    }
+    SoundFace {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        opacity: root.moving ? 0.35 : 1;
+        sound: root.sound;
+        ready: touch.has-hover && !root.moving;
+    }
+    IconButton {
+        x: parent.width - self.width - 6px;
+        y: 8px;
+        commands: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4";
+        label: @tr("Set up {}", root.sound.name);
+        colour: root.chosen ? Theme.accent : Theme.text-soft;
+        clicked => {
+            SoundsEditor.choose(root.chosen ? "" : root.sound.id);
+        }
+    }
+}
+
+// The shortcut of a sound, or of "stop everything": a click, then the keys.
+component ShortcutRow inherits VerticalLayout {
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> alert;
+    in property <int> whose;
+    in property <string> shortcut;
+    property <bool> waiting: SoundsEditor.waiting == root.whose;
+
+    padding-top: 10px;
+    spacing: 8px;
+    Text {
+        text: root.text;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        SecondaryButton {
+            text: root.waiting ? @tr("Press the keys… (Esc to cancel)") : root.shortcut != "" ? root.shortcut : @tr("Choose a shortcut");
+            clicked => {
+                SoundsEditor.capture(root.waiting ? 0 : root.whose);
+            }
+        }
+        if root.shortcut != "" && !root.waiting: VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 6l12 12M18 6L6 18";
+                label: @tr("Remove the shortcut");
+                clicked => {
+                    SoundsEditor.forget-shortcut(root.whose == 2);
+                }
+            }
+        }
+    }
+    if root.detail != "": Text {
+        text: root.detail;
+        color: root.alert ? Theme.warning : Theme.text-label;
+        wrap: word-wrap;
+    }
+    Rule { }
+}
+
+component IconChoices {
+    in property <SoundRow> sound;
+    property <length> cell: 36px;
+    property <int> columns: max(1, floor((root.width + 4px) / (root.cell + 4px)));
+    height: ceil(SoundsEditor.icons.length / root.columns) * (root.cell + 4px) - 4px;
+    for icon[index] in SoundsEditor.icons: Rectangle {
+        x: mod(index, root.columns) * (root.cell + 4px);
+        y: floor(index / root.columns) * (root.cell + 4px);
+        width: root.cell;
+        height: root.cell;
+        border-radius: Theme.radius;
+        border-width: root.sound.icon == icon.name || pick.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+        background: touch.has-hover ? Theme.control-hover : root.sound.icon == icon.name ? Theme.nav-hover : transparent;
+        accessible-role: button;
+        accessible-label: icon.name;
+        accessible-item-selected: root.sound.icon == icon.name;
+        accessible-action-default => {
+            SoundsEditor.set-icon(root.sound.id, icon.name);
+        }
+        Image {
+            width: 22px;
+            height: 22px;
+            source: icon.picture;
+            colorize: root.sound.icon == icon.name ? Theme.accent : Theme.text-soft;
+        }
+        pick := FocusScope {
+            key-pressed(event) => {
+                if (event.text == " " || event.text == Key.Return) {
+                    SoundsEditor.set-icon(root.sound.id, icon.name);
+                    return accept;
+                }
+                reject
+            }
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                SoundsEditor.set-icon(root.sound.id, icon.name);
+            }
+        }
+    }
+}
+
+component SoundSettings inherits VerticalLayout {
+    property <SoundRow> sound: SoundsEditor.chosen;
+    property <string> id: root.sound.id;
+    property <bool> removing;
+
+    init => {
+        name.text = root.sound.name;
+    }
+    changed id => {
+        name.text = root.sound.name;
+        root.removing = false;
+    }
+
+    alignment: start;
+    HorizontalLayout {
+        spacing: 8px;
+        padding-bottom: 12px;
+        name := LineEdit {
+            horizontal-stretch: 1;
+            accessible-label: @tr("Sound name");
+            placeholder-text: @tr("Sound name");
+            edited(text) => {
+                SoundsEditor.rename(root.sound.id, text);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 6l12 12M18 6L6 18";
+                label: @tr("Close");
+                clicked => {
+                    SoundsEditor.choose("");
+                }
+            }
+        }
+    }
+    IconChoices {
+        sound: root.sound;
+    }
+    ShortcutRow {
+        text: @tr("Shortcut");
+        detail: root.sound.taken ? @tr("Another program uses it. Choose a different one.") : @tr("Works in your games too. Press again to stop the sound.");
+        alert: root.sound.taken;
+        whose: 1;
+        shortcut: root.sound.shortcut;
+    }
+    WordSlider {
+        text: @tr("Volume");
+        label-width: 70px;
+        low: @tr("Quieter");
+        high: @tr("Louder");
+        minimum: 0;
+        maximum: 200;
+        step: 5;
+        default-value: 100;
+        value: root.sound.volume;
+        value-text: @tr("{}%", root.sound.volume);
+        changed(value) => {
+            SoundsEditor.set-volume(root.sound.id, round(value));
+        }
+    }
+    SwitchRow {
+        text: @tr("Play on a loop");
+        detail: @tr("Until you stop it.");
+        checked: root.sound.looped;
+        toggled(on) => {
+            SoundsEditor.set-loop(root.sound.id, on);
+        }
+    }
+    if !root.removing: HorizontalLayout {
+        padding-top: 14px;
+        spacing: 20px;
+        alignment: start;
+        SecondaryButton {
+            text: root.sound.playing ? @tr("Stop") : @tr("Try it, just for me");
+            clicked => {
+                SoundsEditor.play(root.sound.id, !root.sound.playing, true);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Remove");
+                tight: true;
+                clicked => {
+                    root.removing = true;
+                }
+            }
+        }
+    }
+    if root.removing: VerticalLayout {
+        padding-top: 14px;
+        spacing: 10px;
+        Text {
+            text: @tr("Remove “{}”? Your original file stays where it is.", root.sound.name);
+            color: Theme.warning;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Remove");
+                clicked => {
+                    SoundsEditor.remove(root.sound.id);
+                }
+            }
+            SecondaryButton {
+                text: @tr("Cancel");
+                clicked => {
+                    root.removing = false;
+                }
+            }
+        }
+    }
+}
+
+// What holds for every sound.
+component BoardSettings inherits VerticalLayout {
+    alignment: start;
+    Text {
+        text: @tr("For all my sounds");
+        font-weight: 600;
+        font-size: Theme.heading-size;
+        color: Theme.text;
+    }
+    SwitchRow {
+        text: @tr("Hear them in my headset too");
+        detail: @tr("If you share your whole screen with sound, others may hear them twice. Turn this off, or share a single window.");
+        checked: SoundsEditor.hear;
+        toggled(on) => {
+            SoundsEditor.set-hear(on);
+        }
+    }
+    if SoundsEditor.hear: WordSlider {
+        text: @tr("Volume");
+        label-width: 70px;
+        low: @tr("Quieter");
+        high: @tr("Louder");
+        step: 5;
+        default-value: 50;
+        value: SoundsEditor.hear-volume;
+        value-text: @tr("{}%", SoundsEditor.hear-volume);
+        changed(value) => {
+            SoundsEditor.set-hear-volume(round(value));
+        }
+    }
+    ShortcutRow {
+        text: @tr("Shortcut to stop everything");
+        detail: SoundsEditor.stop-taken ? @tr("Another program uses it. Choose a different one.") : "";
+        alert: SoundsEditor.stop-taken;
+        whose: 2;
+        shortcut: SoundsEditor.stop-shortcut;
+    }
+}
+
+component SoundGrid {
+    in property <int> columns;
+    property <length> gap: 10px;
+    property <length> tall: 108px;
+    property <length> cell: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    // The sound being dragged (its place, -1: none), where the pointer is, and the place it is over.
+    property <int> held: -1;
+    property <length> pointer-x;
+    property <length> pointer-y;
+    property <int> over: root.place-at(root.pointer-x, root.pointer-y);
+
+    height: ceil(SoundsEditor.sounds.length / root.columns) * (root.tall + root.gap) - root.gap;
+
+    pure function left(index: int) -> length {
+        return mod(index, root.columns) * (root.cell + root.gap);
+    }
+    pure function top(index: int) -> length {
+        return floor(index / root.columns) * (root.tall + root.gap);
+    }
+    pure function place-at(x: length, y: length) -> int {
+        return min(SoundsEditor.sounds.length - 1, max(0, min(root.columns - 1, floor(x / (root.cell + root.gap)))) + root.columns * max(0, floor(y / (root.tall + root.gap))));
+    }
+
+    for sound[index] in SoundsEditor.sounds: SoundTile {
+        x: root.left(index);
+        y: root.top(index);
+        width: root.cell;
+        height: root.tall;
+        sound: sound;
+        chosen: SoundsEditor.chosen.id == sound.id;
+        moving: root.held == index;
+        dragged(x, y) => {
+            root.pointer-x = root.left(index) + x;
+            root.pointer-y = root.top(index) + y;
+            root.held = index;
+        }
+        dropped(kept) => {
+            root.held = -1;
+            if (kept && root.over != index) {
+                SoundsEditor.move(sound.id, root.over);
+            }
+        }
+        step(by) => {
+            SoundsEditor.move(sound.id, index + by);
+        }
+    }
+    // Where it would go, then the sound under the pointer.
+    if root.held >= 0 && root.over != root.held: Rectangle {
+        x: root.left(root.over);
+        y: root.top(root.over);
+        width: root.cell;
+        height: root.tall;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+    if root.held >= 0: Rectangle {
+        x: root.pointer-x - 24px;
+        y: root.pointer-y - self.height / 2;
+        width: root.cell;
+        height: root.tall;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        background: Theme.panel;
+        SoundFace {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: parent.height;
+            sound: SoundsEditor.sounds[root.held];
+        }
+    }
+}
+
+export component SoundsPanel inherits VerticalLayout {
+    in property <bool> wide;
+    // The microphone runs: the others hear the sounds.
+    in property <bool> running;
+    property <bool> help;
+
+    spacing: 14px;
+    // Only while something plays; the program looks whether anyone can see it.
+    Timer {
+        interval: 50ms;
+        running: SoundsEditor.playing;
+        triggered => {
+            SoundsEditor.tick();
+        }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: @tr("Your sounds, in your microphone");
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: @tr("One click and everyone hears it.");
+                    color: Theme.text-label;
+                    overflow: elide;
+                }
+                LinkButton {
+                    text: root.help ? @tr("Close") : @tr("Can’t they hear anything?");
+                    tight: true;
+                    clicked => {
+                        root.help = !root.help;
+                    }
+                }
+            }
+        }
+        if SoundsEditor.playing: VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Stop everything");
+                clicked => {
+                    SoundsEditor.stop-all();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: SoundsEditor.adding > 0 ? @tr("Adding…") : @tr("Add a sound");
+                enabled: SoundsEditor.read && SoundsEditor.problem == "";
+                clicked => {
+                    SoundsEditor.add();
+                }
+            }
+        }
+    }
+    if root.help: Text {
+        text: @tr("In the program you’re talking in (a call, a game, a stream), open the sound settings and choose “CABLE Output” as the microphone.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if SoundsEditor.problem != "": Problem {
+        text: @tr("Your sounds can’t be read: {}", Plain.say(SoundsEditor.problem));
+        cause: SoundsEditor.problem;
+    }
+    if !root.running: Warning {
+        text: @tr("Your microphone isn’t running, so only you can hear the sounds.");
+    }
+    if SoundsEditor.refused != "": Warning {
+        text: SoundsEditor.refusal(SoundsEditor.refused, SoundsEditor.refused-what);
+    }
+    if SoundsEditor.error != "": Problem {
+        text: @tr("That didn’t work: {}", Plain.say(SoundsEditor.error));
+        cause: SoundsEditor.error;
+    }
+    if SoundsEditor.read && SoundsEditor.sounds.length == 0: Text {
+        text: @tr("No sounds yet. Add an MP3, a WAV or even a video, or drop the file here. RigsApp keeps a copy of the sound, 3 minutes max.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if SoundsEditor.sounds.length > 0 && root.wide: HorizontalLayout {
+        spacing: 28px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 12px;
+            SoundGrid {
+                columns: self.width >= 540px ? 3 : 2;
+            }
+            Text {
+                text: @tr("Drag a sound to move it.");
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+            }
+        }
+        VerticalLayout {
+            width: 300px;
+            alignment: start;
+            if SoundsEditor.chosen.id != "": SoundSettings { }
+            if SoundsEditor.chosen.id == "": BoardSettings { }
+        }
+    }
+    if SoundsEditor.sounds.length > 0 && !root.wide: VerticalLayout {
+        spacing: 14px;
+        SoundGrid {
+            columns: 2;
+        }
+        if SoundsEditor.chosen.id != "": SoundSettings { }
+        if SoundsEditor.chosen.id == "": BoardSettings { }
+    }
+}

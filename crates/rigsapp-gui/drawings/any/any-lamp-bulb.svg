@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 200" data-kind="lamp">
+  <title>Lamp that hangs</title>
+  <path class="steel" d="M55 0H55C56.1 0 57 0.9 57 2V86C57 87.1 56.1 88 55 88H55C53.9 88 53 87.1 53 86V2C53 0.9 53.9 0 55 0Z"/>
+  <path class="shell" d="M42 86H68L71 118H39Z"/>
+  <path class="steel" d="M42 116H68C69.1 116 70 116.9 70 118V119C70 120.1 69.1 121 68 121H42C40.9 121 40 120.1 40 119V118C40 116.9 40.9 116 42 116Z"/>
+  <path class="led" d="M41 121H69C70 128 76 134 82 141C89 149 92 156 92 164C92 184 76 199 55 199C34 199 18 184 18 164C18 156 21 149 28 141C34 134 40 128 41 121Z"/>
+</svg>

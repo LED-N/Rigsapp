@@ -1,0 +1,441 @@
+//! The lights page: the same light on every device that has some, shown by the service
+//! (`rigsapp-service/src/light_sync.rs`).
+//!
+//! A change shows at once, then goes to the service whole: a few times a second at most while a
+//! slider is dragged, since each one lights every device again. The page undoes its changes by
+//! itself: what the user chose is one small value, kept when the page opens.
+//! The methods are the controller's (see `keyboard_page.rs`).
+
+use std::time::Duration;
+
+use rigsapp_core::light_show::Colour;
+use rigsapp_core::light_sync::{BRIGHTNESS, Follower, Follows, Look, PERIODS, Pattern, Sync, is_offered};
+use rigsapp_ipc::protocol::LightsState;
+use rigsapp_ipc::{ReplyBody, RequestBody};
+use slint::{Color, ComponentHandle, Model, Timer, TimerMode};
+
+use crate::hardware_page::update_list;
+use crate::light_stage::Shown;
+use crate::lit_scene::{Drawn, Layout, LitScene, drawing};
+use crate::view::stage;
+use crate::{AppWindow, Controller, LightSync, LitDevice, LitPlace};
+
+pub const PAGE: i32 = 13;
+
+/// Between two changes sent.
+pub(crate) const PACE: Duration = Duration::from_millis(150);
+
+/// What the page knows of the lights.
+#[derive(Default)]
+pub struct LightsView {
+    state: LightsState,
+    /// What the user chose, until the service says it: what it says meanwhile is older.
+    ahead: Option<Sync>,
+    /// Of `ahead`: sent, and answered.
+    sent: bool,
+    answered: bool,
+    /// What the page opened with.
+    opened: Option<Sync>,
+    error: String,
+    revision: i32,
+    pace: Timer,
+    scene: LitScene,
+}
+
+impl LightsView {
+    fn sync(&self) -> &Sync {
+        self.ahead.as_ref().unwrap_or(&self.state.sync)
+    }
+
+    fn receive(&mut self, state: LightsState) {
+        if self.answered || self.ahead.as_ref() == Some(&state.sync) {
+            self.ahead = None;
+        }
+        self.state = state;
+    }
+
+    fn replied(&mut self, sync: &Sync, reply: &ReplyBody) {
+        if self.ahead.as_ref() != Some(sync) {
+            return;
+        }
+        match reply {
+            ReplyBody::Done { .. } => {
+                self.error.clear();
+                self.answered = true;
+                if self.state.sync == *sync {
+                    self.ahead = None;
+                }
+            }
+            ReplyBody::Error { message } => {
+                self.error.clone_from(message);
+                self.ahead = None;
+            }
+            other => {
+                self.error = format!("unexpected reply: {other:?}");
+                self.ahead = None;
+            }
+        }
+    }
+
+    /// `false`: it is so already.
+    fn change(&mut self, change: impl FnOnce(&mut Sync)) -> bool {
+        let mut sync = self.sync().clone();
+        change(&mut sync);
+        if sync == *self.sync() {
+            return false;
+        }
+        self.ahead = Some(sync);
+        (self.sent, self.answered) = (false, false);
+        true
+    }
+
+    /// What is to be sent now, once.
+    fn take_unsent(&mut self) -> Option<Sync> {
+        let sync = self.ahead.clone().filter(|_| !self.sent)?;
+        self.sent = true;
+        Some(sync)
+    }
+
+    fn can_undo(&self) -> bool {
+        self.opened.as_ref().is_some_and(|opened| opened != self.sync())
+    }
+
+    /// The devices on the scene: those that can follow.
+    fn staged(&self) -> impl Iterator<Item = &Follower> {
+        self.state.devices.iter().filter(|device| device.follows.can())
+    }
+
+    /// What each of them shows now.
+    fn shown(&self) -> Vec<Shown> {
+        let Sync { on, look, left_out } = self.sync();
+        self.staged()
+            .map(|device| Shown {
+                lit: *on && !left_out.contains(&device.id),
+                pattern: match device.follows {
+                    Follows::Nearly(pattern) => pattern,
+                    _ => look.pattern,
+                },
+                colour: look.colour,
+                period_ms: look.period_ms,
+                brightness: f32::from(look.brightness) / 100.0,
+                span: (0.0, 1.0),
+            })
+            .collect()
+    }
+
+    fn rows(&self) -> Vec<LitDevice> {
+        let sync = self.sync();
+        let row = |device: &Follower| LitDevice {
+            id: device.id.as_str().into(),
+            name: crate::view::gear::model_name(&device.name).into(),
+            kind: device.kind.as_deref().unwrap_or_default().into(),
+            follows: device.follows.can() && !sync.left_out.contains(&device.id),
+            instead: match device.follows {
+                Follows::Exactly => "",
+                Follows::Nearly(Pattern::Fixed) => "fixed",
+                Follows::Nearly(Pattern::Breathing) => "breathing",
+                Follows::Nearly(Pattern::Cycle | Pattern::Wave) => "cycle",
+                Follows::NeedsFans => "fans",
+                Follows::NeedsHelper => "helper",
+                Follows::Not => "never",
+            }
+            .into(),
+            keeps_last: device.keeps_last,
+            place: LitPlace::default(),
+        };
+        let mut rows: Vec<LitDevice> = self.state.devices.iter().map(row).collect();
+        // Those that cannot follow last.
+        rows.sort_by_key(|row| matches!(row.instead.as_str(), "fans" | "helper" | "never"));
+        for (row, place) in rows.iter_mut().zip(self.scene.places()) {
+            row.place = place;
+        }
+        rows
+    }
+}
+
+/// From 0 (one round in [`PERIODS`]'s longest) to 100: each step as visible as the others.
+pub(crate) fn speed_of(period_ms: u16) -> f32 {
+    let (fast, slow) = (f32::from(*PERIODS.start()), f32::from(*PERIODS.end()));
+    (slow / f32::from(period_ms)).ln() / (slow / fast).ln() * 100.0
+}
+
+pub(crate) fn period_of(speed: f32) -> u16 {
+    let (fast, slow) = (f32::from(*PERIODS.start()), f32::from(*PERIODS.end()));
+    let period = slow * (fast / slow).powf(speed.clamp(0.0, 100.0) / 100.0);
+    ((period / 10.0).round() * 10.0).clamp(fast, slow) as u16
+}
+
+impl Controller {
+    pub(crate) fn open_lights_page(&mut self) {
+        self.lights.error.clear();
+        self.lights.opened = Some(self.lights.sync().clone());
+        self.show_lights();
+    }
+
+    pub(crate) fn lights_changed(&mut self, state: LightsState) {
+        if self.lights.state != state {
+            self.lights.receive(state);
+            self.show_lights();
+        }
+    }
+
+    pub(crate) fn lights_answered(&mut self, sync: &Sync, reply: &ReplyBody) {
+        self.lights.replied(sync, reply);
+        self.show_lights();
+    }
+
+    pub(crate) fn change_lights(&mut self, change: impl FnOnce(&mut Sync)) {
+        if !self.lights.change(change) {
+            return;
+        }
+        self.show_lights();
+        if !self.lights.pace.running() {
+            self.send_lights();
+        }
+    }
+
+    fn send_lights(&mut self) {
+        let Some(sync) = self.lights.take_unsent() else {
+            return;
+        };
+        self.studio(RequestBody::SetLightSync { sync });
+        self.lights.pace.start(TimerMode::SingleShot, PACE, || {
+            crate::with_controller(Self::send_lights);
+        });
+    }
+
+    fn show_lights(&mut self) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let page = window.global::<LightSync>();
+        if window.get_page() == PAGE {
+            let drawn = (self.lights.staged())
+                .map(|device| Drawn {
+                    id: device.id.clone(),
+                    model: drawing(&device.id, device.kind.as_deref(), &device.name),
+                    share: 1.0,
+                })
+                .collect();
+            if let Some(height) = self.lights.scene.lay_out(&window, drawn, Layout::Desk(stage::USUAL)) {
+                page.set_scene_height(height);
+            }
+        }
+        let view = &mut self.lights;
+        let Sync { on, look, .. } = view.sync();
+        let Look {
+            pattern,
+            colour: Colour([red, green, blue]),
+            period_ms,
+            brightness,
+        } = *look;
+        page.set_offered(*on || is_offered(&view.state.devices));
+        page.set_on(*on);
+        page.set_pattern(Pattern::ALL.iter().position(|&one| one == pattern).unwrap_or(0) as i32);
+        page.set_colour(Color::from_rgb_u8(red, green, blue));
+        page.set_speed(speed_of(period_ms));
+        page.set_brightness(brightness.into());
+        page.set_can_undo(view.can_undo());
+        page.set_error(view.error.as_str().into());
+        update_list(page.get_devices(), view.rows(), |list| page.set_devices(list));
+        view.revision = view.revision.wrapping_add(1);
+        page.set_revision(view.revision);
+        self.case_follows(self.lights.sync().clone());
+        self.room_follows(&self.lights.sync().clone());
+        self.play_lights();
+    }
+
+    fn lights_seen(&self) -> bool {
+        let view = &self.levels_view;
+        view.page == PAGE && view.focused && !view.minimized
+    }
+
+    /// Paints the scene, and goes on while something on it moves and can be seen.
+    pub(crate) fn play_lights(&mut self) {
+        if self.levels_view.page != PAGE {
+            self.lights.scene.leave();
+            return;
+        }
+        if !self.lights_seen() {
+            let (time, since) = self.lights.scene.pause(self.lights.sync().look.period_ms);
+            self.paint_lights(time, since);
+        } else if self.lights.scene.start(Self::next_lights) {
+            self.next_lights();
+        }
+    }
+
+    fn next_lights(&mut self) {
+        let (time, since) = self.lights.scene.tick();
+        if !self.paint_lights(time, since) {
+            self.lights.scene.stop();
+        }
+    }
+
+    /// `false`: nothing moves any more.
+    fn paint_lights(&mut self, time: Duration, since: Duration) -> bool {
+        let shown = self.lights.shown();
+        let (Some(window), Some(picture)) = (self.window.upgrade(), self.lights.scene.paint(&shown, time, since))
+        else {
+            return false;
+        };
+        window.global::<LightSync>().set_scene(picture);
+        true
+    }
+}
+
+/// The page asks for everything through the `LightSync` global.
+pub fn connect(window: &AppWindow) {
+    fn change(change: impl FnOnce(&mut Sync)) {
+        crate::with_controller(|controller| controller.change_lights(change));
+    }
+
+    let page = window.global::<LightSync>();
+    page.on_set_on(|on| change(|sync| sync.on = on));
+    page.on_set_pattern(|index| {
+        let pattern = usize::try_from(index).ok().and_then(|index| Pattern::ALL.get(index));
+        change(|sync| {
+            sync.look.pattern = pattern.copied().unwrap_or(sync.look.pattern);
+            // Choosing a light turns the lights on.
+            sync.on = true;
+        });
+    });
+    page.on_set_colour(|colour| {
+        change(|sync| sync.look.colour = Colour([colour.red(), colour.green(), colour.blue()]));
+    });
+    page.on_type_colour(|text| {
+        if let Ok(colour) = text.trim().parse() {
+            change(|sync| sync.look.colour = colour);
+        }
+    });
+    page.on_set_speed(|speed| change(|sync| sync.look.period_ms = period_of(speed)));
+    page.on_set_brightness(|percent| {
+        let (least, most) = (f32::from(*BRIGHTNESS.start()), f32::from(*BRIGHTNESS.end()));
+        change(|sync| sync.look.brightness = percent.round().clamp(least, most) as u8);
+    });
+    page.on_set_follows(|device, on| {
+        change(|sync| {
+            if on {
+                sync.left_out.remove(device.as_str());
+            } else {
+                sync.left_out.insert(device.into());
+            }
+        });
+    });
+    page.on_arrange(|width| {
+        // Slint may ask while the controller updates the window.
+        Timer::single_shot(Duration::ZERO, move || {
+            crate::with_controller(|controller| {
+                controller.lights.scene.width = width;
+                controller.show_lights();
+            });
+        });
+    });
+    page.on_undo(|| {
+        crate::with_controller(|controller| {
+            if let Some(opened) = controller.lights.opened.clone() {
+                controller.change_lights(|sync| *sync = opened);
+            }
+        });
+    });
+    let weak = window.as_weak();
+    page.on_follows(move |device, _| {
+        // From the page's own list: the controller may be the one that asks.
+        weak.upgrade().is_some_and(|window| {
+            let page = window.global::<LightSync>();
+            page.get_on() && page.get_devices().iter().any(|one| one.follows && one.id == device)
+        })
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use rigsapp_core::light_sync::Follower;
+
+    use super::*;
+
+    fn view() -> LightsView {
+        let device = |id: &str, follows| Follower {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            kind: None,
+            follows,
+            keeps_last: false,
+        };
+        let mut view = LightsView::default();
+        view.receive(LightsState {
+            sync: Sync::default(),
+            devices: vec![
+                device("mouse", Follows::Not),
+                device("keyboard", Follows::Exactly),
+                device("headset", Follows::Nearly(Pattern::Cycle)),
+            ],
+            ..LightsState::default()
+        });
+        view.opened = Some(view.sync().clone());
+        view
+    }
+
+    #[test]
+    fn a_change_shows_until_the_service_says_it() {
+        let mut view = view();
+        let old = view.state.clone();
+        assert!(!view.change(|sync| sync.on = false) && !view.can_undo());
+        assert!(view.change(|sync| sync.on = true) && view.can_undo());
+        let first = view.take_unsent().unwrap();
+        assert!(view.take_unsent().is_none(), "sent once");
+        // The slider went on meanwhile.
+        view.change(|sync| sync.look.brightness = 40);
+        view.replied(&first, &ReplyBody::Done { warnings: Vec::new() });
+        view.receive(LightsState {
+            sync: first,
+            ..old.clone()
+        });
+        assert_eq!(view.sync().look.brightness, 40);
+        let last = view.take_unsent().unwrap();
+        view.replied(&last, &ReplyBody::Done { warnings: Vec::new() });
+        assert!(view.sync().on, "the state comes after the answer");
+        view.receive(LightsState {
+            sync: last,
+            ..old.clone()
+        });
+        assert!(view.ahead.is_none() && view.sync().look.brightness == 40);
+
+        view.change(|sync| sync.look.brightness = 90);
+        let refused = view.take_unsent().unwrap();
+        let message = "no".to_owned();
+        view.replied(&refused, &ReplyBody::Error { message });
+        assert_eq!((view.sync().look.brightness, view.error.as_str()), (40, "no"));
+        // Another program changes it.
+        view.receive(old);
+        assert!(!view.sync().on && !view.can_undo());
+    }
+
+    #[test]
+    fn the_devices_that_cannot_follow_come_last() {
+        let mut view = view();
+        view.change(|sync| {
+            sync.on = true;
+            sync.left_out.insert("keyboard".to_owned());
+        });
+        let rows: Vec<_> = (view.rows().into_iter())
+            .map(|row| (row.id.to_string(), row.follows, row.instead.to_string()))
+            .collect();
+        let row = |id: &str, follows, instead: &str| (id.to_owned(), follows, instead.to_owned());
+        assert_eq!(
+            rows,
+            [
+                row("keyboard", false, ""),
+                row("headset", true, "cycle"),
+                row("mouse", false, "never")
+            ]
+        );
+    }
+
+    #[test]
+    fn the_speed_goes_both_ways() {
+        assert_eq!((period_of(0.0), period_of(100.0)), (*PERIODS.end(), *PERIODS.start()));
+        for period in [1000, 2500, 6000, 20_000] {
+            assert_eq!(period_of(speed_of(period)), period);
+        }
+    }
+}

@@ -1,0 +1,715 @@
+// The home page: one device, large, with what is changed most often on it, over the picture behind
+// the window. The other devices are at the foot of the window (`navigation.slint`). On the right:
+// the time, how the PC is, the microphone and the volume of what plays, the music.
+
+import { Theme } from "theme.slint";
+import { Gear, HeadsetCard, MeterLevel, MicrophoneCard } from "types.slint";
+import { Icon, LevelMeter, LinkButton, PrimaryButton, SecondaryButton, Segments, Slider, Switch } from "widgets.slint";
+import { BrandMark, Brands } from "brands.slint";
+import { DevicePicture, Kinds } from "devices.slint";
+import { KeyboardEditor, KeyboardText } from "keymap.slint";
+import { Mixer } from "mixer.slint";
+import { AppIcon, Volumes } from "volumes.slint";
+import { MouseEditor } from "mouse.slint";
+import { Glyph } from "glyph.slint";
+import { Host } from "host.slint";
+import { Desk, DeviceState } from "desk.slint";
+
+// What plays on this PC, whatever the program: Windows tells, and passes the buttons on.
+export global Music {
+    in property <bool> shown;
+    in property <string> title;
+    in property <string> artist;
+    // The program that plays, as Windows names it.
+    in property <string> named;
+    // Edge plays inside another program: that one, once the mixer found it.
+    in property <bool> embedded;
+    in property <string> embedding;
+    out property <string> program: root.embedded ? root.embedding : root.named;
+    in property <image> cover;
+    in property <bool> playing;
+    in property <bool> can-pause;
+    in property <bool> can-go-back;
+    in property <bool> can-skip;
+    callback watch(bool);
+    callback toggle();
+    callback previous();
+    callback next();
+}
+
+component MusicButton {
+    in property <string> commands;
+    in property <string> label;
+    in property <bool> enabled;
+    in property <length> size: 40px;
+    callback clicked();
+
+    width: root.size;
+    height: root.size;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: touch.has-hover && root.enabled ? Theme.text.with-alpha(0.12) : transparent;
+        border-width: focus.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+    }
+    Path {
+        width: root.size / 2;
+        height: root.size / 2;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        commands: root.commands;
+        fill: root.enabled ? Theme.text : Theme.asleep;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The music: its cover, its title, three buttons.
+component MusicPlayer {
+    height: 60px;
+    HorizontalLayout {
+        spacing: 14px;
+        Rectangle {
+            width: 60px;
+            background: Theme.control;
+            clip: true;
+            if Music.cover.width > 0: Image {
+                width: 100%;
+                height: 100%;
+                source: Music.cover;
+            }
+            if Music.cover.width == 0: Icon {
+                commands: "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0M19 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0";
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: space-between;
+            Text {
+                text: Music.title;
+                color: Theme.text;
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                overflow: elide;
+            }
+            // A video has no artist: the program that plays it.
+            Text {
+                text: Music.artist != "" ? Music.artist : Music.program;
+                color: Theme.text-soft;
+                font-size: Theme.small-size;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                // The first sign under the words.
+                padding-left: -6px;
+                MusicButton {
+                    size: 26px;
+                    commands: "M16 3V17L6 10ZM3 3H5V17H3Z";
+                    label: @tr("music" => "Previous track");
+                    enabled: Music.can-go-back;
+                    clicked => {
+                        Music.previous();
+                    }
+                }
+                MusicButton {
+                    size: 26px;
+                    commands: Music.playing ? "M4 2H8V18H4ZM12 2H16V18H12Z" : "M5 2V18L17 10Z";
+                    label: Music.playing ? @tr("Pause") : @tr("Play");
+                    enabled: Music.can-pause;
+                    clicked => {
+                        Music.toggle();
+                    }
+                }
+                MusicButton {
+                    size: 26px;
+                    commands: "M4 3V17L14 10ZM15 3H17V17H15Z";
+                    label: @tr("music" => "Next track");
+                    enabled: Music.can-skip;
+                    clicked => {
+                        Music.next();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// A name, what it is set to, its slider under them.
+component QuickSlider inherits VerticalLayout {
+    in property <string> text;
+    in property <string> value-text;
+    in property <float> value;
+    in property <float> maximum: 100;
+    callback changed(float);
+
+    spacing: 4px;
+    HorizontalLayout {
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.value-text;
+            color: Theme.text;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+        }
+    }
+    Slider {
+        label: root.text;
+        minimum: 0;
+        maximum: root.maximum;
+        step: 1;
+        default-value: root.maximum;
+        value: root.value;
+        value-text: root.value-text;
+        changed(v) => {
+            root.changed(round(v));
+        }
+    }
+}
+
+// What is left in a battery, drawn.
+component Battery inherits HorizontalLayout {
+    in property <Gear> gear;
+    property <color> hue: root.gear.low ? Theme.warning : root.gear.asleep ? Theme.text-label : Theme.ok;
+    spacing: 10px;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 49px;
+            height: 20px;
+            Rectangle {
+                x: 0px;
+                width: 46px;
+                border-radius: 4px;
+                border-width: 2px;
+                border-color: Theme.text;
+                Rectangle {
+                    x: 4px;
+                    y: 4px;
+                    width: max(3px, (parent.width - 8px) * clamp(root.gear.percent, 0, 100) / 100);
+                    height: parent.height - 8px;
+                    background: root.hue;
+                }
+            }
+            Rectangle {
+                x: 46px;
+                width: 3px;
+                height: 8px;
+                background: Theme.text;
+            }
+        }
+    }
+    Text {
+        text: root.gear.asleep ? @tr("Asleep, {}%", root.gear.percent) : root.gear.low ? @tr("{}%, charge soon", root.gear.percent) : root.gear.charging ? @tr("{}%, charging", root.gear.percent) : @tr("{}%", root.gear.percent);
+        color: root.gear.low ? Theme.warning : Theme.text;
+        font-size: 17px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+// The device chosen: its name, how it is, its quick setting, the way to its page.
+component ChosenDevice inherits VerticalLayout {
+    in property <Gear> gear;
+    in property <MicrophoneCard> microphone;
+    in property <HeadsetCard> headset;
+    // How large its name can be before one of its words is cut.
+    in property <length> largest;
+    out property <string> called: root.gear.name != "" ? root.gear.name : Kinds.name(root.gear.kind);
+    // The page is short, or narrow.
+    in property <bool> tight;
+    callback set-microphone-on(bool);
+    callback set-microphone-muted(bool);
+    callback set-own-voice(bool, int);
+    callback opened(Gear);
+
+    property <int> letters: root.gear.name.character-count;
+    // Before it is set up, its page says what to do.
+    property <bool> microphone-shown: root.gear.page == 1 && root.microphone.status != "unused";
+    property <bool> lit: root.gear.kind == "keyboard" && root.gear.unit != "" && KeyboardEditor.keyboard.read && KeyboardEditor.keyboard.device == root.gear.unit && KeyboardEditor.keyboard.max-brightness > 0;
+    // Its steps, once the mouse was read: a click uses one now.
+    property <bool> steps: MouseEditor.mouse.read && MouseEditor.mouse.device == root.gear.unit && MouseEditor.mouse.onboard && MouseEditor.mouse.profile-active && MouseEditor.step-names.length > 1;
+
+    spacing: root.tight ? 14px : 22px;
+    alignment: start;
+    VerticalLayout {
+        spacing: root.tight ? 8px : 16px;
+        // Its maker, when its logo is known.
+        if Brands.of(root.gear.device).width > 0: HorizontalLayout {
+            alignment: start;
+            BrandMark {
+                device: root.gear.device;
+                tint: Theme.text;
+                size: root.tight ? 22px : 30px;
+            }
+        }
+        Text {
+            text: root.called;
+            color: Theme.text;
+            font-size: min(root.largest, root.tight ? (root.letters <= 20 ? 36px : 28px) : root.letters <= 20 ? 56px : root.letters <= 30 ? 44px : 34px);
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        how := DeviceState {
+            height: 0px;
+            gear: root.gear;
+            microphone: root.microphone;
+        }
+        if root.gear.percent >= 0: Battery { gear: root.gear; }
+        // The drawn battery says it already.
+        if root.gear.percent < 0 || root.gear.unread: Text {
+            text: how.text;
+            color: how.warns ? Theme.warning : Theme.text-soft;
+            font-size: Theme.heading-size;
+            wrap: word-wrap;
+        }
+    }
+    for end in root.gear.kind == "headset" ? Volumes.headset : []: VerticalLayout {
+        if end.output: QuickSlider {
+            text: @tr("Volume");
+            value: end.level;
+            value-text: end.muted ? @tr("Muted") : @tr("{}%", end.level);
+            changed(level) => {
+                Volumes.set-level(end.number, level);
+            }
+        }
+    }
+    if root.lit && KeyboardEditor.keyboard.own-lighting: Text {
+        text: @tr("Its own lighting");
+        color: Theme.text-soft;
+        font-size: Theme.heading-size;
+    }
+    if root.lit && !KeyboardEditor.keyboard.own-lighting: QuickSlider {
+        text: @tr("Brightness");
+        maximum: KeyboardEditor.keyboard.max-brightness;
+        value: max(0, KeyboardEditor.keyboard.brightness);
+        value-text: KeyboardEditor.keyboard.brightness < 0 ? @tr("Not set") : KeyboardText.brightness-name(KeyboardEditor.keyboard.brightness, KeyboardEditor.keyboard.max-brightness);
+        changed(level) => {
+            KeyboardEditor.set-brightness(level);
+        }
+    }
+    if root.gear.kind == "mouse" && root.gear.dpi > 0: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            Text {
+                text: @tr("Sensitivity");
+                color: Theme.text;
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: @tr("{} DPI", root.gear.dpi);
+                color: Theme.text;
+                font-size: Theme.heading-size;
+                font-weight: 600;
+            }
+        }
+        if root.steps: Segments {
+            options: MouseEditor.step-names;
+            current: MouseEditor.step-in-use;
+            label: @tr("Sensitivity (DPI)");
+            chosen(index) => {
+                MouseEditor.select-slot(MouseEditor.slots[index].slot);
+            }
+        }
+    }
+    if root.microphone-shown: HorizontalLayout {
+        Text {
+            text: @tr("Hear myself");
+            color: Theme.text;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                checked: root.headset.own-voice;
+                enabled: root.microphone.present;
+                label: @tr("Hear myself");
+                toggled(on) => {
+                    root.set-own-voice(on, root.headset.own-volume);
+                }
+            }
+        }
+    }
+    if root.gear.page == 0: Text {
+        text: @tr("RigsApp recognizes this device but can’t control it yet.");
+        color: Theme.text-soft;
+        font-size: Theme.heading-size;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        if root.gear.page > 0: PrimaryButton {
+            min-width: 172px;
+            min-height: root.tight ? 36px : 44px;
+            text: Kinds.settings(root.gear.kind);
+            clicked => {
+                root.opened(root.gear);
+            }
+        }
+        if root.microphone-shown: SecondaryButton {
+            text: !root.microphone.on ? @tr("Turn on") : root.microphone.muted ? @tr("Unmute the microphone") : @tr("Mute the microphone");
+            enabled: root.microphone.present;
+            clicked => {
+                if (root.microphone.on) {
+                    root.set-microphone-muted(!root.microphone.muted);
+                } else {
+                    root.set-microphone-on(true);
+                }
+            }
+        }
+    }
+}
+
+component MicrophoneButton {
+    in property <bool> silent;
+    in property <bool> enabled;
+    callback clicked();
+    width: 34px;
+    height: 34px;
+    accessible-role: button;
+    accessible-label: root.silent ? @tr("Unmute the microphone") : @tr("Mute the microphone");
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: touch.has-hover && root.enabled ? Theme.control-hover : transparent;
+    }
+    Glyph {
+        side: 22px;
+        name: "microphone";
+        hue: root.silent ? Theme.warning : Theme.text;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.clicked(); }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// The device shown, in the middle of the window; where the words leave too little room for that,
+// in the middle of what is left. Never as large as the room: the wall is seen around it.
+export component BigDevice {
+    in property <Gear> gear;
+    in property <MicrophoneCard> microphone;
+    in property <length> margin;
+    // On its left.
+    in property <length> words;
+    // On its right; a wide one may pass between what is there.
+    in property <length> side;
+    // Over a wide one, then under it.
+    in property <length> above;
+    in property <length> corner;
+    // Under it.
+    in property <length> foot;
+
+    property <bool> narrow: root.width < 900px;
+    property <bool> flat: picture.ratio > 1.3;
+    property <length> left: root.margin + root.words + (root.narrow ? 16px : 32px);
+    property <length> right: root.width - root.margin - root.side;
+    // In the middle, as wide as both sides let it be.
+    property <length> centred: root.width - 2 * max(root.left, root.width - root.right);
+    // A wide one needs more than that in a window that is not large.
+    property <bool> over: root.narrow || (root.flat && root.centred < 640px);
+    property <length> room: root.over ? root.width - root.margin - root.left : root.right - root.left;
+    property <length> top: root.over && root.flat ? root.above : 24px;
+    property <length> bottom: root.height - 24px - (root.over ? root.corner : root.foot);
+    // How tall each kind may be, on a large screen too.
+    property <length> tallest: root.gear.kind == "headset" ? 480px : root.gear.kind == "webcam" ? 420px : root.flat ? 400px : 460px;
+    property <length> widest: root.over ? min(root.room, 600px) : min(root.room, 940px);
+
+    picture := DevicePicture {
+        height: max(0px, min((root.bottom - root.top) * (root.over ? 1 : 0.7), root.tallest, root.widest / self.ratio));
+        width: self.height * self.ratio;
+        x: self.width <= root.centred ? (root.width - self.width) / 2 : root.left + (root.room - self.width) / 2;
+        y: root.top + (root.bottom - root.top - self.height) / 2;
+        free: true;
+        screen-text: Desk.time;
+        gear: root.gear;
+        light: root.gear.page != 1 || (root.microphone.status == "running" && !root.microphone.muted) ? Theme.ok : Theme.asleep;
+    }
+}
+
+// The microphone: muted or not, how loud it is now.
+component MicrophoneLine inherits HorizontalLayout {
+    in property <MicrophoneCard> microphone;
+    in property <MeterLevel> level;
+    in property <length> bottom;
+    callback set-muted(bool);
+    property <bool> silent: root.microphone.muted || !root.microphone.on;
+
+    height: 34px;
+    spacing: 10px;
+    MicrophoneButton {
+        silent: root.silent;
+        enabled: root.microphone.on && root.microphone.present;
+        clicked => {
+            root.set-muted(!root.microphone.muted);
+        }
+    }
+    if !root.silent: VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        LevelMeter {
+            reading: root.level;
+            thickness: 6px;
+            label: @tr("Output");
+            page: 0;
+            name: "home";
+            view-top: 0px;
+            view-bottom: root.bottom;
+        }
+    }
+    if root.silent: Text {
+        text: root.microphone.on ? @tr("Microphone muted") : @tr("Microphone off");
+        color: root.microphone.on ? Theme.warning : Theme.text-soft;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+}
+
+component VolumeLines inherits VerticalLayout {
+    in property <int> most;
+    for track[index] in Mixer.tracks: VerticalLayout {
+        // Windows' own sounds are on the mixer's page.
+        if index < root.most && !track.system: HorizontalLayout {
+            height: 34px;
+            spacing: 10px;
+            Rectangle {
+                width: 34px;
+                AppIcon {
+                    icon: track.icon;
+                    letter: track.letter;
+                    hue: Mixer.hue(track);
+                    opacity: track.muted ? 0.55 : 1;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                fader := Slider {
+                    min-width: 60px;
+                    label: track.program == "" ? @tr("Shared session") : track.program;
+                    minimum: 0;
+                    maximum: 100;
+                    step: 1;
+                    default-value: 100;
+                    value: track.volume;
+                    value-text: @tr("{}%", round(self.shown));
+                    changed(v) => {
+                        Mixer.volume(track.id, round(v));
+                    }
+                }
+            }
+            Text {
+                width: 40px;
+                text: @tr("{}%", round(fader.shown));
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+            }
+        }
+    }
+}
+
+// Under the title bar, down to the window's foot.
+export component HomePage {
+    in property <length> margin;
+    // The devices at the foot of the window take this much of it.
+    in property <length> foot;
+    in property <MicrophoneCard> microphone;
+    in property <HeadsetCard> headset;
+    in property <MeterLevel> microphone-level;
+    in property <bool> connected;
+
+    callback open-page(int);
+    callback choose-unit(string);
+    callback set-microphone-on(bool);
+    callback set-microphone-muted(bool);
+    callback set-own-voice(bool, int);
+
+    // Where the words may be is what `landscape.rs` darkens: the left, the top right, the foot.
+    property <bool> narrow: root.width < 900px;
+    property <bool> tight: root.height < 600px || root.narrow;
+    property <length> shown: root.height - root.foot;
+    property <length> words: root.narrow ? 270px : root.width < 1400px ? 330px : 372px;
+    property <length> side: 236px;
+
+    function open(gear: Gear) {
+        if (gear.unit != "") {
+            root.choose-unit(gear.unit);
+        }
+        if (gear.page > 0) {
+            root.open-page(gear.page);
+            Desk.open-one(gear.page, gear);
+        }
+    }
+
+    if root.connected && Desk.dock.length > 0: Rectangle {
+        for entry in Desk.dock: Rectangle {
+            if entry.key != "" && entry.key == Desk.selected: Rectangle {
+                BigDevice {
+                    width: 100%;
+                    height: 100%;
+                    gear: entry.gear;
+                    microphone: root.microphone;
+                    margin: root.margin;
+                    words: root.words;
+                    // The volumes, under the clock.
+                    side: root.narrow ? 0px : root.side + 24px;
+                    above: 120px;
+                    foot: root.height - root.shown;
+                    // Above the volumes when it is as wide as the page.
+                    corner: root.height - min(root.shown, corner.y);
+                }
+                // Never seen: how wide the widest word of its name is, at 100px.
+                widest := Text {
+                    visible: false;
+                    text: Desk.one-word-a-line(chosen.called);
+                    font-size: 100px;
+                    font-weight: 600;
+                    wrap: no-wrap;
+                }
+                chosen := ChosenDevice {
+                    x: root.margin;
+                    y: max(8px, (root.shown - self.height) * 0.46);
+                    width: root.words;
+                    height: self.preferred-height;
+                    largest: 100px * (root.words * 0.98 / max(1px, widest.preferred-width));
+                    gear: entry.gear;
+                    tight: root.tight;
+                    microphone: root.microphone;
+                    headset: root.headset;
+                    set-microphone-on(on) => {
+                        root.set-microphone-on(on);
+                    }
+                    set-microphone-muted(on) => {
+                        root.set-microphone-muted(on);
+                    }
+                    set-own-voice(on, volume) => {
+                        root.set-own-voice(on, volume);
+                    }
+                    opened(gear) => {
+                        root.open(gear);
+                    }
+                }
+            }
+        }
+    }
+    if root.connected && Desk.selected == "": VerticalLayout {
+        x: root.margin;
+        y: root.shown * 0.3;
+        width: root.words;
+        height: self.preferred-height;
+        spacing: 12px;
+        Text {
+            text: @tr("No device RigsApp can control is plugged in yet.");
+            color: Theme.text;
+            font-size: 28px;
+            font-weight: 600;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: @tr("See what was found");
+                tight: true;
+                clicked => {
+                    root.open-page(8);
+                }
+            }
+        }
+    }
+
+    VerticalLayout {
+        x: parent.width - self.width - root.margin;
+        y: 8px;
+        width: 340px;
+        height: self.preferred-height;
+        Text {
+            text: Desk.time;
+            color: Theme.text;
+            font-size: 44px;
+            font-weight: 500;
+            horizontal-alignment: right;
+        }
+        Text {
+            text: Host.load >= 0 && Host.graphics >= 0 ? @tr("Processor {0}%, graphics {1} °C", Host.load, Host.graphics) : Host.load >= 0 ? @tr("Processor {}%", Host.load) : "";
+            color: Theme.text;
+            horizontal-alignment: right;
+        }
+    }
+
+    corner := VerticalLayout {
+        visible: root.connected;
+        x: parent.width - self.width - root.margin;
+        y: parent.height - self.height - 24px;
+        width: root.side;
+        height: self.preferred-height;
+        if root.microphone.status != "unused": MicrophoneLine {
+            microphone: root.microphone;
+            level: root.microphone-level;
+            bottom: root.absolute-position.y + root.height;
+            set-muted(on) => {
+                root.set-microphone-muted(on);
+            }
+        }
+        if !root.narrow: VolumeLines { most: Music.shown ? 3 : 4; }
+        if Music.shown: Rectangle { height: 14px; }
+        if Music.shown: MusicPlayer { }
+    }
+}

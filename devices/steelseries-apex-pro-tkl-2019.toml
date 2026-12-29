@@ -1,0 +1,14 @@
+# SteelSeries Apex Pro TKL (2019).
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+
+id = "apexprotkl2019"
+name = "SteelSeries Apex Pro TKL (2019)"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1614
+untested = true
+
+keys_like = "apexprotkl"
+
+[protocol]
+family = "steelseries-apex"

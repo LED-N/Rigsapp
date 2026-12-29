@@ -1,0 +1,28 @@
+// What the first steps (welcome.slint) show, filled by src/welcome.rs. Apart from them: the
+// settings page starts them again, and they show some of its settings.
+
+import { LightPreset } from "types.slint";
+
+export global Welcome {
+    in-out property <bool> open;
+    // 0 what is plugged in, 1 the background, 2 a few settings.
+    in-out property <int> step;
+    in property <bool> mouse;
+    // One of them has a battery that Rigsapp follows.
+    in property <bool> battery;
+    // The keyboard whose light can be tried without writing in it; empty: none.
+    in property <string> keyboard;
+    in property <[LightPreset]> lights;
+    // One of these lights was chosen here.
+    in property <bool> lit;
+
+    // Shows it again, from the settings.
+    callback start();
+    // Skipped or finished: it does not come back by itself.
+    callback leave();
+    // The pointer is on a choice about this kind of device (also "wireless", "computer"): it is
+    // the one shown.
+    callback point(string);
+    // One of `lights`; empty: as it was.
+    callback light(string);
+}

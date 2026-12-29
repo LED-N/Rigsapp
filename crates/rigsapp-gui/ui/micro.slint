@@ -1,0 +1,1011 @@
+// The microphone page: whether Rigsapp handles a microphone at all (nothing is imposed), which
+// one, and what the others hear of it, always in sight. Then one section at a time: the voice
+// wanted, in plain words, with five sliders; the voice changer; the user's sounds; hearing oneself; each effect
+// with each of its settings. Every change is heard at once, in the headset as by the others.
+
+import { Plain, Problem } from "problem.slint";
+import { BrandedName } from "brands.slint";
+import { Glyph } from "glyph.slint";
+import { LineEdit } from "field.slint";
+import { DropMenu, MenuLine, MenuRow } from "menu.slint";
+import { CableSetup, SetupCheck } from "readiness.slint";
+import { Calibration, CalibrationSteps } from "calibration.slint";
+import { Theme } from "theme.slint";
+import { HeadsetCard, MeterLevel, MicrophoneCard, VoiceChoice, VoiceDial } from "types.slint";
+import { Icon, LevelMeter, LinkButton, PrimaryButton, SecondaryButton, Slider, Switch } from "widgets.slint";
+import { PageFoot, Rule, SectionBar, SectionTab, Sections, Selector, SwitchRow, Tile } from "parts.slint";
+import { DisguiseEditor, DisguisePanel } from "disguise.slint";
+import { SoundsEditor, SoundsPanel } from "soundboard.slint";
+import { DriverFolder } from "drivers.slint";
+import { DevicePicture } from "devices.slint";
+import { MicrophoneModels, MicrophoneRow, WhichMicrophone } from "which-microphone.slint";
+import { EffectsPanel, PresetEditor } from "preset.slint";
+
+// The words of the voices and of the sliders.
+export global VoiceText {
+    public pure function title(voice: VoiceChoice) -> string {
+        return voice.kind == "natural" ? @tr("Natural") : voice.kind == "radio" ? @tr("Radio") : voice.kind == "made" ? (voice.number > 0 ? @tr("Made for you {}", voice.number) : @tr("Made for you")) : voice.kind == "raw" ? @tr("No effect") : voice.name;
+    }
+    public pure function detail(voice: VoiceChoice) -> string {
+        return voice.kind == "natural" ? @tr("Your voice, clean, without the background noise.") : voice.kind == "radio" ? @tr("Deeper and louder, like a streamer.") : voice.kind == "made" ? (voice.name == "" ? @tr("Talk for 15 seconds and RigsApp sets everything up.") : voice.outdated ? @tr("Made by an older version. Click to redo it in 15 seconds.") : @tr("Set up by RigsApp after listening to you.")) : voice.kind == "raw" ? @tr("Your microphone as it is.") : @tr("A voice you saved.");
+    }
+    public pure function icon(kind: string) -> string {
+        return kind == "natural" ? "user-sound" : kind == "radio" ? "radio" : kind == "made" ? "magic-wand" : kind == "raw" ? "microphone" : "floppy-disk"; // icon
+    }
+    public pure function hue(kind: string) -> color {
+        return kind == "natural" ? Theme.kind-key : kind == "radio" ? Theme.kind-device : kind == "made" ? Theme.kind-macro : kind == "raw" ? Theme.kind-click : Theme.kind-media;
+    }
+    public pure function dial-icon(kind: string) -> string {
+        return kind == "noise" ? "wind" : kind == "volume" ? "speaker-high" : kind == "bass" ? "wave-sine" : kind == "clarity" ? "sparkle" : "wave-sawtooth"; // icon
+    }
+    public pure function dial-hue(kind: string) -> color {
+        return kind == "noise" ? Theme.kind-web : kind == "volume" ? Theme.kind-key : kind == "bass" ? Theme.kind-device : kind == "clarity" ? Theme.kind-pc : Theme.kind-media;
+    }
+    public pure function dial(kind: string) -> string {
+        return kind == "noise" ? @tr("Background noise") : kind == "volume" ? @tr("Volume of your voice") : kind == "bass" ? @tr("Bass") : kind == "clarity" ? @tr("Clarity") : @tr("Harsh “s” sounds");
+    }
+    public pure function low(kind: string) -> string {
+        return kind == "noise" ? @tr("noise" => "Kept") : kind == "volume" ? @tr("Quieter") : kind == "bass" ? @tr("Thin voice") : kind == "clarity" ? @tr("Soft voice") : @tr("noise" => "Kept");
+    }
+    public pure function high(kind: string) -> string {
+        return kind == "noise" ? @tr("noise" => "Removed") : kind == "volume" ? @tr("Louder") : kind == "bass" ? @tr("Warm voice") : kind == "clarity" ? @tr("Crisp voice") : @tr("Softened");
+    }
+}
+
+// A slider in plain words: what it changes, and what each end gives.
+component DialRow inherits VerticalLayout {
+    in property <VoiceDial> dial;
+    in property <bool> wide;
+
+    padding-top: 10px;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: VoiceText.dial-icon(root.dial.kind);
+                hue: VoiceText.dial-hue(root.dial.kind);
+            }
+        }
+        Text {
+            width: root.wide ? 160px : 110px;
+            text: VoiceText.dial(root.dial.kind);
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Slider {
+                minimum: 0;
+                maximum: 100;
+                step: 1;
+                // Where it is: a double-click changes nothing ("Undo my changes" goes back).
+                default-value: root.dial.value;
+                value: root.dial.value;
+                label: VoiceText.dial(root.dial.kind);
+                value-text: @tr("{}%", round(root.dial.value));
+                changed(value) => {
+                    PresetEditor.turn-dial(root.dial.kind, value);
+                }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: VoiceText.low(root.dial.kind);
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: VoiceText.high(root.dial.kind);
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+    Rule { }
+}
+
+// The take, before or after the processing: two halves of one button, the one playing lit.
+component PlayButton {
+    in property <string> text;
+    in property <bool> playing;
+    in property <bool> enabled;
+    callback clicked();
+
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.playing;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: !root.enabled ? Theme.line : root.playing ? Theme.accent : Theme.control-border;
+        background: root.playing || (touch.has-hover && root.enabled) ? Theme.control-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 10px;
+                height: 10px;
+                viewbox-width: 12;
+                viewbox-height: 12;
+                commands: root.playing ? "M2 2h8v8h-8z" : "M2 0.5v11l9.5-5.5z";
+                fill: root.enabled ? Theme.text : Theme.text-label;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A level, with the name of what it measures before it.
+component NamedLevel inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> name;
+    in property <string> label;
+    in property <MeterLevel> reading;
+    in property <length> view-top;
+    in property <length> view-bottom;
+    spacing: 12px;
+    Text {
+        width: 110px;
+        text: root.text;
+        font-size: Theme.small-size;
+        color: Theme.text-label;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        LevelMeter {
+            reading: root.reading;
+            label: root.label;
+            page: 1;
+            name: root.name;
+            view-top: root.view-top;
+            view-bottom: root.view-bottom;
+        }
+    }
+}
+
+// Which voice, by its name: every one, the older calibrations too.
+component VoiceSelector {
+    in property <string> shown;
+    callback chosen(string);
+    width: 200px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: @tr("Voice");
+    accessible-value: root.shown;
+    accessible-action-default => {
+        root.open();
+    }
+    forward-focus: focus;
+    function open() {
+        menu.show();
+    }
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: focus.has-focus ? 2px : 1px;
+        border-color: focus.has-focus ? Theme.accent : Theme.control-border;
+        background: touch.has-hover ? Theme.control-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        Text {
+            text: root.shown;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: "M6 9l6 6 6-6";
+            }
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return || event.text == Key.DownArrow) {
+                root.open();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open();
+        }
+    }
+    menu := DropMenu {
+        width: 100%;
+        height: 100%;
+        count: PresetEditor.voices.length;
+        label: @tr("Voice");
+        picked(index) => {
+            root.chosen(PresetEditor.voices[index].name);
+        }
+        for voice[index] in PresetEditor.voices: MenuRow {
+            place: index;
+            title: VoiceText.title(voice);
+            enabled: voice.name != "";
+            checked: voice.chosen;
+            clicked => {
+                menu.pick(index);
+            }
+        }
+    }
+}
+
+export component MicrophonePage {
+    in property <MicrophoneCard> microphone;
+    // The microphones to choose from (short names), the chosen one at `microphone-index`.
+    in property <[string]> microphones;
+    in-out property <int> microphone-index: -1;
+    // The chosen microphone is unplugged: Rigsapp waits for it.
+    in property <bool> microphone-unplugged;
+    in property <[string]> presets;
+    in-out property <int> preset-index: -1;
+    // Before processing, and what goes out (the processed voice, or the microphone untouched).
+    in property <MeterLevel> input-level;
+    in property <MeterLevel> output-level;
+    // The part of the page shown, in the window's coordinates.
+    in property <length> view-top;
+    in property <length> view-bottom;
+    // The width the page has (from the window's: what the page holds must not change it).
+    in property <length> page-width;
+    // What the headset plays, and the outputs it can play to (the chosen one at `output-index`).
+    in property <HeadsetCard> headset;
+    in property <[string]> outputs;
+    in property <int> output-index: -1;
+
+    callback set-used(bool);
+    callback set-on(bool);
+    callback set-bypass(bool);
+    // By its position in `microphones`.
+    callback choose-microphone(int);
+    callback start-microphone(int);
+    callback choose-preset(string);
+    // "off", "live", "take".
+    callback listen(string);
+    // Records a take (`true`), or stops sooner.
+    callback record-take(bool);
+    callback set-headset-bypass(bool);
+    callback set-microphone-muted(bool);
+    // On or off, and the volume.
+    callback set-own-voice(bool, int);
+    // The outputs are read again (the list is about to show).
+    callback read-outputs();
+    // By its position in `outputs`.
+    callback choose-output(int);
+    callback undo-preset-changes();
+    callback open-presets-folder();
+
+    property <bool> used: root.microphone.status != "unused";
+    property <bool> running: root.microphone.status == "running";
+    // The one in use, or the one pointed at before.
+    property <MicrophoneRow> pointed: root.microphone-index >= 0 && root.microphone-index < MicrophoneModels.rows.length ? MicrophoneModels.rows[root.microphone-index] : { windows: "" };
+    // Two columns, four voices on a row.
+    property <bool> wide: root.page-width >= 760px;
+    // Measuring the voice: opened by the voice made for the user.
+    property <bool> measuring;
+    // Saving the voice under a new name: the name being typed.
+    property <bool> saving;
+    property <string> new-name;
+    // Deleting the user's voice: asked first.
+    property <bool> confirming-delete;
+    property <string> preset-name: PresetEditor.preset.name;
+    property <bool> preset-modified: PresetEditor.preset.replaces-builtin;
+    property <bool> preset-own: PresetEditor.preset.read && !PresetEditor.preset.builtin && !PresetEditor.preset.replaces-builtin;
+    property <bool> has-take: root.headset.take-seconds > 0;
+    property <bool> take-playing: root.headset.listening == "take";
+    property <string> status-text: root.microphone.status == "problem" ? @tr("Problem: {}", Plain.say(root.microphone.problem)) : root.microphone-unplugged ? @tr("Unplugged. RigsApp is waiting for it and won’t use another one.") : "";
+    property <string> output-name: root.headset.output != "" ? root.headset.output : @tr("Windows default output");
+    property <string> heard: root.microphone.muted ? "muted" : !root.running ? "off" : PresetEditor.heard;
+    // The voice in use, as the page names it.
+    property <string> voice-title: VoiceText.title(PresetEditor.voice);
+
+    property <int> open: Sections.open;
+    property <[SectionTab]> tabs: [
+        { id: 0, icon: "user-sound", hue: Theme.kind-key, name: @tr("My voice"), value: root.voice-title, there: true },
+        { id: 1, icon: "mask-happy", hue: Theme.kind-macro, name: @tr("Voice changer"), value: DisguiseEditor.worn == "" ? @tr("voice changer" => "Off") : DisguiseEditor.name(DisguiseEditor.worn), there: true },
+        { id: SoundsEditor.section, icon: "music-notes", hue: Theme.kind-media, name: @tr("Soundboard"), value: SoundsEditor.playing ? @tr("Playing") : SoundsEditor.sounds.length == 0 ? @tr("No sounds yet") : @tr("{n} sound" | "{n} sounds" % SoundsEditor.sounds.length), there: true },
+        { id: 2, icon: "headphones", hue: Theme.kind-click, name: @tr("In my headset"), value: root.headset.own-voice || root.headset.listening == "live" ? @tr("I hear myself") : @tr("I don’t hear myself"), there: true },
+        { id: 3, icon: "faders", hue: Theme.kind-device, name: @tr("Effects"), value: @tr("One by one"), there: true },
+    ];
+
+    VerticalLayout {
+        spacing: Theme.page-gap;
+        alignment: start;
+
+        // Rigsapp handles no microphone: nothing is opened.
+        if !root.used: Text {
+            text: @tr("Microphone");
+            font-size: Theme.page-title-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        if !root.used: Rectangle {
+            HorizontalLayout {
+                spacing: 20px;
+                // The one pointed at, as it looks.
+                DevicePicture {
+                    width: root.wide ? 190px : 120px;
+                    height: root.wide ? 230px : 150px;
+                    gear: { kind: "microphone", page: 1, model: root.pointed.model };
+                    free: true;
+                    light: Theme.switch-off;
+                }
+                VerticalLayout {
+                    spacing: 14px;
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: @tr("Set up your microphone");
+                        font-size: Theme.heading-size;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    if root.microphones.length > 0: VerticalLayout {
+                        spacing: 8px;
+                        Text { color: Theme.text-label; text: @tr("Microphone used"); }
+                        Selector {
+                            width: min(390px, root.page-width - 200px);
+                            options: root.microphones;
+                            current: root.microphone-index;
+                            placeholder: @tr("Choose your microphone");
+                            label: @tr("Microphone used");
+                            chosen(index) => {
+                                root.microphone-index = index;
+                            }
+                        }
+                        WhichMicrophone { microphone: root.pointed; }
+                    }
+                    Text {
+                        text: root.microphones.length == 0 ? @tr("Plug in a microphone and check the recording devices in Windows.")
+                            : SetupCheck.cable ? @tr("Choose the microphone to process. It only starts once you confirm. In your voice apps and games, choose CABLE Output as the microphone.")
+                            : SetupCheck.installer ? @tr("One thing is missing: a virtual microphone, through which your voice apps and games hear your processed voice. RigsApp installs it for you, just once.")
+                            : @tr("One thing is missing: VB-CABLE, through which your voice apps and games hear your processed voice. Install it, or enable CABLE Input in Windows.");
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    if SetupCheck.cable && root.microphones.length > 0: HorizontalLayout {
+                        alignment: start;
+                        PrimaryButton {
+                            text: @tr("Start voice processing");
+                            enabled: root.microphone-index >= 0 && root.microphone-index < root.microphones.length;
+                            clicked => { root.start-microphone(root.microphone-index); }
+                        }
+                    }
+                    if !SetupCheck.cable && SetupCheck.installer: CableSetup { }
+                    if !SetupCheck.cable && !SetupCheck.installer && SetupCheck.guide: HorizontalLayout {
+                        alignment: start;
+                        LinkButton { text: @tr("User guide"); clicked => { SetupCheck.read(); } }
+                    }
+                }
+            }
+        }
+
+        // The microphone, another one, and the button that cuts it.
+        if root.used: HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: @tr("Microphone");
+                    font-size: Theme.page-title-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    BrandedName { device: root.microphone.name; }
+                    Rectangle {
+                        width: change-link.preferred-width;
+                        height: change-link.preferred-height;
+                        change-link := LinkButton {
+                            text: @tr("Change microphone");
+                            tight: true;
+                            clicked => {
+                                microphone-menu.show();
+                            }
+                        }
+                        microphone-menu := DropMenu {
+                            width: 100%;
+                            height: 100%;
+                            count: root.microphones.length + 2;
+                            lines: 1;
+                            current: root.microphone-index;
+                            label: @tr("Change microphone");
+                            picked(index) => {
+                                if (index < root.microphones.length) {
+                                    root.choose-microphone(index);
+                                } else if (index == root.microphones.length) {
+                                    root.set-on(!root.microphone.on);
+                                } else {
+                                    root.set-used(false);
+                                }
+                            }
+                            for name[index] in root.microphones: MenuRow {
+                                place: index;
+                                title: name;
+                                checked: index == root.microphone-index;
+                                clicked => {
+                                    microphone-menu.pick(index);
+                                }
+                            }
+                            MenuLine { }
+                            MenuRow {
+                                place: root.microphones.length;
+                                title: root.microphone.on ? @tr("Turn this microphone off for now") : @tr("Turn the microphone on");
+                                clicked => {
+                                    microphone-menu.pick(self.place);
+                                }
+                            }
+                            MenuRow {
+                                place: root.microphones.length + 1;
+                                title: @tr("Stop using a microphone in RigsApp");
+                                clicked => {
+                                    microphone-menu.pick(self.place);
+                                }
+                            }
+                        }
+                    }
+                    WhichMicrophone { microphone: root.pointed; }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                if root.microphone.on: SecondaryButton {
+                    text: root.microphone.muted ? @tr("Unmute the microphone") : @tr("Mute the microphone");
+                    clicked => {
+                        root.set-microphone-muted(!root.microphone.muted);
+                    }
+                }
+                if !root.microphone.on: PrimaryButton {
+                    text: @tr("Turn the microphone on");
+                    clicked => {
+                        root.set-on(true);
+                    }
+                }
+            }
+        }
+
+        // What keeps the microphone from running.
+        if root.used && !SetupCheck.cable && SetupCheck.installer: CableSetup { }
+        if root.used && root.status-text != "": Problem {
+            text: root.status-text;
+            cause: root.microphone.status == "problem" ? root.microphone.problem : "";
+        }
+        // Bypass, from the tray menu: the others hear the microphone untouched.
+        if root.used && root.microphone.bypass: HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text {
+                text: @tr("Effects are paused. Others hear your microphone as is.");
+                color: Theme.warning;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            LinkButton {
+                text: @tr("Turn them back on");
+                tight: true;
+                clicked => {
+                    root.set-bypass(false);
+                }
+            }
+        }
+
+        // What the others hear stays in sight whatever is being set.
+        if root.used: HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                width: root.wide ? 34% : 45%;
+                LevelMeter {
+                    reading: root.output-level;
+                    thickness: 10px;
+                    label: root.microphone.bypass ? @tr("Output level: untouched microphone") : @tr("Output level: processed voice");
+                    page: 1;
+                    name: "output";
+                    view-top: root.view-top;
+                    view-bottom: root.view-bottom;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: root.heard == "good" ? Theme.ok : root.heard == "off" || root.heard == "silent" ? Theme.asleep : Theme.warning;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.heard == "muted" ? @tr("Muted: nobody can hear you.") : root.heard == "off" ? @tr("The microphone isn’t running.") : root.heard == "good" ? @tr("They can hear you well") : root.heard == "faint" ? @tr("They can barely hear you. Move closer or turn up the volume.") : root.heard == "clipping" ? @tr("Your microphone is distorting. Move back a little, or lower its gain.") : @tr("Say something to check.");
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+        }
+        if root.used: SectionBar {
+            tabs: root.tabs;
+            current: root.open;
+            chosen(id) => {
+                Sections.open = id;
+                SoundsEditor.capture(0);
+            }
+        }
+
+        // ---- The voice, in plain words
+        if root.used && root.open == 0: VerticalLayout {
+            tiles := Rectangle {
+                property <int> columns: root.wide ? 4 : 2;
+                property <length> tile-width: (self.width - (self.columns - 1) * 10px) / self.columns;
+                height: ceil(PresetEditor.places / self.columns) * 102px - 10px;
+                for voice in PresetEditor.voices: Tile {
+                    x: mod(max(0, voice.place), tiles.columns) * (tiles.tile-width + 10px);
+                    y: floor(max(0, voice.place) / tiles.columns) * 102px;
+                    width: tiles.tile-width;
+                    height: 92px;
+                    visible: voice.place >= 0;
+                    title: VoiceText.title(voice);
+                    detail: VoiceText.detail(voice);
+                    icon: VoiceText.icon(voice.kind);
+                    hue: VoiceText.hue(voice.kind);
+                    chosen: voice.chosen;
+                    clicked => {
+                        // Not made yet, in use already or outdated: measured (again).
+                        root.measuring = voice.kind == "made" && (voice.name == "" || voice.chosen || voice.outdated);
+                        if (voice.name != "" && !voice.chosen) {
+                            root.choose-preset(voice.name);
+                        }
+                    }
+                }
+            }
+        }
+        if root.used && root.open == 0 && (root.measuring || Calibration.busy || Calibration.result == "ok"): CalibrationSteps {
+            done => {
+                root.measuring = false;
+            }
+        }
+        if root.used && root.open == 0: FlexboxLayout {
+            spacing-horizontal: 36px;
+            spacing-vertical: 24px;
+            alignment: stretch;
+            // The sliders that adjust the voice.
+            VerticalLayout {
+                min-width: root.wide ? root.page-width - 350px : root.page-width - 10px;
+                horizontal-stretch: 1;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: @tr("Adjust");
+                        font-size: Theme.heading-size;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-stretch: 1;
+                    }
+                    if root.preset-modified: Text {
+                        text: @tr("Changed by you");
+                        font-size: Theme.small-size;
+                        color: Theme.text-label;
+                        vertical-alignment: center;
+                    }
+                    if root.preset-modified: LinkButton {
+                        text: @tr("Back to the original");
+                        font-size: Theme.small-size;
+                        tight: true;
+                        clicked => {
+                            PresetEditor.restore-original();
+                        }
+                    }
+                }
+                for dial in PresetEditor.dials: DialRow {
+                    dial: dial;
+                    wide: root.wide;
+                }
+                if PresetEditor.preset.read && PresetEditor.dials.length == 0: Text {
+                    text: @tr("Nothing to adjust: this voice has no effects. Choose another one above to change it.");
+                    color: Theme.text-label;
+                    wrap: word-wrap;
+                }
+            }
+            // The voice before and after, to compare.
+            VerticalLayout {
+                min-width: root.wide ? 300px : root.page-width - 10px;
+                max-width: root.wide ? 300px : 10000px;
+                horizontal-stretch: root.wide ? 0 : 1;
+                alignment: start;
+                VerticalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: @tr("Listen to yourself");
+                        font-size: Theme.heading-size;
+                        font-weight: 600;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: root.headset.problem != "" ? root.headset.problem : root.headset.recording ? @tr("Talk, then press Stop (10 seconds max).") : root.take-playing ? @tr("It’s playing on a loop. Move the sliders and hear the difference.") : root.has-take ? @tr("Compare before and after.") : @tr("Record a sentence, then compare before and after.");
+                        color: root.headset.problem != "" ? Theme.warning : Theme.text-label;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        SecondaryButton {
+                            text: root.headset.recording ? @tr("Stop") : root.has-take ? @tr("Again") : @tr("Record");
+                            enabled: root.running;
+                            clicked => {
+                                root.record-take(!root.headset.recording);
+                            }
+                        }
+                        PlayButton {
+                            text: @tr("Before");
+                            enabled: root.has-take && !root.headset.recording;
+                            playing: root.take-playing && root.headset.bypass;
+                            clicked => {
+                                if (self.playing) {
+                                    root.listen("off");
+                                } else {
+                                    root.set-headset-bypass(true);
+                                    root.listen("take");
+                                }
+                            }
+                        }
+                        PlayButton {
+                            text: @tr("After");
+                            enabled: root.has-take && !root.headset.recording;
+                            playing: root.take-playing && !root.headset.bypass;
+                            clicked => {
+                                if (self.playing) {
+                                    root.listen("off");
+                                } else {
+                                    root.set-headset-bypass(false);
+                                    root.listen("take");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.used && root.open == 1: DisguisePanel {
+            wide: root.wide;
+        }
+
+        // ---- The user's sounds
+        if root.used && root.open == SoundsEditor.section: SoundsPanel {
+            wide: root.wide;
+            running: root.running;
+        }
+
+        // ---- Hearing oneself
+        if root.used && root.open == 2: HorizontalLayout {
+            alignment: start;
+            VerticalLayout {
+                width: min(root.page-width + 16px, 720px);
+                spacing: 12px;
+                SwitchRow {
+                    text: @tr("Hear myself in my headset");
+                    detail: root.headset.own-voice && root.headset.own-problem == "" && !root.microphone.on ? @tr("Your microphone is off. Turn it on to hear yourself.") : @tr("Live, whenever you talk.");
+                    checked: root.headset.own-voice;
+                    toggled(on) => {
+                        root.set-own-voice(on, root.headset.own-volume);
+                    }
+                }
+                if root.headset.own-voice && root.headset.own-problem != "": Text {
+                    text: root.headset.own-problem;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                }
+                if root.headset.own-voice: HorizontalLayout {
+                    spacing: 10px;
+                    Text {
+                        text: @tr("Volume");
+                        color: Theme.text-label;
+                        vertical-alignment: center;
+                    }
+                    own-volume := Slider {
+                        horizontal-stretch: 1;
+                        minimum: 5;
+                        maximum: 100;
+                        step: 1;
+                        default-value: 50;
+                        value: root.headset.own-volume;
+                        label: @tr("Sidetone volume (my own voice)");
+                        value-text: @tr("{}%", round(self.shown));
+                        changed(volume) => {
+                            root.set-own-voice(true, round(volume));
+                        }
+                    }
+                    Text {
+                        min-width: 38px;
+                        text: @tr("{}%", round(own-volume.shown));
+                        color: Theme.text-soft;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        max-width: 200px;
+                        text: root.output-name;
+                        font-size: Theme.small-size;
+                        color: Theme.text-label;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Rectangle {
+                        width: output-link.preferred-width;
+                        height: output-link.preferred-height;
+                        output-link := LinkButton {
+                            text: @tr("Change output");
+                            font-size: Theme.small-size;
+                            tight: true;
+                            clicked => {
+                                root.read-outputs();
+                                output-menu.show();
+                            }
+                        }
+                        output-menu := DropMenu {
+                            width: 100%;
+                            height: 100%;
+                            count: max(1, root.outputs.length);
+                            current: root.output-index;
+                            label: @tr("Change output");
+                            picked(index) => {
+                                root.choose-output(index);
+                            }
+                            for name[index] in root.outputs: MenuRow {
+                                place: index;
+                                title: name;
+                                checked: index == root.output-index;
+                                clicked => {
+                                    output-menu.pick(index);
+                                }
+                            }
+                            if root.outputs.length == 0: MenuRow {
+                                title: @tr("No output found");
+                                enabled: false;
+                            }
+                        }
+                    }
+                }
+                SwitchRow {
+                    text: @tr("Hear the result live in my headset");
+                    detail: @tr("With the effects, just like others hear you. There’s a slight delay, so it’s only for checking.");
+                    checked: root.headset.listening == "live";
+                    toggled(on) => {
+                        if (on) {
+                            root.set-headset-bypass(false);
+                        }
+                        root.listen(on ? "live" : "off");
+                    }
+                }
+                if root.headset.problem != "": Text {
+                    text: root.headset.problem;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // ---- Each effect
+        if root.used && root.open == 3: FlexboxLayout {
+            spacing-horizontal: 14px;
+            spacing-vertical: 10px;
+            alignment: stretch;
+            cross-axis-alignment: center;
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: 12px;
+                Text {
+                    text: @tr("Voice");
+                    color: Theme.text-label;
+                    vertical-alignment: center;
+                }
+                VoiceSelector {
+                    shown: root.voice-title;
+                    chosen(name) => {
+                        root.saving = false;
+                        root.confirming-delete = false;
+                        root.choose-preset(name);
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    LinkButton {
+                        text: @tr("Save as…");
+                        tight: true;
+                        clicked => {
+                            root.confirming-delete = false;
+                            root.new-name = "";
+                            root.saving = true;
+                        }
+                    }
+                }
+                if root.preset-modified: VerticalLayout {
+                    alignment: center;
+                    LinkButton {
+                        text: @tr("Back to the original");
+                        tight: true;
+                        clicked => {
+                            PresetEditor.restore-original();
+                        }
+                    }
+                }
+                if root.preset-own: VerticalLayout {
+                    alignment: center;
+                    LinkButton {
+                        text: @tr("Delete");
+                        tight: true;
+                        clicked => {
+                            root.saving = false;
+                            root.confirming-delete = true;
+                        }
+                    }
+                }
+            }
+        }
+        if root.used && root.open == 3 && root.saving: HorizontalLayout {
+            spacing: 10px;
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: @tr("Name of this voice (letters, digits, spaces, - and _)");
+                text <=> root.new-name;
+                init => {
+                    self.focus();
+                }
+                accepted => {
+                    if (root.new-name != "") {
+                        PresetEditor.save-as(root.new-name);
+                        root.saving = false;
+                    }
+                }
+            }
+            PrimaryButton {
+                text: @tr("Save");
+                enabled: root.new-name != "";
+                clicked => {
+                    PresetEditor.save-as(root.new-name);
+                    root.saving = false;
+                }
+            }
+            SecondaryButton {
+                text: @tr("Cancel");
+                clicked => {
+                    root.saving = false;
+                }
+            }
+        }
+        if root.used && root.open == 3 && root.confirming-delete: HorizontalLayout {
+            spacing: 10px;
+            Text {
+                horizontal-stretch: 1;
+                text: @tr("Delete the voice “{}”? This can’t be undone.", root.voice-title);
+                color: Theme.warning;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            PrimaryButton {
+                text: @tr("Delete");
+                clicked => {
+                    PresetEditor.delete-preset(root.preset-name);
+                    root.confirming-delete = false;
+                }
+            }
+            SecondaryButton {
+                text: @tr("Cancel");
+                clicked => {
+                    root.confirming-delete = false;
+                }
+            }
+        }
+        if root.used && root.open == 3 && PresetEditor.effects.length > 0: EffectsPanel {
+            wide: root.wide;
+        }
+        if root.used && root.open == 3 && PresetEditor.preset.read && PresetEditor.effects.length == 0: Text {
+            text: @tr("This voice has no effects. To make your own, choose Natural, adjust it, then save it under a name.");
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+        if root.used && root.open == 3: VerticalLayout {
+            spacing: 12px;
+            NamedLevel {
+                text: @tr("Your microphone");
+                name: "input";
+                label: @tr("Microphone level, before processing");
+                reading: root.input-level;
+                view-top: root.view-top;
+                view-bottom: root.view-bottom;
+            }
+            HorizontalLayout {
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    LinkButton {
+                        text: @tr("Open the folder of my voices");
+                        font-size: Theme.small-size;
+                        tight: true;
+                        clicked => {
+                            root.open-presets-folder();
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.used && root.open == 3: DriverFolder { page: 1; subject: root.microphone.name; }
+        if root.used: PageFoot {
+            folds: false;
+            can-undo: root.microphone.can-undo;
+            undo => {
+                root.undo-preset-changes();
+            }
+        }
+    }
+}

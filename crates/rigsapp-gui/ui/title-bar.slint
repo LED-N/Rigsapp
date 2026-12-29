@@ -1,0 +1,98 @@
+// The window's own title bar: the search and three buttons on the right. The rest of what is in it
+// is `TopNavigation`'s.
+
+import { Theme } from "theme.slint";
+import { Icon, Tip } from "widgets.slint";
+import { Frame } from "menu.slint";
+import { Search } from "search.slint";
+
+component FrameButton {
+    in property <string> label;
+    in property <string> commands;
+    in property <bool> closes;
+    callback clicked();
+
+    width: 44px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Rectangle {
+        background: !touch.has-hover ? transparent : root.closes ? Theme.danger : Theme.control-hover;
+    }
+    Icon {
+        width: 14px;
+        height: 14px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        commands: root.commands;
+        colour: !touch.has-hover ? Theme.text-soft : root.closes ? Theme.on-solid : Theme.text;
+    }
+    touch := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.show(root.label, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height + 4px, false);
+            } else {
+                Tip.hide(root.label);
+            }
+        }
+        clicked => {
+            Tip.hide(root.label);
+            root.clicked();
+        }
+    }
+}
+
+// Goes over the top of the window.
+export component TitleBar {
+    in property <bool> maximized;
+    in property <bool> searches;
+
+    height: Frame.bar;
+    WindowMoveArea {
+        TouchArea {
+            double-clicked => {
+                Frame.toggle();
+            }
+        }
+    }
+    HorizontalLayout {
+        x: parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 32px;
+        if root.searches: FrameButton {
+            label: @tr("Find a setting (Ctrl+F)");
+            commands: "M10.5 5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M14.6 14.6L19 19";
+            clicked => {
+                Search.open = !Search.open;
+            }
+        }
+        // Not one of the window's own.
+        Rectangle { width: 10px; }
+        FrameButton {
+            label: @tr("Minimize");
+            commands: "M5 12h14";
+            clicked => {
+                Frame.minimize();
+            }
+        }
+        FrameButton {
+            label: root.maximized ? @tr("Restore the window size") : @tr("Maximize");
+            commands: root.maximized ? "M5 9h10v10H5zM9 9V5h10v10h-4" : "M6 6h12v12H6z";
+            clicked => {
+                Frame.toggle();
+            }
+        }
+        FrameButton {
+            label: @tr("Close");
+            commands: "M6 6l12 12M18 6L6 18";
+            closes: true;
+            clicked => {
+                Frame.close();
+            }
+        }
+    }
+}

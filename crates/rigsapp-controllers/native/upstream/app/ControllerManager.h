@@ -1,0 +1,155 @@
+#pragma once
+#include "BackButtonConfig.h"
+#include "ControllerPlatform.h"
+#include "TrackpadConfig.h"
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+class ControllerManager {
+public:
+    using StateChangedFn = std::function<void(bool connected, bool gameModeActive,
+                                              bool sharedHandle, bool vigemMissing)>;
+    // User-facing alert (unexpected disconnect, stall). May fire from a read
+    // thread — the receiver must marshal to its own thread (e.g. PostMessage).
+    using AlertFn = std::function<void(const std::wstring& title, const std::wstring& text)>;
+
+    explicit ControllerManager(StateChangedFn onStateChanged);
+    ~ControllerManager();
+    ControllerManager(const ControllerManager&) = delete;
+    ControllerManager& operator=(const ControllerManager&) = delete;
+
+    void OnDeviceChange();
+    // One row of nine int32 values per active pad. Never combine controls
+    // from two physical units. Returns the active count, even if truncated.
+    unsigned ReadMeters(int32_t* out, unsigned capacity);
+
+    // Set once right after construction, before any game mode is enabled —
+    // read loops copy it without locking.
+    void SetAlertCallback(AlertFn fn) { m_alertFn = std::move(fn); }
+
+    // Why game mode did not come up, so callers can tell an idle receiver from
+    // a contested one. A puck publishes a slot interface whether or not a
+    // controller is paired into it, and cycling the device because nothing is
+    // switched on is pointless churn.
+    //
+    // VirtualPadUnavailable is emphatically not Blocked: nothing is wrong with
+    // the controller, so retrying fast or restarting its devnode accomplishes
+    // nothing. Reporting it as Blocked is what pointed the device-cycling
+    // machinery at a reporter's puck over a missing bus driver and left its
+    // HID collections disabled (#65).
+    enum class GameModeOutcome { Enabled, NoActiveController, Blocked, VirtualPadUnavailable };
+
+    // stateWaitMs is how long each slot is given to prove it is live. Short
+    // values are for polling a receiver whose controller is switched off —
+    // a live slot streams continuously, so it answers almost immediately.
+    //
+    // The Rust policy selects whether a shared handle is acceptable.
+    GameModeOutcome EnableGameMode(uint32_t stateWaitMs = 250, bool allowShared = false);
+    void DisableGameMode();
+    void ReleaseDevices();
+    // Disables game mode then closes all device handles so another process
+    // (e.g. Steam) can claim the controller. Safe to call when already disabled.
+    // The whole active profile — platform, paddle bindings and both pads.
+    // Mostly applied live: the read loop reads the profile every frame, so
+    // bindings land on the next report. A changed platform is the exception —
+    // it rebuilds the virtual controller, see the definition.
+    void SetProfile(const ControllerProfile& profile);
+
+    bool IsConnected()              const { return !m_slots.empty(); }
+    bool IsGameModeActive()         const;
+    // Whether any slot running game mode is doing so on a handle it shares with
+    // another writer. An exclusive claim locks other processes out of the vendor
+    // collection entirely; a shared one leaves Steam free to keep driving the
+    // same controller, which is worth surfacing rather than hiding.
+    bool IsGameModeShared()         const;
+    // The interface that last had a controller in it. A receiver publishes one
+    // per slot and only one is ever occupied, so this is what a cycle actually
+    // needs to touch — see the request file the helper reads.
+    const std::wstring& LastLivePath() const { return m_lastLivePath; }
+    // Where the milliseconds go in an acquire, measured rather than inferred.
+    // Every timing figure in #79 so far came from reading log line order, and
+    // that was wrong twice: queued WM_DEVICECHANGE messages made a five-second
+    // stall look like an 80ms one. Reset at the start of each EnableGameMode.
+    struct AcquireTiming {
+        double enumerateMs = 0;  // SteamController::EnumerateAll, all HID devices
+        double openMs      = 0;  // CreateFileW + caps queries for new slots
+        double claimMs     = 0;  // the exclusive/shared claim sweep
+        double probeMs     = 0;  // waiting for slots to prove they are live
+        int    enumerates  = 0;  // how many full enumerations this attempt cost
+    };
+    const AcquireTiming& LastTiming() const { return m_timing; }
+    void ResetTiming() { m_timing = {}; }
+
+    const ControllerProfile& GetProfile() const { return m_profile; }
+
+    // Set when a virtual pad could not be created, so the tray can say which
+    // of the two very different problems it was: no bus driver at all (go
+    // install one) or a bus that is present and did not work (a rebranded fork
+    // is the usual reason, and telling the user to install ViGEmBus again
+    // would be wrong). Both are only meaningful after a failed enable.
+    bool                LastPadDriverMissing() const { return m_lastPadDriverMissing; }
+    const std::wstring& LastBusReport()        const { return m_lastBusReport; }
+
+    // Called by RemapWindow when a row enters/exits listening state.
+    // Callback fires on the read thread — use PostMessage to marshal to the UI thread.
+    void StartButtonCapture(std::function<void(const BackButtonBinding&)> callback);
+    void StopButtonCapture();
+
+private:
+    struct Slot;
+
+    void SyncDevices();
+    void OpenSlot(const std::wstring& path);
+    GameModeOutcome EnableGameModeSlot(Slot& slot, bool& padUnavailableOut, bool allowShared,
+                                       uint32_t stateWaitMs);
+    void DisableGameModeSlot(Slot& slot);
+    void ReleaseHeldPaddleInputs(Slot& slot);
+    void StartReadLoop(Slot& slot);
+    void StopReadLoop(Slot& slot);
+    void ReadLoop(Slot* slot);
+    void NotifyStateChanged(bool padUnavailable = false);
+
+    // Pushes the current profile's pad settings into one slot's trackpads and
+    // its virtual controller. Shared by SetProfile and slot creation.
+    void ApplyPadSettings(Slot& slot);
+
+    // Records what the pads are set to, once per change.
+    //
+    // The enable-time environment line cannot answer this. It fires from
+    // EnableGameMode and describes the moment control was taken, so a pad
+    // configured afterwards — the ordinary order, since the settings window is
+    // how you configure one — is never described at all. Two rounds of #95
+    // diagnostics went by on logs that could not say whether the pad under
+    // test was even in scroll mode.
+    void LogPadSettings();
+
+    StateChangedFn                     m_onStateChanged;
+    AlertFn                            m_alertFn;
+    std::vector<std::unique_ptr<Slot>> m_slots;
+    AcquireTiming                      m_timing;
+    std::wstring                       m_lastLivePath;
+    bool                               m_lastPadDriverMissing = false;
+    std::wstring                       m_lastBusReport;
+    // The last line LogPadSettings wrote, so a setting that did not change
+    // does not write one. SetProfile runs on every foreground switch.
+    std::string                        m_lastPadDescription;
+    std::mutex                         m_frame;
+    ControllerProfile                  m_profile;
+    // How much of the game's rumble reaches the controller, as a percentage,
+    // taken from the profile in force (#136). Read on the thread the virtual
+    // pad delivers rumble from, written from the UI thread.
+    std::atomic<uint32_t>              m_rumbleStrength{kRumbleDefault};
+    // Brings m_rumbleStrength in line with m_profile, and silences the motors if
+    // that mutes them.
+    void ApplyRumbleStrength();
+
+    std::atomic<bool>                            m_capturing{false};
+    std::mutex                                   m_captureMutex;
+    std::function<void(const BackButtonBinding&)> m_captureCallback;
+};

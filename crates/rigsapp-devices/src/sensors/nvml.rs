@@ -1,0 +1,153 @@
+//! Optional NVIDIA query functions. Load the installed system DLL only. Never
+//! change power, clocks or fan policy. One init/shutdown pair per open page.
+#![allow(unsafe_code)]
+use super::Graphics;
+use libloading::os::windows::Library;
+use std::ffi::c_void;
+use windows_sys::Win32::System::LibraryLoader::LOAD_LIBRARY_SEARCH_SYSTEM32;
+
+type Device = *mut c_void;
+type Lifecycle = unsafe extern "C" fn() -> i32;
+type Count = unsafe extern "C" fn(*mut u32) -> i32;
+type Handle = unsafe extern "C" fn(u32, *mut Device) -> i32;
+type Name = unsafe extern "C" fn(Device, *mut u8, u32) -> i32;
+type Value = unsafe extern "C" fn(Device, *mut u32) -> i32;
+type Temp = unsafe extern "C" fn(Device, *mut Temperature) -> i32;
+type LegacyTemp = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
+type Util = unsafe extern "C" fn(Device, *mut Utilization) -> i32;
+#[derive(Default)]
+#[repr(C)]
+struct Utilization {
+    gpu: u32,
+    memory: u32,
+}
+#[repr(C)]
+struct Temperature {
+    version: u32,
+    sensor: u32,
+    temperature: i32,
+}
+
+pub(crate) struct Reader {
+    shutdown: Lifecycle,
+    count: Count,
+    handle: Handle,
+    name: Name,
+    temp: Option<Temp>,
+    legacy: Option<LegacyTemp>,
+    load: Option<Util>,
+    fan: Option<Value>,
+    power: Option<Value>,
+    _module: Library,
+}
+
+impl Reader {
+    pub fn open() -> Option<Self> {
+        // SAFETY: this is a fixed system library name, resolved only through
+        // System32. The library remains loaded for the lifetime of the reader.
+        let module = unsafe { Library::load_with_flags("nvml.dll", LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
+        // SAFETY: signatures match NVIDIA's nvml.h. Optional functions are
+        // checked individually, including the versioned temperature API.
+        unsafe {
+            let init = *module.get::<Lifecycle>(b"nvmlInit_v2\0").ok()?;
+            let shutdown = *module.get::<Lifecycle>(b"nvmlShutdown\0").ok()?;
+            let count = *module.get::<Count>(b"nvmlDeviceGetCount_v2\0").ok()?;
+            let handle = *module.get::<Handle>(b"nvmlDeviceGetHandleByIndex_v2\0").ok()?;
+            let name = *module.get::<Name>(b"nvmlDeviceGetName\0").ok()?;
+            let temp = module.get::<Temp>(b"nvmlDeviceGetTemperatureV\0").ok().map(|s| *s);
+            let legacy = module.get::<LegacyTemp>(b"nvmlDeviceGetTemperature\0").ok().map(|s| *s);
+            let fan = module.get::<Value>(b"nvmlDeviceGetFanSpeed\0").ok().map(|s| *s);
+            let power = module.get::<Value>(b"nvmlDeviceGetPowerUsage\0").ok().map(|s| *s);
+            let load = module.get::<Util>(b"nvmlDeviceGetUtilizationRates\0").ok().map(|s| *s);
+            if init() != 0 {
+                return None;
+            }
+            Some(Self {
+                shutdown,
+                count,
+                handle,
+                name,
+                temp,
+                legacy,
+                load,
+                fan,
+                power,
+                _module: module,
+            })
+        }
+    }
+
+    pub fn sample(&self) -> Vec<Graphics> {
+        let mut count = 0;
+        // SAFETY: the initialized library fills a single u32.
+        if unsafe { (self.count)(&raw mut count) } != 0 {
+            return vec![];
+        }
+        (0..count.min(16)).filter_map(|i| self.card(i)).collect()
+    }
+    fn card(&self, i: u32) -> Option<Graphics> {
+        let mut device = std::ptr::null_mut();
+        // SAFETY: the index is checked by the live NVML implementation.
+        if unsafe { (self.handle)(i, &raw mut device) } != 0 || device.is_null() {
+            return None;
+        }
+        let mut name = [0u8; 256];
+        // SAFETY: non-null handle and a writable buffer with the exact byte count.
+        if unsafe { (self.name)(device, name.as_mut_ptr(), name.len() as u32) } != 0 {
+            return None;
+        }
+        let name = String::from_utf8_lossy(name.split(|b| *b == 0).next()?)
+            .trim()
+            .to_owned();
+        if name.is_empty() {
+            return None;
+        }
+        let value = |query: Value| {
+            let mut out = 0;
+            // SAFETY: the query fills one u32 and the device belongs to this reader.
+            (unsafe { query(device, &raw mut out) } == 0).then_some(out)
+        };
+        let load = self.load.and_then(|query| {
+            let mut data = Utilization::default();
+            // SAFETY: the output is nvmlUtilization_t (two unsigned integers).
+            (unsafe { query(device, &raw mut data) } == 0 && data.gpu <= 100).then_some(data.gpu)
+        });
+        let temperature = self
+            .temp
+            .and_then(|query| {
+                let mut data = Temperature {
+                    version: (1 << 24) | size_of::<Temperature>() as u32,
+                    sensor: 0,
+                    temperature: 0,
+                };
+                // SAFETY: versioned nvmlTemperature_v1_t, NVML_TEMPERATURE_GPU.
+                (unsafe { query(device, &raw mut data) } == 0).then_some(data.temperature)
+            })
+            .or_else(|| {
+                let mut out = 0;
+                // SAFETY: older drivers use the legacy single-temperature call.
+                (unsafe { (self.legacy?)(device, 0, &raw mut out) } == 0).then_some(out as i32)
+            })
+            .filter(|c| (-40..=170).contains(c));
+        Some(Graphics {
+            name,
+            load,
+            temperature,
+            fan_target: self.fan.and_then(value).filter(|v| *v <= 250),
+            watts: self
+                .power
+                .and_then(value)
+                .filter(|v| *v < 3_000_000)
+                .map(|p| f64::from(p) / 1000.0),
+            ..Default::default()
+        })
+    }
+}
+impl Drop for Reader {
+    fn drop(&mut self) {
+        // SAFETY: balanced exactly once with the successful init before unloading.
+        unsafe {
+            (self.shutdown)();
+        }
+    }
+}

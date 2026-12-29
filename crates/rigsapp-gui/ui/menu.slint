@@ -1,0 +1,223 @@
+// The menus of the window: what opens under a button, a link or a list.
+
+import { Theme } from "theme.slint";
+import { Icon } from "widgets.slint";
+
+// The window's own frame: its title bar is drawn by the window (app.slint).
+export global Frame {
+    // The window's height: a menu with no room under its button opens above it.
+    in-out property <length> height;
+    out property <length> bar: 48px;
+    callback minimize();
+    callback toggle();
+    callback close();
+}
+
+// The menu that is open (one at most).
+global MenuState {
+    // The row under the pointer, or reached with the arrows; -1: none.
+    in-out property <int> aimed: -1;
+    // Whether that row can be chosen.
+    in-out property <bool> ready;
+}
+
+// One line of a menu. `place`: its place among the rows, from 0, separators not counted.
+export component MenuRow {
+    in property <int> place;
+    in property <string> title;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <bool> aimed: MenuState.aimed == root.place;
+    height: 30px;
+    accessible-role: list-item;
+    accessible-label: root.title;
+    accessible-enabled: root.enabled;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.checked;
+    accessible-item-index: root.place;
+    accessible-action-default => {
+        root.take();
+    }
+
+    function take() {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    init => {
+        if (self.aimed) {
+            MenuState.ready = self.enabled;
+        }
+    }
+    changed aimed => {
+        if (self.aimed) {
+            MenuState.ready = self.enabled;
+        }
+    }
+
+    Rectangle {
+        border-radius: 3px;
+        background: root.aimed && root.enabled ? Theme.control-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 14px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: root.checked ? "M5 12.5l4.5 4.5L19 7.5" : "";
+                colour: Theme.accent;
+            }
+        }
+        Text {
+            text: root.title;
+            color: !root.enabled ? Theme.text-label : root.checked || root.aimed ? Theme.text : Theme.text-soft;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        moved => {
+            MenuState.aimed = root.place;
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                MenuState.aimed = root.place;
+            } else if (MenuState.aimed == root.place) {
+                MenuState.aimed = -1;
+            }
+        }
+        clicked => {
+            root.take();
+        }
+    }
+}
+
+export component MenuLine inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+// A menu under what holds it (which it fills), or above when there is no room below. Its rows
+// ask `pick` with their place; `picked` then says which, the menu being closed.
+export component DropMenu {
+    // How many rows it holds, and separators.
+    in property <int> count;
+    in property <int> lines;
+    // The row it opens on.
+    in property <int> current: -1;
+    in property <string> label;
+    // As wide as what holds it, at least this.
+    in property <length> least: 0px;
+    out property <bool> is-open: popup.is-open;
+    callback picked(int);
+
+    private property <length> top: root.absolute-position.y;
+    private property <length> under: Frame.height - root.top - root.height - 12px;
+    private property <length> over: root.top - 12px;
+    private property <length> wanted: min(root.count * 30px + root.lines * 9px + 10px, 340px);
+    private property <bool> upward: root.wanted > root.under && root.over > root.under;
+    private property <length> tall: max(40px, min(root.wanted, root.upward ? root.over : root.under));
+
+    public function show() {
+        MenuState.ready = false;
+        MenuState.aimed = root.current;
+        popup.show();
+    }
+    public function pick(place: int) {
+        popup.close();
+        root.picked(place);
+    }
+
+    popup := PopupWindow {
+        x: 0px;
+        y: root.upward ? -root.tall - 4px : root.height + 4px;
+        width: max(max(root.width, root.least), rows.preferred-width + 10px);
+        height: root.tall;
+        close-policy: close-on-click-outside;
+
+        Rectangle {
+            background: Theme.panel;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.control-border;
+            accessible-role: list;
+            accessible-label: root.label;
+            accessible-item-count: root.count;
+
+            view := Flickable {
+                x: 1px;
+                y: 5px;
+                width: parent.width - 2px;
+                height: parent.height - 10px;
+                content-height: rows.preferred-height;
+                interactive: false;
+                function reveal() {
+                    if (MenuState.aimed >= 0) {
+                        // Separators come after the long lists: close enough.
+                        if (-self.content-y > MenuState.aimed * 30px) {
+                            self.content-y = -MenuState.aimed * 30px;
+                        } else if (-self.content-y + self.height < (MenuState.aimed + 1) * 30px) {
+                            self.content-y = self.height - (MenuState.aimed + 1) * 30px;
+                        }
+                    }
+                }
+                init => {
+                    self.reveal();
+                }
+                rows := VerticalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    alignment: start;
+                    @children
+                }
+            }
+            // How far the list is, when it does not fit.
+            if rows.preferred-height > view.height + 1px: Rectangle {
+                x: parent.width - 5px;
+                y: 5px + (-view.content-y / rows.preferred-height) * view.height;
+                width: 2px;
+                height: view.height * (view.height / rows.preferred-height);
+                border-radius: 1px;
+                background: Theme.control-border;
+            }
+        }
+        keys := FocusScope {
+            width: 0px;
+            height: 0px;
+            init => {
+                self.focus();
+            }
+            key-pressed(event) => {
+                if (event.text == Key.Escape || event.text == Key.Tab) {
+                    popup.close();
+                } else if (event.text == Key.DownArrow) {
+                    MenuState.aimed = MenuState.aimed + 1 < root.count ? MenuState.aimed + 1 : 0;
+                    view.reveal();
+                } else if (event.text == Key.UpArrow) {
+                    MenuState.aimed = MenuState.aimed > 0 ? MenuState.aimed - 1 : root.count - 1;
+                    view.reveal();
+                } else if (event.text == Key.Home) {
+                    MenuState.aimed = 0;
+                    view.reveal();
+                } else if (event.text == Key.End) {
+                    MenuState.aimed = root.count - 1;
+                    view.reveal();
+                } else if ((event.text == Key.Return || event.text == " ") && MenuState.aimed >= 0 && MenuState.ready) {
+                    root.pick(MenuState.aimed);
+                }
+                accept
+            }
+        }
+    }
+}

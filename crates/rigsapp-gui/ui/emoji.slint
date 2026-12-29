@@ -1,0 +1,20 @@
+// The small pictures that give the pages their life: Windows 11's emojis, by their names
+// (the files of `emoji/`).
+
+export global Emojis {
+    // A picture this many pixels wide (the display's).
+    pure callback picture(string, int) -> image;
+}
+
+export component Emoji inherits Image {
+    in property <string> name;
+    in property <length> side: 24px;
+
+    width: root.side;
+    height: root.side;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    source: Emojis.picture(root.name, round(root.side / 1phx));
+    image-fit: fill;
+    accessible-role: none;
+}

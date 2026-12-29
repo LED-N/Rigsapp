@@ -1,0 +1,27 @@
+# Cargo build output
+/target/
+/dist/
+
+# Editors and IDEs
+.vs/
+.vscode/
+.idea/
+*.rs.bk
+
+# Keep local files out of the public tree.
+/.claude/
+/.codex/
+/CLAUDE.md
+/DESIGN.md
+/sauvegarde-*/
+*.dpapi
+*.bundle
+.env*
+
+# VB-Audio package, fetched by scripts/vb-cable.ps1
+/third_party/vb-cable/*.zip
+/third_party/vb-cable/*.part
+
+# PawnIO's setup, fetched by scripts/pawnio.ps1
+/third_party/pawnio/*.exe
+/third_party/pawnio/*.part

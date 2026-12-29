@@ -1,0 +1,55 @@
+# Rigsapp audio preset "broadcast": the format is described in voice-clean.toml
+# (`rigsapp-cli audio presets show voice-clean`).
+
+description = "Radio-style voice for streaming: warmer, brighter, more compressed and louder than voice-clean."
+
+# The leveler brings the voice to about -30 dBFS RMS, the level the rest of the chain is tuned
+# for, whatever the microphone and its gain. Gives about -26 LUFS.
+
+[[effect]]
+type = "high-pass"
+frequency_hz = 60
+slope_db = 12
+
+[[effect]]
+type = "isolate"
+
+[[effect]]
+type = "denoise"
+max_reduction_db = 50
+gate_reduction_db = 40
+gate_hold_ms = 400
+gate_release_ms = 250
+
+[[effect]]
+type = "leveler"
+
+[[effect]]
+type = "auto-tone"
+
+[[effect]]
+type = "eq"
+bands = [
+    { type = "peak", frequency_hz = 110, gain_db = 4, q = 0.8 },         # warmth
+    { type = "peak", frequency_hz = 450, gain_db = -2, q = 0.9 },        # less boxy
+    { type = "high-shelf", frequency_hz = 3000, gain_db = 4 },           # brightness
+]
+
+[[effect]]
+type = "compressor"
+threshold_db = -26
+ratio = 4
+knee_db = 10
+attack_ms = 5
+release_ms = 150
+makeup_db = 11
+
+[[effect]]
+type = "de-esser"
+frequency_hz = 6500
+threshold_db = -8
+max_reduction_db = 6
+
+[[effect]]
+type = "limiter"
+ceiling_db = -3

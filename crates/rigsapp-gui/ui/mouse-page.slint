@@ -1,0 +1,1472 @@
+// The mouse page: one section at a time, named at the top with what is set there now. Its
+// buttons (the mouse drawn large, a line from each to what it does, the chosen one's action
+// beside it), its speed, then its clicks, lighting, battery and profiles if it has any to set,
+// and what Windows does with it.
+
+import { FollowsNote } from "lights.slint";
+import { BrandedName } from "brands.slint";
+import { CheckButton } from "check.slint";
+import { DriverCard } from "drivers.slint";
+import { Glyph } from "glyph.slint";
+import { LineEdit } from "field.slint";
+import { Theme } from "theme.slint";
+import { BatteryEditor, BatteryPart } from "battery.slint";
+import { DpiSlot, Gear, LightingZone, MouseAction, MouseButtonRow, MouseCard } from "types.slint";
+import { PictureTile, Folder, Hint, ListChoice, PageFoot, Rule, SectionBar, SectionTab, Sections, SettingRow, SwitchRow, UntriedMark, Word } from "parts.slint";
+import { CardFrame, Format, Gauge, IconButton, LinkButton, SecondaryButton, Segments, Slider } from "widgets.slint";
+import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
+import { ButtonMaps, Caption, ColourPicker, MouseEditor, MouseText, Pill, Reach } from "mouse.slint";
+import { DebounceLine, MouseMoreEditor, ProfileName, RestLines, SensorLines } from "mouse-more.slint";
+import { Drawings } from "model.slint";
+import { LogitechEditor, SettingList } from "logitech.slint";
+import { MouseDrawing } from "drawings.slint";
+import { PointerPart } from "pointer.slint";
+
+// Something that is true of one step only: chosen here, it leaves the other.
+component Role {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        root.ask();
+    }
+    forward-focus: focus;
+
+    function ask() {
+        if (root.enabled && !root.checked) {
+            root.clicked();
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                border-width: 1px;
+                border-color: root.checked ? Theme.accent : Theme.control-border;
+                Rectangle {
+                    visible: root.checked;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            color: !root.enabled ? Theme.text-label : touch.has-hover || root.checked ? Theme.text : Theme.text-soft;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled && !root.checked;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.ask();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -4px;
+        y: -3px;
+        width: parent.width + 8px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.accent;
+    }
+}
+
+// What the panel offers, as a line of a list: a mouse button, a media key, a function.
+component ActionLine inherits ListChoice {
+    in property <MouseAction> action;
+
+    text: MouseText.action-text(root.action);
+    chosen: MouseEditor.selected-row.action.kind == root.action.kind && MouseEditor.selected-row.action.code == root.action.code && MouseEditor.selected-row.action.name == root.action.name;
+    clicked => {
+        MouseEditor.set-action(root.action.kind, root.action.code, 0, root.action.name);
+    }
+}
+
+// Those of one kind, on two columns when they are many.
+component ActionLines {
+    in property <[MouseAction]> actions;
+    in property <bool> enabled;
+    property <int> columns: root.actions.length > 6 ? 2 : 1;
+    property <length> column: (root.width - (root.columns - 1) * 12px) / root.columns;
+    property <int> lines: ceil(root.actions.length / root.columns);
+
+    height: root.lines * 32px;
+    accessible-role: list;
+    for action[index] in root.actions: ActionLine {
+        x: floor(index / root.lines) * (root.column + 12px);
+        y: mod(index, root.lines) * 32px;
+        width: root.column;
+        action: action;
+        enabled: root.enabled;
+    }
+}
+
+// The keys whose names hold what was searched; `modifiers` go with the one chosen.
+component FoundKeys {
+    in property <string> query;
+    in property <bool> enabled;
+    in property <int> modifiers;
+    // What the chosen button does now.
+    in property <MouseAction> action;
+
+    FlexboxLayout {
+        for key in MouseEditor.keys: HorizontalLayout {
+            padding-right: MouseText.matches(key.name, root.query) ? 5px : 0px;
+            padding-bottom: MouseText.matches(key.name, root.query) ? 5px : 0px;
+            if MouseText.matches(key.name, root.query): Pill {
+                small: true;
+                text: key.name;
+                enabled: root.enabled;
+                chosen: root.action.kind == "key" && root.action.code == key.usage;
+                clicked => {
+                    MouseEditor.set-action("key", key.usage, root.modifiers, "");
+                }
+            }
+        }
+    }
+}
+
+// Every key a button can send, and what is held with it.
+component KeyPart inherits VerticalLayout {
+    in property <bool> enabled;
+    property <MouseButtonRow> current: MouseEditor.selected-row;
+    property <string> query;
+    property <bool> all-keys;
+    // Modifiers for a key taken from the list (HID bits: 1 Ctrl, 2 Shift, 4 Alt, 8 Windows).
+    property <int> modifiers;
+
+    pure function has(bit: int) -> bool {
+        return mod(floor(root.modifiers / bit), 2) == 1;
+    }
+
+    function toggle(bit: int) {
+        root.modifiers = root.has(bit) ? root.modifiers - bit : root.modifiers + bit;
+    }
+
+    spacing: 12px;
+    // A key pressed, or a click with a mouse button.
+    Rectangle {
+        height: 58px;
+        border-radius: Theme.radius;
+        background: MouseEditor.capturing ? Theme.control-hover : capture-touch.has-hover && root.enabled ? Theme.nav-hover : transparent;
+        border-width: MouseEditor.capturing ? 2px : 1px;
+        border-color: MouseEditor.capturing ? Theme.primary-light : Theme.control-border;
+        opacity: root.enabled ? 1 : 0.45;
+        accessible-role: button;
+        accessible-label: MouseEditor.capturing ? @tr("Waiting for a key") : @tr("Assign a key: click here, then press it");
+        accessible-action-default => {
+            if (root.enabled) {
+                MouseEditor.capture(!MouseEditor.capturing);
+            }
+        }
+        Text {
+            x: 12px;
+            width: parent.width - 24px;
+            text: MouseEditor.capturing ? @tr("Press a key or combination (Ctrl, Shift, Alt…), or click here with the mouse button you want. Esc to cancel.") : @tr("Click here, then press the key you want (or click with a mouse button).");
+            color: MouseEditor.capturing ? Theme.text : Theme.text-soft;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        capture-touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    if (!MouseEditor.capturing) {
+                        if (event.button == PointerEventButton.left) {
+                            MouseEditor.capture(true);
+                        }
+                    } else if (event.button == PointerEventButton.left) {
+                        MouseEditor.set-action("mouse", 1, 0, "");
+                    } else if (event.button == PointerEventButton.right) {
+                        MouseEditor.set-action("mouse", 2, 0, "");
+                    } else if (event.button == PointerEventButton.middle) {
+                        MouseEditor.set-action("mouse", 4, 0, "");
+                    } else if (event.button == PointerEventButton.back) {
+                        MouseEditor.set-action("mouse", 8, 0, "");
+                    } else if (event.button == PointerEventButton.forward) {
+                        MouseEditor.set-action("mouse", 16, 0, "");
+                    }
+                }
+            }
+        }
+    }
+    // Every key, for a keyboard without some of them.
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: root.all-keys ? @tr("Hide the list of keys") : @tr("Choose from every key…");
+            tight: true;
+            clicked => {
+                root.all-keys = !root.all-keys;
+            }
+        }
+    }
+    if root.all-keys: LineEdit {
+        placeholder-text: @tr("Search for a key");
+        enabled: root.enabled;
+        text <=> root.query;
+    }
+    if root.all-keys: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: @tr("With:");
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            vertical-alignment: center;
+        }
+        Pill {
+            small: true;
+            text: @tr("Ctrl");
+            chosen: root.has(1);
+            clicked => {
+                root.toggle(1);
+            }
+        }
+        Pill {
+            small: true;
+            text: @tr("Shift");
+            chosen: root.has(2);
+            clicked => {
+                root.toggle(2);
+            }
+        }
+        Pill {
+            small: true;
+            text: @tr("Alt");
+            chosen: root.has(4);
+            clicked => {
+                root.toggle(4);
+            }
+        }
+        Pill {
+            small: true;
+            text: @tr("Windows");
+            chosen: root.has(8);
+            clicked => {
+                root.toggle(8);
+            }
+        }
+    }
+    if root.all-keys && root.query == "": VerticalLayout {
+        spacing: 8px;
+        for group in MouseEditor.key-groups: VerticalLayout {
+            spacing: 5px;
+            Caption {
+                text: MouseText.group-name(group.group);
+            }
+            FlexboxLayout {
+                spacing-horizontal: 5px;
+                spacing-vertical: 5px;
+                for key in group.keys: Pill {
+                    small: true;
+                    text: key.name;
+                    enabled: root.enabled;
+                    chosen: root.current.action.kind == "key" && root.current.action.code == key.usage;
+                    clicked => {
+                        MouseEditor.set-action("key", key.usage, root.modifiers, "");
+                    }
+                }
+            }
+        }
+    }
+    if root.all-keys && root.query != "": FoundKeys {
+        query: root.query;
+        enabled: root.enabled;
+        modifiers: root.modifiers;
+        action: root.current.action;
+    }
+}
+
+// The user's macros: the mouse plays them itself.
+component MacroPart inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <MouseAction> action;
+
+    spacing: 8px;
+    if root.action.kind == "macro" && root.action.name == "": Hint {
+        text: @tr("This button plays a macro that another program saved in the mouse. Choosing another action replaces it.");
+    }
+    if LibraryEditor.macros.length > 0: FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 4px;
+        for one in LibraryEditor.macros: Word {
+            text: one.name;
+            enabled: root.enabled;
+            chosen: root.action.kind == "macro" && root.action.name == one.name;
+            clicked => {
+                MouseEditor.set-action("macro", 0, 0, one.name);
+            }
+        }
+    }
+    Hint {
+        text: LibraryEditor.macros.length > 0 ? @tr("Played by the mouse itself, even without RigsApp. It keeps its own copy, so after editing a macro, assign it to the button again.") : @tr("A macro presses several keys in a row. You don’t have any yet.");
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: LibraryEditor.open ? @tr("Hide the actions and macros") : @tr("Create or edit a macro…");
+            tight: true;
+            clicked => {
+                LibraryEditor.open = !LibraryEditor.open;
+            }
+        }
+    }
+}
+
+// The chosen button: what it does, large, and the kinds of things it can do instead, one open at a time.
+component ActionPanel inherits VerticalLayout {
+    in property <bool> enabled;
+
+    property <MouseButtonRow> current: MouseEditor.selected-row;
+    property <string> kind: root.current.action.kind;
+    // 0: a click, 1: a key, 2: music and volume, 3: Windows and the browser, 4: a function of the
+    // mouse, 5: a macro, 6: the PC, 7: nothing; -1: none. The one of what the button does, at first.
+    property <int> part: root.part-of(root.current.action);
+    property <string> selected: MouseEditor.selected;
+    changed selected => {
+        root.part = root.part-of(root.current.action);
+    }
+    pure function part-of(action: MouseAction) -> int {
+        return action.kind == "mouse" ? 0 : action.kind == "key" ? 1 : action.kind == "media" ? (action.code == 387 || action.code < 300 ? 2 : 3) : action.kind == "special" ? 4 : action.kind == "macro" ? 5 : action.kind == "pc" ? 6 : action.kind == "disabled" ? 7 : -1;
+    }
+    function fold(part: int) {
+        root.part = part;
+        MouseEditor.capture(false);
+    }
+
+    accessible-role: groupbox;
+    accessible-label: @tr("Button action");
+    alignment: start;
+
+    if MouseEditor.selected == "": VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: @tr("Choose a button");
+            font-size: Theme.title-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Hint {
+            text: @tr("Click it on the drawing, or click its name, to see what it can do.");
+        }
+    }
+    if MouseEditor.selected != "": VerticalLayout {
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 60px;
+                height: 60px;
+                border-radius: Theme.radius;
+                background: MouseText.action-hue(root.current.action).with-alpha(0.14);
+                Glyph {
+                    name: MouseText.action-icon(root.current.action);
+                    hue: MouseText.action-hue(root.current.action);
+                    side: 32px;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Text {
+                    text: MouseText.action-text(root.current.action);
+                    font-size: Theme.title-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: MouseText.pick(root.current.name, root.current.fr);
+                        color: Theme.text-label;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    if root.enabled && root.current.has-factory && root.current.factory != root.current.action: LinkButton {
+                        text: @tr("Factory default");
+                        tight: true;
+                        clicked => {
+                            MouseEditor.factory-action();
+                        }
+                    }
+                }
+            }
+        }
+        kinds := Rectangle {
+            property <length> cell: (self.width - 24px) / 4;
+            property <bool> functions: MouseEditor.functions.length > 0;
+            height: 2 * 74px + 8px;
+            for kind[index] in [
+                { part: 0, icon: "mouse", name: @tr("Click"), hue: Theme.kind-click },
+                { part: 1, icon: "keyboard", name: @tr("Key"), hue: Theme.kind-key },
+                { part: 2, icon: "music-notes", name: @tr("Music"), hue: Theme.kind-media },
+                { part: 4, icon: "sliders-horizontal", name: @tr("Mouse"), hue: Theme.kind-device },
+                { part: 3, icon: "globe", name: @tr("Internet"), hue: Theme.kind-web },
+                { part: 6, icon: "app-window", name: @tr("Program"), hue: Theme.kind-pc },
+                { part: 5, icon: "stack", name: @tr("Macro"), hue: Theme.kind-macro },
+                { part: 7, icon: "prohibit", name: @tr("Nothing"), hue: Theme.kind-none },
+            ]: PictureTile {
+                property <int> place: index > 3 && !kinds.functions ? index - 1 : index;
+                visible: kind.part != 4 || kinds.functions;
+                x: mod(self.place, 4) * (kinds.cell + 8px);
+                y: floor(self.place / 4) * 82px;
+                width: kinds.cell;
+                icon: kind.icon;
+                text: kind.name;
+                hue: kind.hue;
+                enabled: root.enabled || kind.part != 7;
+                chosen: root.part == kind.part;
+                clicked => {
+                    root.fold(kind.part);
+                    if (kind.part == 7) {
+                        MouseEditor.set-action("disabled", 0, 0, "");
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            if root.part == 0: ActionLines {
+                enabled: root.enabled;
+                actions: [
+                    { kind: "mouse", code: 1 },
+                    { kind: "mouse", code: 2 },
+                    { kind: "mouse", code: 4 },
+                    { kind: "mouse", code: 8 },
+                    { kind: "mouse", code: 16 },
+                ];
+            }
+            if root.part == 1: KeyPart {
+                enabled: root.enabled;
+            }
+            if root.part == 2: ActionLines {
+                enabled: root.enabled;
+                actions: [
+                    { kind: "media", code: 205 },
+                    { kind: "media", code: 181 },
+                    { kind: "media", code: 182 },
+                    { kind: "media", code: 183 },
+                    { kind: "media", code: 226 },
+                    { kind: "media", code: 233 },
+                    { kind: "media", code: 234 },
+                    { kind: "media", code: 387 },
+                ];
+            }
+            if root.part == 4: ActionLines {
+                enabled: root.enabled;
+                actions: MouseEditor.functions;
+            }
+            if root.part == 3: ActionLines {
+                enabled: root.enabled;
+                actions: [
+                    { kind: "media", code: 547 },
+                    { kind: "media", code: 548 },
+                    { kind: "media", code: 549 },
+                    { kind: "media", code: 550 },
+                    { kind: "media", code: 551 },
+                    { kind: "media", code: 554 },
+                    { kind: "media", code: 545 },
+                    { kind: "media", code: 394 },
+                    { kind: "media", code: 402 },
+                    { kind: "media", code: 404 },
+                ];
+            }
+            if root.part == 6: PcActions {
+                enabled: root.enabled;
+                given: root.kind == "pc" ? root.current.action.name : "";
+                give(name) => {
+                    MouseEditor.set-action("pc", 0, 0, name);
+                }
+            }
+            if root.part == 5: MacroPart {
+                enabled: root.enabled;
+                action: root.current.action;
+            }
+            if root.part == 7: Hint {
+                text: @tr("This button is off.");
+            }
+        }
+    }
+}
+
+// The mouse, a line from each button to what it does.
+component Map inherits ButtonMaps {
+    property <MouseCard> mouse: MouseEditor.mouse;
+    buttons: MouseEditor.buttons;
+    top-shapes: MouseEditor.top-shapes;
+    left-shapes: MouseEditor.left-shapes;
+    top-rows: root.mouse.top-rows;
+    left-rows: root.mouse.left-rows;
+    unplaced: root.mouse.unplaced;
+    drawn: Drawings.of(root.mouse.device);
+    zones: MouseEditor.zones;
+    selected: MouseEditor.selected;
+    title-of(row) => {
+        return MouseText.action-text(row.action);
+    }
+    detail-of(row) => {
+        return MouseText.pick(row.name, row.fr);
+    }
+    // Its action is not the one of the factory: its name then says which button it is.
+    detailed(row) => {
+        return !row.has-factory || row.factory != row.action;
+    }
+}
+
+// The second action of the buttons, while the G-shift one is held.
+component Layers inherits HorizontalLayout {
+    alignment: center;
+    Segments {
+        options: [@tr("Normal"), @tr("With G-shift")];
+        current: MouseEditor.g-shift-layer ? 1 : 0;
+        label: @tr("Buttons");
+        chosen(index) => {
+            MouseEditor.show-layer(index == 1);
+        }
+    }
+}
+
+component ButtonsPart inherits VerticalLayout {
+    in property <bool> wide;
+    in property <bool> editable;
+
+    spacing: 24px;
+    if root.wide: HorizontalLayout {
+        spacing: 32px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 20px;
+            Map {
+                picked(row) => {
+                    MouseEditor.select(row.button);
+                }
+            }
+            if MouseEditor.mouse.g-shift: Layers { }
+        }
+        ActionPanel {
+            width: 320px;
+            enabled: root.editable;
+        }
+    }
+    if !root.wide: Map {
+        picked(row) => {
+            MouseEditor.select(row.button);
+        }
+    }
+    if !root.wide && MouseEditor.mouse.g-shift: Layers { }
+    if !root.wide: ActionPanel {
+        enabled: root.editable;
+    }
+    if LibraryEditor.open: Rule { }
+    if LibraryEditor.open: LibraryPanel {
+        wide: root.wide;
+    }
+}
+
+// A speed the DPI buttons go to.
+component StepTile {
+    in property <DpiSlot> slot;
+    // The fastest of them all.
+    in property <float> fastest;
+    in property <bool> chosen;
+    callback clicked();
+
+    property <string> role: root.slot.in-use ? @tr("in use") : root.slot.is-shift ? @tr("sniper") : root.slot.is-default ? @tr("at startup") : "";
+    height: 82px;
+    accessible-role: button;
+    accessible-label: @tr("{} DPI", root.slot.dpi);
+    accessible-description: root.role;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: focus.has-focus ? 2px : 1px;
+        border-color: focus.has-focus ? Theme.accent : Theme.card-border;
+        background: root.chosen ? MouseText.speed-hue(root.slot.dpi).with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
+        Rectangle {
+            visible: root.chosen;
+            y: parent.height - self.height;
+            height: 3px;
+            background: MouseText.speed-hue(root.slot.dpi);
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        padding-top: 10px;
+        spacing: 2px;
+        // How far the pointer goes for the same move of the hand.
+        Rectangle {
+            height: 20px;
+            Rectangle {
+                x: 12px;
+                width: max(6px, (parent.width - 24px) * min(1, root.slot.dpi / max(1, root.fastest)));
+                height: 4px;
+                border-radius: 2px;
+                background: @linear-gradient(90deg, MouseText.speed-hue(root.slot.dpi).with-alpha(0.1), MouseText.speed-hue(root.slot.dpi));
+            }
+        }
+        Text {
+            text: root.slot.dpi;
+            font-weight: 600;
+            color: root.chosen ? Theme.text : Theme.text-soft;
+            horizontal-alignment: center;
+        }
+        if root.role != "": Text {
+            text: root.role;
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            horizontal-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// How fast the pointer goes: one of the speeds of the profile, large, then all of them.
+component SpeedPart inherits VerticalLayout {
+    in property <bool> editable;
+    in property <length> room;
+    // What this speed does on a screen shows here, not beside the drawing.
+    in property <bool> whole: true;
+    // The speed on the slider.
+    in-out property <int> speed;
+
+    property <MouseCard> mouse: MouseEditor.mouse;
+    // The speed chosen among them; -1: none yet, the one in use shows.
+    property <int> chosen: -1;
+    property <int> count: MouseEditor.slots.length;
+    property <int> picked: clamp(root.chosen >= 0 ? root.chosen : MouseEditor.step-in-use, 0, max(0, root.count - 1));
+    property <int> profile: root.mouse.profile;
+    changed profile => {
+        root.chosen = -1;
+    }
+    property <DpiSlot> current: MouseEditor.slots[root.picked];
+    property <float> fastest: max(MouseEditor.slots[0].dpi, root.count > 1 ? MouseEditor.slots[1].dpi : 0, root.count > 2 ? MouseEditor.slots[2].dpi : 0, root.count > 3 ? MouseEditor.slots[3].dpi : 0, root.count > 4 ? MouseEditor.slots[4].dpi : 0, root.count > 5 ? MouseEditor.slots[5].dpi : 0);
+    property <bool> movable: root.mouse.ram ? root.current.in-use : root.editable;
+    property <bool> more: root.editable && root.count < root.mouse.dpi-slots;
+    property <int> tiles: max(1, root.count + (root.more ? 1 : 0));
+    property <int> columns: root.room < 440px ? min(3, root.tiles) : root.tiles;
+    property <length> tile: min(120px, (root.room - (root.columns - 1) * 8px) / root.columns);
+    property <bool> coloured;
+
+    pure function stepped(dpi: float) -> int {
+        return round(clamp(round(dpi / max(1, root.mouse.dpi-step)) * root.mouse.dpi-step, root.mouse.dpi-min, root.mouse.dpi-max));
+    }
+
+    spacing: 22px;
+    alignment: start;
+    if root.count > 0: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Rectangle {
+                width: max(typed.preferred-width + 4px, 80px);
+                height: 44px;
+                typed := TextInput {
+                    height: 100%;
+                    input-type: number;
+                    enabled: root.movable;
+                    single-line: true;
+                    font-size: Theme.big-size;
+                    font-weight: 600;
+                    color: MouseText.speed-hue(slider.shown);
+                    selection-background-color: Theme.accent;
+                    selection-foreground-color: Theme.on-solid;
+                    vertical-alignment: center;
+                    text: round(slider.shown);
+                    accessible-role: text-input;
+                    accessible-label: @tr("Type the DPI for speed {}", root.picked + 1);
+                    // The speed chosen changes, or moves on the slider: the number follows.
+                    property <int> followed: round(slider.shown);
+                    changed followed => {
+                        self.text = self.followed;
+                    }
+                    function keep() {
+                        if (self.text.is-float() && self.text.to-float() != root.current.dpi) {
+                            MouseEditor.set-dpi(root.current.slot, root.stepped(self.text.to-float()));
+                        }
+                        self.text = self.followed;
+                    }
+                    accepted => {
+                        self.keep();
+                        self.clear-focus();
+                    }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            self.keep();
+                        }
+                    }
+                }
+                Rectangle {
+                    y: parent.height - 1px;
+                    height: 1px;
+                    background: typed.has-focus ? Theme.accent : root.movable ? Theme.line : transparent;
+                }
+            }
+            Text {
+                text: "DPI";
+                font-size: Theme.heading-size;
+                color: Theme.text-label;
+                vertical-alignment: bottom;
+                horizontal-stretch: 1;
+            }
+            if root.editable && root.count > 1: VerticalLayout {
+                alignment: end;
+                LinkButton {
+                    text: @tr("Remove this speed");
+                    tight: true;
+                    clicked => {
+                        MouseEditor.remove-dpi-slot(root.current.slot);
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            padding-top: 2px;
+            slider := Slider {
+                colours: Theme.effort;
+                coloured: true;
+                minimum: max(1, root.mouse.dpi-min);
+                maximum: root.mouse.dpi-max;
+                step: root.mouse.dpi-step;
+                log: true;
+                value: root.current.dpi;
+                default-value: root.current.dpi;
+                enabled: root.movable;
+                label: @tr("DPI for speed {}", root.picked + 1);
+                value-text: @tr("{} DPI", root.current.dpi);
+                changed(value) => {
+                    MouseEditor.set-dpi(root.current.slot, root.stepped(value));
+                }
+            }
+        }
+        property <int> moved: root.stepped(slider.shown);
+        changed moved => {
+            root.speed = self.moved;
+        }
+        init => {
+            root.speed = self.moved;
+        }
+        if root.whole: Reach { dpi: root.speed; }
+    }
+    if root.count > 0 && root.mouse.dpi-slots > 1: VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: @tr("Your speeds");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Rectangle {
+            height: ceil(root.tiles / root.columns) * 90px - 8px;
+            for slot[index] in MouseEditor.slots: StepTile {
+                x: mod(index, root.columns) * (root.tile + 8px);
+                y: floor(index / root.columns) * 90px;
+                width: root.tile;
+                slot: slot;
+                fastest: root.fastest;
+                chosen: index == root.picked;
+                // Used at once when it can be: the hand feels it.
+                clicked => {
+                    root.chosen = index;
+                    if (root.mouse.profile-active && root.mouse.onboard && !slot.in-use) {
+                        MouseEditor.select-slot(slot.slot);
+                    }
+                }
+            }
+            if root.more: Rectangle {
+                x: mod(root.count, root.columns) * (root.tile + 8px);
+                y: floor(root.count / root.columns) * 90px;
+                width: root.tile;
+                height: 82px;
+                border-radius: Theme.radius;
+                background: Theme.card;
+                border-width: 1px;
+                border-color: Theme.card-border;
+                IconButton {
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    height: 100%;
+                    commands: "M12 6v12M6 12h12";
+                    label: @tr("Add a speed");
+                    clicked => {
+                        MouseEditor.add-dpi-slot();
+                    }
+                }
+            }
+        }
+        if root.count > 1 && (root.mouse.dpi-shift || !root.mouse.tuned): HorizontalLayout {
+            spacing: 16px;
+            alignment: start;
+            Text {
+                text: @tr("Use {} DPI:", root.current.dpi);
+                color: Theme.text-soft;
+                vertical-alignment: center;
+            }
+            if !root.mouse.tuned: Role {
+                text: @tr("at startup");
+                checked: root.current.is-default;
+                enabled: root.editable;
+                clicked => {
+                    MouseEditor.set-default-slot(root.current.slot);
+                }
+            }
+            if root.mouse.dpi-shift: Role {
+                text: @tr("for the sniper");
+                checked: root.current.is-shift;
+                enabled: root.editable;
+                clicked => {
+                    MouseEditor.set-shift-slot(root.current.slot);
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        Rule { }
+        if root.current.has-colour: Folder {
+            icon: "palette";
+            hue: Theme.kind-media;
+            title: @tr("Mouse light at this speed");
+            open: root.coloured;
+            fold => { root.coloured = !root.coloured; }
+            if root.coloured: ColourPicker {
+                colour: root.current.colour;
+                enabled: root.editable;
+                picked(colour) => {
+                    MouseEditor.set-slot-colour(root.current.slot, colour);
+                }
+                typed(text) => {
+                    MouseEditor.set-slot-colour-text(root.current.slot, text);
+                }
+            }
+        }
+        if root.mouse.rates: SettingRow {
+            text: @tr("Polling rate (Hz)");
+            detail: @tr("Higher: faster response.");
+            enabled: root.editable;
+            if root.room >= 480px || MouseEditor.rates.length < 5: Segments {
+                options: MouseEditor.rate-names;
+                current: MouseEditor.rate;
+                enabled: root.editable;
+                label: @tr("Polling rate (Hz)");
+                chosen(index) => {
+                    MouseEditor.set-rate(MouseEditor.rates[index].hertz);
+                }
+            }
+        }
+        if root.mouse.rates && root.room < 480px && MouseEditor.rates.length >= 5: VerticalLayout {
+            padding-top: 10px;
+            padding-bottom: 10px;
+            Segments {
+                even: true;
+                options: MouseEditor.rate-names;
+                current: MouseEditor.rate;
+                enabled: root.editable;
+                label: @tr("Polling rate (Hz)");
+                chosen(index) => {
+                    MouseEditor.set-rate(MouseEditor.rates[index].hertz);
+                }
+            }
+        }
+        SensorLines { }
+        SettingList {
+            rows: LogitechEditor.mouse-speed;
+            enabled: LogitechEditor.mouse-enabled;
+            room: root.room;
+        }
+    }
+}
+
+// A lighting zone of the profile: its effect, and what the effect takes.
+component ZoneCard inherits Rectangle {
+    in property <LightingZone> zone;
+    in property <bool> enabled;
+
+    property <string> name: MouseText.pick(root.zone.name, root.zone.fr);
+    property <bool> coloured: root.zone.effect == "fixed" || root.zone.effect == "breathing";
+    property <bool> timed: root.zone.effect == "breathing" || root.zone.effect == "cycle";
+
+    function set(effect: string, colour: color, period: int, brightness: int) {
+        MouseEditor.set-lighting(root.zone.zone, effect, colour, period, brightness);
+    }
+
+    accessible-role: groupbox;
+    accessible-label: root.name;
+
+    VerticalLayout {
+        alignment: start;
+        spacing: 9px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: root.zone.effect == "off" ? Theme.switch-off : MouseText.shown(root.zone);
+                }
+            }
+            Text {
+                text: root.name;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            if root.zone.can-off: Pill {
+                small: true;
+                text: MouseText.effect-name("off");
+                chosen: root.zone.effect == "off";
+                enabled: root.enabled;
+                clicked => {
+                    root.set("off", root.zone.colour, root.zone.period, root.zone.brightness);
+                }
+            }
+            if root.zone.can-fixed: Pill {
+                small: true;
+                text: MouseText.effect-name("fixed");
+                chosen: root.zone.effect == "fixed";
+                enabled: root.enabled;
+                clicked => {
+                    root.set("fixed", root.zone.colour, root.zone.period, root.zone.brightness);
+                }
+            }
+            if root.zone.can-breathing: Pill {
+                small: true;
+                text: MouseText.effect-name("breathing");
+                chosen: root.zone.effect == "breathing";
+                enabled: root.enabled;
+                clicked => {
+                    root.set("breathing", root.zone.colour, root.zone.period, root.zone.brightness);
+                }
+            }
+            if root.zone.can-cycle: Pill {
+                small: true;
+                text: MouseText.effect-name("cycle");
+                chosen: root.zone.effect == "cycle";
+                enabled: root.enabled;
+                clicked => {
+                    // From an effect without one, a cycle starts at 10 s.
+                    root.set("cycle", root.zone.colour, root.timed ? root.zone.period : 10000, root.zone.brightness);
+                }
+            }
+        }
+        if root.zone.effect == "unknown": Text {
+            text: @tr("RigsApp doesn’t recognize this effect. It stays until you choose another one.");
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+        if root.coloured: ColourPicker {
+            colour: root.zone.colour;
+            enabled: root.enabled;
+            picked(colour) => {
+                root.set(root.zone.effect, colour, root.zone.period, root.zone.brightness);
+            }
+            typed(text) => {
+                MouseEditor.set-colour-text(root.zone.zone, text);
+            }
+        }
+        if root.timed: HorizontalLayout {
+            spacing: 10px;
+            Text {
+                width: 80px;
+                text: @tr("Cycle time");
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                vertical-alignment: center;
+            }
+            period := Slider {
+                horizontal-stretch: 1;
+                value: root.zone.period;
+                minimum: 1000;
+                maximum: 20000;
+                step: 100;
+                default-value: root.zone.effect == "cycle" ? 10000 : 4000;
+                log: true;
+                enabled: root.enabled;
+                label: @tr("Cycle time");
+                value-text: Format.with-unit(root.zone.period / 1000, 0.1, "seconds");
+                changed(value) => {
+                    root.set(root.zone.effect, root.zone.colour, round(value), root.zone.brightness);
+                }
+            }
+            Text {
+                width: 50px;
+                text: Format.with-unit(period.shown / 1000, 0.1, "seconds");
+                font-weight: 600;
+                color: period.dragging ? Theme.accent : Theme.text;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        if root.timed: HorizontalLayout {
+            spacing: 10px;
+            Text {
+                width: 80px;
+                text: @tr("Brightness");
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                vertical-alignment: center;
+            }
+            brightness := Slider {
+                horizontal-stretch: 1;
+                value: root.zone.brightness;
+                minimum: 1;
+                maximum: 100;
+                step: 1;
+                default-value: 100;
+                enabled: root.enabled;
+                label: @tr("Brightness");
+                value-text: @tr("{}%", root.zone.brightness);
+                changed(value) => {
+                    root.set(root.zone.effect, root.zone.colour, root.zone.period, round(value));
+                }
+            }
+            Text {
+                width: 50px;
+                text: @tr("{}%", round(brightness.shown));
+                font-weight: 600;
+                color: brightness.dragging ? Theme.accent : Theme.text;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component LightingPart inherits VerticalLayout {
+    in property <bool> wide;
+    in property <length> room;
+
+    spacing: 28px;
+    FollowsNote { device: MouseEditor.mouse.device; }
+    if root.wide && MouseEditor.zones.length > 0: HorizontalLayout {
+        spacing: 32px;
+        for zone in MouseEditor.zones: ZoneCard {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            zone: zone;
+            enabled: MouseEditor.mouse.profile-valid;
+        }
+    }
+    if !root.wide && MouseEditor.zones.length > 0: VerticalLayout {
+        spacing: 24px;
+        for zone in MouseEditor.zones: ZoneCard {
+            zone: zone;
+            enabled: MouseEditor.mouse.profile-valid;
+        }
+    }
+    SettingList {
+        rows: LogitechEditor.mouse-lights;
+        enabled: LogitechEditor.mouse-enabled;
+        room: root.room;
+    }
+}
+
+// The profiles the mouse keeps, and what goes with the one shown.
+component MemoryPart inherits VerticalLayout {
+    property <MouseCard> mouse: MouseEditor.mouse;
+    in property <length> room;
+
+    // Each has its animal, always the same: easier to know again than a number.
+    if MouseEditor.memories.length > 1: Rectangle {
+        property <int> count: MouseEditor.memories.length;
+        property <length> cell: min(140px, (self.width - (self.count - 1) * 10px) / self.count);
+        height: 124px;
+        for memory[index] in MouseEditor.memories: PictureTile {
+            x: index * (parent.cell + 10px);
+            width: parent.cell;
+            height: 108px;
+            side: 44px;
+            emoji: MouseText.profile-emoji(index);
+            text: @tr("Profile {}", memory);
+            detail: index == MouseEditor.memory-in-use ? @tr("profile" => "in use") : "";
+            hue: MouseText.profile-hue(index);
+            chosen: index == root.mouse.profile - 1;
+            clicked => {
+                MouseEditor.show-profile(index + 1);
+            }
+        }
+    }
+    if !root.mouse.tuned && !root.mouse.profile-active && MouseEditor.memories.length > 1: SettingRow {
+        text: @tr("Profile {} is on standby", root.mouse.profile);
+        detail: @tr("The mouse is using another one.");
+        if !root.mouse.profile-active: SecondaryButton {
+            text: @tr("Use it now");
+            enabled: root.mouse.onboard && root.mouse.profile-enabled;
+            clicked => {
+                MouseEditor.activate-profile();
+            }
+        }
+    }
+    if !root.mouse.tuned && MouseEditor.memories.length > 1: SwitchRow {
+        text: @tr("Include in the profile button cycle");
+        checked: root.mouse.profile-enabled;
+        enabled: root.mouse.profile-valid && !root.mouse.profile-active;
+        toggled(on) => {
+            MouseEditor.set-profile-enabled(on);
+        }
+    }
+    if MouseMoreEditor.more.has-name: SettingRow {
+        text: @tr("Its name");
+        enabled: MouseMoreEditor.more.enabled;
+        ProfileName {
+            width: min(280px, root.room / 2);
+        }
+    }
+    SettingList {
+        rows: LogitechEditor.mouse-memory;
+        enabled: LogitechEditor.mouse-enabled;
+        room: root.room;
+    }
+    if !root.mouse.tuned: SwitchRow {
+        text: @tr("Try without saving");
+        detail: @tr("DPI and lighting only, until you unplug it.");
+        checked: root.mouse.ram;
+        enabled: root.mouse.ram-possible;
+        toggled(on) => {
+            MouseEditor.set-ram(on);
+        }
+    }
+    SettingRow {
+        text: @tr("Backups");
+        detail: @tr("Your mouse as it was, saved on this PC.");
+        SecondaryButton {
+            text: @tr("Open the folder");
+            clicked => {
+                MouseEditor.open-backups();
+            }
+        }
+    }
+}
+
+export component MousePage {
+    // The speed on the slider of the section “Sensitivity”.
+    property <int> speed;
+    // The width the page has (from the window's).
+    in property <length> page-width;
+    // The devices plugged in: the battery of this one.
+    in property <[Gear]> gear;
+
+    property <MouseCard> mouse: MouseEditor.mouse;
+    property <string> untried: @tr("RigsApp hasn’t been tested on a real mouse of this model yet. Before your first change, it saves a copy of the mouse’s memory.");
+    property <bool> told;
+    // Changes to the profile possible: read, valid, not only tried.
+    property <bool> editable: root.mouse.read && root.mouse.profile-valid && !root.mouse.ram;
+    property <bool> wide: root.page-width >= 800px;
+    // A page read from side to side has no lines longer than this.
+    property <length> column: min(root.page-width, 720px);
+
+    property <bool> has-buttons: MouseEditor.buttons.length > 0;
+    property <bool> tuned: MouseMoreEditor.more.has-tuning;
+    property <int> clicks: LogitechEditor.mouse-clicks.length + (root.tuned ? 1 : 0);
+    property <bool> has-lights: MouseEditor.zones.length + LogitechEditor.mouse-lights.length > 0;
+    property <bool> battery-known: BatteryEditor.story.percent >= 0;
+    property <bool> rests: MouseMoreEditor.more.has-sleep || (root.tuned && MouseMoreEditor.tuning.delays.length > 0) || LogitechEditor.mouse-battery.length > 0;
+    property <bool> has-battery: root.battery-known || root.rests;
+    property <int> rest: root.tuned && MouseMoreEditor.tuning.delays.length > 0 ? MouseMoreEditor.tuning.delays[0].seconds : MouseMoreEditor.more.save-power;
+    property <bool> speeds: MouseEditor.step-in-use >= 0 && MouseEditor.slots.length > 0;
+    property <string> dpi: root.speeds ? @tr("{} DPI", MouseEditor.slots[MouseEditor.step-in-use].dpi) : MouseEditor.slots.length > 0 ? @tr("{} DPI", MouseEditor.slots[0].dpi) : "";
+
+    property <[SectionTab]> tabs: [
+        { id: 0, there: root.has-buttons, icon: "cursor-click", hue: Theme.kind-click, name: @tr("Buttons"), value: root.mouse.changed < 0 ? @tr("{} buttons", MouseEditor.buttons.length) : root.mouse.changed == 0 ? @tr("Factory default") : root.mouse.changed == 1 ? @tr("1 changed") : @tr("{} changed", root.mouse.changed) },
+        { id: 1, there: true, icon: "gauge", hue: Theme.kind-device, name: @tr("Sensitivity"), value: root.mouse.rates && MouseEditor.rate >= 0 && root.dpi != "" ? @tr("{0}, {1} Hz", root.dpi, MouseEditor.rate-names[MouseEditor.rate]) : root.dpi != "" ? root.dpi : @tr("Sensor") },
+        { id: 2, there: root.clicks > 0, icon: "mouse", hue: Theme.kind-key, name: @tr("Clicks and wheel"), value: @tr("Response, scrolling") },
+        { id: 3, there: root.has-lights, icon: "palette", hue: Theme.kind-media, name: @tr("Lighting"), value: MouseEditor.zones.length > 0 ? MouseText.effect-name(MouseEditor.zones[0].effect) : @tr("Colors") },
+        { id: 4, there: root.has-battery, icon: "battery-high", hue: Theme.ok, name: @tr("Battery"), value: root.battery-known ? @tr("{}%", BatteryEditor.story.percent) : MouseMoreEditor.more.has-sleep || root.tuned ? (root.rest < 1 ? @tr("Never sleeps") : @tr("Sleeps after {}", MouseMoreEditor.time(root.rest))) : @tr("Sleep") },
+        { id: 5, there: true, icon: "user-square", hue: Theme.kind-macro, name: @tr("Profiles"), value: root.mouse.ram ? @tr("Trying, not saved") : MouseEditor.memory-in-use >= 0 ? @tr("{} is in use", MouseEditor.memory-in-use + 1) : @tr("In the mouse") },
+        { id: 6, there: true, icon: "windows-logo", hue: Theme.kind-web, name: "Windows", value: @tr("Pointer and driver") },
+    ];
+    // The one open, if this mouse has it.
+    property <int> open: root.tabs[Sections.open].there ? Sections.open : root.has-buttons ? 0 : 1;
+
+    VerticalLayout {
+        spacing: Theme.page-gap;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("Mouse");
+                    font-size: Theme.page-title-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                if root.mouse.read: HorizontalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    BrandedName { device: root.mouse.name; }
+                    if LogitechEditor.mouse-untested: UntriedMark {
+                        about: root.untried;
+                        open <=> root.told;
+                    }
+                    HorizontalLayout {
+                        for item in root.gear: HorizontalLayout {
+                            if item.unit != "" && item.unit == root.mouse.device && item.percent >= 0: HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Gauge {
+                                        percent: item.percent;
+                                        tint: item.asleep ? Theme.asleep : item.low ? Theme.warning : Theme.ok;
+                                    }
+                                }
+                                Text {
+                                    text: @tr("{}%", item.percent);
+                                    color: item.low ? Theme.warning : Theme.text-label;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.told && root.mouse.read && LogitechEditor.mouse-untested: Hint {
+                    text: root.untried;
+                }
+            }
+            if root.mouse.read: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                CheckButton { kind: "mouse"; }
+            }
+        }
+
+        // No mouse, or not read yet.
+        if !root.mouse.present: CardFrame {
+            HorizontalLayout {
+                padding: 20px;
+                spacing: 20px;
+                MouseDrawing {
+                    width: 48px;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: @tr("No mouse RigsApp knows is plugged in.");
+                        font-size: Theme.heading-size;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: @tr("For now, RigsApp knows the Logitech G502 HERO, the G502 X LIGHTSPEED and the Attack Shark X3 Pro. Plug one in and its settings show up here.");
+                        color: Theme.text-soft;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+        if root.mouse.present && !root.mouse.read: Text {
+            text: @tr("Reading the mouse…");
+            color: Theme.text-secondary;
+        }
+
+        if root.mouse.read: SectionBar {
+            tabs: root.tabs;
+            current: root.open;
+            chosen(id) => {
+                MouseEditor.capture(false);
+                Sections.open = id;
+            }
+        }
+
+        // Only what is out of the ordinary.
+        if root.mouse.read && !root.mouse.onboard: Text {
+            text: @tr("Another program is controlling the mouse (G HUB?), so its onboard profiles are on hold. Quit it to change them here.");
+            color: Theme.warning;
+            wrap: word-wrap;
+        }
+        if root.mouse.read && !root.mouse.profile-valid: Text {
+            text: @tr("Profile {} is empty or damaged in the mouse. RigsApp leaves it as it is.", root.mouse.profile);
+            color: Theme.warning;
+            wrap: word-wrap;
+        }
+        if root.mouse.read && root.mouse.profile-valid && !root.mouse.profile-active: HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text {
+                text: root.mouse.profile-enabled ? @tr("You’re editing profile {}, but the mouse is using another one.", root.mouse.profile) : @tr("You’re editing profile {}. It’s off, so the profile button skips it.", root.mouse.profile);
+                color: Theme.text-soft;
+                vertical-alignment: center;
+            }
+            if root.mouse.profile-enabled && root.mouse.onboard: LinkButton {
+                text: @tr("Use it now");
+                tight: true;
+                clicked => {
+                    MouseEditor.activate-profile();
+                }
+            }
+            if !root.mouse.profile-enabled: LinkButton {
+                text: @tr("Enable it");
+                tight: true;
+                clicked => {
+                    MouseEditor.set-profile-enabled(true);
+                }
+            }
+        }
+
+        if root.mouse.read && root.mouse.ram: HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text {
+                text: @tr("You’re trying out DPI and lighting. Nothing is saved.");
+                color: Theme.text-soft;
+                vertical-alignment: center;
+            }
+            LinkButton {
+                text: @tr("Stop trying");
+                tight: true;
+                clicked => {
+                    MouseEditor.set-ram(false);
+                }
+            }
+        }
+        if root.mouse.read && root.open == 0: ButtonsPart {
+            wide: root.wide;
+            editable: root.editable;
+        }
+        if root.mouse.read && root.open == 1 && root.wide: HorizontalLayout {
+            spacing: 32px;
+            if root.has-buttons: VerticalLayout {
+                width: 44%;
+                alignment: start;
+                Map {
+                    speed-only: true;
+                    picked(row) => {
+                        MouseEditor.select(row.button);
+                        Sections.open = 0;
+                    }
+                }
+                Reach { dpi: root.speed; }
+            }
+            SpeedPart {
+                horizontal-stretch: 1;
+                room: root.has-buttons ? root.page-width * 0.56 - 32px : root.page-width;
+                editable: root.editable;
+                whole: !root.has-buttons;
+                speed <=> root.speed;
+            }
+        }
+        if root.mouse.read && root.open == 1 && !root.wide: SpeedPart {
+            room: root.page-width;
+            editable: root.editable;
+        }
+        if root.mouse.read && root.open > 1: HorizontalLayout {
+            alignment: start;
+            VerticalLayout {
+                width: root.open == 3 || root.open == 6 ? root.page-width : root.column;
+                if root.open == 2: VerticalLayout {
+                    spacing: 16px;
+                    if root.tuned: DebounceLine { }
+                    SettingList {
+                        rows: LogitechEditor.mouse-clicks;
+                        enabled: LogitechEditor.mouse-enabled;
+                        room: root.column;
+                    }
+                }
+                if root.open == 3: LightingPart {
+                    wide: root.wide;
+                    room: root.page-width;
+                }
+                if root.open == 4: VerticalLayout {
+                    spacing: 16px;
+                    if root.battery-known: BatteryPart { ruled: root.rests; }
+                    RestLines { drawn: Drawings.of(root.mouse.device); }
+                    SettingList {
+                        rows: LogitechEditor.mouse-battery;
+                        enabled: LogitechEditor.mouse-enabled;
+                        room: root.column;
+                    }
+                }
+                if root.open == 5: MemoryPart {
+                    room: root.column;
+                }
+                if root.open == 6: VerticalLayout {
+                    spacing: 24px;
+                    HorizontalLayout {
+                        alignment: start;
+                        PointerPart {
+                            width: root.column;
+                        }
+                    }
+                    DriverCard {
+                        page: 2;
+                        subject: root.mouse.name;
+                    }
+                }
+            }
+        }
+
+        // What becomes of the changes.
+        if root.mouse.read: PageFoot {
+            folds: false;
+            ruled: false;
+            note: root.mouse.ram ? @tr("Showing on the mouse, not saved.") : root.mouse.pending ? @tr("Saving to the mouse…") : "";
+            can-undo: root.mouse.can-undo;
+            undo => {
+                MouseEditor.undo();
+            }
+        }
+    }
+}

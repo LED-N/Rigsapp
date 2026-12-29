@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 190" data-kind="lamp">
+  <title>Light panels</title>
+  <path class="led" d="M62 20.0L93.2 38.0V74.0L62 92.0L30.8 74.0V38.0Z"/>
+  <path class="led" d="M125 20.0L156.2 38.0V74.0L125 92.0L93.8 74.0V38.0Z"/>
+  <path class="led" d="M188 20.0L219.2 38.0V74.0L188 92.0L156.8 74.0V38.0Z"/>
+  <path class="led" d="M93.5 74.5L124.7 92.5V128.5L93.5 146.5L62.3 128.5V92.5Z"/>
+  <path class="led" d="M156.5 74.5L187.7 92.5V128.5L156.5 146.5L125.3 128.5V92.5Z"/>
+</svg>

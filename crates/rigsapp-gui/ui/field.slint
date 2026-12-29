@@ -1,0 +1,150 @@
+// Where text is typed, with its own menu on a right-click.
+
+import { Theme } from "theme.slint";
+import { DropMenu, MenuLine, MenuRow } from "menu.slint";
+
+component TextMenu inherits DropMenu {
+    in property <bool> selection;
+    in property <bool> filled;
+    callback cut();
+    callback copy();
+    callback paste();
+    callback select-all();
+
+    count: 4;
+    lines: 1;
+    least: 170px;
+    label: @tr("Text");
+    picked(place) => {
+        if (place == 0) {
+            root.cut();
+        } else if (place == 1) {
+            root.copy();
+        } else if (place == 2) {
+            root.paste();
+        } else {
+            root.select-all();
+        }
+    }
+    MenuRow { place: 0; title: @tr("Cut"); enabled: root.selection; clicked => { root.pick(0); } }
+    MenuRow { place: 1; title: @tr("Copy"); enabled: root.selection; clicked => { root.pick(1); } }
+    MenuRow { place: 2; title: @tr("Paste"); clicked => { root.pick(2); } }
+    MenuLine { }
+    MenuRow { place: 3; title: @tr("Select all"); enabled: root.filled; clicked => { root.pick(3); } }
+}
+
+component Field inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <string> placeholder-text;
+    in property <bool> several-lines;
+    in property <InputType> input-type;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(string);
+    callback edited(string);
+
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-enabled: root.enabled;
+    accessible-value <=> root.text;
+    accessible-placeholder-text: root.placeholder-text;
+    accessible-action-set-value(value) => {
+        root.text = value;
+        root.edited(value);
+    }
+    border-radius: Theme.radius;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : root.enabled ? Theme.control-border : Theme.line;
+    background: touch.has-hover && root.enabled && !input.has-focus ? Theme.control-hover : Theme.control;
+
+    // The frame around the text takes the clicks beside it, and the right-clicks.
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down) {
+                input.focus();
+                if (event.button == PointerEventButton.right) {
+                    menu.show();
+                }
+            }
+        }
+        view := Flickable {
+            x: 11px;
+            y: root.several-lines ? 7px : 0px;
+            width: parent.width - 22px;
+            height: parent.height - 2 * self.y;
+            interactive: false;
+            content-width: root.several-lines ? self.width : max(self.width, input.preferred-width + input.text-cursor-width);
+            content-height: root.several-lines ? max(self.height, input.preferred-height) : self.height;
+            input := TextInput {
+                width: root.several-lines ? view.width : view.content-width;
+                height: view.content-height;
+                enabled: root.enabled;
+                single-line: !root.several-lines;
+                wrap: root.several-lines ? TextWrap.word-wrap : TextWrap.no-wrap;
+                input-type: root.input-type;
+                vertical-alignment: root.several-lines ? TextVerticalAlignment.top : TextVerticalAlignment.center;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-solid;
+                accessible-role: none;
+                accepted => {
+                    root.accepted(self.text);
+                }
+                edited => {
+                    root.edited(self.text);
+                }
+                cursor-position-changed(at) => {
+                    if (!root.several-lines) {
+                        view.content-x = min(0px, max(view.width - at.x - self.text-cursor-width, max(view.content-x, -at.x)));
+                    } else {
+                        view.content-y = min(0px, max(-at.y, min(view.content-y, view.height - at.y - 18px)));
+                    }
+                }
+            }
+        }
+    }
+    if root.text == "" && input.preedit-text == "": Text {
+        x: 11px;
+        y: root.several-lines ? 7px : 0px;
+        width: parent.width - 22px;
+        height: root.several-lines ? self.preferred-height : parent.height;
+        text: root.placeholder-text;
+        color: Theme.text-label;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+    menu := TextMenu {
+        width: 100%;
+        height: 100%;
+        selection: input.has-selection;
+        filled: root.text != "";
+        cut => {
+            input.cut();
+        }
+        copy => {
+            input.copy();
+        }
+        paste => {
+            input.paste();
+        }
+        select-all => {
+            input.select-all();
+        }
+    }
+}
+
+export component LineEdit inherits Field {
+    min-height: 32px;
+    min-width: 60px;
+    preferred-width: 160px;
+    vertical-stretch: 0;
+}
+
+export component TextEdit inherits Field {
+    several-lines: true;
+    min-height: 60px;
+    horizontal-stretch: 1;
+}

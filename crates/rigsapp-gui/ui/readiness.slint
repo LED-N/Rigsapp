@@ -1,0 +1,114 @@
+// A passive snapshot. Nothing is acquired and no settings are changed.
+import { Theme } from "theme.slint";
+import { PrimaryButton, SecondaryButton } from "widgets.slint";
+import { SettingTile } from "parts.slint";
+
+export global SetupCheck {
+    in-out property <bool> cable;
+    in-out property <int> sources;
+    in-out property <int> outputs;
+    in-out property <bool> busy;
+    in-out property <bool> checked;
+    in-out property <bool> bus;
+    in-out property <bool> steam;
+    in-out property <bool> mapper;
+    in-out property <bool> guide;
+    // Rigsapp's setup is there: it can install VB-CABLE.
+    in-out property <bool> installer;
+    in-out property <bool> installing;
+    callback install-cable();
+    callback scan();
+    callback read();
+}
+
+// VB-CABLE is missing: one click installs it, with what VB-Audio asks to say about it.
+export component CableSetup inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        PrimaryButton {
+            text: SetupCheck.installing ? @tr("Installing…") : @tr("Install the virtual microphone");
+            enabled: !SetupCheck.installing;
+            clicked => { SetupCheck.install-cable(); }
+        }
+    }
+    Text {
+        text: @tr("VB-CABLE by VB-Audio (www.vb-cable.com) is donationware, all participations are welcome. Windows asks for your permission, then maybe for a restart.");
+        color: Theme.text-label;
+        font-size: Theme.small-size;
+        wrap: word-wrap;
+    }
+}
+
+// A part of RigsApp: ready, or what it needs.
+component Check inherits SettingTile {
+    in property <bool> available;
+    in property <bool> caution;
+
+    // Three lines of explanation.
+    min-height: 102px;
+    hue: root.caution ? Theme.warning : Theme.ok;
+    lit: root.caution || root.available;
+}
+
+export component Readiness inherits VerticalLayout {
+    in property <bool> connected;
+    in property <bool> wide;
+
+    spacing: 14px;
+    GridLayout {
+        spacing: 12px;
+        Check {
+            row: 0;
+            col: 0;
+            icon: "microphone";
+            title: @tr("Voice");
+            available: root.connected && SetupCheck.sources > 0 && SetupCheck.cable;
+            detail: !root.connected ? @tr("Waiting for the service.")
+                : SetupCheck.sources == 0 ? @tr("Plug in a microphone to get started.")
+                : SetupCheck.cable ? @tr("VB-CABLE detected. Choose CABLE Output as the microphone in your voice apps and games.")
+                : @tr("VB-CABLE is needed to send processed audio to your apps. The mixer works independently.");
+        }
+        Check {
+            row: root.wide ? 0 : 1;
+            col: root.wide ? 1 : 0;
+            icon: "faders";
+            title: @tr("Audio mixer");
+            available: root.connected && SetupCheck.outputs > 0;
+            detail: !root.connected ? @tr("Waiting for the service.")
+                : SetupCheck.outputs > 0 ? @tr("Windows audio sessions appear when apps play sound.")
+                : @tr("Plug in headphones or speakers to adjust your apps.");
+        }
+        Check {
+            row: root.wide ? 1 : 2;
+            col: 0;
+            icon: "game-controller";
+            title: @tr("Controller output");
+            available: SetupCheck.checked;
+            detail: !SetupCheck.checked ? (SetupCheck.busy ? @tr("Checking…")
+                    : @tr("Couldn’t check rigsapp-pad.exe. Check your installation."))
+                : SetupCheck.bus ? @tr("ViGEmBus detected for Xbox 360 and DualShock 4 output. Keyboard and mouse mode is also available.")
+                : @tr("Choose Keyboard and mouse to use the controller without ViGEmBus.");
+        }
+        Check {
+            row: root.wide ? 1 : 3;
+            col: root.wide ? 1 : 0;
+            icon: "app-window";
+            title: @tr("Other software");
+            available: SetupCheck.checked && !SetupCheck.mapper;
+            caution: SetupCheck.checked && SetupCheck.mapper;
+            detail: !SetupCheck.checked ? (SetupCheck.busy ? @tr("Checking…") : @tr("Couldn’t check rigsapp-pad.exe. Check your installation."))
+                : SetupCheck.mapper ? @tr("Another controller app is open. Close it before enabling RigsApp.")
+                : SetupCheck.steam ? @tr("Steam is running. It has priority by default.")
+                : @tr("Steam is closed. It takes over when it starts, unless you change its priority.");
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            enabled: !SetupCheck.busy;
+            text: SetupCheck.busy ? @tr("Checking…") : @tr("Check again");
+            clicked => { SetupCheck.scan(); }
+        }
+    }
+}

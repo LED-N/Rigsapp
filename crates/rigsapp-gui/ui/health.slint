@@ -1,0 +1,345 @@
+// How RigsApp itself is doing, and the copies of its settings.
+import { Theme } from "theme.slint";
+import { Glyph } from "glyph.slint";
+import { LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { EffectArt, Hint } from "parts.slint";
+
+export struct HealthProgram {
+    icon: string,
+    name: string,
+    // In MB.
+    memory: int,
+    // In percent of the whole processor; below 0: not measured yet.
+    processor: float,
+}
+
+export struct HealthActive {
+    icon: string,
+    name: string,
+    // What is chosen there; "": nothing more to say.
+    value: string,
+}
+
+export global Health {
+    in property <[HealthProgram]> programs;
+    // What RigsApp does now.
+    in property <[HealthActive]> active;
+    // The settings files that could not be read, set aside.
+    in property <[string]> damaged;
+    callback look();
+    callback open-damaged();
+}
+
+export struct SettingsCopy {
+    // Names it for the program.
+    key: string,
+    icon: string,
+    date: string,
+    why: string,
+}
+
+export global SettingsCopies {
+    in property <[SettingsCopy]> copies;
+    in property <bool> busy;
+    // "copied", "copy-failed", "restore-failed".
+    in-out property <string> result;
+    callback reload();
+    callback copy();
+    callback restore(string);
+}
+
+// One of RigsApp's programs: what it takes from the PC.
+component ProgramTile inherits Rectangle {
+    in property <HealthProgram> program;
+
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    accessible-role: text;
+    accessible-label: root.program.name + " " + memory.text + " " + busy.text;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Glyph {
+                name: root.program.icon;
+                hue: Theme.kind-web;
+                side: 22px;
+            }
+            Text {
+                text: root.program.name;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            memory := Text {
+                text: @tr("{} MB", root.program.memory);
+                font-size: Theme.title-size;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            busy := Hint {
+                text: root.program.processor < 0 ? @tr("Measuring the processor…") : @tr("{}% of the processor", root.program.processor.to-fixed(1));
+            }
+        }
+    }
+}
+
+component ActiveChip inherits Rectangle {
+    in property <HealthActive> active;
+
+    height: 34px;
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: text;
+    accessible-label: root.active.name + " " + root.active.value;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 14px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: root.active.icon;
+                hue: Theme.ok;
+                side: 18px;
+            }
+        }
+        Text {
+            text: root.active.name;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        if root.active.value != "": Text {
+            text: root.active.value;
+            color: Theme.text-label;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component HealthDetails inherits VerticalLayout {
+    in property <bool> wide;
+
+    spacing: 18px;
+    init => { Health.look(); }
+    Timer {
+        interval: 2s;
+        running: EffectArt.awake;
+        triggered => { Health.look(); }
+    }
+    if Health.programs.length == 0: Hint { text: @tr("Windows gives no figures right now."); }
+    if root.wide: HorizontalLayout {
+        spacing: 12px;
+        for program in Health.programs: ProgramTile { program: program; }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: 10px;
+        for program in Health.programs: ProgramTile { program: program; }
+    }
+    if Health.active.length > 0: VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: @tr("At work now");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        FlexboxLayout {
+            spacing-horizontal: 8px;
+            spacing-vertical: 8px;
+            for active in Health.active: ActiveChip { active: active; }
+        }
+    }
+    if Health.damaged.length > 0: Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: start;
+                Glyph {
+                    name: "files"; // icon
+                    hue: Theme.warning;
+                    side: 32px;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text {
+                    text: @tr("Some settings couldn’t be read");
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Hint { text: @tr("RigsApp went on with the last good version and kept the damaged files. If something is missing, put a copy of your settings back."); }
+                for file in Health.damaged: Text {
+                    text: file;
+                    font-size: Theme.small-size;
+                    color: Theme.text-soft;
+                    overflow: elide;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: @tr("Show the files");
+                    clicked => { Health.open-damaged(); }
+                }
+            }
+        }
+    }
+}
+
+component CopyTile inherits Rectangle {
+    in property <SettingsCopy> copy;
+    in property <bool> chosen;
+    callback asked();
+
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: root.chosen ? Theme.accent : Theme.card-border;
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: root.copy.icon;
+                hue: Theme.kind-macro;
+                side: 26px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.copy.date;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: root.copy.why;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Put back");
+                enabled: !SettingsCopies.busy && !root.chosen;
+                clicked => { root.asked(); }
+            }
+        }
+    }
+}
+
+export component CopiesDetails inherits VerticalLayout {
+    in property <bool> demo;
+    // The one the user asked to put back, until they confirm.
+    property <string> asked;
+    property <string> asked-date;
+
+    spacing: 16px;
+    init => { SettingsCopies.reload(); }
+    HorizontalLayout {
+        spacing: 20px;
+        Hint {
+            text: @tr("RigsApp copies all your settings once a week and before each update. Your sounds aren’t copied: they never change.");
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Copy now");
+                enabled: !root.demo && !SettingsCopies.busy;
+                clicked => { SettingsCopies.copy(); }
+            }
+        }
+    }
+    if SettingsCopies.result != "": Text {
+        text: SettingsCopies.result == "copied" ? @tr("Your settings are copied.")
+            : SettingsCopies.result == "copy-failed" ? @tr("Couldn’t copy your settings.")
+            : @tr("Couldn’t put this copy back. Your settings are as they were.");
+        color: SettingsCopies.result == "copied" ? Theme.ok : Theme.warning;
+        wrap: word-wrap;
+    }
+    if SettingsCopies.copies.length == 0: Hint { text: @tr("No copy yet: the first one is made a minute or two after RigsApp starts."); }
+    if root.asked != "": Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        HorizontalLayout {
+            padding: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                spacing: 4px;
+                Text {
+                    text: @tr("Go back to your settings of {}?", root.asked-date);
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Hint { text: @tr("Today’s settings are copied first, so you can change your mind. RigsApp closes, then opens again. Your voice cuts out for a few seconds."); }
+            }
+            VerticalLayout {
+                alignment: center;
+                PrimaryButton {
+                    text: SettingsCopies.busy ? @tr("Putting back…") : @tr("Put back");
+                    enabled: !root.demo && !SettingsCopies.busy;
+                    clicked => { SettingsCopies.restore(root.asked); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                LinkButton {
+                    text: @tr("Cancel");
+                    clicked => { root.asked = ""; }
+                }
+            }
+        }
+    }
+    copies := Rectangle {
+        property <int> columns: self.width >= 700px ? 2 : 1;
+        property <length> cell: (self.width - (self.columns - 1) * 12px) / self.columns;
+        height: max(0px, ceil(SettingsCopies.copies.length / self.columns) * 78px - 12px);
+        for copy[index] in SettingsCopies.copies: CopyTile {
+            x: mod(index, copies.columns) * (copies.cell + 12px);
+            y: floor(index / copies.columns) * 78px;
+            width: copies.cell;
+            height: 66px;
+            copy: copy;
+            chosen: copy.key == root.asked;
+            asked => {
+                root.asked = copy.key;
+                root.asked-date = copy.date;
+                SettingsCopies.result = "";
+            }
+        }
+    }
+}

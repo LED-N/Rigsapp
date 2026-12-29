@@ -1,0 +1,11 @@
+[package]
+name = "rigsapp-backdrop"
+description = "What is behind the person a webcam films: the cut-out, and the blur or picture put there. No I/O with devices."
+version.workspace = true
+edition.workspace = true
+# Safe `#[target_feature]` functions (1.86).
+rust-version = "1.87"
+publish.workspace = true
+
+[lints]
+workspace = true

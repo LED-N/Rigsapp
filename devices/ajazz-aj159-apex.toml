@@ -1,0 +1,28 @@
+# Ajazz AJ159 Apex, by its 2.4 GHz receiver or its cable.
+# The keys are explained in logitech-g502-hero.toml.
+#
+# From documentation only (see `rigsapp-hid/src/rongyuan_mouse/mod.rs`): Rigsapp never read one.
+# Its Bluetooth mode is not set by Rigsapp.
+
+id = "aj159"
+name = "Ajazz AJ159 Apex"
+kind = "mouse"
+untested = true
+vendor_id = 0x3151
+# By its cable: shared with other mice of the platform. What tells this one is the number it
+# gives when asked.
+product_id = 0x4026
+runtime_ids = [1755]
+
+# The DPI button is under the mouse, so it has no place on the drawings.
+buttons = [
+    { index = 0, id = "left", name = "Left button", fr = "Bouton gauche", position = { view = "top", x = 0.27, y = 0.17 } },
+    { index = 1, id = "right", name = "Right button", fr = "Bouton droit", position = { view = "top", x = 0.73, y = 0.17 } },
+    { index = 2, id = "middle", name = "Wheel click", fr = "Clic de la molette", position = { view = "top", x = 0.50, y = 0.19 } },
+    { index = 4, id = "back", name = "Back button", fr = "Bouton précédent", position = { view = "top", x = 0.16, y = 0.54 } },
+    { index = 3, id = "forward", name = "Forward button", fr = "Bouton suivant", position = { view = "top", x = 0.165, y = 0.43 } },
+    { index = 5, id = "dpi", name = "DPI button (underneath)", fr = "Bouton DPI (dessous)" },
+]
+
+[protocol]
+family = "rongyuan-mouse"

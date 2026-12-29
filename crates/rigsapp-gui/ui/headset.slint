@@ -1,0 +1,404 @@
+// The headset page: the wireless headset's own settings, kept by the headset itself (automatic
+// switch-off, voice prompts, sidetone, mute), and its volume in Windows. What the headset plays
+// of the user's microphone is on the microphone page.
+//
+// The program fills `HeadsetEditor` and answers its callbacks. Each change goes to the headset
+// at once, then shows what the headset says.
+
+import { Theme } from "theme.slint";
+import { LinkButton, SecondaryButton } from "widgets.slint";
+import { HeadsetDrawing } from "drawings.slint";
+import { DevicePicture } from "devices.slint";
+import { Choice, PageFoot, PageTitle, Rule, SectionBar, SectionTab, Sections, SwitchRow } from "parts.slint";
+import { BatteryPart } from "battery.slint";
+import { Gear, HeadsetCard, HeadsetSettingsCard } from "types.slint";
+import { EqualizerPart, HeadsetSound, OwnVoicePart, SidetonePart, SurroundPart } from "headset-sound.slint";
+import { VolumeLine, Volumes } from "volumes.slint";
+import { DriverFolder } from "drivers.slint";
+import { Plain, Problem } from "problem.slint";
+
+export global HeadsetEditor {
+    in property <HeadsetSettingsCard> headset;
+    // The delays offered before the headset switches itself off, in minutes (0: never).
+    in property <[int]> delays;
+    // Its settings are no longer those it had when the page opened.
+    in property <bool> can-undo;
+
+    callback set-sidetone(bool);
+    callback set-auto-off(int);
+    callback set-voice(bool);
+    callback set-muted(bool);
+    callback undo();
+    callback retry();
+    // Reads it again, the page staying as it is: nothing says that its microphone was plugged in.
+    callback read-again();
+
+    public pure function delay-name(minutes: int) -> string {
+        return minutes == 0 ? @tr("Never") : @tr("{} min", minutes);
+    }
+}
+
+component Detail inherits Text {
+    color: Theme.text-secondary;
+    wrap: word-wrap;
+}
+
+// How loud Windows plays on the headset, or listens to it.
+component VolumeRow inherits VerticalLayout {
+    in property <bool> output;
+
+    for device in Volumes.headset: VerticalLayout {
+        if device.output == root.output: VerticalLayout {
+            spacing: 12px;
+            padding-bottom: 4px;
+            Text {
+                text: device.muted ? @tr("Muted") : @tr("{}%", device.level);
+                font-size: Theme.big-size;
+                font-weight: 600;
+                color: device.muted ? Theme.text-label : root.output ? Theme.kind-media : Theme.kind-click;
+            }
+            VolumeLine {
+                device: device;
+                text: root.output ? @tr("Volume") : @tr("Your voice");
+                counted: false;
+            }
+            Rule { }
+        }
+    }
+}
+
+// The headset at one moment: less and less of its light.
+component Moment inherits VerticalLayout {
+    in property <[Gear]> gear;
+    // From 1, in use, to 0.
+    in property <float> light;
+    in property <string> text;
+
+    spacing: 8px;
+    width: 120px;
+    Rectangle {
+        height: 110px;
+        for item in root.gear: Rectangle {
+            if item.page == 9: DevicePicture {
+                x: (parent.width - self.width) / 2;
+                width: 90px;
+                height: parent.height;
+                gear: item;
+                widest: 90px;
+                opacity: 0.3 + 0.7 * root.light;
+            }
+        }
+    }
+    Text {
+        text: root.text;
+        font-weight: 600;
+        color: root.light > 0 ? Theme.text : Theme.text-label;
+        horizontal-alignment: center;
+    }
+}
+
+component DelayRow inherits VerticalLayout {
+    in property <[Gear]> gear;
+    property <HeadsetSettingsCard> headset: HeadsetEditor.headset;
+    property <bool> known: root.headset.on && root.headset.auto-off >= 0;
+
+    padding-top: 10px;
+    spacing: 10px;
+    VerticalLayout {
+        spacing: 3px;
+        Text {
+            text: @tr("Turn off automatically");
+            font-weight: 600;
+            color: root.known ? Theme.text : Theme.text-label;
+        }
+        Text {
+            text: @tr("After this long without sound, to save battery.");
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Moment { gear: root.gear; light: 1; text: @tr("You’re listening"); }
+        Rectangle {
+            width: 130px;
+            Rectangle {
+                y: 54px;
+                height: 2px;
+                background: @linear-gradient(90deg, Theme.ok, Theme.ok.with-alpha(0.15));
+            }
+            Text {
+                y: 30px;
+                width: 100%;
+                text: root.headset.auto-off == 0 ? @tr("Never") : root.known ? @tr("{} min of silence", root.headset.auto-off) : "";
+                font-size: Theme.small-size;
+                color: Theme.text-soft;
+                horizontal-alignment: center;
+            }
+        }
+        Moment { gear: root.gear; light: root.headset.auto-off == 0 ? 1 : 0; text: root.headset.auto-off == 0 ? @tr("Still on") : @tr("Turned off"); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        for minutes in HeadsetEditor.delays: Choice {
+            horizontal-stretch: 1;
+            min-width: 48px;
+            text: HeadsetEditor.delay-name(minutes);
+            chosen: root.headset.auto-off == minutes;
+            enabled: root.known;
+            clicked => {
+                HeadsetEditor.set-auto-off(minutes);
+            }
+        }
+    }
+    Rule { }
+}
+
+// What acts on the headset's own removable microphone: nothing without it.
+component OwnMicrophone inherits VerticalLayout {
+    property <HeadsetSettingsCard> headset: HeadsetEditor.headset;
+    property <bool> usable: root.headset.on && !root.headset.unplugged;
+
+    SwitchRow {
+        text: @tr("Hear my own voice");
+        detail: @tr("Softly in your ears while you talk.");
+        checked: root.headset.sidetone > 0;
+        enabled: root.usable && root.headset.sidetone >= 0;
+        toggled(on) => {
+            HeadsetEditor.set-sidetone(on);
+        }
+    }
+    SwitchRow {
+        text: @tr("Mute the headset’s microphone");
+        detail: @tr("Like the headset’s own mute button.");
+        checked: root.headset.muted > 0;
+        enabled: root.usable && root.headset.muted >= 0;
+        toggled(on) => {
+            HeadsetEditor.set-muted(on);
+        }
+    }
+}
+
+export component HeadsetPage inherits VerticalLayout {
+    in property <length> page-width;
+    in property <[Gear]> gear;
+    // The microphone Rigsapp manages; empty: none.
+    in property <string> microphone;
+    in property <bool> microphone-on;
+    // What the headset plays of it.
+    in property <HeadsetCard> heard;
+    callback open-page(int);
+    callback set-own-voice(bool, int);
+
+    property <HeadsetSettingsCard> headset: HeadsetEditor.headset;
+    property <bool> ready: root.headset.read && root.headset.on;
+    // `page-width` leaves 16 px that this page fills, like its first line.
+    property <length> room: root.page-width + 16px;
+    property <bool> wide: root.page-width >= 700px;
+    property <length> left: root.wide ? root.room * 0.38 : root.room;
+    // How loud Windows plays on it; below 0: not known.
+    property <int> volume: Volumes.headset.length > 0 && Volumes.headset[0].output ? (Volumes.headset[0].muted ? 0 : Volumes.headset[0].level) :
+        Volumes.headset.length > 1 && Volumes.headset[1].output ? (Volumes.headset[1].muted ? 0 : Volumes.headset[1].level) : -1;
+    property <[SectionTab]> tabs: [
+        { id: 0, icon: "speaker-high", hue: Theme.kind-web, name: @tr("Sound"), value: root.volume < 0 ? "" : root.volume == 0 ? @tr("Muted") : @tr("{}%", root.volume), there: true },
+        { id: 3, icon: "faders", hue: Theme.kind-media, name: @tr("Equalizer"), value: HeadsetSound.state, there: true },
+        {
+            id: 1,
+            icon: "microphone",
+            hue: Theme.kind-click,
+            name: @tr("Microphone"),
+            value: root.headset.unplugged ? (root.heard.own-voice ? @tr("I hear myself") : @tr("Not plugged in")) : !root.ready ? "" : root.headset.muted > 0 ? @tr("Muted") : root.headset.sidetone > 0 || root.heard.own-voice ? @tr("I hear myself") : @tr("On"),
+            there: true,
+        },
+        { id: 2, icon: "battery-high", hue: Theme.kind-key, name: @tr("Battery"), value: root.headset.percent >= 0 ? @tr("{}%", root.headset.percent) : "", there: true },
+    ];
+
+    spacing: Theme.page-gap;
+    PageTitle {
+        title: @tr("Headset");
+        device: root.headset.name;
+        detail: !root.headset.present ? "" : !root.headset.read ? root.headset.name :
+            root.headset.on ? @tr("{}, on", root.headset.name) : @tr("{}, off or out of range", root.headset.name);
+    }
+
+    // No headset, or nothing said by it yet.
+    if !root.headset.present: HorizontalLayout {
+        spacing: 24px;
+        alignment: start;
+        HeadsetDrawing {
+            width: 130px;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            width: min(420px, root.page-width - 170px);
+            Text {
+                text: @tr("No headset RigsApp can control is plugged in.");
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Detail {
+                text: @tr("For now, RigsApp knows the HyperX Cloud Alpha Wireless. Plug in its USB dongle.");
+            }
+        }
+    }
+    if root.headset.present && root.headset.error != "": HorizontalLayout {
+        spacing: 20px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text {
+                text: @tr("The headset couldn’t be read:");
+                color: Theme.warning;
+                font-weight: 600;
+            }
+            Problem {
+                text: Plain.say(root.headset.error);
+                cause: root.headset.error;
+                colour: Theme.text-label;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Try again");
+                clicked => {
+                    HeadsetEditor.retry();
+                }
+            }
+        }
+    }
+    if root.headset.present && root.headset.error == "" && !root.headset.read: Detail {
+        text: @tr("Reading the headset…");
+    }
+    if root.headset.read && !root.headset.on: Detail {
+        text: @tr("Turn it on and its settings will show up here.");
+    }
+
+    if root.headset.present: SectionBar {
+        tabs: root.tabs;
+        current: Sections.open;
+        chosen(id) => {
+            Sections.open = id;
+        }
+    }
+    // The headset stays there, its settings beside it change.
+    if root.headset.present: Rectangle {
+        height: root.wide ? max(picture.preferred-height, settings.preferred-height) : picture.preferred-height + 24px + settings.preferred-height;
+        picture := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: root.left;
+            height: self.preferred-height;
+            Rectangle {
+                height: root.wide ? 300px : 200px;
+                for item in root.gear: Rectangle {
+                    if item.page == 9: DevicePicture {
+                        x: (parent.width - self.width) / 2;
+                        width: min(parent.width, parent.height);
+                        height: parent.height;
+                        gear: item;
+                        widest: 300px;
+                    }
+                }
+            }
+        }
+        settings := VerticalLayout {
+            x: root.wide ? root.left + 56px : 0;
+            y: root.wide ? 0 : picture.preferred-height + 24px;
+            width: root.wide ? root.room - self.x : root.room;
+            height: self.preferred-height;
+            spacing: 6px;
+            alignment: start;
+            if Sections.open == 0: VolumeRow { output: true; }
+            if Sections.open == 0: SurroundPart { }
+            if Sections.open == 0: SwitchRow {
+                text: @tr("Voice prompts");
+                detail: @tr("The voice that says “power on” or “battery low”.");
+                checked: root.headset.voice > 0;
+                enabled: root.ready && root.headset.voice >= 0;
+                toggled(on) => {
+                    HeadsetEditor.set-voice(on);
+                }
+            }
+
+            if Sections.open == 1 && root.headset.unplugged: VerticalLayout {
+                spacing: 12px;
+                padding-bottom: 14px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    Text {
+                        text: root.microphone == "" ? @tr("It isn’t plugged in.") : @tr("It isn’t plugged in. You’re talking into your {}.", root.microphone);
+                        color: Theme.text;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                    LinkButton {
+                        text: @tr("Check again");
+                        tight: true;
+                        clicked => {
+                            HeadsetEditor.read-again();
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    SecondaryButton {
+                        text: root.microphone == "" ? @tr("Set up another microphone") : @tr("Set up the {}", root.microphone);
+                        clicked => {
+                            root.open-page(1);
+                        }
+                    }
+                }
+                if root.microphone != "": OwnVoicePart {
+                    microphone: root.microphone;
+                    microphone-on: root.microphone-on;
+                    on: root.heard.own-voice;
+                    volume: root.heard.own-volume;
+                    problem: root.heard.own-problem;
+                    changed(on, volume) => { root.set-own-voice(on, volume); }
+                }
+                Detail {
+                    text: @tr("These two only affect the headset’s removable microphone, which isn’t plugged in. Without it, they do nothing.");
+                }
+            }
+            if Sections.open == 1 && !root.headset.unplugged: VolumeRow { output: false; }
+            if Sections.open == 1: OwnMicrophone { }
+            if Sections.open == 1 && !root.headset.unplugged: SidetonePart { }
+            if Sections.open == 1 && !root.headset.unplugged && root.microphone != "": OwnVoicePart {
+                microphone: root.microphone;
+                microphone-on: root.microphone-on;
+                on: root.heard.own-voice;
+                volume: root.heard.own-volume;
+                problem: root.heard.own-problem;
+                changed(on, volume) => {
+                    // One voice at a time.
+                    if (on && root.headset.sidetone > 0) {
+                        HeadsetEditor.set-sidetone(false);
+                    }
+                    root.set-own-voice(on, volume);
+                }
+            }
+
+            if Sections.open == 3: EqualizerPart { room: settings.width; }
+
+            if Sections.open == 2 && root.headset.percent >= 0: VerticalLayout {
+                padding-bottom: 10px;
+                BatteryPart { }
+            }
+            if Sections.open == 2: DelayRow { gear: root.gear; }
+
+            if Sections.open == 2: DriverFolder { page: 9; subject: root.headset.name; }
+        }
+    }
+    if root.headset.present: PageFoot {
+        folds: false;
+        can-undo: HeadsetEditor.can-undo;
+        undo => {
+            HeadsetEditor.undo();
+        }
+    }
+}

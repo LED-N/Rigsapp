@@ -1,0 +1,696 @@
+// What a key or a button can have the PC do (open a program or a site, write a text, play a
+// macro, mute the microphone, apply a profile), and the user's macros. The same for the
+// keyboard page and the mouse page: `PcActions` gives an action to what is chosen there,
+// `LibraryPanel` makes and changes them.
+//
+// The program fills `LibraryEditor` and answers its callbacks. An action or a macro is kept
+// when its button is clicked, not before.
+
+import { Plain, Problem } from "problem.slint";
+import { LineEdit, TextEdit } from "field.slint";
+import { DisguiseEditor } from "disguise.slint";
+import { SoundsEditor } from "soundboard.slint";
+import { Theme } from "theme.slint";
+import { IconButton, KeyFocus, LinkButton, SecondaryButton, Slider } from "widgets.slint";
+import { Block, Rule, Word } from "parts.slint";
+
+export struct PcAction {
+    name: string,
+    // "open", "text", "macro", "microphone", "profile".
+    kind: string,
+    // What it opens, writes, plays or applies.
+    detail: string,
+    // Another program took its key: it does nothing.
+    taken: bool,
+}
+
+export struct PcMacro {
+    name: string,
+    // 0 once, 1 while held, 2 until pressed again.
+    play: int,
+    steps: int,
+    seconds: float,
+}
+
+export struct MacroStep {
+    // "key", "button", "media", "wheel", "wait".
+    kind: string,
+    // key: its name on the user's keyboard.
+    text: string,
+    // button: 1 to 5; wheel: up above 0; wait: in ms.
+    code: int,
+    down: bool,
+}
+
+export struct MacroDraft {
+    open: bool,
+    // One of the user's macros is being changed; otherwise it is a new one.
+    known: bool,
+    // 0 once, 1 while held, 2 until pressed again, 3 one part on press, another on release.
+    play: int,
+    // The steps shown are those played when the button is released.
+    on-release: bool,
+    recording: bool,
+    chosen: int,
+    seconds: float,
+    full: bool,
+}
+
+export global LibraryEditor {
+    in property <[PcAction]> actions;
+    in property <[PcMacro]> macros;
+    // Rigsapp's own profiles, by name.
+    in property <[string]> profiles;
+    in property <[MacroStep]> steps;
+    in property <MacroDraft> draft;
+    // Why the user's file is not followed.
+    in property <string> problem;
+    // Why the last change was refused.
+    in property <string> refused;
+
+    // The panel shows under the page's own choices.
+    in-out property <bool> open;
+    // The action being made or changed. `kind`: 0 open, 1 text, 2 macro, 3 microphone, 4 profile,
+    // 5 voice, 6 one of the user's sounds, 7 those sounds stopped.
+    in-out property <bool> form-open;
+    in-out property <bool> form-known;
+    in-out property <string> form-name;
+    in-out property <int> form-kind;
+    in-out property <string> form-target;
+    in-out property <string> form-arguments;
+    in-out property <string> form-text;
+    in-out property <string> form-macro;
+    in-out property <string> form-profile;
+    // One of the voice changer.
+    in-out property <string> form-voice;
+    // One of the soundboard, by its ID.
+    in-out property <string> form-sound;
+    in-out property <string> macro-name;
+
+    callback new-action();
+    callback edit-action(string);
+    callback save-action();
+    callback remove-action(string);
+    // Asks for a program or a file: `form-target` follows.
+    callback choose-target();
+    callback new-macro();
+    callback edit-macro(string);
+    callback save-macro();
+    callback close-macro();
+    callback remove-macro(string);
+    callback set-play(int);
+    callback set-part(bool);
+    // The keys typed in this window become steps, with the pauses between them.
+    callback record(bool);
+    // "button" (1 to 5), "wheel" (1 up, -1 down), "wait" (in ms).
+    callback add-step(string, int);
+    callback choose-step(int);
+    callback set-wait(int);
+    callback set-every-wait(int);
+    callback move-step(bool);
+    callback remove-step();
+    callback clear-steps();
+
+    public pure function about(action: PcAction) -> string {
+        return action.kind == "open" ? @tr("Opens {}", action.detail) : action.kind == "text" ? @tr("Types “{}”", action.detail) : action.kind == "macro" ? @tr("Plays the macro {}", action.detail) : action.kind == "profile" ? @tr("Applies the profile {}", action.detail) : action.kind == "voice" ? @tr("Changes your voice: {}", DisguiseEditor.name(action.detail)) : action.kind == "sound" ? (action.detail != "" ? @tr("Plays the sound {}", action.detail) : @tr("Plays a sound you removed")) : action.kind == "stop-sounds" ? @tr("Stops the sounds") : @tr("Mutes or unmutes the microphone");
+    }
+
+    public pure function play-name(play: int) -> string {
+        return play == 1 ? @tr("While held") : play == 2 ? @tr("Until the next press") : play == 3 ? @tr("Press, then release") : @tr("Once");
+    }
+
+    public pure function button-name(button: int) -> string {
+        return button == 1 ? @tr("Left click") : button == 2 ? @tr("Right click") : button == 3 ? @tr("Middle click") : button == 4 ? @tr("Back") : @tr("Forward");
+    }
+
+    public pure function step-name(step: MacroStep) -> string {
+        return step.kind == "key" ? step.text : step.kind == "button" ? LibraryEditor.button-name(step.code) : step.kind == "wheel" ? (step.code > 0 ? @tr("Scroll up") : @tr("Scroll down")) : step.kind == "wait" ? @tr("{} ms", step.code) : @tr("Media key");
+    }
+
+    public pure function step-about(step: MacroStep) -> string {
+        return step.kind == "wait" ? @tr("Waits {} ms", step.code) : step.kind == "wheel" ? LibraryEditor.step-name(step) : step.down ? @tr("Presses {}", LibraryEditor.step-name(step)) : @tr("Releases {}", LibraryEditor.step-name(step));
+    }
+}
+
+component Note inherits Text {
+    color: Theme.text-label;
+    font-size: Theme.small-size;
+    wrap: word-wrap;
+}
+
+component Label inherits Text {
+    color: Theme.text-soft;
+    font-size: Theme.small-size;
+    vertical-alignment: center;
+}
+
+// An action or a macro of the user's.
+component Entry inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> about;
+    in property <bool> warning;
+    callback edit();
+    callback remove();
+
+    spacing: 12px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 2px;
+        Text {
+            text: root.name;
+            color: Theme.text;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Text {
+            text: root.about;
+            color: root.warning ? Theme.warning : Theme.text-label;
+            font-size: Theme.small-size;
+            overflow: elide;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        LinkButton {
+            text: @tr("Change");
+            tight: true;
+            clicked => {
+                root.edit();
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            commands: "M6 6l12 12M18 6L6 18";
+            label: @tr("Remove {}", root.name);
+            clicked => {
+                root.remove();
+            }
+        }
+    }
+}
+
+component Words inherits FlexboxLayout {
+    spacing-horizontal: 16px;
+    spacing-vertical: 4px;
+}
+
+component ActionForm inherits VerticalLayout {
+    property <bool> ready: LibraryEditor.form-name != "" && (LibraryEditor.form-kind == 0 ? LibraryEditor.form-target != "" : LibraryEditor.form-kind == 1 ? LibraryEditor.form-text != "" : LibraryEditor.form-kind == 2 ? LibraryEditor.form-macro != "" : LibraryEditor.form-kind == 4 ? LibraryEditor.form-profile != "" : LibraryEditor.form-kind == 5 ? LibraryEditor.form-voice != "" : LibraryEditor.form-kind == 6 ? LibraryEditor.form-sound != "" : true);
+
+    spacing: 12px;
+    LineEdit {
+        text <=> LibraryEditor.form-name;
+        placeholder-text: @tr("Name: “Discord”, “Good game”…");
+        accessible-label: @tr("Name of the action");
+    }
+    Words {
+        for name[index] in [@tr("Open"), @tr("Type some text"), @tr("Play a macro"), @tr("Mute the microphone"), @tr("Apply a profile"), @tr("Change my voice"), @tr("Play one of my sounds"), @tr("Stop the sounds")]: Word {
+            text: name;
+            chosen: LibraryEditor.form-kind == index;
+            clicked => {
+                LibraryEditor.form-kind = index;
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 0: HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            text <=> LibraryEditor.form-target;
+            placeholder-text: @tr("A program, a file, a folder or a website (https://…)");
+            accessible-label: @tr("What it opens");
+        }
+        SecondaryButton {
+            text: @tr("Choose…");
+            clicked => {
+                LibraryEditor.choose-target();
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 0: LineEdit {
+        text <=> LibraryEditor.form-arguments;
+        placeholder-text: @tr("Launch options (usually none)");
+        accessible-label: @tr("Launch options");
+    }
+    if LibraryEditor.form-kind == 1: TextEdit {
+        height: 88px;
+        text <=> LibraryEditor.form-text;
+        accessible-label: @tr("Text to type");
+    }
+    if LibraryEditor.form-kind == 2 && LibraryEditor.macros.length > 0: Words {
+        for one in LibraryEditor.macros: Word {
+            text: one.name;
+            chosen: LibraryEditor.form-macro == one.name;
+            clicked => {
+                LibraryEditor.form-macro = one.name;
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 2 && LibraryEditor.macros.length == 0: Note {
+        text: @tr("Create a macro first, in “Macros”.");
+    }
+    if LibraryEditor.form-kind == 3: Note {
+        text: @tr("The microphone from the Microphone page, in every program.");
+    }
+    if LibraryEditor.form-kind == 4 && LibraryEditor.profiles.length > 0: Words {
+        for name in LibraryEditor.profiles: Word {
+            text: name;
+            chosen: LibraryEditor.form-profile == name;
+            clicked => {
+                LibraryEditor.form-profile = name;
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 4 && LibraryEditor.profiles.length == 0: Note {
+        text: @tr("Create a profile first, on the Profiles page.");
+    }
+    if LibraryEditor.form-kind == 5: Words {
+        for voice in DisguiseEditor.voices: Word {
+            text: DisguiseEditor.name(voice);
+            chosen: LibraryEditor.form-voice == voice;
+            clicked => {
+                LibraryEditor.form-voice = voice;
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 5: Note {
+        text: @tr("Press again to get your own voice back.");
+    }
+    if LibraryEditor.form-kind == 6 && SoundsEditor.sounds.length > 0: Words {
+        for sound in SoundsEditor.sounds: Word {
+            text: sound.name;
+            chosen: LibraryEditor.form-sound == sound.id;
+            clicked => {
+                LibraryEditor.form-sound = sound.id;
+            }
+        }
+    }
+    if LibraryEditor.form-kind == 6: Note {
+        text: SoundsEditor.sounds.length > 0 ? @tr("Plays in your microphone, for everyone. Press again to stop it.") : @tr("Add a sound first, on the Microphone page, in “Soundboard”.");
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        SecondaryButton {
+            text: LibraryEditor.form-known ? @tr("Save") : @tr("Add");
+            enabled: root.ready;
+            clicked => {
+                LibraryEditor.save-action();
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Cancel");
+                tight: true;
+                clicked => {
+                    LibraryEditor.form-open = false;
+                }
+            }
+        }
+    }
+}
+
+// A step of the macro, small: a key goes down or comes up, or a pause.
+component StepMark inherits Rectangle {
+    in property <MacroStep> step;
+    in property <bool> chosen;
+    callback clicked();
+    property <bool> pause: root.step.kind == "wait";
+
+    height: 26px;
+    width: row.preferred-width;
+    border-radius: Theme.radius;
+    background: root.chosen ? Theme.control-hover : root.pause ? transparent : Theme.control;
+    border-width: root.chosen ? 1px : 0;
+    border-color: Theme.accent;
+    accessible-role: button;
+    accessible-label: LibraryEditor.step-about(root.step);
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    row := HorizontalLayout {
+        padding-left: root.pause ? 4px : 8px;
+        padding-right: root.pause ? 4px : 8px;
+        spacing: 5px;
+        if !root.pause && root.step.kind != "wheel": VerticalLayout {
+            alignment: center;
+            Path {
+                width: 8px;
+                height: 10px;
+                viewbox-width: 8;
+                viewbox-height: 10;
+                commands: root.step.down ? "M4 1v8M1 6l3 3 3-3" : "M4 9V1M1 4l3-3 3 3";
+                stroke: root.step.down ? Theme.text : Theme.text-label;
+                stroke-width: 1.4px;
+            }
+        }
+        Text {
+            text: LibraryEditor.step-name(root.step);
+            font-size: Theme.small-size;
+            color: root.pause ? Theme.text-label : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+    forward-focus: keyed;
+    keyed := KeyFocus {
+        pressed => {
+            root.clicked();
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component PauseLine inherits HorizontalLayout {
+    in property <string> text;
+    in property <int> ms;
+    callback set(int);
+    spacing: 12px;
+    Label {
+        text: root.text;
+        width: 120px;
+        wrap: word-wrap;
+    }
+    pause := Slider {
+        horizontal-stretch: 1;
+        minimum: 1;
+        maximum: 10000;
+        log: true;
+        step: 1;
+        default-value: 50;
+        value: root.ms;
+        label: root.text;
+        value-text: @tr("{} ms", root.ms);
+        changed(ms) => {
+            root.set(round(ms));
+        }
+    }
+    Label {
+        text: @tr("{} ms", round(pause.shown));
+        width: 60px;
+        horizontal-alignment: right;
+    }
+}
+
+component MacroForm inherits VerticalLayout {
+    property <MacroDraft> draft: LibraryEditor.draft;
+    property <bool> on-step: root.draft.chosen >= 0 && root.draft.chosen < LibraryEditor.steps.length;
+    property <int> every: 50;
+
+    spacing: 12px;
+    LineEdit {
+        text <=> LibraryEditor.macro-name;
+        placeholder-text: @tr("Name of the macro");
+        accessible-label: @tr("Name of the macro");
+    }
+    Words {
+        for play in 4: Word {
+            text: LibraryEditor.play-name(play);
+            chosen: root.draft.play == play;
+            clicked => {
+                LibraryEditor.set-play(play);
+            }
+        }
+    }
+    if root.draft.play == 3: Words {
+        Word {
+            text: @tr("On press");
+            chosen: !root.draft.on-release;
+            clicked => {
+                LibraryEditor.set-part(false);
+            }
+        }
+        Word {
+            text: @tr("On release");
+            chosen: root.draft.on-release;
+            clicked => {
+                LibraryEditor.set-part(true);
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        SecondaryButton {
+            text: root.draft.recording ? @tr("Stop") : @tr("Record my keys");
+            enabled: root.draft.recording || !root.draft.full;
+            clicked => {
+                LibraryEditor.record(!root.draft.recording);
+            }
+        }
+        if root.draft.recording: Label {
+            text: @tr("Type here: every key and every pause is recorded.");
+            color: Theme.accent;
+        }
+    }
+    if LibraryEditor.steps.length > 0: FlexboxLayout {
+        spacing-horizontal: 4px;
+        spacing-vertical: 4px;
+        for step[index] in LibraryEditor.steps: StepMark {
+            step: step;
+            chosen: index == root.draft.chosen;
+            clicked => {
+                LibraryEditor.choose-step(index);
+            }
+        }
+    }
+    if root.on-step && LibraryEditor.steps[root.draft.chosen].kind == "wait": PauseLine {
+        text: @tr("This pause");
+        ms: LibraryEditor.steps[root.draft.chosen].code;
+        set(ms) => {
+            LibraryEditor.set-wait(ms);
+        }
+    }
+    if root.on-step: HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        LinkButton {
+            text: @tr("Earlier");
+            tight: true;
+            clicked => {
+                LibraryEditor.move-step(false);
+            }
+        }
+        LinkButton {
+            text: @tr("Later");
+            tight: true;
+            clicked => {
+                LibraryEditor.move-step(true);
+            }
+        }
+        LinkButton {
+            text: @tr("Remove this step");
+            tight: true;
+            clicked => {
+                LibraryEditor.remove-step();
+            }
+        }
+    }
+    if !root.draft.full && !root.draft.recording: Words {
+        Label {
+            text: @tr("Add");
+            height: 24px;
+        }
+        for button in [1, 2, 3, 4, 5]: LinkButton {
+            text: LibraryEditor.button-name(button);
+            tight: true;
+            clicked => {
+                LibraryEditor.add-step("button", button);
+            }
+        }
+        LinkButton {
+            text: @tr("Scroll up");
+            tight: true;
+            clicked => {
+                LibraryEditor.add-step("wheel", 1);
+            }
+        }
+        LinkButton {
+            text: @tr("Scroll down");
+            tight: true;
+            clicked => {
+                LibraryEditor.add-step("wheel", -1);
+            }
+        }
+        LinkButton {
+            text: @tr("A pause");
+            tight: true;
+            clicked => {
+                LibraryEditor.add-step("wait", 50);
+            }
+        }
+    }
+    if LibraryEditor.steps.length > 2 && !root.draft.recording: PauseLine {
+        text: @tr("Every pause");
+        ms: root.every;
+        set(ms) => {
+            root.every = ms;
+            LibraryEditor.set-every-wait(ms);
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        SecondaryButton {
+            text: root.draft.known ? @tr("Save the macro") : @tr("Add the macro");
+            enabled: LibraryEditor.macro-name != "" && LibraryEditor.steps.length > 0 && !root.draft.recording;
+            clicked => {
+                LibraryEditor.save-macro();
+            }
+        }
+        if LibraryEditor.steps.length > 0 && !root.draft.recording: VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Erase the steps");
+                tight: true;
+                clicked => {
+                    LibraryEditor.clear-steps();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: @tr("Cancel");
+                tight: true;
+                clicked => {
+                    LibraryEditor.close-macro();
+                }
+            }
+        }
+    }
+}
+
+component ActionsBlock inherits Block {
+    title: @tr("Done by the PC");
+    for action in LibraryEditor.actions: Entry {
+        name: action.name;
+        about: action.taken ? @tr("Another program already uses its shortcut, so it does nothing.") : LibraryEditor.about(action);
+        warning: action.taken;
+        edit => {
+            LibraryEditor.edit-action(action.name);
+        }
+        remove => {
+            LibraryEditor.remove-action(action.name);
+        }
+    }
+    if LibraryEditor.form-open: ActionForm { }
+    if !LibraryEditor.form-open: HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: @tr("New action");
+            clicked => {
+                LibraryEditor.new-action();
+            }
+        }
+    }
+    Note {
+        text: @tr("Put an action on any key or button. It works as long as RigsApp is running.");
+    }
+}
+
+component MacrosBlock inherits Block {
+    title: @tr("Macros");
+    for one in LibraryEditor.macros: Entry {
+        name: one.name;
+        about: @tr("{0} · {1} steps, {2} s", LibraryEditor.play-name(one.play), one.steps, one.seconds);
+        edit => {
+            LibraryEditor.edit-macro(one.name);
+        }
+        remove => {
+            LibraryEditor.remove-macro(one.name);
+        }
+    }
+    if LibraryEditor.draft.open: MacroForm { }
+    if !LibraryEditor.draft.open: HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: @tr("New macro");
+            clicked => {
+                LibraryEditor.new-macro();
+            }
+        }
+    }
+    Note {
+        text: @tr("Some games ban macros, and their anti-cheat may block them.");
+        color: Theme.warning;
+    }
+}
+
+// The user's actions and macros, to make, change or remove.
+export component LibraryPanel inherits VerticalLayout {
+    in property <bool> wide;
+
+    spacing: 16px;
+    if LibraryEditor.problem != "": Problem {
+        text: @tr("Your actions couldn’t be read: {}", Plain.say(LibraryEditor.problem));
+        cause: LibraryEditor.problem;
+    }
+    if LibraryEditor.refused != "": Problem {
+        text: @tr("Not saved: {}", Plain.say(LibraryEditor.refused));
+        cause: LibraryEditor.refused;
+    }
+    if root.wide: HorizontalLayout {
+        spacing: 32px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            ActionsBlock { }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            MacrosBlock { }
+        }
+    }
+    if !root.wide: ActionsBlock { }
+    if !root.wide: Rule { }
+    if !root.wide: MacrosBlock { }
+}
+
+// The user's actions as choices for the key or the button chosen, and the way to the panel.
+export component PcActions inherits VerticalLayout {
+    // The action it has now.
+    in property <string> given;
+    in property <bool> enabled;
+    callback give(string);
+
+    spacing: 8px;
+    Text {
+        text: @tr("Done by the PC");
+        font-size: Theme.small-size;
+        font-weight: 600;
+        color: Theme.text-secondary;
+    }
+    if LibraryEditor.actions.length > 0: Words {
+        for action in LibraryEditor.actions: Word {
+            text: action.name;
+            enabled: root.enabled;
+            chosen: root.given == action.name;
+            clicked => {
+                root.give(action.name);
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: LibraryEditor.open ? @tr("Hide the actions and macros") : @tr("Program, website, text or macro…");
+            tight: true;
+            clicked => {
+                LibraryEditor.open = !LibraryEditor.open;
+            }
+        }
+    }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "rigsapp-camera"
+description = "The module Windows loads into a webcam's pipeline (a Device MFT): the background blur or picture every program films with."
+version.workspace = true
+edition.workspace = true
+rust-version = "1.87"
+publish.workspace = true
+
+[lib]
+# `rlib` for the tests, which play Windows' part.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rigsapp-backdrop.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_Media_KernelStreaming","Win32_Media_MediaFoundation"] }
+windows-core.workspace = true
+
+[lints]
+workspace = true

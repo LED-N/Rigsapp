@@ -1,0 +1,14 @@
+# SteelSeries Apex 5 (2024).
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+
+id = "apex5-2024"
+name = "SteelSeries Apex 5 (2024)"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1650
+untested = true
+
+keys_like = "apexpro"
+
+[protocol]
+family = "steelseries-apex"

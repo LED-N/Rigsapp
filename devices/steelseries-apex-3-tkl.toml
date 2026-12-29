@@ -1,0 +1,24 @@
+# SteelSeries Apex 3 TKL.
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+# It lights zones, not keys: numbered from the left, as wide as each other here (approximate).
+
+id = "apex3tkl"
+name = "SteelSeries Apex 3 TKL"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1622
+untested = true
+
+keys = [
+    { id = "zone1", name = "Zone 1", led = 0, at = { x = 0, y = 0, w = 2.25, h = 5 } },
+    { id = "zone2", name = "Zone 2", led = 1, at = { x = 2.25, y = 0, w = 2.25, h = 5 } },
+    { id = "zone3", name = "Zone 3", led = 2, at = { x = 4.5, y = 0, w = 2.25, h = 5 } },
+    { id = "zone4", name = "Zone 4", led = 3, at = { x = 6.75, y = 0, w = 2.25, h = 5 } },
+    { id = "zone5", name = "Zone 5", led = 4, at = { x = 9, y = 0, w = 2.25, h = 5 } },
+    { id = "zone6", name = "Zone 6", led = 5, at = { x = 11.25, y = 0, w = 2.25, h = 5 } },
+    { id = "zone7", name = "Zone 7", led = 6, at = { x = 13.5, y = 0, w = 2.25, h = 5 } },
+    { id = "zone8", name = "Zone 8", led = 7, at = { x = 15.75, y = 0, w = 2.25, h = 5 } },
+]
+
+[protocol]
+family = "steelseries-apex"

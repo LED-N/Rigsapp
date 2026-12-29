@@ -1,0 +1,14 @@
+# SteelSeries Apex Pro Gen 3.
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+
+id = "apexprogen3"
+name = "SteelSeries Apex Pro Gen 3"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1640
+untested = true
+
+keys_like = "apexpro"
+
+[protocol]
+family = "steelseries-apex"

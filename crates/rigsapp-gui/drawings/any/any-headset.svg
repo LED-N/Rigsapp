@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 204" data-kind="headset">
+  <title>Any other headset</title>
+  <path stroke="#5A6065" stroke-width="5" d="M47 60C50 4 150 4 153 60"/>
+  <path stroke="#5A6065" stroke-width="5" d="M47 58C38 78 34 92 32 106"/>
+  <path class="body" d="M36 104C18 100 6 118 6 150C6 182 18 200 36 196Z"/>
+  <path stroke="#6A6F73" stroke-width="1" d="M27 112C18 118 15 132 15 150C15 168 18 182 27 188"/>
+  <path stroke="#5A6065" stroke-width="5" d="M32 104L18 114V140"/>
+  <path class="round" d="M47 100H48C54.6 100 60 105.4 60 112V188C60 194.6 54.6 200 48 200H47C40.4 200 35 194.6 35 188V112C35 105.4 40.4 100 47 100Z"/>
+  <path stroke="#0E1011" stroke-width="1" d="M42 108V192"/>
+  <path stroke="#5A6065" stroke-width="5" d="M153 58C162 78 166 92 168 106"/>
+  <path class="body" d="M164 104C182 100 194 118 194 150C194 182 182 200 164 196Z"/>
+  <path stroke="#6A6F73" stroke-width="1" d="M173 112C182 118 185 132 185 150C185 168 182 182 173 188"/>
+  <path stroke="#5A6065" stroke-width="5" d="M168 104L182 114V140"/>
+  <path class="round" d="M153 100H152C145.4 100 140 105.4 140 112V188C140 194.6 145.4 200 152 200H153C159.6 200 165 194.6 165 188V112C165 105.4 159.6 100 153 100Z"/>
+  <path stroke="#0E1011" stroke-width="1" d="M158 108V192"/>
+  <path class="round" d="M48 50C54 -2 146 -2 152 50L139 54C132 18 68 18 61 54Z"/>
+  <path class="led" d="M20 132H20C21.4 132 22.5 133.1 22.5 134.5V165.5C22.5 166.9 21.4 168 20 168H20C18.6 168 17.5 166.9 17.5 165.5V134.5C17.5 133.1 18.6 132 20 132Z"/>
+  <path class="led" d="M180 132H180C181.4 132 182.5 133.1 182.5 134.5V165.5C182.5 166.9 181.4 168 180 168H180C178.6 168 177.5 166.9 177.5 165.5V134.5C177.5 133.1 178.6 132 180 132Z"/>
+</svg>

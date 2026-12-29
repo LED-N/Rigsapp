@@ -1,0 +1,225 @@
+// The top of the controllers page: the controllers plugged in, whose settings show, and those of
+// which game.
+
+import { CheckButton } from "check.slint";
+import { DevicePicture } from "devices.slint";
+import { LogitechEditor } from "logitech.slint";
+import { PadEditor } from "pad-controls.slint";
+import { Hint, Sections, Selector, UntriedMark } from "parts.slint";
+import { Theme } from "theme.slint";
+import { LogitechCard, PadTile } from "types.slint";
+import { IconButton, Segments, Switch } from "widgets.slint";
+
+// One of a few, as a card: a lighter ground and a violet line under the one chosen.
+export component CardTile inherits Rectangle {
+    in property <bool> chosen;
+    in property <string> label;
+    callback clicked();
+
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius;
+    clip: true;
+    background: root.chosen || touch.has-hover ? Theme.control-hover : Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    @children
+    if root.chosen: Rectangle {
+        y: parent.height - self.height;
+        height: 2px;
+        background: Theme.accent;
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+component Tiles {
+    // As many in a row as fit.
+    property <int> columns: max(1, floor((root.width + 10px) / 212px));
+    property <length> cell: min(240px, (root.width - (root.columns - 1) * 10px) / root.columns);
+
+    pure function state(tile: PadTile) -> string {
+        return tile.gear.asleep ? @tr("Asleep")
+            : tile.gear.percent >= 0 ? @tr("{}%", tile.gear.percent)
+            : tile.gear.wireless ? @tr("Wireless") : @tr("controller" => "Connected");
+    }
+
+    height: ceil(LogitechEditor.pad-tiles.length / root.columns) * 82px - 10px;
+    for tile[index] in LogitechEditor.pad-tiles: CardTile {
+        x: mod(index, root.columns) * (root.cell + 10px);
+        y: floor(index / root.columns) * 82px;
+        width: root.cell;
+        height: 72px;
+        chosen: index == LogitechEditor.pad-tile;
+        label: tile.gear.name + ", " + root.state(tile);
+        clicked => {
+            LogitechEditor.choose-tile(index);
+        }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                DevicePicture {
+                    width: 68px;
+                    height: 50px;
+                    gear: tile.gear;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Text {
+                    text: tile.gear.name;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.state(tile);
+                    font-size: Theme.small-size;
+                    color: tile.gear.low ? Theme.warning : Theme.text-label;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+// Which game the settings are for, and whether RigsApp does anything at all.
+component ForGame inherits HorizontalLayout {
+    in property <bool> wide;
+
+    spacing: 10px;
+    if root.wide: Text {
+        text: @tr("Settings for");
+        color: Theme.text-label;
+        vertical-alignment: center;
+    }
+    Selector {
+        width: 170px;
+        label: @tr("Game profile");
+        options: PadEditor.profiles;
+        current: PadEditor.profile;
+        chosen(index) => { PadEditor.edit("profile", 0, index); }
+    }
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            commands: "M5 12h14M12 5v14";
+            label: @tr("Add game");
+            clicked => {
+                Sections.open = 5;
+                PadEditor.adding = true;
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        Switch {
+            label: @tr("Enable controller support");
+            checked: PadEditor.enabled;
+            toggled(on) => { PadEditor.edit("enabled", 0, on ? 1 : 0); }
+        }
+    }
+}
+
+export component PadHead inherits VerticalLayout {
+    in property <bool> wide;
+    property <LogitechCard> card: LogitechEditor.card;
+    property <PadTile> tile: LogitechEditor.pad-tiles.length > 0 ? LogitechEditor.pad-tiles[LogitechEditor.pad-tile] : { own: -1, forgets: -1 };
+    property <bool> both: root.tile.own >= 0 && root.tile.forgets >= 0;
+    property <bool> games: LogitechEditor.pad < 0;
+    property <bool> told;
+    property <string> about: root.games ? (PadEditor.active && PadEditor.live.game != "" ? PadEditor.live.game
+            : !PadEditor.active && PadEditor.status != "" ? PadEditor.status
+            : LogitechEditor.pad-tiles.length > 1 ? @tr("Done by RigsApp, for all your controllers.") : @tr("Done by RigsApp while it runs."))
+        : root.card.guessed ? @tr("Forgotten when it turns off: RigsApp gives them back.") : @tr("The controller keeps these, even on another PC.");
+
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 16px;
+        Text {
+            text: @tr("Controllers");
+            font-size: Theme.page-title-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if LogitechEditor.pad-tiles.length > 0: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            CheckButton { kind: "controller"; }
+        }
+    }
+    if LogitechEditor.pad-tiles.length > 0: Tiles { }
+    HorizontalLayout {
+        spacing: 16px;
+        if root.tile.own >= 0 || root.tile.forgets >= 0: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Segments {
+                label: @tr("Settings for");
+                options: root.both ? [@tr("In the controller"), @tr("Lights, vibration"), @tr("In my games")] : [@tr("In the controller"), @tr("In my games")];
+                current: root.games ? (root.both ? 2 : 1) : root.both && LogitechEditor.pad == root.tile.forgets ? 1 : 0;
+                chosen(index) => {
+                    Sections.open = 0;
+                    LogitechEditor.choose-pad(index == (root.both ? 2 : 1) ? -1 : index == 1 || root.tile.own < 0 ? root.tile.forgets : root.tile.own);
+                }
+            }
+        }
+        if root.wide: Hint {
+            text: root.about;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if !root.wide: Rectangle { horizontal-stretch: 1; }
+        if !root.games: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            UntriedMark {
+                about: root.untried;
+                open <=> root.told;
+            }
+        }
+        if root.wide && root.games && PadEditor.ready: ForGame { wide: true; }
+    }
+    if !root.wide: Hint { text: root.about; }
+    if !root.wide && root.games && PadEditor.ready: HorizontalLayout {
+        alignment: start;
+        ForGame { }
+    }
+    property <string> untried: root.card.keeps ? @tr("RigsApp hasn’t been tested on this controller model yet. A copy of its settings is saved on this PC before your first change.") : @tr("RigsApp hasn’t been tested on this controller model yet. If something looks wrong, undo your changes.");
+    if root.told && !root.games: Hint { text: root.untried; }
+}

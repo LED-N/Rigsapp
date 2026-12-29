@@ -1,0 +1,14 @@
+# SteelSeries Apex Pro TKL Gen 3 (Steel).
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+
+id = "apex-steel"
+name = "SteelSeries Apex Pro TKL Gen 3 (Steel)"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1662
+untested = true
+
+keys_like = "apex"
+
+[protocol]
+family = "steelseries-apex"

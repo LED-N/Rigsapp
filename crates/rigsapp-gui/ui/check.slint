@@ -1,0 +1,596 @@
+// Testing a device: does a button of the mouse click twice on its own, does every key answer,
+// does a stick come back to its middle. Only what the device sends to Windows is read; nothing
+// is written to it, nothing typed is kept (`src/check_page.rs`, `src/view/check.rs`).
+
+import { BrandedName } from "brands.slint";
+import { ControllerDrawing } from "drawings.slint";
+import { Glyph } from "glyph.slint";
+import { KeyMap } from "keymap.slint";
+import { DrawnModel, Drawings, ModelDrawing } from "model.slint";
+import { ButtonMaps, MouseText } from "mouse.slint";
+import { Hint, Rule } from "parts.slint";
+import { Theme } from "theme.slint";
+import { KeyCap, MouseButtonRow } from "types.slint";
+import { LinkButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
+
+// How a part of a device does.
+export enum CheckTone {
+    // Nothing said yet.
+    waiting,
+    // Not enough to tell.
+    going,
+    good,
+    doubt,
+    bad,
+}
+
+// A button of the mouse, in the order of `Check.buttons`.
+export struct CheckedButton {
+    // 1 left, 2 right, 3 middle, 4 back, 5 forward.
+    role: int,
+    tone: CheckTone,
+    pressed: bool,
+    clicks: int,
+    doubles: int,
+    // Clicked faster than a double-click can be told from two clicks.
+    frantic: bool,
+}
+
+export struct StickMark {
+    across: float,
+    up: float,
+}
+
+// A stick, from -1 to 1 across and up.
+export struct CheckedStick {
+    present: bool,
+    tone: CheckTone,
+    across: float,
+    up: float,
+    // Pushed now; how many times it was let go.
+    pushed: bool,
+    rests: int,
+    // Where it settled each time, and how far from the middle in %.
+    marks: [StickMark],
+    off: int,
+    // How much of its middle RigsApp ignores, or offers to, in %; 0: nothing to do; -1: it is
+    // too far off for a setting.
+    zone: int,
+}
+
+// What RigsApp can do for a stick that moves on its own.
+export enum CheckFix { none, offered, done }
+
+export global Check {
+    in property <bool> open;
+    // "mouse", "keyboard", "controller".
+    in property <string> kind;
+    in property <string> device;
+    in property <DrawnModel> drawn;
+    // The mouse `rows` are the buttons of.
+    in property <string> mapped;
+    // The window is behind another one: nothing counts.
+    in property <bool> paused;
+    // Nothing came from this device for a while.
+    in property <bool> silent;
+    // Another device of this kind answers instead.
+    in property <bool> other;
+
+    // The mouse. The drawing's buttons and, in the same order, how each does.
+    in property <[MouseButtonRow]> rows;
+    in property <[string]> top-shapes;
+    in property <[string]> left-shapes;
+    in property <int> top-rows;
+    in property <int> left-rows;
+    in property <[CheckedButton]> buttons;
+    // The one clicked last; none: role 0.
+    in property <CheckedButton> last;
+    // The last clicks of that button, true: counted twice.
+    in property <[bool]> trail;
+    // Reports per second: the best kept, the one it is set to (0: unknown), the last ones (0 to 1).
+    in property <int> rate;
+    in property <int> rate-set;
+    in property <CheckTone> rate-tone;
+    in property <[float]> pace;
+
+    // The keyboard.
+    in property <[KeyCap]> keys;
+    in property <float> columns;
+    in property <float> rows-high;
+    in property <bool> screen;
+    in property <int> seen;
+    in property <int> total;
+    // The user says every key was pressed; those which said nothing, by their names.
+    in property <bool> pressed-all;
+    in property <string> missing;
+    in property <int> missing-count;
+    // Those that wrote twice on their own.
+    in property <string> doubled;
+    // Those that did it once, to press again.
+    in property <string> odd;
+    // Some of its keys say nothing to Windows, ever.
+    in property <bool> mute-keys;
+    // Its drawing is any keyboard's: its size is the user's to say (0 full, 1 no number pad, 2 compact).
+    in property <bool> sized;
+    in property <int> size;
+
+    // The controller.
+    in property <CheckedStick> left;
+    in property <CheckedStick> right;
+    in property <CheckFix> fix;
+    in property <bool> can-undo;
+    // The zone is in what RigsApp gives to games, not in the controller; and that is off.
+    in property <bool> fix-in-games;
+    in property <bool> games-off;
+
+    callback fix-sticks();
+    callback undo-fix();
+    callback start(string);
+    callback leave();
+    callback again();
+    callback all-pressed();
+    callback set-size(int);
+    callback open-zone();
+
+    pure public function hue(tone: CheckTone) -> color {
+        return tone == CheckTone.good ? Theme.ok : tone == CheckTone.doubt ? Theme.warning : tone == CheckTone.bad ? Theme.danger : tone == CheckTone.going ? Theme.kind-click : Theme.kind-none;
+    }
+}
+
+// Opens the test of the device the page is about.
+export component CheckButton inherits SecondaryButton {
+    in property <string> kind;
+    icon: "heartbeat";
+    text: @tr("Test");
+    accessible-label: root.kind == "mouse" ? @tr("Test this mouse") : root.kind == "keyboard" ? @tr("Test this keyboard") : @tr("Test this controller");
+    clicked => { Check.start(root.kind); }
+}
+
+// What the test says, in a few words.
+component Verdict inherits HorizontalLayout {
+    in property <string> icon;
+    in property <CheckTone> tone;
+    in property <string> title;
+    in property <string> detail;
+    property <color> hue: Check.hue(root.tone);
+
+    spacing: 14px;
+    VerticalLayout {
+        alignment: start;
+        Rectangle {
+            width: 60px;
+            height: 60px;
+            border-radius: Theme.radius;
+            background: root.hue.with-alpha(0.16);
+            Glyph {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                side: 28px;
+                name: root.icon;
+                hue: root.hue;
+            }
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 3px;
+        accessible-role: text;
+        accessible-label: root.title + " " + root.detail;
+        Text {
+            text: root.title;
+            font-size: Theme.title-size;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if root.detail != "": Text {
+            text: root.detail;
+            color: Theme.text-soft;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// The last clicks of a button, a bar each; one that counted twice is two.
+component Trail inherits Rectangle {
+    property <length> step: (root.width + 4px) / 20;
+    height: 34px;
+    for index in 20: bar := Rectangle {
+        property <bool> there: index < Check.trail.length;
+        property <bool> twice: self.there && Check.trail[index];
+        x: index * root.step;
+        width: root.step - 4px;
+        if !bar.twice: Rectangle {
+            border-radius: 2px;
+            background: parent.there ? Theme.ok : Theme.card-hover;
+        }
+        if bar.twice: Rectangle {
+            x: 0px;
+            width: (parent.width - 2px) / 2;
+            border-radius: 2px;
+            background: Check.last.tone == CheckTone.bad ? Theme.danger : Theme.warning;
+        }
+        if bar.twice: Rectangle {
+            x: (parent.width + 2px) / 2;
+            width: (parent.width - 2px) / 2;
+            border-radius: 2px;
+            background: Check.last.tone == CheckTone.bad ? Theme.danger : Theme.warning;
+        }
+    }
+}
+
+// How often the mouse spoke, moment by moment.
+component Pace inherits Rectangle {
+    height: 44px;
+    property <length> step: (root.width + 3px) / 40;
+    for index in 40: Rectangle {
+        property <float> level: index < Check.pace.length ? Check.pace[index] : 0;
+        x: index * root.step;
+        y: parent.height - self.height;
+        width: root.step - 3px;
+        height: max(3px, parent.height * min(1, self.level));
+        border-radius: 1px;
+        background: self.level <= 0 ? Theme.card-hover : Check.rate-tone == CheckTone.good || Check.rate-tone == CheckTone.doubt ? Check.hue(Check.rate-tone) : Theme.kind-device;
+    }
+}
+
+component MouseCheck {
+    in property <length> room;
+    property <bool> wide: root.room >= 800px;
+
+    pure function at(row: MouseButtonRow) -> CheckedButton {
+        return Check.buttons[max(0, row.control - 1)];
+    }
+    pure function clicks-title() -> string {
+        let name = MouseText.mouse-name(pow(2, Check.last.role - 1));
+        return Check.last.role == 0 ? @tr("Click each button")
+            : Check.last.tone == CheckTone.bad ? @tr("{}: counts twice", name)
+            : Check.last.tone == CheckTone.good ? @tr("{}: all good", name)
+            : Check.last.frantic ? @tr("Slower")
+            : name;
+    }
+    pure function clicks-detail() -> string {
+        return Check.paused ? @tr("Paused: come back to this window.")
+            : Check.silent && Check.other ? @tr("Another mouse is clicking. Use this one.")
+            : Check.last.role == 0 ? @tr("20 times each, at your own pace, anywhere in this window.")
+            : Check.last.tone == CheckTone.bad ? @tr("{0} of its {1} clicks counted twice, faster than any finger. Its switch is worn: check your warranty.", Check.last.doubles, Check.last.clicks)
+            : Check.last.tone == CheckTone.good ? (Check.last.doubles == 0 ? @tr("No click counted twice.") : @tr("One odd click in {}: nothing to worry about.", Check.last.clicks))
+            : Check.last.frantic ? @tr("At this speed, two real clicks look like a fault.")
+            : Check.last.tone == CheckTone.doubt ? @tr("One click looked odd. Keep going to be sure.")
+            : @tr("{} clicks to go.", max(0, 20 - Check.last.clicks));
+    }
+    pure function rate-detail() -> string {
+        return Check.rate == 0 ? @tr("Draw large, quick circles with the mouse.")
+            : Check.rate-tone == CheckTone.good ? (Check.rate-set > 0 ? @tr("As fast as it is set.") : @tr("It is at full speed."))
+            : Check.rate-tone == CheckTone.doubt ? @tr("It is set to {} Hz. Move the receiver closer, or try another USB port.", Check.rate-set)
+            : Check.rate-set > 0 ? @tr("It is set to {} Hz. Move faster.", Check.rate-set) : @tr("Move faster.");
+    }
+
+    property <length> side: root.wide ? min(400px, root.room * 0.42) : root.room;
+    height: self.preferred-height;
+    preferred-height: root.wide ? max(maps.preferred-height, words.preferred-height) : maps.preferred-height + 28px + words.preferred-height;
+
+    maps := ButtonMaps {
+        x: 0px;
+        y: 0px;
+        width: root.wide ? root.room - root.side - 32px : root.room;
+        height: self.preferred-height;
+        buttons: Check.rows;
+        top-shapes: Check.top-shapes;
+        left-shapes: Check.left-shapes;
+        top-rows: Check.top-rows;
+        left-rows: Check.left-rows;
+        unplaced: 0;
+        drawn: Check.drawn;
+        widest: root.wide ? 290px : 220px;
+        selected: Check.last.role > 0 && Check.last.pressed ? Check.last.role : "";
+        title-of(row) => { return MouseText.mouse-name(pow(2, row.control - 1)); }
+        detail-of(row) => {
+            let button = root.at(row);
+            return button.doubles > 0 && button.tone != CheckTone.good ? @tr("{0} of {1} double", button.doubles, button.clicks) : button.clicks == 0 ? @tr("not tested yet") : button.tone == CheckTone.good ? @tr("all good") : @tr("{} of 20", button.clicks);
+        }
+        detailed(row) => { return true; }
+        hue-of(row) => { return Check.hue(root.at(row).tone); }
+    }
+    words := VerticalLayout {
+        x: root.wide ? root.room - root.side : 0px;
+        y: root.wide ? 0px : maps.preferred-height + 28px;
+        width: root.side;
+        height: self.preferred-height;
+        spacing: 16px;
+        Verdict {
+            icon: "cursor-click";
+            tone: Check.last.tone;
+            title: root.clicks-title();
+            detail: root.clicks-detail();
+        }
+        Trail { }
+        Rectangle { height: 8px; }
+        Rule { }
+        Rectangle { height: 8px; }
+        Verdict {
+            icon: "gauge";
+            tone: Check.rate-tone;
+            title: Check.rate == 0 ? @tr("Then move it") : @tr("{} Hz", Check.rate);
+            detail: root.rate-detail();
+        }
+        Pace { }
+    }
+}
+
+component KeyboardCheck inherits VerticalLayout {
+    in property <length> room;
+    property <bool> wide: root.room >= 700px;
+    property <bool> complete: Check.total > 0 && Check.seen >= Check.total;
+
+    spacing: 20px;
+    HorizontalLayout {
+        spacing: 20px;
+        Verdict {
+            icon: "keyboard";
+            tone: Check.doubled != "" ? CheckTone.doubt : root.complete ? CheckTone.good : Check.pressed-all ? CheckTone.bad : Check.seen > 0 ? CheckTone.going : CheckTone.waiting;
+            title: Check.doubled != "" && (root.complete || Check.pressed-all) ? @tr("Some keys write twice")
+                : root.complete ? @tr("Every key answers")
+                : Check.pressed-all && Check.missing-count == 1 ? @tr("One key didn’t answer")
+                : Check.pressed-all ? @tr("{} keys didn’t answer", Check.missing-count)
+                : Check.seen == 0 ? @tr("Press every key once")
+                : @tr("{0} of {1} keys", Check.seen, Check.total);
+            detail: Check.paused ? @tr("Paused: come back to this window.")
+                : Check.silent && Check.other ? @tr("Another keyboard is typing. Use this one.")
+                : Check.pressed-all && !root.complete ? @tr("To press again: {}. A key that works turns green.", Check.missing)
+                : Check.doubled != "" ? @tr("{}: pressed once, written twice. Dust is often the cause.", Check.doubled)
+                : Check.odd != "" ? @tr("Press {} a few more times, to be sure.", Check.odd)
+                : root.complete ? @tr("Nothing to report.")
+                : @tr("In any order. What you type goes nowhere.");
+        }
+        if root.wide && !Check.pressed-all && !root.complete && Check.seen > 0: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            PrimaryButton {
+                text: @tr("I pressed them all");
+                clicked => { Check.all-pressed(); }
+            }
+        }
+    }
+    if !root.wide && !Check.pressed-all && !root.complete && Check.seen > 0: HorizontalLayout {
+        alignment: start;
+        PrimaryButton {
+            text: @tr("I pressed them all");
+            clicked => { Check.all-pressed(); }
+        }
+    }
+    if Check.sized: HorizontalLayout {
+        alignment: start;
+        Segments {
+            label: @tr("Size of the keyboard");
+            options: [@tr("keyboard" => "Full"), @tr("No number pad"), @tr("Compact")];
+            current: Check.size;
+            chosen(index) => { Check.set-size(index); }
+        }
+    }
+    KeyMap {
+        width: root.room;
+        keys: Check.keys;
+        columns: Check.columns;
+        rows: Check.rows-high;
+        screen: Check.screen;
+        shown-only: true;
+    }
+    Hint {
+        text: (Check.mute-keys ? @tr("The keys without a name don’t count: Windows never hears them, or you gave them something else to do.") + " " : "") + @tr("To leave without the mouse, hold Esc.");
+    }
+}
+
+// Where a stick is, and where it settled once let go.
+component Stick inherits VerticalLayout {
+    in property <CheckedStick> stick;
+    in property <string> name;
+    in property <length> side;
+    property <bool> fixed: Check.fix == CheckFix.done && root.stick.zone > 0;
+
+    spacing: 14px;
+    alignment: start;
+    HorizontalLayout {
+        alignment: center;
+        way := Rectangle {
+            width: root.side;
+            height: root.side;
+            border-radius: root.side / 2;
+            border-width: 1px;
+            border-color: Theme.control-border;
+            background: Theme.card;
+            Rectangle { height: 1px; background: Theme.line; }
+            Rectangle { width: 1px; background: Theme.line; }
+            // As far as a stick at rest may be from the middle.
+            Rectangle {
+                property <color> hue: root.stick.zone > 0 && Check.fix == CheckFix.offered ? Theme.accent : Theme.ok;
+                width: root.side * (root.stick.zone > 0 ? root.stick.zone : 15) / 100;
+                height: self.width;
+                border-radius: self.width / 2;
+                border-width: 1px;
+                border-color: self.hue;
+                background: self.hue.with-alpha(0.12);
+            }
+            for mark in root.stick.marks: Rectangle {
+                width: 9px;
+                height: 9px;
+                x: (way.width - self.width) / 2 + mark.across * way.width / 2;
+                y: (way.height - self.height) / 2 - mark.up * way.height / 2;
+                border-radius: self.width / 2;
+                border-width: 2px;
+                border-color: root.stick.tone == CheckTone.going ? Theme.text-soft : root.fixed ? Theme.ok : Check.hue(root.stick.tone);
+            }
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                x: (way.width - self.width) / 2 + clamp(root.stick.across, -1, 1) * way.width / 2;
+                y: (way.height - self.height) / 2 - clamp(root.stick.up, -1, 1) * way.height / 2;
+                border-radius: self.width / 2;
+                background: root.stick.tone == CheckTone.bad && !root.stick.pushed && !root.fixed ? Theme.danger : Theme.text;
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 3px;
+        Text {
+            text: root.name;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.stick.pushed ? @tr("let it go")
+                : root.fixed ? @tr("{}% ignored around the middle", root.stick.zone)
+                : root.stick.zone < 0 ? @tr("stays {}% off the middle: worn out", root.stick.off)
+                : root.stick.tone == CheckTone.good ? @tr("comes back to the middle")
+                : root.stick.tone == CheckTone.doubt ? @tr("{}% off the middle, games ignore it", root.stick.off)
+                : root.stick.tone == CheckTone.bad ? @tr("stays {}% off the middle", root.stick.off)
+                : root.stick.rests == 0 ? @tr("push it, let go")
+                : @tr("{} of 3", root.stick.rests);
+            color: root.stick.tone == CheckTone.waiting || root.stick.tone == CheckTone.going ? Theme.text-soft : root.fixed ? Theme.ok : Check.hue(root.stick.tone);
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component ControllerCheck inherits VerticalLayout {
+    in property <length> room;
+    property <bool> wide: root.room >= 800px;
+    property <bool> left-bad: Check.left.tone == CheckTone.bad;
+    property <bool> right-bad: Check.right.tone == CheckTone.bad;
+    property <bool> judged: Check.left.rests >= 3 && (Check.right.rests >= 3 || !Check.right.present);
+    property <bool> slight: Check.left.tone == CheckTone.doubt || Check.right.tone == CheckTone.doubt;
+
+    property <bool> bad: root.left-bad || root.right-bad;
+    property <bool> fixed: Check.fix == CheckFix.done;
+    // Said when a setting is not enough for any of them.
+    property <bool> worn: Check.left.zone < 0 || Check.right.zone < 0;
+
+    spacing: 28px;
+    HorizontalLayout {
+        spacing: 20px;
+        Verdict {
+            icon: "joystick";
+            tone: root.fixed && !root.worn ? (Check.games-off ? CheckTone.doubt : CheckTone.good)
+                : root.bad ? CheckTone.bad
+                : root.judged ? CheckTone.good
+                : Check.left.rests + Check.right.rests > 0 ? CheckTone.going : CheckTone.waiting;
+            title: root.fixed && !root.worn ? (Check.games-off ? @tr("One last step") : @tr("Fixed for your games"))
+                : root.left-bad && root.right-bad ? @tr("Both sticks move on their own")
+                : root.left-bad ? @tr("The left stick moves on its own")
+                : root.right-bad ? @tr("The right stick moves on its own")
+                : root.judged ? @tr("Your sticks are fine")
+                : @tr("Push a stick all the way, then let go");
+            detail: Check.paused ? @tr("Paused: come back to this window.")
+                : Check.silent ? @tr("Nothing comes from this controller. Turn it on, or plug it in with its cable.")
+                : root.fixed ? (Check.games-off ? @tr("The setting is ready. Turn RigsApp on for your games to use it.")
+                    : Check.fix-in-games ? @tr("RigsApp ignores this movement in your games.")
+                    : @tr("Your controller now ignores this movement. Start again to check."))
+                : Check.fix == CheckFix.offered ? @tr("RigsApp can make your games ignore it, with just what this stick needs.")
+                : root.worn ? @tr("It is too far off for a setting: this stick needs a repair.")
+                : root.bad ? @tr("A larger ignored zone hides it from your games.")
+                : root.judged ? (root.slight ? @tr("The small gap is usual: games ignore it.") : @tr("They come back to the middle each time."))
+                : @tr("Three times each, a different way every time.");
+        }
+        if root.fixed && Check.can-undo: VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            LinkButton {
+                text: @tr("Undo");
+                clicked => { Check.undo-fix(); }
+            }
+        }
+        if root.bad && (root.fixed ? Check.games-off : Check.fix == CheckFix.offered || !root.worn): VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            PrimaryButton {
+                text: root.fixed ? @tr("Turn RigsApp on") : Check.fix == CheckFix.offered ? @tr("Fix it for me") : @tr("Set the ignored zone");
+                clicked => {
+                    if Check.fix == CheckFix.offered {
+                        Check.fix-sticks();
+                    } else {
+                        Check.open-zone();
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: root.wide ? 32px : 48px;
+        Stick {
+            stick: Check.left;
+            name: @tr("Left stick");
+            side: 220px;
+            width: 240px;
+        }
+        if root.wide: VerticalLayout {
+            padding-top: 20px;
+            alignment: start;
+            Rectangle {
+                width: 300px;
+                height: 210px;
+                if Check.drawn.units > 0: ModelDrawing {
+                    model: Check.drawn;
+                    width: min(300px, 210px * Check.drawn.units / Check.drawn.tall);
+                }
+                if Check.drawn.units <= 0: ControllerDrawing {
+                    width: 290px;
+                    lit: false;
+                }
+            }
+        }
+        if Check.right.present: Stick {
+            stick: Check.right;
+            name: @tr("Right stick");
+            side: 220px;
+            width: 240px;
+        }
+    }
+}
+
+export component CheckPage inherits VerticalLayout {
+    in property <length> page-width;
+
+    spacing: 28px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: Check.kind == "mouse" ? @tr("Test your mouse") : Check.kind == "keyboard" ? @tr("Test your keyboard") : @tr("Test your controller");
+                font-size: Theme.title-size;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            HorizontalLayout {
+                alignment: start;
+                BrandedName { device: Check.device; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            LinkButton {
+                text: @tr("Start again");
+                clicked => { Check.again(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            SecondaryButton {
+                text: @tr("Finish");
+                clicked => { Check.leave(); }
+            }
+        }
+    }
+    if Check.kind == "mouse": MouseCheck { room: root.page-width; }
+    if Check.kind == "keyboard": KeyboardCheck { room: root.page-width; }
+    if Check.kind == "controller": ControllerCheck { room: root.page-width; }
+}

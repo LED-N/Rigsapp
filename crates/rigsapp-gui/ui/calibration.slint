@@ -1,0 +1,89 @@
+import { Theme } from "theme.slint";
+import { PrimaryButton, SecondaryButton } from "widgets.slint";
+
+export global Calibration {
+    in-out property <bool> busy;
+    in-out property <int> milliseconds;
+    in-out property <string> result;
+    in-out property <string> saved-name;
+    in-out property <string> noise;
+    in-out property <string> voice;
+    in-out property <string> gain;
+    callback start();
+    callback cancel();
+    callback use();
+}
+
+// Measuring the voice, step by step, to make one that suits it.
+export component CalibrationSteps inherits VerticalLayout {
+    // Used, or given up.
+    callback done();
+
+    property <bool> ready: Calibration.result == "ok";
+    property <bool> quiet: Calibration.milliseconds < 3000;
+    property <bool> failed: Calibration.result == "quiet" || Calibration.result == "clip" || Calibration.result == "noise" || Calibration.result == "device" || Calibration.result == "invalid";
+
+    // Saved and in use: the voices above show it.
+    property <bool> saved: Calibration.result == "saved";
+    changed saved => {
+        if (root.saved) {
+            Calibration.result = "";
+            root.done();
+        }
+    }
+
+    spacing: 10px;
+    Text {
+        text: Calibration.busy ? (root.quiet ? @tr("Stay quiet, RigsApp is listening to the room…") : Calibration.milliseconds >= 15000 ? @tr("Almost done…") : @tr("Now talk normally, like you do with your friends."))
+            : root.ready ? @tr("Your voice is ready.")
+            : Calibration.result == "quiet" ? @tr("Your voice is too quiet. Move closer and try again.")
+            : Calibration.result == "clip" ? @tr("The sound is distorted. Lower your microphone’s gain and try again.")
+            : Calibration.result == "noise" ? @tr("There’s as much noise as voice. Try again, staying quiet for the first three seconds.")
+            : Calibration.result == "device" ? @tr("The microphone isn’t responding. Check that it’s plugged in and allowed in Windows.")
+            : Calibration.result == "invalid" ? @tr("It didn’t work. Try again.")
+            : @tr("Stay quiet for 3 seconds, then talk normally for 12. The recording isn’t kept.");
+        color: root.failed ? Theme.warning : Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if Calibration.busy: Rectangle {
+        height: 6px;
+        border-radius: 2px;
+        background: Theme.control-hover;
+        Rectangle {
+            x: 0;
+            width: parent.width * clamp(Calibration.milliseconds / 15000, 0, 1);
+            border-radius: 2px;
+            background: root.quiet ? Theme.asleep : Theme.ok;
+        }
+    }
+    if root.ready: Text {
+        text: @tr("Room noise {} dB, your voice {} dB, volume {} dB.", Calibration.noise, Calibration.voice, Calibration.gain);
+        font-size: Theme.small-size;
+        color: Theme.text-label;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 10px;
+        if root.ready: PrimaryButton {
+            text: @tr("Use this voice");
+            clicked => {
+                Calibration.use();
+                root.done();
+            }
+        }
+        if !Calibration.busy && !root.ready: PrimaryButton {
+            text: root.failed ? @tr("Try again") : @tr("Start");
+            clicked => {
+                Calibration.start();
+            }
+        }
+        SecondaryButton {
+            text: @tr("Cancel");
+            clicked => {
+                Calibration.cancel();
+                root.done();
+            }
+        }
+    }
+}

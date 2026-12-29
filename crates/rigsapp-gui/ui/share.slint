@@ -1,0 +1,709 @@
+// Settings given to a friend in a file, and a friend's: chosen one by one.
+
+import { Theme } from "theme.slint";
+import { Icon, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { Hint, PageTitle, Rule } from "parts.slint";
+import { MouseText } from "mouse.slint";
+import { Gear, KeyCap } from "types.slint";
+import { DevicePicture } from "devices.slint";
+import { Shades } from "drawings.slint";
+import { KeysDrawing } from "model.slint";
+
+// A key or a button that a macro presses.
+export struct ShareKey {
+    name: string,
+    // While the one before is held.
+    joined: bool,
+}
+
+export struct ShareRow {
+    // Its place in the file: what `toggle` is told.
+    id: int,
+    // What it is one of: "Keyboard", "Voices"…
+    group: string,
+    title: string,
+    detail: string,
+    // What to know before taking it.
+    note: string,
+    // Something done in the user's place ("opens", "types", "macro", "applies", "voice"); empty:
+    // a setting.
+    acts: string,
+    keys: [ShareKey],
+    // It can be chosen; if not, why.
+    can: bool,
+    chosen: bool,
+    state: string,
+    // How it is drawn (`share_art.rs`).
+    art: string,
+    drawing: string,
+    caps: [KeyCap],
+    columns: float,
+    rows: float,
+    screen: image,
+    depth: float,
+    // The colour of the keys together.
+    glow: color,
+    // The one shown large, before the others.
+    lead: bool,
+}
+
+export global Share {
+    // "": the profiles are shown; "send" or "receive": the settings to choose.
+    in-out property <string> view;
+    // What the worker does: "reading", "writing" or "taking"; "": nothing.
+    in-out property <string> busy;
+    // The settings; then what is done in the user's place.
+    in-out property <[ShareRow]> rows;
+    in-out property <[ShareRow]> acts;
+    in-out property <int> count;
+    // The user's headset, keyboard and mouse.
+    in-out property <[Gear]> rig;
+    // The file received.
+    in-out property <string> file;
+    // What the file has that this version does not show.
+    in-out property <int> ignored;
+    // The sender's settings that stay here, by their names.
+    in-out property <string> kept;
+    // Why the last request did nothing, and what could not be done.
+    in-out property <string> issue;
+    in-out property <string> failed;
+    // What the last request did: "written", "taken", "undone"; how many.
+    in-out property <string> done;
+    in-out property <int> done-count;
+    // Settings received that can be put back.
+    in-out property <int> can-undo;
+    callback open();
+    callback send();
+    callback receive();
+    callback toggle(int, bool);
+    callback accept();
+    callback close();
+    callback undo();
+}
+
+// The phrases of the rows, put together by the program.
+export global ShareText {
+    public pure function title(kind: string, name: string) -> string {
+        return kind == "lights" ? @tr("Keyboard colors") : kind == "touch" ? @tr("Key actuation depth") : kind == "shortcuts" ? @tr("What the keys do") : kind == "screen" ? @tr("The keyboard’s small screen") : kind == "keyboard-game" || kind == "controller-game" ? @tr("In {}", name) : kind == "controller" ? @tr("Controllers, every day") : name;
+    }
+
+    // A voice made for its sender, by listening to them.
+    out property <string> made-voice: @tr("A friend’s voice");
+    out property <string> made-for-you: @tr("Voice made for you");
+    public pure function voice(name: string) -> string {
+        return name == "voice-clean" ? @tr("Natural") : name == "broadcast" ? @tr("Radio") : name == "raw" ? @tr("No effect") : name;
+    }
+
+    // What a setting does.
+    public pure function detail(kind: string, name: string) -> string {
+        return kind == "opens" ? @tr("Opens {}", name) : kind == "types" ? @tr("Types this text: {}", name) : kind == "plays" ? @tr("Plays the macro {}", name) : kind == "applies" ? @tr("Uses the profile {}", name) : kind == "mutes" ? @tr("Mutes the microphone") : kind == "changes-voice" ? @tr("Changes your voice") : kind == "plays-sound" ? @tr("Plays a sound") : kind == "stops-sounds" ? @tr("Stops the sounds") : kind == "voice" ? @tr("Voice: {}", ShareText.voice(name)) : kind == "lights" ? @tr("Keyboard colors: {}", name) : kind == "games" ? @tr("Switches on with: {}", name) : kind == "windows" ? @tr("Windows pointer") : kind == "dpi" ? @tr("Sensitivity: {} DPI", name) : kind == "rate" ? @tr("{} times per second", name) : kind == "by-hand" ? @tr("Copy these by hand on the Mouse page: received settings are never saved to a mouse.") : name;
+    }
+
+    // Where the keys act, and those that act elsewhere.
+    public pure function depth(millimetres: float) -> string {
+        return @tr("Actuate at {} mm", millimetres.to-fixed(1));
+    }
+    public pure function other-depths(count: int) -> string {
+        return count == 1 ? @tr("1 key set separately") : @tr("{} keys set separately", count);
+    }
+
+    public pure function more(count: int) -> string {
+        return @tr("and {} others", count);
+    }
+
+    // What to know before taking it.
+    public pure function note(kind: string, name: string, count: int) -> string {
+        return kind == "renamed" ? @tr("You already have a different “{}”. Yours stays.", name) : kind == "made-for" ? @tr("Made for {}, adapted to your keyboard.", name) : kind == "not-plugged" ? @tr("For when this keyboard is plugged in.") : kind == "no-effects" ? @tr("Without the effects: your keyboard doesn’t have any.") : kind == "left" ? (count == 1 ? @tr("1 key or button left out: you don’t have it, or it’s used for your actions.") : @tr("{} keys or buttons left out: you don’t have them, or they’re used for your actions.", count)) : kind == "game-taken" ? @tr("Without {}: one of your profiles already uses it.", name) : kind == "no-voice" ? @tr("Without its voice, which isn’t in the file.") : kind == "windows-key" ? @tr("Presses the Windows key, which can open things on your PC.") : kind == "replaces" ? @tr("Replaces yours, which you can restore.") : name;
+    }
+
+    // Why it cannot be chosen.
+    public pure function state(why: string) -> string {
+        return why == "same" ? @tr("You already have it") : why == "shown" ? "" : why == "opens" ? @tr("Blocked: it starts a program") : why == "no-keyboard" ? @tr("No keyboard for it") : why == "incomplete" ? @tr("Something is missing in the file") : why == "full" ? @tr("No room left") : why == "nothing" ? @tr("Your devices can’t do this") : why == "unavailable" ? @tr("Not available right now") : @tr("Damaged");
+    }
+
+    // A key's or a button's, in what a macro presses.
+    public pure function press(kind: string, code: int) -> string {
+        return kind == "button" ? MouseText.mouse-name(code) : kind == "media" ? MouseText.media-name(code) : kind == "up" ? @tr("Scroll up") : @tr("Scroll down");
+    }
+
+    pure public function group(kind: string) -> string {
+        return kind == "profiles" ? @tr("Profile") : kind == "keyboard" ? @tr("Keyboard") : kind == "controllers" ? @tr("Controllers") : kind == "voices" ? @tr("Voices") : kind == "mouse" ? @tr("Mouse") : kind == "actions" ? @tr("PC actions") : @tr("Macros");
+    }
+
+    pure public function issue(code: string) -> string {
+        return code == "too-large" ? @tr("This file is too large to be RigsApp settings.") : code == "other" ? @tr("This file doesn’t contain RigsApp settings, or it’s damaged.") : code == "newer" ? @tr("This file comes from a newer version of RigsApp. Update yours, then open it again.") : code == "unreadable" ? @tr("This file couldn’t be read.") : code == "nothing-here" ? @tr("You don’t have any settings of your own to send yet.") : code == "service" ? @tr("The RigsApp service isn’t responding. Try again in a moment.") : code == "changed" ? @tr("Your settings changed in the meantime. Check the list again, then add them.") : code == "write" ? @tr("The file couldn’t be saved there.") : code == "keep" ? @tr("Nothing was added: your current settings couldn’t be backed up.") : code;
+    }
+}
+
+component Issue inherits Text {
+    in property <string> code;
+    text: ShareText.issue(root.code);
+    color: Theme.warning;
+    wrap: word-wrap;
+}
+
+// How deep the keys act: a key from the side, and the way down it goes.
+component DepthDrawing {
+    in property <float> depth;
+    // A key goes down 4 mm.
+    property <length> travel: 76px;
+    property <length> down: root.travel * min(1, root.depth / 4);
+    width: 112px;
+    height: 104px;
+
+    Rectangle {
+        x: 0;
+        y: 92px;
+        width: 92px;
+        height: 12px;
+        border-radius: 2px;
+        background: Shades.under;
+        border-width: 1px;
+        border-color: Shades.mat-edge;
+    }
+    Rectangle {
+        x: 38px;
+        y: 46px;
+        width: 16px;
+        height: 46px;
+        background: Shades.steel;
+    }
+    // Where it goes down to.
+    Rectangle {
+        x: 14px;
+        y: 8px + root.down * 0.5;
+        width: 64px;
+        height: 42px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.accent;
+    }
+    Rectangle {
+        x: 14px;
+        y: 4px;
+        width: 64px;
+        height: 42px;
+        border-radius: 6px;
+        background: Shades.keycap;
+        border-width: 1px;
+        border-color: Shades.edge;
+    }
+    Rectangle {
+        x: 108px;
+        y: 14px;
+        width: 4px;
+        height: root.travel;
+        border-radius: 2px;
+        background: Theme.switch-off;
+        Rectangle {
+            y: 0;
+            height: root.down;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+}
+
+// What the setting looks like.
+component ShareArt {
+    in property <ShareRow> entry;
+    // Its light on the desk.
+    if root.entry.art == "keys": Rectangle {
+        x: -parent.width * 0.15;
+        y: -parent.height * 0.25;
+        width: parent.width * 1.3;
+        height: parent.height * 1.5;
+        background: @radial-gradient(circle, root.entry.glow.with-alpha(0.34) 0%, root.entry.glow.with-alpha(0) 70%);
+    }
+    if root.entry.art == "keys": KeysDrawing {
+        width: min(parent.width, parent.height * (root.entry.columns + 0.8) / (root.entry.rows + 0.8));
+        keys: root.entry.caps;
+        columns: root.entry.columns;
+        rows: root.entry.rows;
+    }
+    if root.entry.art == "depth": DepthDrawing { depth: root.entry.depth; }
+    if root.entry.art == "screen": Rectangle {
+        width: 144px;
+        height: 56px;
+        border-radius: Theme.radius;
+        background: Shades.screen;
+        border-width: 1px;
+        border-color: Shades.edge;
+        Image {
+            width: 128px;
+            height: 40px;
+            source: root.entry.screen;
+            image-rendering: pixelated;
+        }
+    }
+    if root.entry.art != "keys" && root.entry.art != "depth" && root.entry.art != "screen": DevicePicture {
+        width: parent.width;
+        height: parent.height;
+        free: true;
+        gear: { kind: root.entry.art, model: root.entry.drawing, page: 1 };
+    }
+}
+
+// Chosen, or not.
+component Mark inherits Rectangle {
+    in property <bool> on;
+    in property <bool> aimed;
+    width: 20px;
+    height: 20px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: root.on ? Theme.accent : root.aimed ? Theme.text : Theme.control-border;
+    background: root.on ? Theme.accent : transparent;
+    if root.on: Icon {
+        width: 14px;
+        height: 14px;
+        commands: "M5 12.5l4.5 4.5L19 7.5";
+        colour: Theme.on-solid;
+    }
+}
+
+// All of it is clicked. What is not chosen steps back; only the mark is violet.
+component Pick {
+    in property <ShareRow> entry;
+    in property <bool> enabled: root.entry.can && Share.busy == "";
+    out property <bool> aimed: touch.has-hover && root.enabled;
+
+    function turn() {
+        if (root.enabled) {
+            Share.toggle(root.entry.id, !root.entry.chosen);
+        }
+    }
+    accessible-role: checkbox;
+    accessible-label: root.entry.title;
+    accessible-description: root.entry.detail + "\n" + root.entry.note + "\n" + (root.entry.can ? "" : root.entry.state);
+    accessible-checkable: root.entry.can;
+    accessible-checked: root.entry.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.turn(); }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.entry.chosen ? Shades.desk : root.aimed ? Theme.nav-hover : transparent;
+    }
+    @children
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: root.aimed ? Theme.control-border : Theme.line;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.turn();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.turn(); }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+component Notes inherits VerticalLayout {
+    in property <ShareRow> entry;
+    spacing: 6px;
+    if root.entry.note != "": Text {
+        text: root.entry.note;
+        font-size: Theme.small-size;
+        color: Theme.text-label;
+        wrap: word-wrap;
+    }
+    if !root.entry.can && root.entry.state != "": Text {
+        text: root.entry.state;
+        font-size: Theme.small-size;
+        font-weight: 600;
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+}
+
+// A setting, drawn as it is: beside its words, the first one large.
+component ShareTile inherits Pick {
+    property <bool> lead: root.entry.lead;
+    property <length> side: root.lead ? clamp(root.width * 0.56, 300px, 560px) : 160px;
+    property <length> edge: root.lead ? 24px : 14px;
+    min-height: root.lead ? root.side * 0.42 + 2 * root.edge : 118px;
+
+    Rectangle {
+        clip: true;
+        ShareArt {
+            x: root.edge;
+            y: root.edge;
+            width: root.side;
+            height: parent.height - 2 * root.edge;
+            entry: root.entry;
+            opacity: root.entry.chosen ? 1 : root.aimed ? 0.7 : 0.45;
+            animate opacity { duration: Theme.quick; }
+        }
+    }
+    HorizontalLayout {
+        padding: root.edge;
+        padding-left: root.edge + root.side + root.edge + 4px;
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: root.lead ? 8px : 4px;
+            Text {
+                text: root.entry.group;
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+            }
+            Text {
+                text: root.entry.title;
+                font-size: root.lead ? Theme.title-size : Theme.heading-size;
+                font-weight: 600;
+                color: root.entry.chosen ? Theme.text : Theme.text-soft;
+                wrap: word-wrap;
+            }
+            if root.entry.detail != "": Text {
+                text: root.entry.detail;
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+            Notes { entry: root.entry; }
+        }
+        VerticalLayout {
+            alignment: start;
+            Mark {
+                visible: root.entry.can;
+                on: root.entry.chosen;
+                aimed: root.aimed;
+            }
+        }
+    }
+}
+
+// A key of the drawings, with a name on it.
+component SmallKey inherits Rectangle {
+    in property <string> text;
+    height: 26px;
+    border-radius: Theme.radius;
+    background: Shades.keycap;
+    border-width: 1px;
+    border-color: Shades.edge;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.text;
+            font-size: Theme.small-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component Presses inherits FlexboxLayout {
+    in property <[ShareKey]> keys;
+    spacing-horizontal: 6px;
+    spacing-vertical: 6px;
+    for key in root.keys: HorizontalLayout {
+        spacing: 6px;
+        if key.joined: Text {
+            text: "+";
+            color: Theme.text-label;
+            vertical-alignment: center;
+        }
+        SmallKey { text: key.name; }
+    }
+}
+
+// An action or a macro: all that it does is written.
+component ActTile inherits Pick {
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: Theme.radius;
+                background: Shades.keycap;
+                border-width: 1px;
+                border-color: Shades.edge;
+                Icon {
+                    width: 20px;
+                    height: 20px;
+                    colour: root.entry.can ? Theme.text : Theme.text-label;
+                    commands: root.entry.acts == "opens" ? "M10 5H5v14h14v-5M14 5h5v5M19 5l-9 9" :
+                        root.entry.acts == "types" ? "M5 7V5h14v2M12 5v14M9 19h6" :
+                        root.entry.acts == "applies" ? "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4" :
+                        root.entry.acts == "voice" ? "M12 4a3 3 0 0 1 3 3v4a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v3" :
+                        "M4 7h16v10H4zM7 10h1M11 10h1M15 10h1M8 14h8";
+                }
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 4px;
+            Text {
+                text: root.entry.title;
+                font-weight: 600;
+                color: root.entry.can ? Theme.text : Theme.text-soft;
+                wrap: word-wrap;
+            }
+            if root.entry.detail != "": Text {
+                text: root.entry.detail;
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+            if root.entry.keys.length > 0: Presses { keys: root.entry.keys; }
+            Notes { entry: root.entry; }
+        }
+        VerticalLayout {
+            alignment: start;
+            Mark {
+                visible: root.entry.can;
+                on: root.entry.chosen;
+                aimed: root.aimed;
+            }
+        }
+    }
+}
+
+// The devices of someone, side by side on a desk.
+component Rig inherits Rectangle {
+    in property <[Gear]> rig;
+    in property <color> around: transparent;
+    height: 170px;
+    background: Shades.desk;
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 22px;
+        padding-top: 26px;
+        spacing: 18px;
+        for gear in root.rig: DevicePicture {
+            horizontal-stretch: 0;
+            width: (parent.width - 80px) * (gear.kind == "keyboard" ? 0.62 : gear.kind == "headset" ? 0.24 : 0.14);
+            free: true;
+            gear: gear;
+            around: root.around;
+        }
+    }
+}
+
+component Way inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    spacing: 14px;
+    alignment: start;
+    @children
+    VerticalLayout {
+        spacing: 3px;
+        Text {
+            text: root.title;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Text {
+            text: root.detail;
+            color: Theme.text-soft;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// At the foot of the profiles.
+export component ShareLines inherits VerticalLayout {
+    in property <length> page-width;
+    in property <bool> connected;
+    property <length> half: (root.page-width - 24px) / 2;
+
+    spacing: 14px;
+    Rule { }
+    Text {
+        height: 36px;
+        text: @tr("Share with a friend");
+        font-size: Theme.title-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    if Share.issue != "": Issue { code: Share.issue; }
+    if Share.done != "": HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 16px;
+                height: 16px;
+                commands: "M5 12.5l4.5 4.5L19 7.5";
+                colour: Theme.ok;
+            }
+        }
+        Text {
+            text: Share.done == "written" ? @tr("The file is ready. Send it to your friend, who can open it here.") :
+                Share.done == "taken" ? (Share.done-count == 1 ? @tr("1 setting added.") : @tr("{} settings added.", Share.done-count)) :
+                @tr("Your settings are back to how they were before the file.");
+            color: Theme.ok;
+            vertical-alignment: center;
+        }
+        if Share.can-undo > 0 && Share.done == "taken": LinkButton {
+            text: Share.can-undo == 1 ? @tr("Remove 1 setting") : @tr("Remove {} settings", Share.can-undo);
+            tight: true;
+            clicked => { Share.undo(); }
+        }
+    }
+    if Share.failed != "": Text {
+        text: Share.done == "taken" ? @tr("Not added: {}", Share.failed) : @tr("Left as is, because you changed it or it’s still in use: {}", Share.failed);
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 24px;
+        Way {
+            width: root.half;
+            title: @tr("Send my settings");
+            detail: @tr("One file with what you choose. No serial numbers, nothing about your PC’s folders.");
+            Rig { rig: Share.rig; }
+        }
+        Way {
+            width: root.half;
+            title: @tr("A friend’s settings");
+            detail: @tr("You see everything in the file before anything changes.");
+            Rig {
+                rig: [{ kind: "headset", page: 1 }, { kind: "keyboard", page: 1 }, { kind: "mouse", page: 1 }];
+                around: Theme.accent;
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 24px;
+        HorizontalLayout {
+            width: root.half;
+            alignment: start;
+            SecondaryButton {
+                text: Share.busy == "reading" ? @tr("Reading…") : @tr("Choose what to send…");
+                enabled: root.connected && Share.busy == "";
+                clicked => { Share.send(); }
+            }
+        }
+        HorizontalLayout {
+            width: root.half;
+            alignment: start;
+            spacing: 18px;
+            SecondaryButton {
+                text: @tr("Open their file…");
+                enabled: root.connected && Share.busy == "";
+                clicked => { Share.receive(); }
+            }
+            if Share.can-undo > 0 && Share.done != "taken": LinkButton {
+                text: @tr("Remove the last ones received ({})", Share.can-undo);
+                tight: true;
+                clicked => { Share.undo(); }
+            }
+        }
+    }
+}
+
+component Buttons inherits HorizontalLayout {
+    in property <bool> connected;
+    in property <bool> sends;
+    spacing: 14px;
+    SecondaryButton {
+        text: @tr("Cancel");
+        enabled: Share.busy == "";
+        clicked => { Share.close(); }
+    }
+    PrimaryButton {
+        text: root.sends ? (Share.busy != "" ? @tr("Saving…") : @tr("Save the file…")) :
+            Share.busy != "" ? @tr("Adding…") : Share.count == 1 ? @tr("Add 1 setting") : @tr("Add {} settings", Share.count);
+        enabled: Share.count > 0 && Share.busy == "" && root.connected;
+        clicked => { Share.accept(); }
+    }
+}
+
+export component SharePage inherits VerticalLayout {
+    in property <length> page-width;
+    in property <bool> connected;
+    property <bool> sends: Share.view == "send";
+    // The page has no scroll bar beside it.
+    property <length> room: root.page-width + 16px;
+    property <int> along: root.room >= 760px ? 2 : 1;
+    property <length> half: floor((root.room - (root.along - 1) * 16px) / root.along / 1px) * 1px;
+    // Those after the large one.
+    property <int> small: Share.rows.length - (Share.rows.length > 0 && Share.rows[0].lead ? 1 : 0);
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            horizontal-stretch: 1;
+            title: root.sends ? @tr("Send my settings") : @tr("A friend’s settings");
+            detail: root.sends ? @tr("Choose what goes in the file") : Share.file;
+        }
+        VerticalLayout {
+            alignment: center;
+            Buttons {
+                connected: root.connected;
+                sends: root.sends;
+            }
+        }
+    }
+    if !root.sends: Hint { text: @tr("Nothing has changed yet. What’s checked will be added. Your devices’ own memory is never touched."); }
+    if Share.issue != "": Issue { code: Share.issue; }
+    FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 16px;
+        for one[at] in Share.rows: ShareTile {
+            // Alone on its line, it takes all of it.
+            width: one.lead || (at == Share.rows.length - 1 && mod(root.small, root.along) == 1) ? root.room : root.half;
+            entry: one;
+        }
+    }
+    if Share.acts.length > 0: VerticalLayout {
+        padding-top: 12px;
+        spacing: 4px;
+        Text {
+            text: @tr("PC actions and macros");
+            font-size: Theme.title-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Hint {
+            text: root.sends ? @tr("Texts, websites and macros aren’t checked: they can contain a password or an address. Look at them first.") : @tr("Texts, websites and macros aren’t checked: only take the ones you understand.");
+        }
+    }
+    FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 16px;
+        for one[at] in Share.acts: ActTile {
+            width: at == Share.acts.length - 1 && mod(Share.acts.length, root.along) == 1 ? root.room : root.half;
+            entry: one;
+        }
+    }
+    if root.sends && Share.kept != "": Hint {
+        text: @tr("Stays here, because it depends on what’s on your PC: {}", Share.kept);
+    }
+    if !root.sends && Share.ignored > 0: Hint {
+        text: Share.ignored == 1 ? @tr("1 setting in this file isn’t shown: your version doesn’t know it, or it’s hiding something.") : @tr("{} settings in this file aren’t shown: your version doesn’t know them, or they’re hiding something.", Share.ignored);
+        color: Theme.warning;
+    }
+}

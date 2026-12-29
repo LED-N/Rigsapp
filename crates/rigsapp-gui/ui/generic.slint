@@ -1,0 +1,116 @@
+import { Theme } from "theme.slint";
+import { SecondaryButton, Segments, Switch } from "widgets.slint";
+import { Selector } from "parts.slint";
+import { PadEditor, Title, Label, Note } from "pad-controls.slint";
+
+export global GenericPad {
+    in-out property <[string]> devices;
+    in-out property <int> selected: -1;
+    in-out property <bool> online;
+    in-out property <bool> output;
+    in-out property <int> last;
+    in-out property <string> pressed;
+    in-out property <[int]> values;
+    in-out property <[int]> switches;
+    in-out property <int> hat;
+    in-out property <[int]> axes;
+    in-out property <[int]> buttons;
+    in-out property <[string]> button-list;
+    in-out property <[string]> axis-list;
+    in-out property <[string]> hat-list;
+    out property <string> none: @tr("Unassigned");
+    out property <[string]> axis-names: ["LX","LY","RX","RY","LT","RT"];
+    callback edit(string, int, int);
+}
+
+component ButtonSlot {
+    in property <int> index;
+    in property <int> number;
+    HorizontalLayout {
+        spacing: 9px;
+        Label { text: root.index < 15 ? PadEditor.main-names[root.index] : root.index == 15 ? "LT" : "RT";
+            horizontal-stretch: 1; }
+        if GenericPad.last > 0 && PadEditor.live.state == "learning": SecondaryButton {
+            text: @tr("Assign #{}",GenericPad.last);
+            clicked => { GenericPad.edit("button",root.index,GenericPad.last); }
+        }
+        Selector {
+            label: @tr("Physical button"); width: 184px;
+            options: GenericPad.button-list; current: root.number;
+            chosen(v) => { GenericPad.edit("button",root.index,v); }
+        }
+    }
+}
+
+export component GenericCard {
+    private property <bool> axes;
+    VerticalLayout {
+        padding-top: 6px; spacing: 11px;
+        Title { text: @tr("Manual layout"); }
+        Note {
+            text: PadEditor.games-only ? @tr("Turn off games-only mode while setting up the controller.")
+                : GenericPad.devices.length == 0 ? @tr("Turn your controller on at the top of the page, then plug in a gamepad or joystick. Windows has to recognize it as a game controller.")
+                : !GenericPad.online ? @tr("Pick the controller to see what it sends. Nothing reaches your games during the test.")
+                : @tr("Match the physical controls to the buttons below, then send them to your games.");
+        }
+        if GenericPad.devices.length > 0: Selector {
+            label: @tr("Controller"); placeholder: @tr("Choose a physical controller…");
+            options: GenericPad.devices; current: GenericPad.selected;
+            chosen(v) => { GenericPad.edit("device",0,v); }
+        }
+        if GenericPad.online || GenericPad.output: HorizontalLayout {
+            spacing: 10px;
+            Label { text: @tr("Send mapped inputs"); horizontal-stretch: 1; }
+            Switch { label: @tr("Send mapped inputs"); checked: GenericPad.output;
+                toggled(v) => { GenericPad.edit("output",0,v ? 1 : 0); } }
+        }
+        if GenericPad.online && PadEditor.live.state == "learning": VerticalLayout {
+            spacing: 9px;
+            Text { text: GenericPad.pressed == "" ? @tr("Press a button on your gamepad.")
+                : @tr("Pressed") + "   " + GenericPad.pressed;
+                color: Theme.text; font-weight: 600; wrap: word-wrap; }
+            Segments {
+                options: [@tr("Buttons"), @tr("Axes and hat")];
+                current: root.axes ? 1 : 0;
+                chosen(index) => { root.axes = index == 1; }
+            }
+            if !root.axes: VerticalLayout {
+                spacing: 6px;
+                for b[i] in GenericPad.buttons: ButtonSlot { index: i; number: b; }
+            }
+            if root.axes: VerticalLayout {
+                spacing: 9px;
+                for position[index] in GenericPad.values: HorizontalLayout {
+                    spacing: 8px;
+                    Label { width: 42px; text: "#" + (index + 1); }
+                    Rectangle {
+                        height: 18px; horizontal-stretch: 1;
+                        Rectangle { height: 6px; border-radius: 4px; background: Theme.control-border;
+                            Rectangle { x: 0px; width: parent.width * position / 100; background: Theme.ok; border-radius: 4px; }
+                        }
+                    }
+                    Label { width: 52px; text: @tr("{}%", position); horizontal-alignment: right; }
+                }
+                Note { text: @tr("A centered stick reads about 50%. Reverse Y if pushing up lowers the value. Leave unused axes unassigned."); }
+                for v[i] in GenericPad.axes: HorizontalLayout {
+                    spacing: 8px;
+                    Label { text: GenericPad.axis-names[i]; horizontal-stretch: 1; }
+                    Label { text: @tr("Reverse"); }
+                    Switch { small: true; checked: v < 0; enabled: v != 0; label: @tr("Reverse"); toggled => { GenericPad.edit("axis",i,-v); } }
+                    Selector { label: GenericPad.axis-names[i]; width: 184px; options: GenericPad.axis-list; current: abs(v);
+                        chosen(value) => { GenericPad.edit("axis",i,v < 0 ? -value : value); } }
+                }
+                for position[i] in GenericPad.switches: Label {
+                    text: @tr("Hat switch") + "  #" + (i+1) + "     " + ["·","↑","↗","→","↘","↓","↙","←","↖"][position];
+                }
+                if GenericPad.switches.length > 0: Selector {
+                    label: @tr("Hat switch"); options: GenericPad.hat-list; current: GenericPad.hat;
+                    chosen(value) => { GenericPad.edit("hat",0,value); }
+                }
+            }
+        }
+        if GenericPad.online && PadEditor.live.state != "learning": Note {
+            text: @tr("Stop sending the inputs to edit the physical layout.");
+        }
+    }
+}

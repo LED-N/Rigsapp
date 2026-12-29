@@ -1,0 +1,130 @@
+{
+  "revision": 2,
+  "models": [
+    {
+      "usb": "1038:1642",
+      "name": "SteelSeries Apex Pro TKL Gen 3",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "3434:D086",
+      "name": "Keychron G6 HE 8K",
+      "kind": "mouse"
+    },
+    {
+      "usb": "3434:D09D",
+      "name": "Keychron G6 HE 8K",
+      "kind": "mouse"
+    },
+    {
+      "usb": "3434:D0A2",
+      "name": "Keychron G6 HE 8K",
+      "kind": "mouse"
+    },
+    {
+      "usb": "3434:D05A",
+      "name": "Keychron TurboLink 8K",
+      "kind": "receiver"
+    },
+    {
+      "usb": "3434:D028",
+      "name": "Keychron Ultra-Link 8K",
+      "kind": "receiver"
+    },
+    {
+      "usb": "3434:D048",
+      "name": "Keychron M5",
+      "kind": "mouse"
+    },
+    {
+      "usb": "1532:024E",
+      "name": "Razer BlackWidow V3",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1532:0258",
+      "name": "Razer BlackWidow V3 Mini HyperSpeed",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1532:025A",
+      "name": "Razer BlackWidow V3 Pro",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1532:025C",
+      "name": "Razer BlackWidow V3 Pro",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1532:0271",
+      "name": "Razer BlackWidow V3 Mini HyperSpeed",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1532:0A24",
+      "name": "Razer BlackWidow V3 Tenkeyless",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1B1C:1B7C",
+      "name": "Corsair K100 RGB Optical",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1B1C:1BC5",
+      "name": "Corsair K100 RGB Optical",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "1B1C:1B7D",
+      "name": "Corsair K100 RGB Mechanical",
+      "kind": "keyboard"
+    },
+    {
+      "usb": "046D:C547",
+      "name": "Logitech LIGHTSPEED 2",
+      "kind": "receiver"
+    },
+    {
+      "product": "GravaStar Mercury V60 Pro",
+      "name": "GravaStar Mercury V60 Pro",
+      "kind": "keyboard"
+    },
+    {
+      "product": "Mercury V60 Pro",
+      "name": "GravaStar Mercury V60 Pro",
+      "kind": "keyboard"
+    },
+    {
+      "product": "G6 HE",
+      "name": "Keychron G6 HE",
+      "kind": "mouse"
+    },
+    {
+      "product": "Keychron G6 HE",
+      "name": "Keychron G6 HE",
+      "kind": "mouse"
+    },
+    {
+      "product": "SteelSeries Apex Pro TKL Gen 3",
+      "name": "SteelSeries Apex Pro TKL Gen 3",
+      "kind": "keyboard"
+    },
+    {
+      "product": "Keychron G6 HE 8K",
+      "name": "Keychron G6 HE 8K",
+      "kind": "mouse"
+    },
+    {
+      "product": "PRO X Wireless Gaming Headset",
+      "name": "Logitech G PRO X Wireless",
+      "kind": "headset"
+    },
+    {
+      "product": "PRO X Gaming Headset",
+      "name": "Logitech G PRO X",
+      "kind": "headset"
+    }
+  ]
+}

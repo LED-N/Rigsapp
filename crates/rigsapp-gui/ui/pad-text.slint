@@ -1,0 +1,228 @@
+// The words of the settings a game controller keeps itself. The numbers are those of
+// `rigsapp_hid::controllers`, the same for every maker.
+
+import { DeviceSettingRow } from "types.slint";
+
+export global PadText {
+    public pure function setting(row: DeviceSettingRow) -> string {
+        return row.family == "button" ? root.button(row.part)
+            : row.family == "turbo" ? @tr("Turbo while held: {}", root.button(row.part))
+            : row.family == "turbo-shortcut" ? @tr("Switch it on with controller buttons")
+            : row.family == "swap-abxy" ? @tr("Swap A with B and X with Y")
+            : row.family == "dpad-no-diagonal" ? @tr("D-pad: no diagonals")
+            : row.part == "side" ? root.of-side(row.family)
+            : row.part == "left" ? root.of-left(row.family)
+            : row.part == "right" ? root.of-right(row.family)
+            : root.whole(row);
+    }
+
+    // Under the name of its side.
+    pure function of-side(family: string) -> string {
+        return family == "stick-start" ? @tr("Ignore small movements")
+            : family == "stick-end" ? @tr("Fully pushed from")
+            : family == "stick-curve" ? @tr("How it answers")
+            : family == "stick-curve-strength" ? @tr("How much of it")
+            : family == "stick-invert-x" ? @tr("Invert left and right")
+            : family == "stick-invert-y" ? @tr("Invert up and down")
+            : family == "stick-output" ? @tr("It acts as")
+            : family == "trigger-start" ? @tr("Starts from")
+            : family == "trigger-end" ? @tr("Fully pressed from")
+            : family == "trigger-hair" ? @tr("Full press at a touch")
+            : family == "trigger-curve" ? @tr("How it answers")
+            : family == "trigger-curve-strength" ? @tr("How much of it")
+            : family == "trigger-effect" ? @tr("How it feels under your finger")
+            : family == "trigger-vibration" ? @tr("Vibration in the trigger")
+            : family == "trigger-vibration-least" ? @tr("Never less than")
+            : family == "vibration" ? @tr("Strength")
+            : family == "vibration-least" ? @tr("Never less than")
+            : root.effect-line(family);
+    }
+
+    pure function effect-line(family: string) -> string {
+        return family == "trigger-effect-start" || family == "trigger-effect-zone" ? @tr("Where it starts")
+            : family == "trigger-effect-travel" ? @tr("How far it goes")
+            : family == "trigger-effect-pressure" ? @tr("How hard to press")
+            : family == "trigger-effect-strength" || family == "trigger-effect-force" ? @tr("Its strength")
+            : family == "trigger-effect-speed" || family == "trigger-effect-hertz" ? @tr("Its speed")
+            : family;
+    }
+
+    // The rarer ones, folded together: they say their side.
+    pure function of-left(family: string) -> string {
+        return family == "stick-given-start" ? @tr("Left stick: minimum output")
+            : family == "stick-given-end" ? @tr("Left stick: maximum output")
+            : family == "stick-square" ? @tr("Left stick: full corners")
+            : family == "trigger-given-start" ? @tr("Left trigger: minimum output")
+            : family == "trigger-given-end" ? @tr("Left trigger: maximum output")
+            : family == "vibration-least" ? @tr("Left side: minimum vibration")
+            : family;
+    }
+
+    pure function of-right(family: string) -> string {
+        return family == "stick-given-start" ? @tr("Right stick: minimum output")
+            : family == "stick-given-end" ? @tr("Right stick: maximum output")
+            : family == "stick-square" ? @tr("Right stick: full corners")
+            : family == "trigger-given-start" ? @tr("Right trigger: minimum output")
+            : family == "trigger-given-end" ? @tr("Right trigger: maximum output")
+            : family == "vibration-least" ? @tr("Right side: minimum vibration")
+            : family;
+    }
+
+    pure function whole(row: DeviceSettingRow) -> string {
+        return row.family == "profile" ? @tr("Profile")
+            : row.family == "profile-none" || row.family == "profile-to-make" ? @tr("No profile in use")
+            : row.family == "profile-fn" ? @tr("Profile edited here")
+            : row.family == "profile-on" ? @tr("Use this profile")
+            : row.family == "profile-shortcut" ? @tr("Switch profiles with controller buttons")
+            : row.family == "swap-sticks" ? @tr("Swap the sticks")
+            : row.family == "swap-stick-dpad" ? @tr("Swap the left stick and the D-pad")
+            : row.family == "swap-triggers" ? @tr("Swap the triggers")
+            : row.family == "stick-precision" ? @tr("Stick precision")
+            : row.family == "stick-speed" ? @tr("Stick polling rate")
+            : row.family == "stick-steady" ? @tr("Remove stick jitter")
+            : row.family == "stick-calibration" ? @tr("Auto-calibrate the stick centers")
+            : row.family == "stick-rebound" ? @tr("Ignore stick snapback")
+            : row.family == "trigger-calibration" ? @tr("Auto-calibrate the triggers")
+            : row.family == "trigger-effects-strength" ? @tr("Trigger effect strength")
+            : row.family == "vibration" ? @tr("Vibration")
+            : row.family == "vibration-strength" ? @tr("Vibration strength")
+            : row.family == "trigger-vibration" ? @tr("Vibration in the triggers")
+            : row.family == "trigger-vibration-strength" ? @tr("Trigger vibration strength")
+            : row.family == "trigger-vibration-threshold" ? @tr("Triggers also vibrate from")
+            : root.move-or-light(row);
+    }
+
+    pure function move-or-light(row: DeviceSettingRow) -> string {
+        return row.family == "motion" ? @tr("Motion controls")
+            : row.family == "motion-output" ? @tr("Motion acts as")
+            : row.family == "motion-button" ? @tr("With this button")
+            : row.family == "motion-sensitivity" ? @tr("Motion sensitivity")
+            : row.family == "motion-start" ? @tr("Ignore small movements up to")
+            : row.family == "motion-invert-x" ? @tr("Invert left and right")
+            : row.family == "motion-invert-y" ? @tr("Invert up and down")
+            : row.family == "light-slot" ? @tr("Light effect")
+            : row.family == "light-with-sound" ? @tr("Follows the sound")
+            : row.family == "light-with-vibration" ? @tr("Follows the vibration")
+            : row.family == "light-mode" || row.family == "light-theme" ? @tr("Light")
+            : row.family == "light-brightness" ? @tr("Brightness")
+            : row.family == "light-speed" ? @tr("light" => "Speed")
+            : row.family == "light-home" ? @tr("Home button light")
+            : row.family == "light-panel" ? @tr("Front light")
+            : row.family == "light-buttons" ? @tr("Button lights")
+            : row.family == "light-colour" ? @tr("Color")
+            : row.family == "light-moving" || row.family == "light-wheel" ? @tr("Moving color")
+            : row.family == "light-back" || row.family == "light-wheel-back" ? @tr("Background color")
+            : row.family == "light-bar" ? @tr("Light bar")
+            : row.family == "light-blink" ? @tr("Blinking: time lit")
+            : row.family == "light-player" ? @tr("Lights below the touchpad")
+            : row.family == "light-player-brightness" ? @tr("Brightness of these lights")
+            : row.family == "light-microphone" ? @tr("Microphone button light")
+            : row.family == "light" ? @tr("Light")
+            : row.family == "dock-light" ? @tr("Charging stand light")
+            : row.family == "dock-brightness" ? @tr("Charging stand brightness")
+            : row.family == "dock-on-off" ? @tr("Turn on and off with the charging stand")
+            : row.family == "report-rate" ? @tr("Polling rate (Hz)")
+            : row.family == "sleep-minutes" ? @tr("Turn off when idle for")
+            : row.family == "wake-when-lifted" ? @tr("Wake up when picked up")
+            : row.family == "screen-status" ? @tr("Show status on its screen")
+            : row.family == "screen-always" ? @tr("Keep its screen on")
+            : row.setting;
+    }
+
+    public pure function detail(row: DeviceSettingRow) -> string {
+        return row.family == "stick-start" ? @tr("Higher: stops a stick from drifting on its own.")
+            : row.family == "stick-given-start" ? @tr("Higher: for games that ignore small movements.")
+            : row.family == "stick-square" ? @tr("Full range in both directions in the corners. For some older games.")
+            : row.family == "trigger-hair" ? @tr("For shooting faster. Not for driving games.")
+            : row.family == "profile" ? @tr("Each profile has its own settings.")
+            : row.family == "profile-fn" ? @tr("To play with it, press Fn and this button on the controller.")
+            : row.family == "profile-to-make" ? @tr("Create one first on a PlayStation 5 or with Sony’s app. RigsApp can then edit it.")
+            : row.family == "profile-none" ? @tr("What you choose here goes in the first one.")
+            : row.family == "report-rate" ? @tr("Higher: faster response, but uses more battery.")
+            : row.family == "swap-abxy" ? @tr("Like a Nintendo controller.")
+            : row.family == "motion-output" ? @tr("To aim by moving the controller.")
+            : row.family == "light-with-sound" ? @tr("Sound of the headset plugged into it.")
+            : "";
+    }
+
+    // A button beside the drawing.
+    public pure function named(part: string) -> string {
+        return part == "ls" ? @tr("Left stick") : part == "rs" ? @tr("Right stick")
+            : part == "l4" || part == "r4" || part == "pl" || part == "pr" ? @tr("{}, underneath", root.button(part)) : root.button(part);
+    }
+
+    // What a button can do, where there is little room.
+    public pure function brief(value: int) -> string {
+        return value > 20 && value < 25 ? ["×", "○", "□", "△"][value - 21] : value == 15 ? "↑" : value == 16 ? "↓" : value == 17 ? "←" : value == 18 ? "→" : value == 9 ? @tr("Left stick") : value == 10 ? @tr("Right stick") : value == 11 ? @tr("button" => "View") : value == 12 ? "Menu" : value == 14 ? @tr("button" => "Share") : root.press(value);
+    }
+
+    public pure function button(part: string) -> string {
+        return part == "a" ? "A" : part == "b" ? "B" : part == "x" ? "X" : part == "y" ? "Y"
+            : part == "lb" ? @tr("Top left") : part == "rb" ? @tr("Top right")
+            : part == "lt" ? @tr("Left trigger") : part == "rt" ? @tr("Right trigger")
+            : part == "ls" ? @tr("Left stick, pressed") : part == "rs" ? @tr("Right stick, pressed")
+            : part == "up" ? @tr("D-pad up") : part == "down" ? @tr("D-pad down") : part == "left" ? @tr("D-pad left") : part == "right" ? @tr("D-pad right")
+            : part == "view" ? @tr("View button") : part == "menu" ? @tr("Menu button") : part == "home" ? @tr("Home button") : part == "share" ? @tr("Share button") : part == "star" ? @tr("Star button")
+            : part == "cross" ? @tr("Cross") : part == "circle" ? @tr("shape" => "Circle") : part == "square" ? @tr("shape" => "Square") : part == "triangle" ? @tr("Triangle")
+            : part == "paddle-left" ? @tr("Left paddle") : part == "paddle-right" ? @tr("Right paddle")
+            : root.extra(part);
+    }
+
+    // As written on the controller, or in its maker's app.
+    pure function extra(part: string) -> string {
+        return part == "l4" ? "L4" : part == "r4" ? "R4" : part == "pl" ? "PL" : part == "pr" ? "PR" : part == "m1" ? "M1" : part == "m2" ? "M2" : part == "m3" ? "M3" : part == "m4" ? "M4" : part == "m5" ? "M5" : part == "m6" ? "M6"
+            : part == "c" ? "C" : part == "z" ? "Z" : part == "t1" ? "T1" : part == "t2" ? "T2" : part == "t3" ? "T3" : part == "c1" ? "C1" : part == "c2" ? "C2" : part == "c3" ? "C3" : part == "c4" ? "C4" : part;
+    }
+
+    // What a button can do instead of its own work.
+    pure function press(value: int) -> string {
+        return value == 0 ? @tr("Original") : value == 99 ? @tr("Do nothing")
+            : value < 5 ? root.button(["", "a", "b", "x", "y"][value])
+            : value < 11 ? root.button(["lb", "rb", "lt", "rt", "ls", "rs"][value - 5])
+            : value < 19 ? root.button(["view", "menu", "home", "share", "up", "down", "left", "right"][value - 11])
+            : value == 19 ? @tr("Touchpad, pressed")
+            : value > 20 && value < 25 ? root.button(["cross", "circle", "square", "triangle"][value - 21])
+            : value == 25 ? "Options" : value;
+    }
+
+    public pure function choice(row: DeviceSettingRow, value: int) -> string {
+        return row.family == "button" || row.family == "motion-button" ? root.press(value)
+            : row.family == "stick-curve" || row.family == "trigger-curve" ? root.curve(value)
+            : row.family == "trigger-effect" ? (value == 0 ? @tr("Smooth, as usual") : value == 1 ? @tr("Stiff pedal") : value == 2 ? @tr("Machine gun") : value == 3 ? @tr("Gunshot") : value == 4 ? @tr("Hard stop") : @tr("Vibration"))
+            : row.family == "stick-output" ? (value == 0 ? @tr("Itself") : value == 1 ? @tr("The mouse") : @tr("The other stick"))
+            : row.family == "swap-sticks" ? (value == 0 ? @tr("No") : value == 1 ? @tr("Left stick and D-pad") : value == 2 ? @tr("Right stick and D-pad") : @tr("Left and right sticks"))
+            : row.family == "motion" ? (value == 0 ? @tr("Never") : value == 1 ? @tr("While I hold the button") : value == 2 ? @tr("Press to toggle") : @tr("Always"))
+            : row.family == "motion-output" ? (value == 0 ? @tr("Nothing") : value == 1 ? @tr("The left stick") : value == 2 ? @tr("The right stick") : @tr("The mouse"))
+            : row.family == "profile" ? @tr("Profile {}", value)
+            : row.family == "profile-fn" ? @tr("Fn + {}", root.button(["", "square", "cross", "circle"][value]))
+            : row.family == "profile-none" ? @tr("The controller works as it did out of the box")
+            : row.family == "profile-to-make" ? @tr("None to edit")
+            : row.family == "sleep-minutes" ? root.number(row, value)
+            : root.lit(row, value);
+    }
+
+    pure function lit(row: DeviceSettingRow, value: int) -> string {
+        return row.family == "light-slot" ? @tr("Light {}", value)
+            : row.family == "light-theme" ? (value == 0 ? @tr("controller" => "Off") : value == 1 ? @tr("My color") : value == 2 ? @tr("Follows the sticks") : @tr("Turning"))
+            : row.family == "light-mode" ? (value == 0 ? @tr("controller" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? "Phantom" : value == 4 ? "Streamer" : "Radar")
+            : row.family == "light-player" ? (value == 0 ? @tr("controller" => "Off") : value == 1 ? @tr("1 light") : @tr("{} lights", value))
+            : row.family == "light-player-brightness" ? (value == 0 ? @tr("brightness" => "Full") : value == 1 ? @tr("brightness" => "Medium") : @tr("brightness" => "Weak"))
+            : row.family == "light-microphone" ? (value == 0 ? @tr("controller" => "Off") : value == 1 ? @tr("controller" => "On") : @tr("Breathing"))
+            : row.family == "dock-light" ? (value == 1 ? @tr("Same as the controller") : @tr("The battery"))
+            : row.family == "stick-precision" ? @tr("{} bits", value)
+            : row.family == "stick-speed" ? @tr("Speed {} of 7", value)
+            : value;
+    }
+
+    pure function curve(value: int) -> string {
+        return value == 0 ? @tr("Linear") : value == 1 ? @tr("Precise") : value == 2 ? @tr("Smooth at both ends") : value == 3 ? @tr("My own curve") : value == 4 ? @tr("Quick") : value == 5 ? @tr("Steady") : value == 6 ? @tr("All or nothing") : @tr("Dynamic");
+    }
+
+    public pure function number(row: DeviceSettingRow, value: float) -> string {
+        return row.family == "sleep-minutes" ? (value < 1 ? @tr("Never") : @tr("{} min", round(value)))
+            : row.family == "trigger-effect-hertz" ? @tr("{} Hz", round(value))
+            : row.family == "trigger-effect-zone" ? @tr("{} of 9", round(value))
+            : row.maximum == 8 ? @tr("{} of 8", round(value))
+            : @tr("{}%", round(value));
+    }
+}

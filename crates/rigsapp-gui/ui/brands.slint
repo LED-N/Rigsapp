@@ -1,0 +1,114 @@
+import { Theme } from "theme.slint";
+
+// The logo of a device's maker: its outline and size; no width: none known.
+export struct Brand {
+    path: string,
+    width: float,
+    height: float,
+}
+
+export global Brands {
+    // Of the device of this name.
+    pure callback of(string) -> Brand;
+}
+
+// The maker's logo, before the device's name: in the colour of the text, nothing when it is not
+// known.
+export component BrandMark {
+    in property <string> device;
+    // Its height; a long logo is less tall.
+    in property <length> size: 14px;
+    in property <color> tint: Theme.text-label;
+
+    property <Brand> brand: Brands.of(root.device);
+    property <bool> known: root.brand.width > 0;
+    property <float> ratio: root.known ? root.brand.width / root.brand.height : 1;
+
+    width: root.known ? min(root.size * root.ratio, root.size * 2.4) : 0px;
+    height: root.size;
+    accessible-role: none;
+    if root.known: Path {
+        y: (parent.height - self.height) / 2;
+        width: parent.width;
+        height: parent.width / root.ratio;
+        viewbox-width: root.brand.width;
+        viewbox-height: root.brand.height;
+        commands: root.brand.path;
+        fill: root.tint;
+        stroke-width: 0;
+    }
+}
+
+// A device's name after its maker's logo.
+export component BrandedName inherits HorizontalLayout {
+    in property <string> device;
+    // What is written, when it says more than the name.
+    in property <string> text: root.device;
+    in property <color> colour: Theme.text-label;
+    in property <int> weight: 400;
+    in property <length> size: Theme.text-size;
+
+    property <bool> marked: Brands.of(root.device).width > 0;
+    spacing: root.marked ? 7px : 0px;
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        BrandMark {
+            device: root.device;
+            tint: root.colour;
+        }
+    }
+    Text {
+        text: root.text;
+        color: root.colour;
+        font-weight: root.weight;
+        font-size: root.size;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Rigsapp's own logo: the same drawing as the program's icon (rigsapp-service/src/icon.rs) and
+// docs/apercu/rigsapp.svg, on a grid of 32. Its colours are its own, whatever the theme.
+export component AppLogo {
+    in property <length> size: 40px;
+    property <length> unit: root.size / 32;
+
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    Rectangle {
+        x: root.unit;
+        y: root.unit;
+        width: 30 * root.unit;
+        height: 30 * root.unit;
+        border-radius: 6 * root.unit;
+        border-width: 1px;
+        border-color: #3b3e41;
+        background: #1b1d1f;
+    }
+    for slider in [{ y: 10, handle: 18 }, { y: 20, handle: 10 }]: Rectangle {
+        Rectangle {
+            x: 6 * root.unit;
+            y: slider.y * root.unit;
+            width: 20 * root.unit;
+            height: 2 * root.unit;
+            background: #6a6d70;
+        }
+        Rectangle {
+            x: 6 * root.unit;
+            y: slider.y * root.unit;
+            width: (slider.handle - 4) * root.unit;
+            height: 2 * root.unit;
+            background: #b082f7;
+        }
+        Rectangle {
+            x: slider.handle * root.unit;
+            y: (slider.y - 4) * root.unit;
+            width: 4 * root.unit;
+            height: 10 * root.unit;
+            border-radius: root.unit;
+            background: #eff0f2;
+        }
+    }
+}

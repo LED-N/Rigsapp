@@ -1,0 +1,851 @@
+// What the mouse page (mouse-page.slint) and the other devices' pages share: what the mouse is
+// (`MouseEditor`), the names of what its buttons do, its drawings with a line from each button
+// to what it does, and the colour picker.
+//
+// The program fills `MouseEditor` and answers its callbacks. Every change is written to the
+// mouse's profile a second after the last one (permanent: it works without Rigsapp), unless
+// "Try without saving" is on: the DPI and the lighting are then tried on the mouse, not written.
+
+import { LineEdit } from "field.slint";
+import { Theme } from "theme.slint";
+import { DpiSlot, KeyChoice, KeyGroup, LightingZone, MouseAction, MouseButtonRow, MouseCard, ProfileChip, RateChoice } from "types.slint";
+import { CardFrame } from "widgets.slint";
+import { DrawnModel, ModelDrawing } from "model.slint";
+import { MouseDrawing, MouseSideDrawing, PartShape, Shapes } from "drawings.slint";
+
+export global MouseEditor {
+    in property <MouseCard> mouse;
+    in property <[ProfileChip]> profiles;
+    in property <[DpiSlot]> slots;
+    in property <[RateChoice]> rates;
+    // The onboard profiles and the report rates as choices ("1", "1000"), and which one holds
+    // (from 0; -1: none).
+    in property <[string]> memories;
+    in property <int> memory-in-use: -1;
+    in property <[string]> rate-names;
+    in property <int> rate: -1;
+    // The DPI step in use (from 0); -1: another profile is in use.
+    in property <int> step-in-use: -1;
+    // The DPI of each step, as choices.
+    in property <[string]> step-names;
+    in property <[LightingZone]> zones;
+    in property <[MouseButtonRow]> buttons;
+    // Their outlines, in the same order, on the drawing from above and on the side one.
+    in property <[string]> top-shapes;
+    in property <[string]> left-shapes;
+    // The functions this mouse can give a button.
+    in property <[MouseAction]> functions;
+    // Every key a button can send: flat (searched), and group by group.
+    in property <[KeyChoice]> keys;
+    in property <[KeyGroup]> key-groups;
+    // The buttons show their G-shift actions.
+    in property <bool> g-shift-layer;
+    // The button chosen on the drawings (its id), and its row.
+    in property <string> selected;
+    in property <MouseButtonRow> selected-row;
+    // Waiting for a key (or a click) to give the chosen button.
+    in property <bool> capturing;
+
+    // Another of the mouse's onboard profiles is shown (its number).
+    callback show-profile(int);
+    // The profile shown becomes the one in use; enabled or not (the profile button skips it).
+    callback activate-profile();
+    callback set-profile-enabled(bool);
+    callback set-ram(bool);
+    callback show-layer(bool);
+    // A slot (from 0) and its DPI.
+    callback set-dpi(int, int);
+    callback add-dpi-slot();
+    callback remove-dpi-slot(int);
+    callback set-default-slot(int);
+    callback set-shift-slot(int);
+    // The slot the mouse uses now (as its DPI buttons).
+    callback select-slot(int);
+    // The colour of the mouse's light for a slot, chosen or typed ("FF8800").
+    callback set-slot-colour(int, color);
+    callback set-slot-colour-text(int, string);
+    // Reports per second.
+    callback set-rate(int);
+    // A zone, its effect ("off", "fixed", "breathing", "cycle"), colour, period in ms and
+    // brightness in %.
+    callback set-lighting(string, string, color, int, int);
+    // A zone, its colour as typed ("FF8800").
+    callback set-colour-text(string, string);
+    callback select(string);
+    // An action for the chosen button: its kind, code, modifiers and name (as `MouseAction`).
+    callback set-action(string, int, int, string);
+    // The chosen button as in the factory profile.
+    callback factory-action();
+    // Waits for a key for the chosen button (`true`), or no longer.
+    callback capture(bool);
+    callback undo();
+    callback open-backups();
+}
+
+// The names of what a mouse does, translated.
+export global MouseText {
+    // The window speaks French: the device base's French names are shown.
+    out property <bool> french: @tr("RigsApp speaks English") != "RigsApp speaks English";
+
+    public pure function pick(english: string, french: string) -> string {
+        return MouseText.french && french != "" ? french : english;
+    }
+
+    public pure function matches(text: string, query: string) -> bool {
+        return query == "" || text.to-lowercase().replace-all(query.to-lowercase(), "") != text.to-lowercase();
+    }
+
+    public pure function mouse-name(buttons: int) -> string {
+        return buttons == 1 ? @tr("Left click") : buttons == 2 ? @tr("Right click") : buttons == 4 ? @tr("Middle click") : buttons == 8 ? @tr("Back") : buttons == 16 ? @tr("Forward") : @tr("Mouse buttons {}", buttons);
+    }
+
+    public pure function media-name(usage: int) -> string {
+        return usage == 205 ? @tr("Play/pause") : usage == 181 ? @tr("Next track") : usage == 182 ? @tr("Previous track") : usage == 183 ? @tr("Stop") : usage == 226 ? @tr("Mute") : usage == 233 ? @tr("Volume up") : usage == 234 ? @tr("Volume down") : usage == 387 ? @tr("Media player") : usage == 394 ? @tr("Mail") : usage == 402 ? @tr("Calculator") : usage == 404 ? @tr("This PC") : usage == 545 ? @tr("Search") : usage == 547 ? @tr("Browser: home") : usage == 548 ? @tr("Browser: back") : usage == 549 ? @tr("Browser: forward") : usage == 550 ? @tr("Browser: stop") : usage == 551 ? @tr("Browser: refresh") : usage == 554 ? @tr("Browser: favorites") : @tr("Media key {}", usage);
+    }
+
+    public pure function special-name(name: string) -> string {
+        return name == "wheel-left" ? @tr("Scroll left") : name == "wheel-right" ? @tr("Scroll right") : name == "wheel-up" ? @tr("Scroll up") : name == "wheel-down" ? @tr("Scroll down") : name == "dpi-up" ? @tr("DPI up") : name == "dpi-down" ? @tr("DPI down") : name == "dpi-cycle" ? @tr("Cycle DPI") : name == "dpi-default" ? @tr("Default DPI") : name == "dpi-shift" ? @tr("DPI shift (sniper)") : name == "profile-next" ? @tr("Next profile") : name == "profile-previous" ? @tr("Previous profile") : name == "profile-cycle" ? @tr("Cycle profiles") : name == "g-shift" ? @tr("G-shift") : name == "hypershift" ? "Hypershift" : name == "wheel-mode" ? @tr("Change the wheel mode") : name == "none" ? @tr("No function") : name;
+    }
+
+    public pure function action-text(action: MouseAction) -> string {
+        return action.kind == "mouse" ? MouseText.mouse-name(action.code) : action.kind == "key" ? action.text : action.kind == "media" ? MouseText.media-name(action.code) : action.kind == "special" ? MouseText.special-name(action.name) : action.kind == "macro" ? (action.name != "" ? action.name : @tr("A macro")) : action.kind == "pc" ? action.name : action.kind == "disabled" ? @tr("Disabled") : action.kind == "own" ? @tr("Its own key") : action.kind == "several" ? @tr("Several actions") : @tr("Left as is");
+    }
+
+    // What an action looks like (`icons/`).
+    public pure function action-icon(action: MouseAction) -> string {
+        return action.kind == "mouse" ? "mouse" : action.kind == "key" || action.kind == "own" ? "keyboard" : action.kind == "media" ? (action.code == 387 || action.code < 300 ? "music-notes" : "globe") : action.kind == "special" ? "sliders-horizontal" : action.kind == "macro" ? "stack" : action.kind == "pc" ? "app-window" : action.kind == "disabled" ? "prohibit" : "question"; // icon
+    }
+
+    // Its kind has a colour, the same on the drawing, on its line and on its tile.
+    public pure function action-hue(action: MouseAction) -> color {
+        return action.kind == "mouse" ? Theme.kind-click : action.kind == "key" || action.kind == "own" ? Theme.kind-key : action.kind == "media" ? (action.code == 387 || action.code < 300 ? Theme.kind-media : Theme.kind-web) : action.kind == "special" ? Theme.kind-device : action.kind == "macro" ? Theme.kind-macro : action.kind == "pc" ? Theme.kind-pc : Theme.kind-none;
+    }
+
+    // The animal and the colour of a profile the mouse keeps (from 0).
+    public pure function profile-emoji(index: int) -> string {
+        return index == 0 ? "fox" : index == 1 ? "panda" : index == 2 ? "tiger-face" : index == 3 ? "frog" : "owl"; // emoji
+    }
+
+    public pure function profile-hue(index: int) -> color {
+        return index == 0 ? #FF9F4D : index == 1 ? #5EB1FF : index == 2 ? #FFD257 : index == 3 ? #63D18F : #B082F7;
+    }
+
+    // How fast a speed is, from blue to red.
+    public pure function speed-hue(dpi: float) -> color {
+        return dpi < 700 ? #5EB1FF : dpi < 1300 ? #63D18F : dpi < 2600 ? #FFD257 : dpi < 5200 ? #FF9F4D : #F66D67;
+    }
+
+    // One of the functions that change the speed.
+    public pure function sets-speed(action: MouseAction) -> bool {
+        return action.kind == "special" && (action.name == "dpi-up" || action.name == "dpi-down" || action.name == "dpi-cycle" || action.name == "dpi-default" || action.name == "dpi-shift");
+    }
+
+    public pure function group-name(group: string) -> string {
+        return group == "letters" ? @tr("Letters") : group == "digits" ? @tr("Number row") : group == "basic" ? @tr("Common keys") : group == "symbols" ? @tr("Symbols") : group == "function" ? @tr("Function keys") : group == "navigation" ? @tr("Arrows and navigation") : group == "numpad" ? @tr("Number pad") : group == "modifiers" ? @tr("Modifiers") : group;
+    }
+
+    public pure function effect-name(effect: string) -> string {
+        return effect == "off" ? @tr("lights" => "Off") : effect == "fixed" ? @tr("Steady") : effect == "breathing" ? @tr("Breathing") : effect == "cycle" ? @tr("Color cycle") : @tr("Left as is");
+    }
+
+    // The colour a zone shows on the drawings (a still picture: no animation).
+    public pure function shown(zone: LightingZone) -> color {
+        return zone.effect == "off" ? transparent : zone.effect == "cycle" ? Theme.accent : zone.colour;
+    }
+}
+
+// A small title over a few lines.
+export component Caption inherits Text {
+    font-size: Theme.small-size;
+    font-weight: 600;
+    color: Theme.text-secondary;
+}
+
+// A choice among others: an effect, a key of a list.
+export component Pill {
+    in property <string> text;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    in property <bool> small;
+    callback clicked();
+
+    height: root.small ? 26px : 28px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? Theme.control-hover : touch.has-hover && root.enabled ? Theme.control : transparent;
+        border-width: 1px;
+        border-color: root.chosen ? Theme.accent : Theme.line;
+        opacity: root.enabled ? 1 : 0.45;
+    }
+    HorizontalLayout {
+        padding-left: root.small ? 9px : 11px;
+        padding-right: root.small ? 9px : 11px;
+        Text {
+            text: root.text;
+            font-size: root.small ? Theme.small-size : Theme.text-size;
+            font-weight: root.chosen ? 600 : 400;
+            color: root.chosen ? Theme.nav-selected-text : root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A frame: a caption, then what it holds.
+export component Section inherits CardFrame {
+    in property <string> title;
+    border-radius: Theme.radius;
+    VerticalLayout {
+        padding-top: 10px;
+        padding-bottom: 12px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        Caption {
+            text: root.title;
+        }
+        @children
+    }
+}
+
+// Any colour on one surface: its hue across, paler towards the top; or typed as "RRGGBB".
+export component ColourField inherits HorizontalLayout {
+    in property <color> colour;
+    in property <bool> enabled: true;
+    callback picked(color);
+    callback typed(string);
+
+    // Kept here, not read back from the colour: white has no hue (the bar would jump to
+    // red), and a pale colour only gives it back roughly.
+    property <float> hue;
+    // The last colour the bars gave: the colour that comes back is not a new one.
+    property <color> own;
+    property <float> saturation: root.colour.to-hsv().saturation;
+    // A dark colour (typed) stays as dark when the bars move; black counts as full.
+    property <float> value: root.colour.to-hsv().value < 0.05 ? 1 : root.colour.to-hsv().value;
+
+    function follow() {
+        if (root.colour != root.own && root.colour.to-hsv().saturation > 0.02) {
+            root.hue = root.colour.to-hsv().hue;
+        }
+    }
+    function pick(hue: float, saturation: float) {
+        root.hue = hue;
+        root.own = hsv(hue, saturation, root.value);
+        root.picked(root.own);
+    }
+    init => {
+        root.follow();
+    }
+    changed colour => {
+        root.follow();
+    }
+
+    spacing: 10px;
+    field := Rectangle {
+        height: 72px;
+        horizontal-stretch: 1;
+        opacity: root.enabled ? 1 : 0.45;
+        accessible-role: slider;
+        accessible-label: @tr("Hue");
+        accessible-value: round(root.hue);
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 360;
+        accessible-action-increment => {
+            root.pick(min(360, root.hue + 5), root.saturation < 0.05 ? 1 : root.saturation);
+        }
+        accessible-action-decrement => {
+            root.pick(max(0, root.hue - 5), root.saturation < 0.05 ? 1 : root.saturation);
+        }
+        Rectangle {
+            border-radius: Theme.radius;
+            background: @linear-gradient(90deg, #FF0000 0%, #FFFF00 17%, #00FF00 33%, #00FFFF 50%, #0000FF 67%, #FF00FF 83%, #FF0000 100%);
+        }
+        Rectangle {
+            border-radius: Theme.radius;
+            background: @linear-gradient(180deg, #FFFFFF, #FFFFFF00);
+        }
+        Rectangle {
+            x: clamp(root.hue / 360 * parent.width - 8px, 0px, parent.width - 16px);
+            y: clamp(root.saturation * parent.height - 8px, 0px, parent.height - 16px);
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: root.colour;
+            border-width: 2px;
+            border-color: #FFFFFF;
+            drop-shadow-blur: 3px;
+            drop-shadow-color: #000000A0;
+        }
+        bars := FocusScope {
+            enabled: root.enabled;
+            // Left and right: the hue; up and down: how strong it is.
+            key-pressed(event) => {
+                if (event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                    root.pick(mod(root.hue + (event.text == Key.LeftArrow ? 355 : 5), 360), root.saturation < 0.05 ? 1 : root.saturation);
+                    return accept;
+                }
+                if (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                    root.pick(root.hue, clamp(root.saturation + (event.text == Key.UpArrow ? -0.05 : 0.05), 0, 1));
+                    return accept;
+                }
+                reject
+            }
+        }
+        if bars.has-focus: Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: Theme.radius + 3px;
+            border-width: 2px;
+            border-color: Theme.accent;
+        }
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: self.enabled ? MouseCursor.crosshair : MouseCursor.default;
+            function follow() {
+                root.pick(clamp(self.mouse-x / self.width, 0, 1) * 360, clamp(self.mouse-y / self.height, 0, 1));
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    self.follow();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    self.follow();
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        width: 92px;
+        spacing: 8px;
+        alignment: space-between;
+        Rectangle {
+            height: 34px;
+            border-radius: Theme.radius;
+            background: root.colour;
+        }
+        LineEdit {
+            enabled: root.enabled;
+            placeholder-text: "RRGGBB";
+            accessible-label: @tr("Color, as RRGGBB");
+            accepted(text) => {
+                root.typed(text);
+                self.text = "";
+            }
+        }
+    }
+}
+
+// A colour: ready-made ones, or any other on the surface of `ColourField`.
+export component ColourPicker {
+    in property <color> colour;
+    in property <bool> enabled: true;
+    callback picked(color);
+    callback typed(string);
+
+    property <[{ colour: color, name: string }]> swatches: [
+        { colour: #FFFFFF, name: @tr("White") },
+        { colour: #FF1E1E, name: @tr("Red") },
+        { colour: #FF6A00, name: @tr("Orange") },
+        { colour: #FFC400, name: @tr("Yellow") },
+        { colour: #7CFF2A, name: @tr("Green") },
+        { colour: #00FF8C, name: @tr("Mint") },
+        { colour: #00D2FF, name: @tr("Cyan") },
+        { colour: #1E5BFF, name: @tr("Blue") },
+        { colour: #7353F0, name: @tr("Violet") },
+        { colour: #B43CFF, name: @tr("Purple") },
+        { colour: #FF2EB6, name: @tr("Pink") },
+        { colour: #FF9BB0, name: @tr("Light pink") },
+    ];
+
+    VerticalLayout {
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            for swatch in root.swatches: Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: Theme.radius;
+                background: swatch.colour;
+                border-width: swatch.colour == root.colour ? 2px : 1px;
+                border-color: swatch.colour == root.colour ? Theme.text : #00000060;
+                accessible-role: button;
+                accessible-label: swatch.name;
+                accessible-action-default => {
+                    if (root.enabled) {
+                        root.picked(swatch.colour);
+                    }
+                }
+                TouchArea {
+                    enabled: root.enabled;
+                    mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                    clicked => {
+                        root.picked(swatch.colour);
+                    }
+                }
+            }
+        }
+        ColourField {
+            colour: root.colour;
+            enabled: root.enabled;
+            picked(colour) => {
+                root.picked(colour);
+            }
+            typed(text) => {
+                root.typed(text);
+            }
+        }
+    }
+}
+
+// A button's label beside a drawing: what it does and its name, or the reverse.
+component ButtonLabel inherits Rectangle {
+    in property <MouseButtonRow> entry;
+    // Read towards the drawing.
+    in property <bool> to-the-right;
+    in property <bool> chosen;
+    in property <string> title;
+    in property <string> detail;
+    // The detail always shows: otherwise only when the button is looked at.
+    in property <bool> detailed;
+    callback picked();
+    // The colour of what it does.
+    in property <color> hue: Theme.accent;
+    // The pointer is on the button itself, on the drawing.
+    in property <bool> aimed;
+    property <bool> explained: root.detail != "" && (root.detailed || root.entry.view == "" || root.chosen || touch.has-hover || root.aimed);
+    out property <bool> has-hover: touch.has-hover;
+
+    border-radius: Theme.radius;
+    background: root.chosen ? root.hue.with-alpha(0.14) : touch.has-hover || root.aimed ? Theme.control-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.detail == "" ? root.title : root.title + ": " + root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.picked();
+    }
+    forward-focus: focus;
+
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        spacing: 1px;
+        Text {
+            text: root.title;
+            font-weight: 600;
+            color: root.entry.action.kind == "disabled" ? Theme.text-label : Theme.text;
+            horizontal-alignment: root.to-the-right ? right : left;
+            wrap: root.detail == "" || !root.explained ? word-wrap : no-wrap;
+            overflow: elide;
+        }
+        if root.explained: Text {
+            text: root.detail;
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            horizontal-alignment: root.to-the-right ? right : left;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.picked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.picked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A drawing of the mouse ("top": from above; "left": its left side) with its buttons: a point
+// on each, a line to its label on the left or the right, from the top down as the buttons are.
+component ButtonMap {
+    in property <[MouseButtonRow]> buttons;
+    // Their outlines on this drawing, in the same order.
+    in property <[string]> shapes;
+    // The model's own drawing, if any.
+    in property <DrawnModel> drawn;
+    in property <[LightingZone]> zones;
+    in property <string> selected;
+    in property <length> widest: 290px;
+    // What a label says: see ButtonLabel.
+    pure callback title-of(MouseButtonRow) -> string;
+    pure callback detail-of(MouseButtonRow) -> string;
+    pure callback detailed(MouseButtonRow) -> bool;
+    // The colour of what it does.
+    pure callback hue-of(MouseButtonRow) -> color;
+    hue-of(row) => {
+        return MouseText.action-hue(row.action);
+    }
+    callback picked(MouseButtonRow);
+    // Only the buttons that change the speed, and those are lit.
+    in property <bool> speed-only;
+    pure function shows(row: MouseButtonRow) -> bool {
+        return row.view == root.view && (!root.speed-only || MouseText.sets-speed(row.action));
+    }
+    in property <string> view;
+    // The most labels on one side.
+    in property <int> rows;
+
+    property <bool> model: root.view == "top" && root.drawn.units > 0;
+    property <float> units: root.model ? root.drawn.units : root.view == "top" ? 200 : 420;
+    property <float> tall: root.model ? root.drawn.tall : root.view == "top" ? 396 : 200;
+    property <length> label-height: 44px;
+    // What the labels leave, up to a comfortable size.
+    property <length> drawing-width: min(root.model ? min(root.widest, 440px * root.drawn.units / root.drawn.tall) : root.view == "top" ? 190px : 280px, root.width - 2 * 130px);
+    property <length> drawing-height: root.drawing-width * root.tall / root.units;
+    property <length> label-width: min(200px, (root.width - root.drawing-width) / 2 - 10px);
+    property <length> area-height: max(root.drawing-height, root.rows * (root.label-height + 6px));
+    property <length> slot: min(58px, root.area-height / max(1, root.rows));
+    property <length> labels-y: (root.area-height - root.rows * root.slot) / 3;
+    property <length> drawing-x: (root.width - root.drawing-width) / 2;
+    property <length> drawing-y: (root.area-height - root.drawing-height) / 2;
+
+    // The button under the pointer, on the drawing; or the one whose label is.
+    property <int> aimed: drawing-touch.has-hover ? root.at(drawing-touch.mouse-x, drawing-touch.mouse-y) : -1;
+    property <int> named: -1;
+    pure function at(x: length, y: length) -> int {
+        return Shapes.hit(root.shapes, x / root.drawing-width * root.units, y / root.drawing-height * root.tall);
+    }
+
+    height: root.area-height;
+    min-width: 2 * 130px + 120px;
+
+    if root.model: ModelDrawing {
+        model: root.drawn;
+        x: root.drawing-x;
+        y: root.drawing-y;
+        width: root.drawing-width;
+    }
+    if root.view == "top" && !root.model: MouseDrawing {
+        x: root.drawing-x;
+        y: root.drawing-y;
+        width: root.drawing-width;
+    }
+    if root.view == "left": MouseSideDrawing {
+        x: root.drawing-x;
+        y: root.drawing-y;
+        width: root.drawing-width;
+    }
+    // The lighting zones, in their colours (a still picture).
+    if root.view == "top": Rectangle {
+        for zone in root.zones: Rectangle {
+            visible: zone.placed && zone.effect != "off";
+            x: root.drawing-x + zone.x * root.drawing-width - 9px;
+            y: root.drawing-y + zone.y * root.drawing-height - 9px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9px;
+            background: MouseText.shown(zone).with-alpha(0.35);
+            Rectangle {
+                width: 9px;
+                height: 9px;
+                border-radius: 4.5px;
+                background: MouseText.shown(zone);
+            }
+        }
+    }
+    for row[index] in root.buttons: PartShape {
+        visible: root.shows(row);
+        x: root.drawing-x;
+        y: root.drawing-y;
+        width: root.drawing-width;
+        height: root.drawing-height;
+        units: root.units;
+        tall: root.tall;
+        commands: row.shape;
+        added: row.added;
+        aimed: root.aimed == index || root.named == index;
+        hue: root.hue-of(row);
+        tinted: true;
+        chosen: root.speed-only || root.selected == row.button;
+    }
+    // The whole button is clicked, not only its point.
+    drawing-touch := TouchArea {
+        x: root.drawing-x;
+        y: root.drawing-y;
+        width: root.drawing-width;
+        height: root.drawing-height;
+        mouse-cursor: root.aimed >= 0 ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            let index = root.at(self.mouse-x, self.mouse-y);
+            if (index >= 0 && root.shows(root.buttons[index])) {
+                root.picked(root.buttons[index]);
+            }
+        }
+    }
+    for row[index] in root.buttons: Rectangle {
+        property <bool> here: root.shows(row);
+        property <bool> chosen: root.selected == row.button;
+        property <length> label-x: row.side == 0 ? 0px : root.width - root.label-width;
+        property <length> label-y: root.labels-y + (row.row + 0.5) * root.slot - root.label-height / 2;
+        property <length> edge: row.side == 0 ? root.label-width : root.width - root.label-width;
+        property <length> elbow: row.side == 0 ? self.edge + 12px : self.edge - 12px;
+        property <length> dot-x: root.drawing-x + row.x * root.drawing-width;
+        property <length> dot-y: root.drawing-y + row.y * root.drawing-height;
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        visible: self.here;
+        Path {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            viewbox-width: root.width / 1px;
+            viewbox-height: root.height / 1px;
+            // Whole pixels: a number turned into text takes the decimal comma of the language,
+            // which a path does not understand.
+            commands: "M " + round(parent.edge / 1px) + " " + round((parent.label-y + root.label-height / 2) / 1px) + " L " + round(parent.elbow / 1px) + " " + round((parent.label-y + root.label-height / 2) / 1px) + " L " + round(parent.dot-x / 1px) + " " + round(parent.dot-y / 1px);
+            stroke: root.hue-of(row).with-alpha(parent.chosen || root.aimed == index || root.named == index ? 1 : 0.55);
+            stroke-width: parent.chosen ? 2px : 1.2px;
+        }
+        Rectangle {
+            x: parent.dot-x - self.width / 2;
+            y: parent.dot-y - self.height / 2;
+            width: parent.chosen ? 9px : 6px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.hue-of(row);
+        }
+        ButtonLabel {
+            x: parent.label-x;
+            y: parent.label-y;
+            width: root.label-width;
+            height: root.label-height;
+            to-the-right: row.side == 0;
+            entry: row;
+            title: root.title-of(row);
+            detail: root.detail-of(row);
+            detailed: root.detailed(row);
+            hue: root.hue-of(row);
+            chosen: parent.chosen;
+            aimed: root.aimed == index;
+            picked => {
+                root.picked(row);
+            }
+            changed has-hover => {
+                if (self.has-hover) {
+                    root.named = index;
+                } else if (root.named == index) {
+                    root.named = -1;
+                }
+            }
+        }
+    }
+}
+
+// The drawings of a mouse with their buttons, then the buttons placed on none.
+export component ButtonMaps inherits VerticalLayout {
+    in property <[MouseButtonRow]> buttons;
+    in property <[string]> top-shapes;
+    in property <[string]> left-shapes;
+    in property <int> top-rows;
+    in property <int> left-rows;
+    in property <int> unplaced;
+    in property <DrawnModel> drawn;
+    in property <[LightingZone]> zones;
+    in property <string> selected;
+    // How wide the drawing gets at most: long labels need room.
+    in property <length> widest: 290px;
+    pure callback title-of(MouseButtonRow) -> string;
+    pure callback detail-of(MouseButtonRow) -> string;
+    pure callback detailed(MouseButtonRow) -> bool;
+    // The colour of what it does.
+    pure callback hue-of(MouseButtonRow) -> color;
+    hue-of(row) => {
+        return MouseText.action-hue(row.action);
+    }
+    callback picked(MouseButtonRow);
+    // Only the buttons that change the speed.
+    in property <bool> speed-only;
+
+    spacing: 18px;
+    alignment: start;
+    if root.top-rows > 0: ButtonMap {
+        view: "top";
+        rows: root.top-rows;
+        buttons: root.buttons;
+        shapes: root.top-shapes;
+        drawn: root.drawn;
+        zones: root.zones;
+        selected: root.selected;
+        widest: root.widest;
+        speed-only: root.speed-only;
+        title-of(row) => {
+            return root.title-of(row);
+        }
+        detail-of(row) => {
+            return root.detail-of(row);
+        }
+        detailed(row) => {
+            return root.detailed(row);
+        }
+        hue-of(row) => {
+            return root.hue-of(row);
+        }
+        picked(row) => {
+            root.picked(row);
+        }
+    }
+    if root.left-rows > 0: ButtonMap {
+        view: "left";
+        rows: root.left-rows;
+        buttons: root.buttons;
+        shapes: root.left-shapes;
+        drawn: root.drawn;
+        zones: root.zones;
+        selected: root.selected;
+        widest: root.widest;
+        speed-only: root.speed-only;
+        title-of(row) => {
+            return root.title-of(row);
+        }
+        detail-of(row) => {
+            return root.detail-of(row);
+        }
+        detailed(row) => {
+            return root.detailed(row);
+        }
+        hue-of(row) => {
+            return root.hue-of(row);
+        }
+        picked(row) => {
+            root.picked(row);
+        }
+    }
+    if root.unplaced > 0 && !root.speed-only: FlexboxLayout {
+        for row in root.buttons: HorizontalLayout {
+            padding-right: row.view == "" ? 8px : 0px;
+            padding-bottom: row.view == "" ? 8px : 0px;
+            if row.view == "": ButtonLabel {
+                width: 180px;
+                height: 38px;
+                entry: row;
+                title: root.title-of(row);
+                detail: root.detail-of(row);
+                hue: root.hue-of(row);
+                chosen: root.selected == row.button;
+                picked => {
+                    root.picked(row);
+                }
+            }
+        }
+    }
+}
+
+// What a speed does: how far the pointer goes on a screen when the mouse moves by an inch.
+export component Reach inherits HorizontalLayout {
+    in property <int> dpi;
+    property <color> hue: MouseText.speed-hue(root.dpi);
+    // A screen 1920 pixels wide.
+    property <float> part: min(1, root.dpi / 1920);
+
+    padding-top: 14px;
+    spacing: 18px;
+    screen := Rectangle {
+        width: 176px;
+        height: 99px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.control-border;
+        background: Theme.panel;
+        clip: true;
+        property <length> way: (self.width - 32px) * root.part;
+        Rectangle {
+            x: 12px;
+            y: 44px;
+            width: screen.way;
+            height: 4px;
+            border-radius: 2px;
+            background: @linear-gradient(90deg, root.hue.with-alpha(0), root.hue);
+        }
+        // The pointer, at the end of its way.
+        Path {
+            x: 10px + screen.way;
+            y: 43px;
+            width: 13px;
+            height: 18px;
+            viewbox-width: 13;
+            viewbox-height: 18;
+            commands: "M1 1L1 14L4.4 11L6.8 16.4L9 15.4L6.7 10.2L11.4 10.2Z";
+            fill: Theme.text;
+            stroke: Theme.panel;
+            stroke-width: 1px;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        horizontal-stretch: 1;
+        Text {
+            text: root.dpi > 1920 ? @tr("Across the whole screen") : @tr("{} pixels on the screen", root.dpi);
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: @tr("when the mouse moves 2.5 cm (1 inch)");
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+    }
+}

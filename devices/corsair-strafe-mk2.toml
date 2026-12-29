@@ -1,0 +1,14 @@
+# Corsair STRAFE RGB MK.2: the keys of the K70 RGB MK.2.
+#
+# Written from the documentation: to check on the hardware with `rigsapp-cli led test --device strafemk2`.
+
+id = "strafemk2"
+name = "Corsair STRAFE RGB MK.2"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B48
+untested = true
+keys_like = "k70mk2"
+
+[protocol]
+family = "corsair-live"

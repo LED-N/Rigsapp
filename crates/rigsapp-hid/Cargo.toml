@@ -1,0 +1,35 @@
+[package]
+name = "rigsapp-hid"
+description = "HID transport and vendor protocol implementations for Rigsapp."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Bluetooth HID output framing for Sony gamepads.
+crc32fast = "1.5"
+# The pictures of an Ulanzi deck, which takes them as PNG.
+flate2.workspace = true
+# Reading back onboard-memory backups (written by hand as TOML).
+serde.workspace = true
+# RAWM's mice tell their settings as JSON.
+serde_json.workspace = true
+toml.workspace = true
+
+# Finding and talking to the devices (`pnp.rs` and `hid_file.rs`, the FFI modules).
+[target.'cfg(windows)'.dependencies]
+# The mutex the programs share, so that they do not talk to a keyboard at the same time.
+rigsapp-core.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Devices_DeviceQuery","Win32_System_LibraryLoader"] }
+
+# Reads back the pictures `decks` writes, instead of trusting our own code.
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[features]
+# Test doubles of a device (`fake`): only for other crates' tests, in their [dev-dependencies].
+fake = []
+
+[lints]
+workspace = true

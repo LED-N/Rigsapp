@@ -1,0 +1,164 @@
+// The drawing of a very model, from its file in `drawings/`: one component for them all.
+
+import { Theme } from "theme.slint";
+import { KeyCap } from "types.slint";
+import { Drawing, Shades } from "drawings.slint";
+
+// `units` 0: the device has no drawing of its own.
+export struct DrawnModel {
+    id: string,
+    units: float,
+    tall: float,
+}
+
+// Drawn once in a picture, then only copied (`sprites.rs`).
+export global Drawings {
+    // The drawing of this id.
+    pure callback of(string) -> DrawnModel;
+    // The same, this many pixels wide with its margins, its light in this colour.
+    pure callback picture(string, int, color) -> image;
+    // The line around it, white, this many pixels thick.
+    pure callback contour(string, int, float) -> image;
+    // A keyboard and its keys, without their letters: its layout in keys, its width, then in
+    // pixels.
+    pure callback keys([KeyCap], float, float, length, int) -> image;
+    // The colour of a key's name under this light: the same, pale enough to be read on its cap.
+    pure callback letter(color) -> color;
+}
+
+// What each material is drawn with: its place among MATERIALS in build_drawings.rs; then a colour
+// of its own (28) and a line of that colour (29).
+export global Paint {
+    pure public function fill(material: int, own: color, light: color) -> brush {
+        if (material == 0) { return Shades.under; }
+        if (material == 1) { return Shades.body; }
+        if (material == 2) { return Shades.palm; }
+        if (material == 3) { return Shades.raised; }
+        if (material == 4) { return #08090A; }
+        if (material == 5) { return Shades.wheel; }
+        if (material == 7) { return Theme.accent; }
+        if (material == 8) { return #15171A; }
+        if (material == 9) { return Shades.steel; }
+        if (material == 13) { return light; }
+        if (material == 14) { return Shades.round; }
+        if (material == 15) { return Shades.lens; }
+        if (material == 16) { return #C9D3E6; }
+        if (material == 17) { return Shades.keycap; }
+        if (material == 18) { return Shades.pale; }
+        if (material == 19) { return Shades.ink; }
+        if (material == 20) { return Shades.gloss; }
+        if (material == 21) { return Shades.shade; }
+        if (material == 24) { return Shades.rubber; }
+        if (material == 25) { return Shades.white; }
+        if (material == 26) { return Shades.glow; }
+        if (material == 27) { return Shades.sheen; }
+        if (material == 28) { return own; }
+        transparent
+    }
+    pure public function stroke(material: int, own: color) -> color {
+        if (material == 0 || material == 14) { return Shades.edge; }
+        if (material == 3 || material == 4) { return Shades.edge; }
+        if (material == 17) { return #4C5155; }
+        if (material == 18 || material == 25) { return #7D8286; }
+        if (material == 11) { return #5C6267.with-alpha(0.55); }
+        if (material == 12) { return #8A9095.with-alpha(0.75); }
+        if (material == 23) { return #3E4246; }
+        if (material == 29) { return own; }
+        if (material == 1 || material == 2 || material == 6 || material == 8 || material == 9 || material == 10 || material == 24) { return Shades.ink; }
+        transparent
+    }
+    pure public function line(material: int, own: float) -> float {
+        if (material == 1 || material == 2 || material == 8 || material == 10) { return 1.8; }
+        if (material == 6) { return 1.4; }
+        if (material == 17) { return 0.7; }
+        if (material == 23) { return 3.4; }
+        own
+    }
+}
+
+export component ModelDrawing inherits Drawing {
+    in property <DrawnModel> model;
+    in property <color> light: Theme.ok;
+    // A line around it: when it is chosen, or under the pointer.
+    in property <color> around: transparent;
+    in property <length> line: 1.6px;
+    units: max(1, root.model.units);
+    tall: max(1, root.model.tall);
+    // As in `sprites.rs`; on whole pixels, so that they are only copied.
+    property <length> margin: root.width * 0.04;
+    property <int> pixels: round((root.width + 2 * root.margin) / 1phx);
+    Image {
+        x: -root.margin;
+        y: -root.margin;
+        source: Drawings.picture(root.model.id, root.pixels, root.light);
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+    }
+    if root.around.alpha > 0: Image {
+        x: -root.margin;
+        y: -root.margin;
+        source: Drawings.contour(root.model.id, root.pixels, root.line / 1phx);
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        colorize: root.around;
+    }
+}
+
+// A keyboard of the device base: its own keys, dark, their letters and the light between them in
+// the colours they have now.
+export component KeysDrawing {
+    in property <[KeyCap]> keys;
+    // The size of its layout, in keys.
+    in property <float> columns;
+    in property <float> rows;
+    // It has a small screen above its arrows, and what that one shows.
+    in property <bool> screen;
+    in property <string> screen-text;
+    in property <color> around: transparent;
+    property <int> pixels: round(root.width / 1phx);
+    property <length> key: self.width / (root.columns + 0.8);
+    height: root.key * (root.rows + 0.8);
+
+    Image {
+        width: root.pixels * 1phx;
+        height: self.source.height * 1phx;
+        source: Drawings.keys(root.keys, root.columns, root.rows, root.width, root.pixels);
+    }
+    Rectangle {
+        border-radius: root.key * 0.3;
+        border-width: root.around.alpha > 0 ? 2px : 1px;
+        border-color: root.around.alpha > 0 ? root.around : Shades.edge;
+    }
+    for key in root.keys: Text {
+        // As large as its few characters fit on it, in keys; too small to be read: a dash.
+        property <float> size: min(key.label.character-count < 2 ? 0.4 : key.label.character-count < 4 ? 0.3 : 0.24,
+            (key.w - 0.2) / (max(1, key.label.character-count) * 0.62));
+        property <bool> written: root.key >= 14px && key.label != "" && (key.label.character-count < 4 || root.key * self.size >= 6px);
+        x: (key.x + 0.4) * root.key;
+        y: (key.y + 0.4) * root.key;
+        width: key.w * root.key;
+        height: key.h * root.key;
+        text: !key.placed ? "" : self.written ? key.label : "–";
+        // A light too faint would leave the key without its letter.
+        color: key.lit && max(key.colour.to-hsv().value, 0) > 0.35 ? Drawings.letter(key.colour) : Shades.letter;
+        font-size: root.key * (self.written ? self.size : 0.6);
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.screen: Rectangle {
+        x: 15.65 * root.key;
+        y: 0.4 * root.key + max(1px, root.key * 0.05);
+        width: 1.95 * root.key;
+        height: root.key - 2 * max(1px, root.key * 0.05);
+        border-radius: 2px;
+        background: #050606;
+        border-width: 1px;
+        border-color: Shades.edge;
+        if root.screen-text != "" && root.key >= 14px: Text {
+            text: root.screen-text;
+            color: #DFE3E6;
+            font-size: root.key * 0.5;
+        }
+    }
+}

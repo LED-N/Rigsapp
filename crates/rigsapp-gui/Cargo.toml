@@ -1,0 +1,49 @@
+[package]
+name = "rigsapp-gui"
+description = "Rigsapp's interface: a window that shows and changes what the service does."
+version.workspace = true
+edition.workspace = true
+# Slint 1.19 needs Rust 1.95.
+rust-version = "1.95"
+publish.workspace = true
+
+# `Rigsapp.exe`: the program users open. Windows does not tell `Rigsapp.exe` from `rigsapp.exe`,
+# hence the CLI's name, `rigsapp-cli.exe`.
+[[bin]]
+name = "Rigsapp"
+path = "src/main.rs"
+
+# The renderer that draws the window, one at a time: software (on the processor, the lightest
+# build), femtovg (OpenGL) or skia (Skia, through OpenGL or Direct3D). Step 6.2 measures them.
+[features]
+default = ["renderer-software"]
+renderer-software = ["slint/renderer-software"]
+renderer-femtovg = ["slint/renderer-femtovg"]
+renderer-skia = ["slint/renderer-skia"]
+
+[dependencies]
+rigsapp-core.workspace = true
+rigsapp-ipc.workspace = true
+rigsapp-devices.workspace = true
+rigsapp-hid.workspace = true
+rigsapp-audio.workspace = true
+# The landscape behind the pages (its `landscape` module only).
+rigsapp-backdrop.workspace = true
+slint.workspace = true
+# Unpacks the models' drawings (already here through `png`).
+flate2.workspace = true
+# Reads the emojis (already here through Slint).
+png = "0.18.1"
+# The devices moved on the home page's desk (`desk.json`).
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+flate2.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,2532 @@
+# Keyboards that VIA can set, as their makers declare them (github.com/the-via/keyboards):
+# numbers, wiring and names only.
+#
+# "#<n> <effects>": a list of effects, runs of "<number in the keyboard>=<Rigsapp's number>*<how many>"
+# (99: one Rigsapp has no name for). "@<vendor>" in hexadecimal, then
+# "<product>;<rows>;<columns>;<lights>;<brand>;<name>", the lights being "b" (one colour),
+# "g<n>" (under the keys) and "m<n>" (key by key), <n> their list of effects, 0 for none.
+#1 0=0*43
+#2 0=0*35 35=37*6
+#3 0=0*6 6=9*6 12=37*6
+#4 0=0*15 15=25*10 25=37*6
+#5 1=1*42
+#6 0=0*6 6=25*10
+#7 0=0*2 2=6*18 20=37*6
+#8 0=0*24 24=25*10
+#9 0=0*45
+#10 0=0*2 2=5*1 3=12*10 13=23*1 14=31*1 15=33*2 17=37*1 18=42*1
+#11 0=0*31
+#12 0=0*2 2=3*3 5=12*11 16=45*1 17=23*19 36=43*2 38=46*4
+#13 0=0*2 2=5*1 3=11*4 7=16*2 9=15*1 10=18*3 13=23*2 15=28*1 16=31*3 19=36*1 20=40*2 22=43*1
+#14 0=0*33
+#15 0=0*2 2=5*1 3=12*3 6=18*1 7=24*1 8=33*2 10=41*1 11=43*1 12=46*1 13=48*1 14=47*1 15=49*1 16=99*1
+#16 0=0*2 2=5*1 3=12*10 13=23*1 14=31*1 15=33*2 17=42*1
+#17 0=0*3 3=5*1 4=12*1 5=99*1 6=99*1 7=31*1 8=34*1 9=99*1 10=99*1
+#18 0=0*2 2=4*24 26=31*1 27=33*12
+#19 0=0*2 2=3*27
+#20 0=0*2 2=3*27 29=31*14
+#21 0=0*2 2=3*5 7=10*5 12=16*1 13=23*1
+#22 0=0*2 2=13*2
+#23 0=0*2 2=3*5 7=10*5 12=27*1 13=30*1 14=33*1 15=43*1
+#24 0=0*3 3=6*2 5=5*1 6=4*1 7=3*1
+#25 0=0*2 2=5*1 3=12*1 4=99*1 5=99*1 6=99*1 7=99*1 8=99*1 9=99*1 10=99*1 11=99*1 12=99*1 13=99*1 14=31*1 15=99*1 16=99*1 17=99*1 18=99*1 19=99*1 20=99*1 21=99*1 22=99*1 23=99*1 24=99*1 25=99*1 26=99*1 27=99*1
+#26 1=1*1 2=5*1 3=13*1
+#27 0=0*2 2=5*1 3=12*1 4=21*1 5=23*1 6=28*1 7=31*3 10=35*1 11=39*1 12=41*1
+#28 0=0*2 2=3*23 25=27*1 26=33*3 29=37*1 30=39*1 31=41*1 32=43*1
+#29 0=2*13 13=16*2 15=15*1 16=18*10 26=30*1 27=28*1 28=31*14
+#30 0=2*4 4=14*1 5=16*2 7=15*1 8=18*8 16=31*14
+#31 0=0*2 2=5*1 3=7*3 6=12*4 10=17*1 11=19*1 12=21*3 15=29*1 16=34*1 17=36*2 19=40*2
+#32 0=0*16 16=18*2 18=23*1 19=25*3 22=31*1 23=33*2 25=40*2 27=43*1
+#33 0=0*2 3=3*20 23=45*1 24=23*7 32=46*4
+#34 0=0*2 3=3*20 23=45*1 24=23*17 41=39*6 47=46*4
+#35 0=0*2 3=3*27
+#36 0=0*2 2=3*3 5=7*1 6=12*3 9=17*2 11=20*1 12=31*2 14=34*3 17=39*6
+#37 0=0*2 2=3*3 5=7*1 6=9*1 7=12*3 10=16*1 11=18*1 12=20*2 14=23*6 20=99*1 21=99*1 22=99*1 23=99*1 24=99*1
+#38 0=0*1 1=2*31 32=41*4
+#39 0=0*29 29=33*12
+#40 0=0*1 1=99*1 2=99*1 3=99*1 4=99*1 5=5*1 6=99*1 7=99*1 8=99*1 9=99*1 10=99*1 11=99*1 12=99*1 13=99*1 14=99*1 15=99*1 16=99*1 17=99*1 18=99*1 19=99*1 20=99*1 21=99*1 22=99*1 23=99*1 24=99*1 25=99*1 26=99*1 27=99*1 28=99*1 29=99*1 30=99*1 31=99*1 32=99*1 33=99*1 34=99*1 35=99*1 36=99*1 37=30*1 38=28*1
+#41 0=0*2 2=4*4 6=10*7 13=18*2 15=21*1 16=23*1 17=30*2 19=33*2 21=36*1 22=39*3 25=43*1
+#42 0=0*2 2=3*5 7=12*6 13=20*2 15=23*1 16=30*2 18=33*2 20=36*1 21=40*4
+#43 0=99*1 1=1*25
+#44 0=0*2 2=3*5 7=10*5 12=27*1 13=30*1
+#45 0=0*7 7=8*7 14=16*2 16=15*1 17=18*3 20=23*6 26=30*1
+#46 0=0*2 2=5*1 3=12*1 4=14*1 5=18*2 7=21*4 11=28*1 12=31*1 13=33*1 14=37*1 15=41*1
+#47 0=0*2 2=3*3 5=12*3 8=24*1 9=30*1 10=28*1 11=31*3 14=36*1 15=39*1 16=41*1 17=43*1
+#48 0=0*2 2=5*1 3=10*23 26=41*4
+#49 0=0*2 2=4*2 4=12*2 6=16*2 8=19*1 9=23*7 16=33*3 19=37*1 20=39*1 21=41*1 22=43*1
+#50 0=0*2 2=3*1 3=5*1 4=12*1 5=14*1 6=16*2 8=19*1 9=23*7 16=33*3 19=37*1 20=39*1 21=41*1 22=43*1 23=99*1 24=99*1 25=99*1 26=99*1
+#51 0=0*28 28=31*14
+@0007
+0007;6;17;bg1;;gg86
+@0011
+0011;6;17;m9;;SHADOW80
+@0015
+414B;6;4;m9;;Atlantis PS17
+@0028
+CA04;1;1;;CannonKeys;is0GR
+@006A
+0060;5;14;g1;;Jels60
+0088;12;9;g1;;Jels88
+@00DE
+0060;6;15;g1;Mode;M60S
+0061;6;14;g1;Mode;M60H
+0062;6;15;g1;Mode;M60H
+0080;6;16;;Mode;Eighty M80S
+0081;6;16;;Mode;Eighty M80H
+0082;6;17;;Mode;M80V2 S
+0083;6;17;;Mode;M80V2 H
+5753;6;15;g1;Mode;M256W-S Alpha
+5754;6;16;g1;Mode;M256W-H Alpha
+6566;6;15;;Mode;SixtyFive HA Alpha
+6574;6;15;;Mode;SixtyFive HI Alpha
+6583;6;16;;Mode;SixtyFive M65S
+6665;6;16;g1;Mode;M65V2
+6675;7;16;g1;Mode;M75V2
+7572;7;16;;Mode;SeventyFive H
+7583;7;16;b;Mode;SeventyFive S
+@00FA
+2020;5;16;g1;;Gentleman 65
+@0159
+0187;12;9;;;ProjectKB Signature87
+A71C;5;16;bg1;;ProjectKB Alice
+@0200
+E600;5;15;bg1;;Wampus
+@0361
+0002;5;16;g4;;desire65
+@03A7
+0004;6;18;g1;;p01 ultra
+@03A8
+67F3;5;12;b;OLKB;Preonic Rev2
+A4F9;8;6;g1;OLKB;PLANCK REV6.1
+A649;10;6;g1;OLKB;Preonic Rev3
+AE01;4;12;;OLKB;Planck rev4
+@0410
+6060;6;17;;;glacier80
+@0483
+A372;2;4;m36;;Geekboards Macropad v2
+@04D8
+E678;5;4;bg0;;QVEX Lynepad
+E79A;5;15;;;DigiCarpice
+E7F1;5;16;;;DigiCarp65
+E86A;5;17;;;Aozora
+E881;8;8;g1;;BumbleBee
+E88F;10;8;g1;;Ellora65
+E890;12;10;g1;;Glacier
+E8B7;5;15;bg1;;h65_hotswap
+E8BA;8;12;g1;;naked48
+E8BE;5;18;;;Rotor
+E8E9;2;4;bg1;;h08
+E8F4;4;13;;;Lain
+E936;2;10;;;Macrowo Pad
+E964;5;16;g1;;Walter
+E965;5;16;;;Feels65
+E96C;5;12;;;Siris
+E972;5;15;;;Peac Design - PLX
+E984;5;14;;;Equator
+E9B9;4;13;;;Dango40
+E9E4;5;15;bg1;;h65
+EA2D;14;9;;;The Galleon
+EA3B;8;6;g1;;Zinc
+EA44;6;15;;;Koalafications
+EA4F;1;12;;;Dozen0
+EA53;6;16;;;KL-90
+EA54;12;7;g1;;ErgoArrows
+EA55;10;9;g1;;NKNL7JP
+EA56;10;9;g1;;NKNL7EN
+EA68;6;4;;;Joypad
+EA6E;5;14;;;Nodu
+EAA9;10;10;bg1;;ibis
+EAB1;4;12;;;UnSplit
+EAC4;5;16;;;Bebol
+EAC5;12;9;;;Beegboy
+EAC8;4;11;bg1;;aleth42
+EAE7;14;8;g1;;7splus
+EAEF;5;16;;;Astro65
+EAF3;10;8;g1;;Trifecta
+EB0C;3;2;g1;;Retropad
+EB0E;10;10;;;Pandamic
+EB1B;5;15;bg1;;h660s
+EB2D;10;6;;;Lily58
+EB2E;10;6;m9;;Lily58 R2G
+EB4F;14;8;g1;;jisplit89
+EB53;6;18;;;CowFish
+EB59;10;8;g1;;Rapid Capture Plan
+EB5C;10;12;;;naked60
+EB5F;10;8;g1;;7sKB
+EB60;16;5;;;Choc Taro
+EBBE;5;14;bg1;;h60
+EBD8;6;4;bg1;;h10
+EC15;10;9;g1;;Slice RGB rev1
+EC17;10;9;;;Slice Rev 1
+EC81;5;15;bg1;;LZ Physix
+EC9A;6;16;bg1;;h75 - Singa V3
+EC9F;5;16;bg1;;sm68
+ECA2;12;9;bg1;;h88
+ECE8;6;18;bg1;;hbcp
+ECE9;12;9;bg1;;h87a
+EED2;11;8;m9;Drop;CTRL
+EED3;5;15;m9;Drop;ALT
+@0645
+0001;12;8;g1;;GHS.RAR
+0002;8;4;;;GHS.XLS
+1003;5;15;g1;;GHS.JEM
+2003;5;15;g1;;GHS.JEM
+@0717
+0001;12;9;g1;;Nightly Boards [n]87
+0003;2;2;g1;;Nightly Boards [n]2
+@0927
+0002;5;16;bg1;;Noon
+@0D39
+0001;4;12;;;Plaid
+@1067
+626C;9;8;g1;;Blueberry
+@1117
+0E0E;3;3;g1;;Enclave-1
+@1209
+2303;4;12;;;Keyboardio Atreus
+2328;6;14;;;ErgoDone
+3336;4;10;;;franky36
+3735;10;6;bg1;;Jiran
+4919;12;7;m9;;Djinn
+69A1;2;5;;;CyberGear Macro25
+7337;3;4;;;MacroPad12
+A1E5;4;11;;;Atreus
+B195;1;1;g1;;Big Switch
+BEE5;8;6;g1;;Vitamins Included
+DB00;5;8;g1;;Eternal Keypad
+@1337
+6007;4;2;g1;;Launch Pad
+6017;5;12;b;;JNAO
+@1434
+3000;5;15;g1;;Irene
+@16C0
+27DB;5;13;;;Dm9Records Tartan
+@16D0
+1451;3;6;;;Snappy Pad v1
+@1A53
+4F51;6;7;m9;;MF34
+@1D50
+6180;8;16;;;ctrl-M
+@1EA7
+6021;6;4;m46;Skyloong;qk21 V1
+6040;4;11;m45;Skyloong;DT40
+6061;5;14;m13;Skyloong;Gk61 V1
+6A61;5;14;m13;Skyloong;Gk61 Pro
+6A62;5;14;m13;Skyloong;Gk61 Pro_48
+8888;5;16;g1;Meletrix;zoom65
+@1EF5
+343F;12;12;;;WITF
+@2022
+8086;4;4;;;MacroCat Keyboard
+@20A0
+422D;12;9;bg1;YMDK;YMD 75 VIA
+4246;8;15;bg1;;b.face
+@21C0
+9901;5;16;g1;;Phoenix Project No 1
+@21FF
+AA01;5;16;;;aanzee
+AA98;10;10;bg1;;Cypher
+@2365
+0168;6;17;;Wuque Studio;Tata80
+0169;6;17;;Wuque Studio;Tata80
+@239A
+0108;5;3;m9;;Adafruit MacroPad RP2040
+@28E9
+3006;6;15;;;Part.1-75-HS
+@308F
+0038;5;16;m23;;Alpaca WFEclipse
+@3141
+4466;5;14;m9;;heliotrope
+4467;5;14;m9;;The_Black_Hellebore
+@320F
+5044;11;8;m9;Glorious;GMMK Pro
+5045;9;8;m9;Glorious;GMMK V2 65 ANSI
+504A;9;8;m9;Glorious;GMMK V2 65 ISO
+504B;14;8;m9;Glorious;GMMK V2 96 ANSI
+505A;14;8;m9;Glorious;GMMK V2 96 ISO
+5088;5;4;m9;Glorious;GMMK Numpad
+@3233
+000F;11;8;m9;Ducky;ProjectD 75% ANSI
+0011;11;8;m43;Ducky;ProjectD 75% ISO
+5319;9;8;m9;Ducky;ProjectD 65% ANSI
+@3265
+0002;3;3;g1;;Quick7
+0003;10;7;g1;;Helix rev3 5rows
+0004;8;7;g1;;Helix rev3 4rows
+0005;4;12;;;Cornelius
+@3297
+1969;12;7;m9;ZSA;Moonlander Mark I (Unsupported by ZSA)
+4974;14;6;;;ErgoDox EZ
+@3415
+0001;5;15;g1;;orthocode
+@342D
+E392;14;8;m9;;kd83a_bfg_edition
+E393;14;8;m9;;kd87a_bfg_edition
+E431;5;16;;;TAC-K1
+@3555
+3671;6;16;m9;;KM113
+@359B
+0001;6;15;m9;Drop;SENSE75
+0004;6;17;m9;Drop;CSTM80
+0006;5;15;m9;Drop;ALT V2
+0009;11;8;m9;Drop;CTRL V2
+000C;8;13;m9;Drop;SHIFT V2
+0010;5;15;m9;Drop;CSTM65
+@369B
+0021;6;16;m44;Redragon;K667
+0031;6;15;m21;;ak84bt
+@36B6
+0001;5;5;g1;;RooPad
+0002;5;15;g1;;Rooboard65
+@3A0E
+4C82;5;16;;;Bakeneko 65 V2
+4C83;5;16;;;Bakeneko 65 V3
+CBDC;5;15;;;Bakeneko 60
+@3A54
+4F5D;5;4;m9;;MF17
+@4011
+43C1;6;16;b;;Monarch
+@4025
+4D68;8;9;b;;MF68
+5350;2;3;b;;Six Pack
+9999;3;3;;;nein
+@4040
+AA66;5;15;;;enter67
+@4048
+0001;5;15;;;SKME Zeno 60% Ergo
+@404A
+0001;5;15;bg1;;ZX60
+0002;6;17;g1;;kk980
+@4069
+0001;6;17;b;;h87_g2
+0002;6;22;;;h101
+@4141
+0002;14;8;m9;;JK01
+@4145
+065C;5;15;;;AEBoards CONSTELLATION
+065D;5;15;;;AEBoards Constellation Rev3
+0807;12;9;;;AEboards AEGIS
+6553;5;15;m9;;Satellite Rev1
+A652;10;10;bg1;;AEBoards EXT65 Rev 2
+A653;10;10;;;AEBoards EXT65 Rev 3
+AE65;10;10;;;AEBoards EXT65 Rev 1
+@4146
+0001;7;13;b;;ALF X1.1
+@414B
+0001;6;14;;;Alpaca Keyboards HotDox
+4F47;5;18;;;akb/ogr
+4F4E;5;4;;;akb/ogrn
+@414C
+0004;4;4;g1;;RART4X4
+0045;9;6;;;RART45
+0050;5;4;g1;;RARTPAD
+0060;5;16;;;RART60
+0065;5;15;g1;;RARTLICE
+0067;5;16;g1;;RART67
+0075;6;16;;;RART75
+0080;6;17;g1;;RART80
+0765;5;15;g1;;Kamigakushi
+0767;5;15;g1;;Sebelas
+0768;5;15;g1;;Tokki
+0769;5;16;;;ORBA
+0770;5;17;g1;;Sriwedari70
+0771;5;15;;;Aumz Work Hotswap
+0772;5;15;;;Aumz Work Soldered
+0795;6;19;;;Joker
+0799;6;17;;;SKYLINE
+4040;8;7;;;RARTLITE
+5050;8;7;;;RARTAND
+5575;6;16;g1;;RART75 Hotswap
+6065;5;14;;;RARTLAND
+6067;8;8;;;RART67M
+6075;6;14;;;RART75M
+7760;5;14;;;JK60
+7762;5;14;m9;;JK60 RGB
+7765;5;15;;;JK65
+@4150
+454D;5;15;bg1;;Acheron Project Elongate
+5645;5;15;;;akb/vero
+8775;6;17;m9;;AcheronProject Apollo87H Rev. Delta
+8776;6;17;m9;;AcheronProject Apollo87H-T-SC Rev. Alpha
+8873;6;17;m9;;AcheronProject Apollo88H-T-SC Rev. Alpha
+@4152
+4F46;1;5;;;[1 x 4] + 1 Macropad
+4F47;1;5;;;The Vector
+@4154
+4445;4;3;m9;;VRYNBOARD
+4454;4;4;g1;;ZLABKEEB 15PAD
+7A77;2;3;g1;;ZLABKEEB 6PAD
+@4157
+4930;9;9;;;Argo Works Ishi 80 Mk0
+@416B
+0001;5;15;g1;;hp69
+0002;2;3;;;bobPad
+0003;1;4;;;trainPad
+@41FF
+AA99;10;10;bg1;;Cypher
+@420A
+B0BA;5;15;;;Compound
+@4242
+5A4C;6;15;m25;Bubble75;Bubble Studio Bubble75
+@4245
+544C;8;18;;;The Tiger Lily
+6050;8;18;;;The Pegasus Hoof
+@4249
+426E;2;3;m9;;BN006
+4287;1;3;;;BN003
+4295;3;3;;;BN009
+4E39;4;3;m15;;BNK9
+4E41;3;3;m15;;Binepad BNK8
+5078;2;2;;;Binepad PIXIE
+@424C
+5343;10;6;m9;;Sofle Choc
+@424D
+4D4E;10;7;;;Manibus
+@4250
+4D4C;5;15;b;;Doro67 Multi
+5245;5;15;;;Doro67 Regular
+5247;5;15;;;Doro67 RGB
+@4252
+0002;5;16;;;Mechbrewery MB-65H
+3635;5;16;;;Mechbrewery MB-65S
+@4254
+7070;5;14;bg1;;bt66tech60
+@4257
+4752;5;14;b;;G60R-S
+4753;5;14;;;G60R-H
+@425F
+4C42;4;12;;;Bantam-44 R2 PCB
+@4273
+0001;5;16;g1;Boardsource;The Mark: 65
+0066;4;3;;Boardsource;Beiwagon
+0079;4;12;;Boardsource;Technik-O
+0083;4;12;;Boardsource;Technik-S
+0304;3;4;;Boardsource;3x4
+0412;4;12;;Boardsource;4x12
+0512;5;12;;Boardsource;5x12
+17AC;8;9;m9;Boardsource;Sessanta
+7552;7;6;m24;Boardsource;The Q
+7563;8;6;m9;Boardsource;Unicorne
+7685;10;6;m9;Boardsource;Lulu
+@4335
+0001;5;14;;;GH60 Rev C
+0002;5;14;b;;GH60 Satan
+@4341
+0621;5;14;;;CANARY60RGB V1
+@4342
+1818;10;11;g1;;CherryB.Studio CB1800
+6565;9;8;g1;;CherryB Works CB65
+8785;10;10;bg1;;CherryB.Studio CB87RGB
+8787;9;10;g1;;CherryB.Studio CB87
+8788;10;10;bg1;;CherryB.Studio CB87v2
+ABC0;3;4;;;Cans12erV2
+@4344
+4348;5;15;;;Charon
+5335;5;17;g1;;Sunsetter R2
+5353;5;18;;;Sunsetter
+@434B
+1401;5;16;b;;Cordillera
+4E49;4;14;;;nightmare
+@434C
+464C;5;14;;;Flame 60
+@434D
+364D;6;15;g1;;CMM.Studio_Fuji65
+5348;5;16;;;CMM.Studio_Saka68
+534B;5;17;;;CMM.Studio_Saka68
+@4353
+6501;10;8;;;Serpent65
+@4354
+0001;4;12;;;Contra
+@4355
+0065;5;16;;;CapsUnlocked CU65
+0080;6;17;g1;;CapsUnlocked CU80 v2 ISO
+0081;6;17;g1;;CapsUnlocked CU80 v2 ANSI
+0082;6;17;;;CapsUnlocked CU80 v2 ANSI RGB
+0083;6;17;;;CapsUnlocked CU80 v2 ISO RGB
+@4357
+0003;8;6;;;Controller Works mini42
+0004;8;5;;;Controller Works mini36
+0005;4;12;m9;;Controller Works city42
+@4358
+0601;5;15;;;chlx merro60
+0602;10;7;g1;;chlx str.merro60
+0603;10;7;;;chlx ppr.merro60
+0604;10;7;;;chlx lfn.merro60
+3630;5;14;bg1;;CX60
+@4413
+4A13;10;6;m9;;Junco
+@4442
+6462;5;5;bg1;;duckboard R2
+@4443
+21D7;15;15;;;DonutCables ScrabblePad
+4C43;10;7;;;Lyra
+4C53;5;18;;;SuperLyra
+5350;5;4;;;Snagpad
+@4444
+0001;5;14;g1;;AEKISO60 Rev A
+0002;5;14;g1;;Steezy60 Rev A
+0003;6;11;;;waffling60 Rev A
+0004;5;15;;;Bootleg Rev A
+0005;5;14;g1;;waffling60 Rev B
+0006;12;8;g1;;waffling80 Rev A
+0007;10;7;bg1;;Eagle Viper Rep, Rev A
+0008;5;14;g1;;waffling60 Rev C
+0009;10;7;m9;;Perk60 ISO Rev A
+000A;12;9;;;Yakiimo Rev A
+000C;5;14;;;waffling60 Rev D ISO
+000D;5;14;;;waffling60 Rev D ANSI
+000E;5;14;g1;;waffling60 Rev D
+000F;12;8;g1;;waffling80 Rev B
+0010;10;7;bg1;;Eagle Viper Rep, Rev B
+0011;5;14;g1;;AEKISO60 Rev B
+0012;5;14;g1;;Unextended Standard Rev A
+0013;5;14;g1;;Steezy60 Rev B
+0014;5;14;g1;;waffling60 Rev E
+0015;5;14;g1;;waffling60 Rev E ANSI
+0016;5;14;g1;;waffling60 Rev E ISO
+0017;12;8;g1;;waffling80 Rev B ANSI HS
+@4445
+0001;5;14;g1;;Nordic60 Rev A
+0002;5;15;g1;;Nordic65 Rev A
+@4446
+0001;10;8;g1;;Ratio65 Rev A HS
+0002;10;8;g1;;Ratio65 Rev A
+0003;5;14;g1;;Rati(o)60 Hotswap Rev A
+4660;5;14;g1;;Atelier_Haven Haven60
+4665;5;15;g1;;Atelier_Haven Haven65
+4680;11;9;g1;;Atelier_Haven Haven80_Hotswap
+4681;11;9;g1;;Atelier_Haven Haven80_Solder
+@4448
+0001;5;14;;;IBE60 Rev A
+@444B
+4556;5;15;g1;;Duck Eagle Viper V2
+4F32;6;17;g1;;OctagonV2
+5443;6;20;g1;;TC-V3
+@444C
+A460;10;6;;;Dactyl Lightcycle
+A57B;12;7;;;Dactyl Maximus
+@444D
+3436;10;6;;;Dactyl Manuform (4x6)
+3536;12;6;;;Dactyl Manuform (5x6-5)
+3537;12;7;;;Dactyl Manuform (5x7)
+@444E
+0002;6;17;b;;DK Saver Redux
+0003;6;17;;;Majestouch Redux
+4450;1;17;g1;;duckyPad
+@4450
+0001;10;7;g1;;Kintsugi
+0002;4;14;g1;;Obi
+0003;8;7;;;Shisaku
+0004;6;5;m22;;AkemiPad
+0006;11;10;;;Mine
+3132;3;4;g1;;dp3000 rev2
+6470;3;4;m32;;dp3000
+@4452
+534F;5;4;;;Soy20
+@445A
+0002;5;15;b;DZTech;VOLCANO660
+0006;5;16;;DZTech;PLUTO
+1012;5;15;g1;DZTech;DUO_S
+1013;5;14;;DZTech;DZ64RGB V1
+1014;6;16;b;;primus75
+1015;6;15;g1;DZTech;endless80
+1120;5;14;;DZTech;DZ60RGB V1
+1121;5;14;;DZTech;DZ60RGB V2
+1220;5;14;;DZTech;DZ60RGB ANSI V1
+1221;5;14;m9;DZTech;DZ60RGB ANSI V2
+1320;5;14;;DZTech;DZ60RGB WKL V1
+1321;5;14;;DZTech;DZ60RGB WKL V2
+1420;5;15;;DZTech;DZ65RGB V1
+1421;5;15;;DZTech;DZ65RGB V2
+1424;5;15;;DZTech;DZ65RGB V3
+1426;5;15;m9;DZTech;TOFU_JR
+1427;5;15;m9;DZTech;TOFU_II
+2260;5;15;bg1;;DZ60
+2261;5;15;g1;DZTech;DZ60V2
+DB96;8;13;bg1;DZTech;DZ96
+@454B
+0001;6;18;;;Eniigma Keyboards ek87
+0002;5;16;;;Eniigma Keyboards ek65
+0003;5;15;;;Eniigma Keyboards ek60
+@4552
+0001;5;15;b;Era;ERA65
+0002;5;17;;Era;DIVINE
+0004;10;16;b;Era;Klein_HS
+0005;10;16;m9;Era;Klein_SD
+0006;12;11;m9;Era;Tomak
+0007;6;17;;Era;N8X
+0008;6;17;m9;Era;N86
+0009;6;17;m9;Era;N87
+0011;5;16;m33;Era;FAve65S
+0015;3;5;m34;Era;CHICKPAD
+6667;5;15;g1;;TG67
+@4556
+4D54;6;15;b;;EVE Meteor
+@4557
+3665;10;6;m9;;egg58
+@4558
+E605;5;16;bg1;;E6.5
+E62B;8;11;bg1;;E6-V2 OE BMC rev 2.31
+E62D;8;11;bg1;;E6-V2 LE BMC rev 2.32
+E701;6;16;bg1;;E7-V1
+E851;11;9;bg1;;E8.5 Hotswap
+E852;11;9;bg1;;E8.5 Soldered
+@45D4
+0428;5;15;bg1;;Bear65
+@4642
+6F21;2;2;g1;;Frooastboard Nano
+776E;9;8;m35;;Frooastboard Walnut
+@4648
+4254;5;5;;;blue_team_pad
+@464C
+0001;5;15;bg1;;Leaf 60 Hotswap
+0002;5;15;bg1;;Leaf 60 Universal
+0003;5;15;bg1;;Key 65 Hotswap
+0004;5;16;bg1;;Key 65 Universal
+@4653
+0001;8;6;g1;;Crkbd
+@4658
+4C53;5;16;;;Lodestone
+5647;12;9;bg1;;FLX Virgo
+@4680
+1357;8;8;g1;;hubble
+@4705
+0140;4;12;;;Evyd13 Eon40
+0160;5;15;;;Evyd13 Plain60
+0187;6;17;;;Pink Labs - Bliss
+198B;5;16;;;Evyd13 Gud70
+1F02;5;15;;;Evyd13 nt660
+3320;6;17;;;Evyd13 nt750
+5C62;12;8;;;Evyd13 Eon75
+633A;6;4;;;Evyd13 GH80-3700
+7465;5;16;g1;;Evyd13 ta-65
+87C9;8;15;;;Evyd13 Quackfire
+8A18;12;10;;;Evyd13 Eon95
+8B23;10;11;;;Evyd13 GH80-1800
+A71C;5;15;bg1;;Evyd13 Wonderland
+AA6B;6;17;g1;;Evyd13 Eon87
+AAF8;12;9;;;Evyd13 nt980
+AEB4;5;16;g1;;Evyd13 Eon65
+B00E;8;16;b;;Evyd13 Wasdat Code
+C474;8;16;;;Evyd13 Wasdat
+CC3F;6;4;;;Evyd13 nt210
+D5DF;8;15;;;Evyd13 nt650
+@4743
+0000;10;8;;;TeaQueen
+@4744
+6060;5;15;bg1;;Waldo 60
+@474B
+4201;4;4;g1;GKeyboard;GKB-M16
+4202;3;4;m9;GKeyboard;GPAD8-2R
+4203;5;5;m9;GKeyboard;GreatPad
+@4752
+4D49;3;3;g1;;Mixi
+5242;5;4;;;Rubi
+@4753
+0001;8;6;g1;;Jorne
+1000;5;14;g1;;Graystudio COD67
+2000;8;15;g1;;Graystudio HB85
+3000;5;16;g1;;Graystudio Space65
+3001;6;17;bg1;;space80: apollo
+3003;5;16;g1;;GrayStudio Space65 R3
+3075;6;16;g1;;GrayStudio Aero75 Hotswap
+4000;5;16;g1;;Graystudio Think6.5
+4001;5;16;g1;;Graystudio Think6.5 Hotswap
+4003;5;16;g1;;Graystudio Think6.5 V3
+@480E
+408F;6;16;g1;;AngleR2
+@4842
+FB60;5;14;;;han60
+@4847
+5054;8;5;;;Pteron36
+@4848
+0001;8;8;;HHKB;HHKB
+0002;16;8;;HHKB;JP
+@4849
+0601;5;14;g1;;CK60
+060F;5;14;;;had60
+0651;5;15;g1;;CK65
+@484F
+0651;5;15;;;LightWeight65
+5350;9;9;;;Southpaw75
+@4853
+660C;5;16;;;FC660C
+980C;8;16;;;FC980C
+@4859
+0002;4;14;;;H50
+@494B
+0001;10;8;;;idb 60
+3031;5;14;;;IrisRev0
+@4954
+0001;3;3;;;itstleo9
+0003;4;12;;;itstleo40
+@4A16
+4A16;5;16;g1;;Swagkeys Eave
+@4A44
+4447;6;4;;;Degenpad
+@4A46
+0000;6;17;;;Proto[Typist] PT-80
+0001;5;14;;;Proto[Typist] PT-60
+0002;4;13;;;Oceanographer
+@4A4B
+EF6A;5;16;bg1;;JKB65 RGB
+@4A4C
+0000;4;10;;;TKLFRLNRLMLAO
+@4A4F
+0003;12;8;;;posey_split_v4
+0005;12;8;;;posey_split_v5
+@4A50
+4554;8;7;;;ErgoTravel
+@4A54
+5350;10;6;m9;;Sofle Pico
+@4A56
+0002;5;15;bg1;;Potato65 Hotswap
+0003;5;15;bg1;;Potato65 Solderable
+@4B35
+6060;6;15;g1;;Star75
+@4B36
+6060;5;15;bg1;;ok60
+@4B42
+0006;4;15;;KBDfans;D45V2
+0007;6;16;b;KBDfans;Bella
+0008;6;16;;KBDfans;BELLA_RGB
+0009;6;16;;KBDfans;BELLA_RGB_ISO
+0011;6;16;g1;KBDfans;TIGER80
+0012;6;4;g1;KBDfans;KBDPad MK3
+0101;6;20;;KBDfans;odin_soldered
+0102;6;20;m9;KBDfans;odin_rgb
+0103;5;15;g1;KBDfans;PhaseOne
+0105;5;15;;KBDfans;KBD67MKIIRGB-ISO
+0106;5;15;;KBDfans;BAGUETTE66_RGB
+0107;5;15;;KBDfans;BAGUETTE66_SOLDERED
+0191;8;13;bg1;KBDfans;KBD19x
+1224;5;15;;KBDfans;KBD67 MkII RGB V1
+1225;5;15;;KBDfans;KBD67 MkII RGB V2
+1226;5;15;;KBDfans;KBD67MKIIRGBV3
+3658;5;14;bg1;KBDfans;KBD6x
+6060;6;16;bg1;KBDfans;KBD75 Rev1
+6061;6;16;bg1;KBDfans;KBD75 Rev2
+6062;6;15;g1;KBDfans;KBD75HS
+6063;6;15;;KBDfans;KBD75RGB
+6065;5;15;bg1;KBDfans;KBD67 Hotswap
+6066;5;16;bg1;KBDfans;KBD67 Rev1
+6067;5;16;bg1;KBDfans;KBD67 Rev2
+6068;5;15;;KBDfans;MAJA
+6069;5;15;b;KBDfans;MAJA_SOLDERED
+6071;5;14;;DZTech;TOFU60
+6072;6;16;;KBDfans;ODIN75
+6073;5;18;g1;KBDfans;odinmini
+7000;6;15;g1;KBDfans;bonce75_soldered
+7001;6;15;g1;KBDfans;bonce75_hotswap
+7002;6;4;;KBDfans;BOUNCE PAD
+@4B43
+4152;9;8;;;Arya
+5036;8;8;g1;;Paladin64
+5050;5;4;g1;;PaladinPad
+6061;8;8;;;GSKT-00
+@4B44
+3738;6;18;g1;;Kabe Don 78S
+3935;12;11;g1;;KabeDon 98e
+3938;10;13;g1;;Kabe Don 980
+@4B47
+0000;5;5;;;Knob Goblin
+0001;5;14;g1;;Keygem KG60 ANSI
+0002;5;15;g1;;Keygem KG65 RGB V2
+@4B48
+0002;6;17;;;suika85ergo
+0201;4;9;;;suika27melo
+0301;2;9;;;suika15tone
+4D50;5;4;g1;;Maypad
+@4B49
+534B;5;15;;;SKErgo
+@4B4B
+0001;4;3;;;RoMac
+0002;4;3;g1;;RoMac+
+0003;4;14;g1;;Liminal
+@4B4C
+4742;1;4;;;ianklug grooveboard
+@4B4D
+4143;6;17;b;;KMAC
+@4B4F
+4B59;6;16;;;KY-01
+@4B50
+0040;4;12;bg1;KPrepublic;JJ40
+0044;4;4;bg1;KPrepublic;JJ4x4
+0050;5;12;bg1;KPrepublic;JJ50
+0060;5;14;g1;;Keyspensory KP60
+00A2;5;18;m9;;TGR LENA
+016A;4;4;bg1;KPrepublic;bm16-a
+016B;4;4;g1;KPrepublic;bm16-s
+0600;5;14;g1;;XT60
+0601;5;14;g1;;XT60_SINGAKBD
+0603;5;14;g1;;MNK60_STM32
+0650;5;15;bg1;;XT65
+0651;5;15;;;MNK65
+0652;5;15;g1;;MNK65_STM32
+0653;5;15;m9;KPrepublic;BM65HSRGB ISO
+065E;5;16;;;Typ65+
+1121;5;14;;KPrepublic;BM60V2
+1122;5;14;;KPrepublic;BM60v2_poker
+1124;5;14;;KPrepublic;BM60v2_EC
+1131;5;15;;KPrepublic;BM68 RGB Rev2
+1141;6;17;m9;KPrepublic;BM80v2
+3430;4;12;bg1;KPrepublic;BM40 RGB
+8700;6;17;g1;;XT87
+8788;6;17;g1;;XT8x
+8800;6;17;g1;;MNK88
+D7DC;4;11;bg1;KPrepublic;Daisy 40
+EF61;7;15;;KPrepublic;BM980
+EF6F;5;15;;KPrepublic;BM68 RGB
+EF83;6;17;;KPrepublic;BM80
+EF8C;5;14;;KPrepublic;KP Republic BM60 RGB
+EF8D;5;14;;KPrepublic;KP Republic BM60 Poker
+@4B53
+0001;6;18;;;Pisces
+0002;5;16;g1;;Scorpio
+@4B54
+2323;4;6;g1;;Koolertron AMAG23
+@4B57
+0303;3;3;g1;;KiwiKey Kawii9
+424C;5;15;g1;;KiwiKey Borderland
+574C;6;13;bg1;;KiwiKey Wanderland
+@4B59
+414B;5;15;;;AKIRA
+@4B5A
+53FC;3;5;;;Wazowski 23-19 rev0
+8008;4;5;;;F.Me Macropad
+@4B5C
+B1E5;6;4;bg1;KPrepublic;Cospad
+@4B65
+6762;5;16;bg1;;G-Boy
+@4B72
+4B4F;6;17;g1;;Kousa-TKL
+4B6D;5;14;g1;;Promenade RP24S
+6664;10;8;g1;;Krado66
+706D;5;14;g1;;Promenade
+@4C23
+2934;5;15;;;DN Sixty
+2935;10;9;;;dnworks FRLTKL
+2936;6;17;;;DN TKL87
+2937;7;4;;;dnworks Numpad rev1
+@4C27
+2900;5;15;;;Qwertyqop 60% Hotswap
+2901;5;15;;;Eden
+8888;10;8;g1;;SINGA Kohaku
+8889;10;8;g1;;Rubrehaku
+@4C41
+0001;10;7;g1;;Kapl
+@4C43
+0420;5;15;;;Swiss
+@4C44
+0008;2;4;g1;;Cassette8
+0030;3;10;bg1;;THE30
+0040;4;12;bg1;;LAZYDESIGERS Dimple
+0041;4;12;bg1;;LAZYDESIGERS Bolt
+0042;4;12;bg1;;LAZYDESIGERS THE40
+0061;5;12;bg1;;DimplePlus
+0062;5;14;bg1;;LAZYDESIGNERS THE60Rev2
+@4C46
+3231;6;4;g1;;LFKPad
+3738;5;18;b;;LFK78
+565F;5;16;;;SMK65v2 RevF
+@4C47
+0002;5;16;;;QuadrumLabs Delta
+0004;5;16;;;AnomalyKB A65I
+@4C4D
+4B01;7;15;g1;;L+M 60N
+@4C4E
+FEED;4;4;;;nibell/micropad4x4
+@4C50
+9998;5;16;;;LW67
+9999;6;4;;;MACRO1
+@4C58
+0001;6;16;bg1;;Linworks Whale 75
+0002;12;9;bg1;;Linworks Fave 87
+0003;6;17;m9;;FAve 87H
+0004;6;17;m9;;FAve 84H
+0005;9;8;b;;KLC Dolice
+0006;5;15;;;Linworks EM.8
+0007;5;15;m9;;FAve 65H
+000A;12;11;b;;Linworks Fave 104
+000B;6;4;m39;;Linworks Fave PadA
+000C;5;15;m9;;Linworks Fave 60A
+000D;5;15;g7;;Linworks Fave 60
+@4D41
+4D33;3;3;b;;Mach 3
+@4D42
+0017;5;4;;;Mountainblocks MB17
+@4D44
+5244;10;7;g1;;Redox
+5257;5;14;;;Redox-W
+@4D45
+4544;5;16;;;Mekanisk Edda
+@4D47
+5344;6;16;m9;;Monstargear XO87 Soldered
+584F;6;16;m9;;Monstargear XO87
+@4D4B
+3C4D;5;16;g1;;Undead 60M
+6063;5;14;m9;;M63 RGB
+6064;5;14;m9;;M64 RGB
+6067;5;15;m9;;TAN67R2
+6D6E;4;13;;;Mini Ashen 40
+@4D4C
+0180;5;18;g1;;Foundation
+0600;5;14;;Mechlovin;Jay60 Rev.1
+0601;5;14;g1;Mechlovin;Kay60 Rev.1
+0602;5;14;g1;Mechlovin;Zed60 Rev.1
+0675;6;15;b;Mechlovin;Hex.4B
+0870;6;17;bg1;Mechlovin;Serratus Rev. 1
+0875;6;17;m40;Mechlovin;IF875 Rev. 1
+1800;6;18;;Mechlovin;TH1800
+4B4E;5;15;bg1;Mechlovin;Kanu Mechlovin
+6001;5;14;;Mechlovin;Hannah60 RGB
+6002;5;14;g1;Mechlovin;Hannah60 RGB V2
+6500;5;15;b;Mechlovin;Hannah65
+6501;5;15;bg1;Mechlovin;Pisces
+6502;5;15;g1;Mechlovin;Kay65
+6503;5;16;;Mechlovin;Zed65 Mono LED - Dolch65
+6504;5;16;;Mechlovin;Zed65-Cor65
+6505;5;15;g1;Mechlovin;Zed65 Rev.1
+6509;5;15;b;Mechlovin;Hannah65-Mechlovin9
+6601;5;15;;Mechlovin;Retro66
+6602;5;15;g1;Mechlovin;WH66
+6C01;6;21;b;Mechlovin;Hex.6C
+8701;6;17;bg1;Mechlovin;Infinity 87
+8702;6;17;bg1;Mechlovin;Infinity 87 Rev.2
+8703;6;17;b;Mechlovin;Rouge87
+8704;6;17;b;Mechlovin;Rogue87
+8710;6;17;;Mechlovin;Infinity 87
+8801;6;17;bg1;Mechlovin;Infinity CE
+8802;6;17;bg1;Mechlovin;Infinity 88
+9101;5;15;bg1;Mechlovin;Hannah910 Rev.1
+9102;5;15;bg1;Mechlovin;Hannah910 Rev.2
+9103;5;15;bg1;Mechlovin;Hannah910 Rev.3
+AD01;5;15;bg1;Mechlovin;Adelais Mechlovin'
+AD02;5;15;bg1;Mechlovin;Adelais Rev.3
+AD03;5;15;bg1;Mechlovin;Adelais Rev. 4
+AEC1;5;15;;Mechlovin;Adelais en Ciel'
+AEC2;5;15;g1;Mechlovin;Adelais en Ciel' Rev.2
+AEC3;5;15;g1m9;Mechlovin;Adelais En Ciel Rev.3
+C601;6;14;b;Mechlovin;TMKL
+D180;6;19;bg1;Mechlovin;Olly JF
+D181;5;19;bg1;Mechlovin;Olly BB
+D750;6;16;;Mechlovin;Olly Octagon
+D870;6;17;g1;Mechlovin;Olly Orion
+DEF1;6;4;bg1;Mechlovin;Delphine rev.1
+DEF2;6;4;;Mechlovin;Delphine RGB rev.1
+@4D4D
+0458;8;7;g1;;TG4x
+@4D52
+0001;12;9;g1;;Minshara Marauder
+@4D53
+0004;6;15;;;Mech Studio Dawn
+0006;5;16;;;Chapter 1
+6844;7;10;g1;;hotDuck
+@4D54
+2001;11;9;bg1;;NCR-80
+2002;11;9;bg1;;NCR-80 Hotswap
+@4D57
+0001;6;17;;;Masterworks Classy TKL
+0002;6;4;;;SouthPad v2
+0003;6;4;;;NormiePad
+@4D58
+474E;5;13;g1;Matrix Lab;Matrix Falcon
+8712;7;14;g1;Matrix Lab;Matrix 1.2og
+@4D59
+0001;10;10;;;Wyvern
+@4D61
+466C;3;3;;;Flowerpad
+@4D65
+1200;3;3;b;;ISO Macro
+3222;10;8;g1;;UM-70
+3232;10;8;b;;UM-A
+3241;12;8;g1;;UM-80
+5543;2;2;g1;;UC-1
+@4D76
+3031;3;3;;;KeyDeck8
+@4D77
+0001;8;6;;;MOTHWING
+@4D78
+5353;5;15;g1;;MxSS
+@4E21
+4F21;5;16;;;Swagkeys Integral
+@4E45
+3630;10;8;b;;GoN NerD60
+5244;10;9;b;;GoN NERD TKL
+@4E49
+0002;3;5;;;stream15
+@4E4B
+5048;5;15;g1;;Palette G67 Hotswap
+5049;5;15;g1;;Element G67 Hotswap
+5053;5;16;bg1;;Palette G67 Soldered
+@4E50
+4A57;12;10;;;Jabberwocky
+4A58;12;10;b;;Jabberwocky v2
+@4E53
+0F65;5;16;;;Forever65
+@4E57
+5450;4;1;;;TechnicPad
+@4E58
+0044;5;16;;;Noxary 268.2
+017A;5;17;;;Noxary 378
+0899;6;4;b;;Noxary 220
+0A29;5;15;b;;Noxary 260
+0A79;5;16;b;;Noxary 268
+0A7A;5;16;b;;Noxary 268.2
+0A7B;5;16;b;;Noxary x268
+0A7C;5;16;g1;;Noxary 268.2 RGB
+0AF1;12;9;b;;Noxary 280
+5648;5;15;;;Valhalla
+5649;10;15;b;;Valhalla V2
+@4E5A
+8001;6;17;;;Mesa TKL
+@4E65
+4E36;5;15;g1;;Neson Design N6
+6E65;5;17;g1;;Neson Design Nico
+700E;5;16;g1;;Neson Design 700E
+810E;5;18;g1;;Neson Design 810E
+@4F4D
+0001;14;6;g1;;Momoka Ergo
+@4F53
+3030;6;19;g1m9;Qwertykeys;qk100 ansi
+3053;6;19;g1;Qwertykeys;qk100 Solder
+3655;6;15;g1;OwLab;Jelly Evolv Hotswap_6.25U
+3755;6;15;g1;OwLab;Jelly Evolv Hotswap_7U
+464B;9;9;g1;;labyrinth75
+4A4C;6;14;g1;OwLab;Jelly Epoch Hotswap
+4A53;6;14;g1;OwLab;Jelly Epoch
+4A56;6;15;g1;OwLab;Jelly Evolv solder
+514B;5;15;;Qwertykeys;QK65 Hotswap
+5153;5;15;;Qwertykeys;QK65 Solder
+5349;6;15;;OwLab;Suit80 ISO
+5350;5;15;g1;OwLab;Spring
+5355;6;15;;OwLab;Suit80 ANSI
+564F;5;15;g1;OwLab;Voice65 Hotswap
+5657;5;15;g1;OwLab;Voice65
+@5001
+0001;5;14;;;Navi60
+0002;5;17;;;cor
+0003;6;17;g1;;Cor TKL
+@5003
+0001;5;16;g1;;LXXT
+@5006
+E002;6;21;;;ziyoulang k3 mod
+@503D
+5457;4;14;g1;;TW40
+@5042
+4552;6;17;;;Eros
+@5044
+0001;3;2;;;PDXKBC Macropad
+@5048
+0001;1;7;;;phac
+0002;5;14;;;PH60/Multi
+@504B
+1000;6;17;g1;;Ace of Spades TKL
+707A;5;16;;;Pizza Keyboards Pizza65
+707C;10;8;;;slice65
+@504C
+5066;5;16;;;Portal 66
+5067;5;16;;;Portal 66 Hotswap
+5068;5;16;;;Parallel 65% PCB
+5069;5;16;;;Parallel 65% Hotswap PCB
+@5050
+65AC;5;17;;;Hex ARC
+@5052
+0042;5;14;g1;;Meridian RGB
+004D;5;14;;;Meridian
+0051;4;13;b;;PRIME_E
+0052;4;13;g1;;PRIME_E RGB
+5042;5;16;;;Prime_L V2
+504C;5;16;b;;Prime_L
+504D;5;6;b;;Prime_M
+6578;10;9;b;;Prime_EXL
+6579;10;10;g1;;Prime_EXL Plus
+@5053
+422D;7;15;bg1;Percent Studio;Percent Skog Lite
+434E;5;15;g1;Percent Studio;CANOE
+@5054
+BB91;5;16;;;Titan65
+BB92;5;16;;;Titan65 (soldered)
+@5058
+4250;9;8;g1;;Blackplum
+5445;5;4;g1;;TENKI
+@5064
+0001;4;3;;;printedpad
+@5069
+4784;5;4;m9;;Pimoroni Keybow 2040
+@5072
+6062;5;13;;;Atreus62
+@5102
+0001;6;15;g1;;Zwag75
+@5143
+4134;4;12;;;alix40 Rev.1
+4558;7;14;g1;;Exent 65%
+@514B
+5341;4;15;g1;;smAllice
+@5154
+0009;5;15;;;Quantrik Kyuu
+0010;5;16;b;;SX60
+@51D7
+5517;5;16;;;VOID65H
+@5241
+004A;2;2;b;Wilba Tech;RAMA WORKS M4-A
+006A;1;6;;Wilba Tech;RAMA WORKS M6-A
+006B;1;6;;Wilba Tech;RAMA WORKS M6-B
+00AA;4;3;b;Wilba Tech;RAMA WORKS M10-A
+00AB;1;10;;Wilba Tech;RAMA WORKS M10-B
+00AC;1;10;;Wilba Tech;RAMA WORKS M10-C
+050A;4;13;;Wilba Tech;RAMA WORKS M50-A
+060A;5;14;;Wilba Tech;RAMA WORKS M60-A
+065B;5;15;;Wilba Tech;RAMA WORKS M65-B
+080A;6;17;;Wilba Tech;RAMA WORKS U80-A
+150A;4;13;;Wilba Tech;RAMA WORKS M50-AX
+165B;5;15;;Wilba Tech;RAMA WORKS M65-BX
+4B52;5;14;;Wilba Tech;RAMA WORKS KARA
+4B59;5;15;;Wilba Tech;RAMA WORKS KOYU
+@524B
+4362;10;9;;;recompile keys Choco60
+4D41;6;8;g1;;recompile keys MIO
+4E31;3;12;;;recompile keys Nomu30
+@524D
+0001;8;7;g1;;Rebound Rev. 4
+@5253
+4450;6;4;g1;;decadepad
+@5255
+D0C2;12;9;g1;;pistachio
+@525C
+9F9E;5;15;;;Yeti RGB
+9F9F;5;16;;;Yeti
+C89F;4;5;;;Helpo
+E3EB;6;17;;;Foundation Gamma
+@530A
+6FFC;5;14;b;;KC60
+@5342
+0001;10;8;g1;;Sneakbox Alice Clone
+0002;5;15;;;Disarray Staggered
+0003;6;16;;;Disarray Ortholinear
+0004;9;8;g1;;AVA
+0006;10;8;g1;;Sneakbox Alice Clone
+0012;1;4;;;Lil BAE
+3225;2;1;g1;;spaceman_2_milk
+504B;4;12;;;spaceman_pancake
+@5343
+0001;10;8;;;OSA
+@5346
+0001;6;15;;;sf2040
+@5348
+0001;12;10;m9;;shu89
+4B39;3;3;;;Superhuman SHK9
+@534B
+0002;3;3;;;Dude09
+534B;5;15;g1;;ecila
+@534C
+0A01;5;19;g1;;Starry FRL
+0C65;5;15;g1;;RE65
+E160;10;7;g1;;Eclipse60
+E260;10;7;g1;;tinyneko
+@534D
+3830;11;9;bg1;;Sam_S80
+@534E
+3031;3;7;;;Synth Labs Solo
+3630;5;14;m9;;Synth Labs 060
+@534F
+0001;8;6;;;Efreet
+@5350
+00A1;5;14;g1;;Okayu
+0727;2;3;g1;;Satxri6key
+0801;12;9;g1;;PLAQUE80
+1727;5;15;g1;;VCL65 by VCL x SawnsProjects
+5B31;5;16;g1;;Krush65 Hotswap
+6B31;10;8;g1;;Krush65 Solder
+6B32;10;8;g1;;Krush60 Solder
+A801;12;9;g1;;Amber80 Solder
+@5351
+5458;1;14;bg1;;Yeehaw
+@5352
+0201;5;16;;;Uni660
+0202;5;16;;;Uni660 V2
+@5354
+556B;5;15;bg1;;Singa x TGR Unikorn
+@5355
+4558;5;19;;;Superuser EXT
+4652;5;17;;;Superuser FRL
+544B;6;17;;;Superuser TKL
+@5357
+4637;6;15;g1;;SakuraWorkshop Fuji75 Solder
+4638;6;15;g1;;SakuraWorkshop Fuji75 Hotswap
+@5359
+3735;10;8;;;75 Pixels
+4256;10;8;;;bevi
+4E34;1;5;g1;;Pix
+@5363
+8888;6;17;g1;;PW88
+@5369
+0001;11;11;;;Varanidae
+@5373
+4173;2;2;;;SyenaKeyboards Aswagata
+6172;1;2;;;SyenaKeyboards Elaruus
+@5375
+0001;4;3;;;soup10
+@5436
+6060;5;14;bg1;;Tokyo60 Rev.1
+@5441
+0001;5;15;b;;Tada68
+@5447
+4A43;8;15;b;;TGR Jane V2 CE
+4A4E;8;15;b;;TGR Jane V2
+5452;6;4;bg1;;Tris
+9100;7;14;bg1;;TGR-910
+910C;6;15;bg1;;TGR 910 CE
+@544B
+0001;7;19;bg1;TKC;TKC1800
+0002;4;17;;TKC;Candybar righty
+0003;4;17;;TKC;Candybar lefty
+0004;5;19;bg1;TKC;M0lly
+0005;10;8;bg1;TKC;OSA V2
+0006;12;8;g1;TKC;GodSpeed75
+0007;6;16;bg1;TKC;TKL A/B87
+0008;5;15;;TKC;Portico
+0009;12;10;b;TKC;California
+0011;6;15;;TKC;Portico75
+0012;5;15;m9;TKC;Portico68 v2
+@544C
+6050;6;16;b;;AL1
+@544E
+7033;8;7;;;Pinky3
+7034;10;7;;;Pinky4
+@5450
+6A31;5;18;b;;Prototypist J-01
+@5452
+3330;3;12;m9;;TYPE30
+5492;3;3;b;;Treasure TYPE-9 Series II
+5493;3;3;m47;;Treasure TYPE-9 Series III
+@5453
+0004;6;4;;;Frog Pad
+0050;10;8;bg1;;TS60
+0052;5;15;;;kuku65
+0055;12;9;b;;Sabre
+0077;6;17;;;Twilight
+0080;5;17;;;Silhouette
+0084;10;9;;;Ziggurat
+0100;5;15;b;;Minerva LX
+0200;5;15;;;Ryujin
+0300;5;15;;;Kohaku Hotswap
+0301;10;8;;;Kohaku Solder
+0303;10;8;g1;;Kohaku Solder RGB
+2311;5;14;g1;;Tyson60s
+3633;5;14;g1;;Tyson60
+3666;5;14;g1;;S6xty Tsangan
+3830;6;17;g1;;E8ghty
+3845;6;17;g1;;E8ghtyNeo
+4E45;5;15;;;S6xty5Neo Rev.2
+5336;5;14;g1;;S6xty
+6533;5;15;g1;;Tyson65
+@5454
+5649;4;14;;;Vision
+@5457
+6060;5;15;bg1;;CA66
+@5458
+0001;5;14;bg1;;Atxkb 1894
+@54F3
+2065;5;15;;;Switchplate 910
+@5544
+4C50;5;4;;;Ungodly Design Launch Pad
+@5559
+0001;6;5;;;WE27
+0002;10;8;;;Polaris Ex
+0003;10;8;;;Stelo65
+0004;10;8;;;Stello65
+0005;10;8;;;Stello65
+@5641
+2045;5;14;;;Spacey
+@5644
+0001;10;9;;;Viktus Styrka
+0010;8;8;;;Smolka
+3934;9;9;m48;;VKR-94
+446F;5;16;;;OSAv2 - Topre
+4D49;8;7;g3;;Minne
+4D54;4;12;;;Minne - Topre
+4E54;5;4;;;OSAv2 Numpad - Topre
+4F4E;5;4;g3;;OSAv2 Numpad
+5111;12;11;;;SP-111
+5112;12;11;;;SP-111
+5354;5;18;;;Styrka - Topre
+5632;10;8;bg3;;OSAv2
+@564B
+0001;8;16;;;Compensator
+@5678
+5058;6;16;m31;;DYMIUM65
+@5742
+6E75;4;12;;;Neuron
+@5746
+0001;5;15;g1;;Blocked65
+@574A
+4B50;2;13;;;Willou.com Keypad
+@574B
+7770;2;4;g1;;Mini Winni
+@574C
+1DF9;1;12;g2m14;Work Louder;Loop Pad
+99EB;4;4;g2m11;Work Louder;Numpad
+DCD1;4;13;g2m11;Work Louder;Work Board
+E6E3;4;4;g1m14;Work Louder;Creator Micro
+E6F0;1;3;g2m14;Work Louder;Nano Pad
+@5757
+0001;3;4;;;Helios
+0002;3;8;;;Kepler
+0003;2;4;;;Mercury
+0004;3;7;;;Soyuz
+0005;3;7;;;SoyuzXL
+@5842
+4B50;6;15;;X-Bows;Knight-Plus
+4B6E;6;15;;X-Bows;Knight
+4E61;6;15;;X-Bows;Nature
+4E75;6;4;;X-Bows;Numpad
+5261;6;16;;X-Bows;Ranger
+@5845
+0060;5;14;;;DAWN60
+0108;6;21;;;XS108
+4654;5;17;;;VALOR FRL TKL
+4C50;5;15;m9;;Xelus LA+
+4E4A;6;17;g1;;Ninjin
+5041;6;17;;;Pachi
+5052;6;17;m9;;Pachi RGB Rev1
+5053;12;9;m51;;Pachi RGB Rev2
+524F;12;11;;;Kangaroo Rev1
+5253;5;14;;;RS60
+5396;12;10;;;Xelus Snap96
+5652;5;15;g1;;VALOR
+5653;5;15;m9;;VALOR REV 2
+5854;6;19;;;TRINITY XT TKL
+5860;5;14;;;XS60 Soldered
+5861;5;14;;;XS60 Hotswap
+DAAA;5;18;;;Dharma
+@584C
+84A2;6;17;m9;;+84 Classic TKL
+@586A
+0040;4;12;m9;KPrepublic;CSTC40
+A001;6;18;;;wendy
+B001;5;14;m38;;Adam64
+@5943
+0005;5;16;m9;Era;Brick65
+@5945
+0001;11;10;;;Chili
+6772;7;18;b;;YDKB Grape
+@5946
+0001;8;6;;;Claw44
+0002;8;6;;;bat43
+0003;8;6;;;wings42
+0004;12;8;;;wings42 extkeys
+0008;1;16;;;owl8
+0009;2;5;;;sandbox
+0010;1;8;;;stickey4
+0011;4;5;;;sandbox rev2
+@594D
+0075;5;15;m9;YMDK;Idobao x YMDK ID75
+2975;5;15;g1;YMDK;Wings
+4266;5;15;bg1;YMDK;Bface
+4409;3;3;m9;YMDK;YMD09
+4440;4;12;bg1;YMDK;YMD40 v2
+4975;5;15;g1;YMDK;Wings Hotswap
+4D96;12;9;bg1;YMDK;Melody 96
+5021;4;6;bg1;YMDK;NP21
+5364;6;15;g1;YMDK;SP64
+604D;5;15;bg1;YMDK;YD60MQ
+@5950
+8369;5;4;g1;;Yampad
+@5954
+0001;8;6;g1;;Lunakey Mini
+@5961
+1470;1;4;;;Drink Me
+@5A12
+5165;5;16;b;CannonKeys;Iron165
+@5A45
+0060;5;14;;Wilba Tech;ZEAL60
+0065;5;15;;Wilba Tech;ZEAL65
+@5A57
+0001;6;8;;;Halfkey
+@5D66
+22CF;5;15;g1;;Plume65
+@5E68
+5F00;5;15;;;sick68
+@60BE
+00BE;5;15;g1;;DP60
+@614D
+0001;5;15;bg1;;Frusta Fundamental
+@6166
+0001;12;6;;;murcielago
+0010;5;12;;;polilla
+@6167
+0001;4;4;m9;;The Grid v2
+@6168
+7066;12;9;;;pianoforte
+7068;12;9;;;pianoforte hotswap
+@616C
+0001;10;9;;;Breeze
+0004;10;9;;;Summer Breeze
+0005;10;9;;;Southern Breeze
+@616D
+01A6;4;3;;;Amptrics 0422
+@6172
+6060;10;8;;;PH Arisu
+@6178
+0001;5;4;;;Macropad5x4
+@6262
+0001;10;7;g1;;dynamis
+@6265
+0001;5;16;g1;;KeyBee65
+@626D
+656B;5;15;g6;;Bemeier BMEK
+@6332
+1020;5;16;m9;Sharkoon;SKILLER SGK50 S4
+3662;6;19;m9;Sharkoon;SKILLER SGK50 S2
+3663;6;16;m9;Sharkoon;SKILLER SGK50 S3
+@6369
+0026;5;14;;Cipulot;Lily
+6B7A;6;15;g1;Cipulot;Kallos
+6B7E;6;16;;Cipulot;EC Theca
+6B7F;5;15;;Cipulot;Kawayo
+6B83;8;1;;Cipulot;Raita EC
+6B84;5;15;;Cipulot;EC 60
+6B8B;6;16;g1;Cipulot;RF R1 8-9Xu
+6B8E;5;15;g1;Cipulot;EC Pro 2
+6B90;5;16;;Cipulot;EC Alveus 1.2.0
+6B95;4;6;g1;Cipulot;EC 23U
+6B98;5;15;g1;Cipulot;EC Pro X ANSI/ISO
+6B99;5;14;g1;Cipulot;EC Pro X JIS
+6BA4;5;16;;Cipulot;EC Alveus 1.0.0
+6BA6;5;15;;Cipulot;EC 660C
+6BAA;5;15;;Cipulot;EC Type-B
+6BB4;5;15;g1;Cipulot;Type-K EC
+6BB5;5;15;;Cipulot;MNK 65 EC
+6BB6;5;14;;Cipulot;MNK 60 EC
+6BB7;4;15;;Cipulot;NEVEREST 60
+6BB8;4;12;;Cipulot;EC Menhir
+6BB9;5;15;;Cipulot;Dolice EC
+6BBA;2;1;;Cipulot;EC Je-BAE-Ted
+6BBB;2;1;;Cipulot;MX Je-BAE-Ted
+6BBE;6;19;m26;Cipulot;EC 980C
+6BBF;5;15;;Cipulot;Chroma
+6BC0;6;18;;Cipulot;Virgo EC
+6BC1;5;15;;Cipulot;Vero EC
+6BC2;5;16;;Cipulot;60XT
+6BC3;6;16;g1;Cipulot;EC TKL
+6BC7;5;15;g1;Cipulot;Cipulot
+6BC8;6;18;g1;Cipulot;EC TKL X
+6BC9;5;15;;Cipulot;Constellation EC
+6BCA;6;14;m9;Cipulot;original konbini ok-1
+6BCC;5;15;g1;Cipulot;Type-K EC
+6BCE;5;21;;Cipulot;EC1-AT
+6BD0;5;15;g1;Cipulot;Hybrid Blue Ridge
+6BD1;5;16;g1;Cipulot;Cipulot
+6BD2;5;18;;Cipulot;Logos MK.1 WRK EC
+6BD3;5;18;;Cipulot;Logos MK.1 WRK MX
+6BD4;11;4;;Cipulot;EC Minimi40 Stagger
+6BD5;5;15;g1;Cipulot;EC Alice
+6BD6;12;4;;Cipulot;EC Minimi40 Ortho
+6BD7;5;15;g1;Cipulot;MX65X Solder
+6BD8;5;15;g1;Cipulot;MX65X Hotswap
+6BDA;1;1;;Cipulot;Hybrid is0GR
+6BDC;5;18;;Cipulot;OGR 65 EC
+6BDD;5;18;;Cipulot;OGR FRL EC
+6BDE;10;8;g1;Cipulot;EC Split 60
+6BE1;9;20;;Cipulot;21XX MX
+6BE2;5;15;;Cipulot;Glare 60 MX WK
+6BE3;5;15;;Cipulot;Glare 60 MX WKL
+6BE4;5;15;;Cipulot;Glare 60 MX HHKB
+6BE5;3;3;;Cipulot;3X3 Macro
+6BE6;5;15;g1;Cipulot;EC Pro X ANSI/ISO JUN
+6BE7;6;22;;Cipulot;EC Leila
+6BE8;5;14;;Cipulot;Hybrid Enso-E
+6BEA;11;4;;Cipulot;Hybrid Little Man 40
+6BEB;5;15;;Cipulot;EC Lily
+6BEC;8;7;;Cipulot;Hybrid Kenban de GO!
+6BF4;5;22;;Cipulot;Hybrid Enso-E
+6BF5;5;15;g1;Cipulot;CLOUDNINE EC
+6BF6;5;15;g1;Cipulot;EC 60X JOKER
+6BF7;6;21;;Cipulot;MX Leila
+6BF8;5;15;g5;Cipulot;Type-K EC
+6BF9;5;15;g5;Cipulot;EC Alice
+6BFA;6;19;;Cipulot;EC 980C
+6BFB;5;26;;Cipulot;Hybrid Enso-E
+6BFC;5;23;g1;Cipulot;Cipulot
+6BFD;4;28;g1;Cipulot;DynaCap DYNA65
+6BFE;4;28;g1;Cipulot;Bauer Lite DYNA65
+6C01;5;15;g1;Cipulot;EC 60X Matrix
+6C06;5;15;;Cipulot;Glare 60 HS MX WK
+@636C
+6374;5;15;;;Erdnuss 65
+@6400
+2371;5;15;;;Nemui
+CC11;5;17;;;Bachoo Crin
+@6431
+6060;4;10;;;Pierce
+@6463
+0000;6;17;;;Epoch 80
+@6481
+B4A2;5;12;;;Friedrich
+@6532
+0001;5;12;;;Gizmo Engineering GK6
+0017;4;13;;;Carpolly
+0069;4;12;;;POLLY 40
+@6562
+1338;7;19;b;;ebastler E80-1800
+@6565
+1000;5;15;;;atlas_65
+@6566
+6553;6;15;b;;Manta 65S
+6554;6;15;;;Manta 65H
+@6582
+0004;4;13;g1;;JD45
+001C;5;16;;Wilba Tech;wilba.tech WT60-XT
+001D;5;17;;Wilba Tech;wilba.tech WT65-XT
+001E;5;17;;Wilba Tech;wilba.tech WT65-XTX
+001F;5;17;g1;Wilba Tech;wilba.tech WT70-JB
+0021;5;14;;Wilba Tech;wilba.tech WT60-G
+0022;5;15;;Wilba Tech;wilba.tech WT65-G
+0023;6;17;;Wilba Tech;wilba.tech WT80-G
+0024;5;14;;Wilba Tech;wilba.tech WT60-H1
+0025;5;15;;Wilba Tech;wilba.tech WT65-H1
+0026;10;8;g1;Wilba Tech;wilba.tech WT60-E
+0027;6;18;g1;Wilba Tech;wilba.tech WT90-A
+0028;5;15;;Wilba Tech;wilba.tech WT65-C
+0029;5;15;;Wilba Tech;wilba.tech WT65-CX
+002A;5;15;;Wilba Tech;wilba.tech WT65-G2
+002B;5;14;;Wilba Tech;wilba.tech WT60-H2
+002C;5;14;;Wilba Tech;wilba.tech WT60-H3
+002D;5;15;;Wilba Tech;wilba.tech WT65-F
+002E;5;15;;Wilba Tech;wilba.tech WT65-FX
+002F;5;14;;Wilba Tech;wilba.tech WT60-G2
+0030;5;15;;Wilba Tech;wilba.tech WT65-H2
+0031;5;15;;Wilba Tech;wilba.tech WT65-D
+0033;4;2;m50;Wilba Tech;wilba.tech WT8-KH
+0034;5;14;;Wilba Tech;wilba.tech WT60-KH1
+0035;5;14;;Wilba Tech;wilba.tech WT60-LH1
+0036;5;15;;Wilba Tech;wilba.tech WT65-H3
+0037;6;17;;Wilba Tech;wilba.tech WT80-H1
+0038;5;15;;Wilba Tech;wilba.tech WT65-H4
+0039;11;8;m9;Wilba Tech;wilba.tech WT60-KH2
+003A;5;15;;Wilba Tech;wilba.tech WT65-G3
+0040;5;16;;Wilba Tech;wilba.tech WT60-XTH
+0041;5;4;;Wilba Tech;WT20-H1
+0043;2;3;m49;Wilba Tech;wilba.tech WT6-KH
+0044;4;12;;Wilba Tech;wilba.tech WT45-G
+0045;4;12;;Wilba Tech;wilba.tech WT45-H1
+008A;1;8;;Wilba Tech;wilba.tech WT8-A
+060A;5;14;;Wilba Tech;wilba.tech WT60-A
+060D;5;14;;Wilba Tech;wilba.tech WT60-D
+065A;5;15;;Wilba Tech;wilba.tech WT65-A
+065B;5;15;;Wilba Tech;wilba.tech WT65-B
+069A;5;17;;Wilba Tech;wilba.tech WT69-A
+075A;6;15;;Wilba Tech;wilba.tech WT75-A
+075B;6;16;;Wilba Tech;wilba.tech WT75-B
+075C;6;16;;Wilba Tech;wilba.tech WT75-C
+080A;6;17;;Wilba Tech;wilba.tech WT80-A
+6080;5;14;;;BIOI G60
+60B0;5;14;;Wilba Tech;wilba.tech WT60-B
+60B1;5;14;;Wilba Tech;wilba.tech WT60-BX
+60C0;5;14;;Wilba Tech;wilba.tech WT60-C
+80B0;6;17;;Wilba Tech;wilba.tech WT80-BC
+@6653
+001A;5;15;g1;;mokey64
+063A;5;15;;;mokey63
+3365;5;16;bg1;;ginkgo65
+3366;5;15;bg1;;ginkgo65hot
+3370;5;18;bg1;;XOX70
+3380;6;17;;;IBIS 80
+@6662
+3D14;5;14;;;3dortho14u
+@666B
+626F;6;20;;;bop
+@6680
+0065;5;15;bg1;;Alpine65
+@676D
+0001;10;8;;;Geistmaschine Geist
+0004;1;4;;;Geistmaschine Macropod
+@676F
+3660;5;15;;;3dp660
+@6770
+6501;5;16;;;things are going well
+@6774
+4E03;4;9;;;reviung34
+@6776
+5342;5;15;;;SpaccBoard
+6135;5;15;;;GA15.0
+@6777
+2D28;6;14;;Geonworks;Frog Mini FM-H
+2D33;6;14;b;Geonworks;Frog Mini FM-S
+@6873
+6464;8;8;;;Hasu Alps64
+@6877
+0001;12;9;m11;;Theseus75
+@68F4
+70A0;5;15;g1;;meow65
+@694B
+6952;5;14;;;Rosa
+@694E
+5336;5;14;g1;;Square.X
+@6963
+6963;5;15;g1;;Pandora - By Koobaczech
+6965;4;13;g1;;Pearl 40% - By Koobaczech
+@6964
+0042;4;12;m9;IDOBAO;ID42
+0061;5;14;m9;IDOBAO;ID61
+0063;5;14;m9;IDOBAO;ID63
+0067;5;15;m9;IDOBAO;ID67
+0075;5;15;g1;IDOBAO;ID75
+0080;9;11;bg1;IDOBAO;ID80
+0081;9;11;bg1;IDOBAO;ID80 ISO
+0087;11;9;bg1;IDOBAO;ID87
+0096;12;9;bg1;IDOBAO;ID96
+0127;6;5;m9;IDOBAO;Montex RGB
+0227;6;5;m9;IDOBAO;Montex V2
+0267;5;15;m9;IDOBAO;ID67
+0287;11;9;m9;IDOBAO;ID87v2
+0380;9;11;m9;IDOBAO;ID80v3
+6060;6;5;bg1;IDOBAO;Montex27
+@6969
+0001;1;1;;;FM2U 1 Key Macropad
+@696B
+0003;5;17;g1;Wuque Studio;ikki68
+@6986
+C583;7;15;b;;Kira80
+@69F9
+0005;1;5;m41;;Momokai Tap Duo
+0006;1;6;m42;;Momokai Tap Trio
+0009;3;3;m9;;Momokai Aurora
+@6A6A
+000C;10;7;g1;;Chalice
+4414;6;4;g1;;Hub20
+4810;5;4;g1;;Hub16
+@6A6E
+0001;10;8;g1;;OM60
+@6B62
+1769;5;4;;;Discipad
+4069;4;12;;;Romeo
+6869;5;15;;;Discipline
+8769;6;18;;;Mysterium
+8989;5;15;;;Basketweave
+@6B66
+1013;5;4;;;KeebsForAll FreebirdNP Lite
+1014;6;4;;;KeebsForAll FreebirdNP Pro
+5341;5;15;g1;;Coarse60
+7575;6;15;;;KeebsForAll Freebird75
+@6B6B
+0001;5;15;;;KK65
+@6B6E
+0000;6;7;;;pisces
+0001;6;6;;;barracuda
+@6B70
+6273;2;4;;;Big Smooth Knob
+@6B77
+0001;5;15;;;Bloop65
+@6BE3
+A129;10;10;;;Odelia
+@6C63
+6C69;5;14;;;latin60RGB
+6C70;5;4;g1;;latinpad
+6C71;8;8;;;latin64ble
+6C72;4;12;;;latin47ble
+@6C6E
+7070;3;4;m9;;Pumpkinpad
+@6C7A
+0002;6;17;bg1;;LZ-Erghost
+@6D64
+2323;4;13;g1;;m3n3van
+2809;5;16;;;Txuu
+6470;3;6;;;Damapad
+6D76;4;12;;;model-v
+@6D65
+6060;5;15;;;Kikkou
+@6D66
+0868;5;15;;;VN
+087C;6;15;g1;;POKER-87C
+087D;6;15;g1;;POKER-87D
+@6D6D
+5754;12;9;b;;Timber Wolf
+@6D77
+1701;3;14;;;BIG DILL EXTENDED - Lefty
+1702;3;14;;;BIG DILL EXTENDED - Righty
+1703;7;7;;;MechWild Mercutio
+1705;6;5;g1;;MechWild MurphPad
+1707;7;10;g1;;MechWild OBE
+1709;10;7;g1;;MechWild Waka60
+170A;6;7;g1;;BIG DILL EXTENDED - Rev2
+170B;12;6;g1;;MechWild Mokulua
+170C;12;6;g1;;MechWild Mokulua
+1710;9;6;g1;;Sugar Glider
+1711;7;8;;;Clunker
+1712;8;9;g1;;MechWild BB65
+C456;4;16;b;;Chocolate Bar
+@6DD4
+7501;6;15;;;Moondrop Dash75
+@6E61
+6060;5;16;g1;;NIBBLE
+6062;2;3;;;SCRAMBLE
+6063;12;9;g1;;SNAP
+6064;5;6;g1;;TIDBIT
+636C;10;7;;;sodium62
+@6E64
+4D36;5;15;;;Meow65
+@6E6C
+0001;5;15;m9;;null65ansi
+0010;5;15;m9;;null65iso
+0011;6;4;m9;;nullpad
+@6E6D
+0001;4;12;bg1;KBDfans;niu_mini
+@6E74
+3060;8;6;g1;;uzu42
+@6E78
+3830;12;9;bg1;;OXALYS80
+@6F6A
+4C54;5;19;;;LGBTKL
+6276;4;12;;;Beatervan
+6475;5;17;g1;;Demiurge
+6534;4;11;;;Edc40
+@6F75
+0161;4;4;b;1upkeyboards;sweet16 v1
+0162;4;4;b;1upkeyboards;sweet16 v2
+5516;4;4;g1;1upkeyboards;Super16
+5517;4;4;g1;1upkeyboards;Super16 V2
+5600;4;13;m9;1upkeyboards;pi40
+5602;6;14;m9;1upkeyboards;pi60_rgb
+5603;6;14;m9;1upkeyboards;pi60_hse
+5604;5;16;m19;1upkeyboards;pi60
+5606;10;7;m9;1upkeyboards;pi40
+5607;1;5;m18;1upkeyboards;1upocarina
+5610;4;4;m20;1upkeyboards;Super16 V3
+5611;1;9;m9;1upkeyboards;1up Slider8
+5612;5;14;m9;1upkeyboards;1up_pi60_rgb_v2
+6873;5;14;bg1;1upkeyboards;1up60hse
+6874;5;14;bg1;1upkeyboards;1up60hte
+6900;8;6;m9;;Let's Split v3
+7267;5;15;bg1;1upkeyboards;1up60rgb
+@6F77
+0002;8;6;g1;;let's split
+@7033
+3568;10;8;g1;;Glitch
+4749;5;18;g1;;Barleycorn SMD
+@706A
+0002;6;10;;;Lumberjack
+@706B
+0011;5;16;g1;Wuque Studio;ikki68 AURORA
+@706C
+7901;9;8;g1;;Lune
+7902;6;17;;;Ahgase
+7903;5;15;g1;;Allaro
+7904;5;15;;;Ji-Eun
+7905;6;17;m9;;ply8x
+7915;6;17;m9;;ply8x
+@7070
+1416;5;14;bg1;;NOP60
+1620;4;12;g1;;Pursuit40
+1849;4;13;;;Phoenix45_Ortho
+2416;5;14;bg1;;SNOP60
+3215;8;9;g1;;Candybar_Ortho
+3508;5;14;;;G_IDB60
+5338;5;15;g1;;Plexus75
+5339;10;8;g1;;Plexus75_HE
+5340;5;12;g1;;Quark
+5342;5;12;g1;;Quark²
+5344;8;6;bg1;;Quark_Plus
+5354;4;12;g1;;Quark_LP
+7030;4;12;g1;;UD40_Ortho_Alt
+@7071
+6331;5;14;g1;;Cosmo65
+@7072
+6F64;5;14;g1;;Proteus67
+@7074
+0001;5;15;;;Bolsa65
+0002;5;15;;;LDK65
+0006;6;17;g1;;KF87
+0010;5;15;;;Absolute Designs 65
+0014;6;15;g1;;7V Hotswap
+0015;6;16;g1;;Avalon
+0017;6;17;g1;;Solanis
+0020;5;17;;;Peaker
+0024;14;15;g1;;Swordfish
+0099;5;15;g1;;BKS65 Solder
+1001;5;15;g1;;BKS65
+1002;5;14;;;Midway60
+1003;5;14;g1;;Ready100
+1004;5;14;g1;;FJLabs TF60 ANSI
+1005;5;14;g1;;FJLabs TF60 RGB V2
+1007;5;15;g1;;FJLabs TF65 RGB V2
+1011;5;14;g1;;Mechanical Keyboards, LLC MK61-RGB-ANSI
+1012;5;15;g1;;Kyuu Hotswap
+1022;5;14;;;Sinanju
+1023;5;14;;;Sinanju WK
+9001;5;14;;;Polaris HS and Solder
+@7076
+0001;8;6;g1;;FLXLB Zplit
+@7079
+F10B;4;13;g1;;Program Yoink!
+@716B
+0001;12;8;;;Calice
+@7171
+0002;10;6;m12;Mechboards;Lily58 Pro
+0003;8;6;m12;Mechboards;CRKBD Pro
+0004;10;6;m12;Mechboards;Sofle Pro
+@7179
+8475;5;14;g1;;gok TypeK
+@722D
+0001;12;9;;;OR87
+@722E
+0001;8;6;g1;;Alish40
+@7262
+0018;5;4;g1;;ryanbaekr rb18
+0069;5;16;g1;;ryanbaekr rb69
+0086;6;17;;;ryanbaekr rb86
+0087;6;17;g1;;ryanbaekr rb87
+@726B
+645C;4;12;g1;;Delilah
+726B;8;6;;;rainkeeb
+7973;4;10;g1;;Yasui
+@726E
+736B;5;14;;;Runes Skjoldr
+7661;5;12;g1;;Runes Vaengr
+@726F
+0002;4;12;;;Polarity Works CRBN
+@7272
+F03B;5;15;;;Katana60 v2
+@7274
+0001;4;12;;;Torn
+@7363
+1214;2;4;;;Stream Cheap 2x4
+@7364
+2E8F;3;7;g1;;craftwalk
+@736B
+7575;7;15;bg1;;Singa
+@736D
+000A;2;4;;;Albacore
+@7372
+6F64;5;16;m11;;Ashwing66
+@7374
+9770;5;15;g1;;arc60h
+@7431
+0001;6;7;g1;;QAZ
+3301;4;10;g1;;_33 Rev1
+3302;4;10;g1;;_33 Rev2
+D645;4;10;g1;;Le Chiffre
+@7432
+0658;8;8;;;KB Paradise v60 Type R
+@746B
+736B;2;3;b;;SIXKEYBOARD
+@7470
+0001;5;4;;Teleport;tlprt NumPad
+0002;12;8;m17;Teleport;Anvil Native
+0003;12;8;m17;Teleport;Anvil Native
+@7474
+6270;5;4;;;bradpad
+@7516
+5104;6;17;m37;;Handwired K552 Kumara
+6001;6;17;;;Caticorn Solder
+6002;6;17;;;Caticorn Hotswap
+6060;5;15;;;Paws 60
+7001;5;16;m9;;Devil68 Pro
+@75FA
+0088;6;17;;;FreebirdTKL
+@7654
+0060;5;12;;;0-Sixty by ven0mtr0n
+@7667
+0001;5;15;;;Phantom
+0002;5;15;;;Phantom
+0003;6;17;;;KBD8X HS
+0004;6;17;;;Scarlet
+0005;5;15;;;Alexa
+0006;5;15;;;Alexa Solder
+0007;6;17;;;Velvet Solder
+0008;6;17;;;Velvet Hotswap
+@7668
+B075;6;15;;;BOX75
+@7764
+4C53;5;15;;;LagomStudio Plane60
+4C64;5;15;g1;;kelowna RGB64
+5447;5;15;g1;;tiger910
+676D;5;15;;;Geminate60
+7064;5;15;g1;;NP-64
+7068;5;15;g1;;NP-hhkb
+706D;5;15;g1;;NP-minila
+@7774
+0001;6;15;;;werk.technica's One
+@7786
+0101;5;14;g1;;Umbra
+0102;5;14;g1;;Umbra
+@77C8
+0001;11;6;;;7c8 Framework
+@7807
+DCCB;7;6;g1;;Reviung41
+@7844
+6060;5;14;bg1;;XD60 rev 2
+6363;5;14;bg1;;XD60 rev 3
+6868;5;15;bg1;;XD68
+7575;5;15;g1;KPrepublic;XD75
+8450;6;15;bg1;KPrepublic;XD84 Pro
+8787;6;17;g1;;XD87
+9696;6;18;bg1;;xd96
+@7856
+6163;6;15;;;LCK75
+@7865
+0E75;6;16;g1;;Evolv75 CE
+@7877
+0002;4;12;;;Mino (Hotswap)
+0003;5;15;;;Mino Plus
+1000;2;3;g1;;Riotpad
+@7934
+6D54;5;15;;;Mikeneko 65
+@7983
+5050;4;4;;;Plaid-Pad
+@7A79
+0087;6;17;m9;;Fuyu
+4261;5;15;;;Bahrnob65
+4648;6;17;m9;;Fuyu Hotswap
+5050;3;3;;;PizzaPad
+5388;6;17;;;Slime88
+5450;5;12;m9;;Tinny50 RGB
+@7BA1
+3001;1;3;g1;;MMK_3
+3201;5;15;g1;;AliceKK
+6500;5;15;g1;;MW65
+6502;5;15;m9;;MW65
+6505;5;15;g1;;MMKZOO65
+6601;5;15;m9;;MW660
+7501;6;15;m9;;MW75
+7502;6;15;g1;;MW75
+8001;6;17;m9;;MW80
+@7C10
+0165;10;8;;;Nascent
+0701;5;14;;;Nue
+0F84;10;9;g1;;FRL84
+6001;5;14;g1;;Cascade
+7501;6;16;g1;;Bourgeau
+8704;12;9;;;LINE FRIENDS TKL
+8801;12;9;;;Galatea Rev1
+8802;12;9;g1;;Galatea Rev2
+8803;12;9;g1;;Galatea Rev3
+@7C77
+7C76;2;3;;;smallkeyboard
+@7C88
+7C97;5;4;;;latin17rgb
+7C98;5;4;;;latinpadble
+7C99;4;3;;;10bleoledhub
+@806C
+0005;5;15;;Meletrix;zoom65
+@806D
+0006;6;15;;Meletrix;zoom75
+@807C
+0005;5;15;g1;Wuque Studio;nemui65
+@8101
+4660;5;14;bg1;;BIOI F60
+5365;5;16;bg1;;BIOI S65
+6080;5;14;bg1;;BIOI G60 BLE
+6581;5;14;bg1;;BIOI MORGAN65 BLE
+@8181
+0001;7;8;m9;;Reverb
+@8354
+8370;5;15;g1;;arc60
+@8367
+7783;6;17;;;Sauce - Mild
+@8384
+1180;6;17;b;;Smith and Rune IRON180
+1648;5;14;;;Smith and Rune I160-H
+1652;5;15;bg1;;Smith and Rune Iron165 R2
+1653;5;14;b;;Smith and Rune I160-S
+1675;11;15;bg1;;Smith and Rune Magnus
+1676;11;15;g1;;SnR Magnus M75H
+@8476
+0075;6;14;bg1;;Taleguers75
+@8490
+2801;4;12;m9;;Z40 Ortho
+3C01;5;15;g1;;Z60 Solder
+3C02;5;15;g1;;Z60 Hotswap
+4101;5;16;g1;;Z67 Solder
+4102;5;15;g1;;Z67 Hotswap
+@8673
+0877;6;18;;;Viendi8L
+@8686
+0001;9;9;;;XR63GL
+@8767
+5F89;8;20;;;IBM 122M
+@88B2
+88B2;8;14;;;HHKB Lite 2
+@8954
+8870;5;16;g1;;aeroboard
+@8968
+3138;5;18;;;MNK1800s
+3838;6;17;;;Hand 88
+4136;5;15;g1;;Aurora 65
+414C;5;14;;;Alas
+414D;6;15;;;Allison
+414E;6;4;;;Allison Numpad
+4152;5;14;g1;;Argyle
+4238;6;17;;;Baion 808
+432A;5;18;g1;;Cyberstar
+4336;5;15;;;Carbo65
+4341;5;14;;;Cassini
+434D;2;3;g1;;Crypt Macro
+4354;6;17;;;CT87
+4536;5;15;;;Emery65
+4648;5;16;;;Event Horizon
+4748;5;14;;;Gingham
+4749;5;18;;;Barleycorn
+4750;5;15;;;Seigaiha
+4853;5;14;;;HS60 ISO
+4854;5;14;;;HS60 ANSI
+4855;5;14;;;HS60 HHKB
+4B41;5;15;;;Keebwerk MEGA ANSI
+4C36;5;15;g1;;Loki65
+4C56;6;17;g1;;LvL Type-01/80
+4C57;6;17;g1;;Stratum 80
+4D35;4;14;;;MNK50
+4D37;6;15;;;Tomo - MNK75
+4D43;6;14;;;MC-76K
+4E4B;5;15;;;NK65
+4E4C;6;17;;;NK87
+4E4D;1;1;g1;;NK1
+4E4E;6;4;m9;;NK20
+4E4F;5;15;m9;;NK65B
+4E50;6;17;m9;;NK87B
+4E51;5;17;m9;;NK+
+4E52;5;17;;;NK+ Solder
+4E53;5;15;;;Nasu
+4E54;6;17;m9;;NK_ Classic TKL
+4E55;6;17;m9;;NK_ Classic TKL ISO
+4E56;5;15;m9;;NK65 Gen2
+4F35;5;15;;;ODIN65 ANSI
+4F36;5;15;;;ODIN65 ISO
+5031;6;18;g1;;P.01
+5048;6;17;;;Phoenix
+5332;4;3;m9;;NEBULA12B
+5336;5;15;;;NEBULA68
+5337;4;3;;;NEBULA12
+5338;5;15;m9;;NEBULA68B
+5754;5;20;;;W1-AT
+5755;5;20;;;EE-AT
+6335;5;15;;;Keycult 65
+6336;6;17;;;Keycult TKL
+6337;5;14;;;Keycult Zero
+6338;6;18;;;Keycult 1800
+6339;5;14;;;Keycult 60
+6837;8;28;;;Hyper7 v4
+7336;5;14;;;Skelett 60
+7337;4;12;;;Skelett 40
+@8A94
+8F70;6;16;g1;;cycle8
+@8C27
+3449;6;16;;;Paragon
+@8D1D
+9D9D;8;8;g8;splitkb.com;SplitKB Kyria
+F75B;4;3;g4;splitkb.com;SplitKB Zima
+@8F5D
+5258;5;18;;;Ziggurat
+@906B
+0003;5;15;;Wuque Studio;serneity65
+@906D
+0005;6;17;g1;Wuque Studio;Promise 87
+0006;6;17;g1;Wuque Studio;Promise 87
+@906F
+0007;6;17;g1;Meletrix;Zoom 87
+@9133
+6AAB;5;16;;;Conone65
+@916D
+0001;5;18;g1;Wuque Studio;Creek 70
+@9624
+0003;4;14;;;Yuri
+0004;4;13;;;Wang V2
+0005;8;8;;;Gin V2
+0008;4;12;;;Wang Ergo
+0009;4;3;;;Sus
+0010;1;3;;;Stealth
+0011;4;10;;;Slamz
+0012;5;7;;;AddOn
+@980E
+998F;6;16;;;GREATSWORD80
+@9856
+7070;6;21;;;Gamdias Hermes 7 Colors
+@9907
+5366;7;10;;;Southpaw66
+@9954
+9970;5;15;g1;;ANGLE65
+@9991
+9038;5;15;g1;;I/O Keyboards Aves65
+D408;5;14;g1;;I/O Keyboards Aves 60
+@9A94
+9F70;5;16;g1;;Cycle 7
+@9C12
+89F0;5;15;;Percent Studio;Percent Canoe Gen2
+@A059
+4564;8;6;;;fine!40
+@A06B
+0004;6;16;;Wuque Studio;mammoth75x
+@A103
+0001;5;15;;;Lunar
+0002;5;14;bg1;;Polaris
+0004;4;12;;;Equinox
+0005;12;9;bg1;KBDfans;KBD8X-MKII
+0006;6;4;bg1;KBDfans;KBDPad MKII
+0007;12;8;bg1;;LB75
+000A;6;17;;;Andromeda
+0011;5;14;;;Vulcan
+0012;1;1;;;is0
+0013;5;15;b;KBDfans;KBD67 MkII (Soldered)
+0014;8;6;;;Orbit-X
+0015;5;15;;;Vega
+0016;5;14;;;Lunar II
+0017;6;22;b;;Southpaw Fullsize
+0018;5;4;;;Soyuz
+0020;4;14;;;Equinox XL
+0022;10;7;;;Altair
+0023;8;7;;;Altair-X
+0024;5;14;;;JP60
+0026;5;14;;;Lily
+0472;4;12;g1;;ut472
+060A;5;15;g1;;Voyager60-Alps
+@A122
+B075;6;15;;;BLASTER75
+@A13B
+0008;5;16;bg1;;S7 Elephant Rev2
+000A;5;15;bg1;;Bear 65 Ergo
+1001;5;15;g1;;Piggy60
+@A455
+0001;3;5;g1;;SPIN Macropad
+@A4A4
+4401;4;5;;;np12
+@A68C
+1DB0;5;16;g1;;Noah
+6B47;4;12;;;Vertex
+9879;3;4;b;;Twelvekey
+D03E;5;16;;;67mk_E
+DB52;8;14;;;AEK II
+E2BD;5;15;;;Sesame
+@A8F8
+1828;8;6;m9;Bastard Keyboards;TBK Mini
+1829;10;6;m9;Bastard Keyboards;Scylla
+1830;8;5;m9;Bastard Keyboards;Skeletyl
+1832;8;5;m9;Bastard Keyboards;Charybdis Nano
+1833;10;6;m9;Bastard Keyboards;Charybdis
+1834;8;6;m9;Bastard Keyboards;Charybdis Mini
+1836;8;5;m9;Bastard Keyboards;Dilemma v2
+1837;10;6;m9;Bastard Keyboards;Dilemma Max
+@AA04
+BB04;5;16;g1;;Kalice
+@AA05
+BB05;5;17;g1;;Best
+@AA96
+AA0C;5;14;g1;;YR6095_Y&R
+AA0D;6;17;g1;;YR80_Y&R
+AA6F;6;17;;;Transition TKL
+AA83;5;15;;;NZ67V2_Y&R
+AA87;6;15;g1;;nightstar75_Y&R
+AA88;5;15;g1;;65%_Y&R
+AA8D;5;15;m9;;TG67_Y&R
+AA8E;6;15;;;wave75_Y&R
+AAA9;12;7;m9;;hotdox76-v2
+AAAD;5;15;;;zhou65_Y&R
+AAAF;5;14;;;NZ64_Y&R
+AACD;6;17;g1;;eau75_Y&R
+AAEB;6;17;;;Hercules80_Y&R
+@ABA7
+0001;6;17;g1;;Nayeon
+@ABCD
+0001;11;7;;;Nyhxis NFR-70
+@AC11
+4175;6;19;;;Acheron Austin
+5368;4;12;;;Acheron Shark
+5448;9;18;;;Acheron Themis 87H rev. Alpha
+5449;9;18;;;Acheron Themis 87HTSC rev. Alpha
+5450;9;18;;;Acheron Themis 88H-T-SC rev. Alpha
+6584;6;17;bg1;;Acheron Athena
+6585;6;17;bg1;;Acheron Athena rev. Beta
+@AC12
+2236;5;15;m9;;RPK-001
+@ACE1
+5449;5;14;bg1;;Titan 60
+@AD80
+FF65;6;17;;;ENTER80
+@ADAD
+FB60;5;14;;;KeebsForAll Freebird60
+@AF01
+0001;5;14;;;handwire
+@AF99
+CA40;4;12;bg1;;Mechmini V2
+@AFC2
+BFC2;8;6;m9;;kafkaSplit
+@B00B
+FEED;9;9;g1;;Absinthe
+@B030
+0001;4;13;;;Soulstone
+@B034
+FF16;5;4;g1;;Rocketboard 16
+@B06B
+0005;6;4;;Wuque Studio;mammoth20x
+@B16B
+00B1;14;26;g1;;SquishyTKL
+00B3;13;10;g1;;Wete R2
+00B5;6;20;bg1;;Wete
+00FF;6;17;;;TKL-FF
+04E5;6;15;;;Herringbone
+10B5;5;16;g1;;Squishy65
+10FF;6;17;g1;;TKL-FF
+4032;5;15;;;Mona
+404A;5;15;;;Mona
+404B;5;15;;;Mona
+440B;7;15;;;Herringbone Pro
+4BE5;9;21;g1;;SquishyFRL
+C4EE;5;14;;;Chevron
+E0A1;5;16;m9;;EQUATOR
+E460;5;16;;;AELITH
+@B23B
+1688;5;15;;;Chaos65
+@B62C
+6146;4;12;g1;;croxsplit44
+@B9F7
+B44C;10;8;bg1;;olli.works Neito
+@BA00
+8701;6;17;;;Aster Ergo
+@BA60
+AB06;5;14;g1;;Rena
+@BABE
+2012;5;14;;;Alisaie
+@BBEB
+D4C3;5;16;bg1;;Swift 65 Solder
+D4C4;5;15;bg1;;Swift 65 Hotswap
+@BC42
+0003;2;2;;;meishi2
+@BDD1
+1919;1;1;;;doksin
+@BDE0
+B155;8;16;;;modelh
+@BEAD
+0001;5;17;;;Igloo
+@BF00
+BF22;5;16;;;Daji Seis Cinco
+BFFA;5;15;g1;;SheuBox Fallacy
+@C001
+3667;6;4;m9;;K3 QMK
+@C01D
+FC87;6;17;b;;Ghoul
+@C0B0
+6060;6;15;m9;;Gas75
+@C0DE
+1337;8;6;bg1;;Jian rev2
+@C1ED
+2301;5;16;;Clueboard;66% rev1
+2320;10;8;;Clueboard;66% rev2
+2370;10;8;g1;Clueboard;66% rev3
+2390;10;8;g1;Clueboard;66% rev4
+@C2AB
+3939;8;5;;;Ferris Sweep
+@C3AB
+3139;8;5;;;Sweeq
+@C3AC
+3140;8;5;;;Span
+@C3C3
+C361;5;14;;;Simpler61
+C364;5;14;;;Simpler64
+@C41C
+0001;5;15;;;Ciel
+0002;5;16;g1;;Ciel65
+@CA04
+0001;10;16;bg1;CannonKeys;Sagittarius
+0002;5;17;bg1;CannonKeys;Tsukuyomi
+0003;5;19;b;CannonKeys;Onyx
+0004;4;12;;CannonKeys;Vicious40
+0005;4;15;g1;CannonKeys;Adelie
+0006;12;9;g1;CannonKeys;Hoodrow-G
+0007;6;16;;CannonKeys;Aella
+0008;5;15;;CannonKeys;Brutal V2 65
+0009;5;17;bg1;CannonKeys;Malicious Ergo
+000A;6;18;bg1;CannonKeys;Cloudline
+000B;5;14;;CannonKeys;Brutal v2 60
+000C;5;14;;CannonKeys;Vector
+000D;6;18;;CannonKeys;Brutal v2 1800
+000F;5;15;;CannonKeys;Gentoo
+0010;5;15;;CannonKeys;Gentoo HS
+0011;6;15;;CannonKeys;Satisfaction75 HS
+0012;5;18;b;CannonKeys;Crin
+0013;5;15;;CannonKeys;Moment HS
+0014;5;15;b;CannonKeys;Moment
+0015;5;15;b;CannonKeys;Ellipse
+0016;5;15;;CannonKeys;Ellipse HS
+0017;6;18;bg1;CannonKeys;Serenity
+0018;4;12;b;CannonKeys;Ortho48v2
+0019;5;12;b;CannonKeys;Ortho60v2
+001A;6;15;b;CannonKeys;Satisfaction75 Rev 2
+001B;5;14;;CannonKeys;Type B
+001C;6;17;;CannonKeys;Caerdroia
+001D;5;15;;CannonKeys;Chimera65 HS
+001E;5;14;;CannonKeys;Bakeneko60 ISO HS
+001F;5;15;b;CannonKeys;Bakeneko65 ISO HS
+0020;5;14;bg1;CannonKeys;Bastion60
+0021;5;15;bg1;CannonKeys;Bastion65
+0022;6;15;bg1;CannonKeys;Bastion75
+0023;6;17;;CannonKeys;BastionTKL
+0024;5;15;;CannonKeys;Leviatan
+0025;6;18;bg1;CannonKeys;Ripple
+0026;6;18;;CannonKeys;Ripple HS
+0029;5;18;g1;CannonKeys;Petrichor
+002C;5;17;;CannonKeys;OGR 65XT
+002D;5;17;;CannonKeys;OGR 65XT HS
+002E;5;18;;CannonKeys;OGR FRL TKL
+002F;5;18;;CannonKeys;OGR FRL TKL HS
+0030;5;15;b;CannonKeys;Reverie
+0031;5;18;bg1;CannonKeys;Cerberus
+0032;5;14;b;CannonKeys;Vida
+0033;5;15;;CannonKeys;Reverie HS
+0034;5;18;g1;CannonKeys;Cerberus HS
+0035;5;14;;CannonKeys;Vida HS
+0B75;6;16;bg1;CannonKeys;Obliterated75
+1565;5;15;bg1;CannonKeys;Instant65
+1600;5;15;bg1;CannonKeys;Instant60
+2023;2;4;;CannonKeys;CK Meetup Pad 2023
+2377;6;19;;CannonKeys;Rekt1800
+4F48;4;12;bg1;CannonKeys;Ortho48
+4F60;5;12;bg1;CannonKeys;Ortho60
+57F5;6;16;b;CannonKeys;Satisfaction75
+5A65;5;16;bg1;CannonKeys;Savage65
+6060;5;14;bg1;;Practice60
+70F2;4;16;bg1;CannonKeys;TMOv2
+A00C;5;15;bg1;CannonKeys;AN-C
+A7A5;5;12;g1;CannonKeys;Atlas
+BA77;5;20;;CannonKeys;Balance
+C024;5;16;b;CannonKeys;Chimera65
+DB60;5;15;bg1;CannonKeys;DB60
+DB61;5;15;bg1;CannonKeys;DB60v2
+DB62;5;15;bg1;CannonKeys;DB60 Hotswap
+DE57;6;18;b;CannonKeys;DevastatingTKL
+@CAFE
+0FAD;5;16;bg1;;Curiosity Cheshire
+@CB00
+1337;3;3;bg1;;0xCB 1337
+A455;8;6;;;0xCB Static
+F09F;2;4;bg1;;TutelPad
+@CB10
+1011;1;1;;Keebio;Big Switch Seat
+1111;2;4;g1;Keebio;BAMFK-1
+111C;1;12;;Keebio;The Stick Rev. 1
+1133;3;3;bg1;Keebio;BDN9 Rev. 1
+1144;4;4;bg1;Keebio;Chocopad Rev. 1
+1154;5;4;;Keebio;Choconum Rev. 1
+1169;12;9;g1;Keebio;Keeb.io BFO-9000
+1211;1;3;m9;Keebio;BAMFK-1
+1256;10;6;bg1;Keebio;Iris Rev. 1
+1257;12;8;bg1;Keebio;Quefrency Rev. 1
+1258;10;8;bg1;Keebio;FoldKB Rev. 1
+1267;12;9;bg1;Keebio;Sinc Rev. 1
+126A;12;10;bg1;Keebio;KBO-5000 Rev. 1
+1337;5;14;;Keebio;WTF60 Rev. 1
+1356;5;6;m9;Keebio;Nyquistpad Rev. 1
+1358;10;8;bg1;Keebio;FoldKB Rev. 1a
+1367;12;9;bg1;Keebio;Sinc Rev. 1a
+136A;12;10;bg1;Keebio;KBO-5000 Rev. 1a
+144C;4;12;b;Keebio;DSP40 Rev. 1
+145F;10;9;m9;Keebio;Convolution Rev. 1
+1546;8;6;m9;Keebio;Chiri CE Rev. 1
+1556;10;6;m9;Keebio;Iris CE Rev. 1
+1557;10;9;m9;Keebio;Cepstrum Rev. 1
+1654;5;4;m9;Keebio;Demod LM Rev. 1
+1656;10;6;m9;Keebio;Iris LM-G Rev. 1
+1756;10;6;m9;Keebio;Iris LM-K Rev. 1
+1856;10;6;m9;Keebio;Nyquist LM Rev. 1
+2133;3;3;m9;Keebio;BDN9 Rev. 2
+2144;4;4;m9;Keebio;Chocopad Rev. 2
+2146;8;6;bg1;Keebio;Levinson Rev. 2
+2156;10;6;bg1;Keebio;Nyquist Rev. 2
+2157;10;7;b;Keebio;Viterbi Rev2
+2256;10;6;bg1;Keebio;Iris Rev. 2
+2257;10;9;bg1;Keebio;Quefrency Rev. 2
+2267;12;9;bg1;Keebio;Sinc Rev. 2
+2358;10;8;m9;Keebio;FoldKB Rev. 2
+2367;12;9;bg1;Keebio;Sinc Rev. 2a
+3133;3;3;m9;Keebio;BDN9 Rev. 3
+3146;8;6;bg1;Keebio;Levinson Rev. 3
+3156;10;6;bg1;Keebio;Nyquist Rev. 3
+3256;10;6;bg1;Keebio;Iris Rev. 3
+3257;10;9;bg1;Keebio;Quefrency Rev. 3
+3267;12;9;m9;Keebio;Sinc Rev. 3
+3357;10;9;bg1;Keebio;Quefrency Rev. 3
+4133;3;3;m9;Keebio;BDN9 Rev. 4
+4156;10;6;m9;Keebio;Nyquist Rev. 4
+4256;10;6;bg1;Keebio;Iris Rev. 4
+4257;10;9;g1;Keebio;Quefrency Rev. 4
+4267;12;9;m9;Keebio;Sinc Rev. 4
+4357;10;9;g1;Keebio;Quefrency Rev. 4
+5156;10;6;m9;Keebio;Nyquist Rev. 5
+5256;10;6;bg1;Keebio;Iris Rev. 5
+5257;10;9;g1;Keebio;Quefrency Rev. 5
+5356;10;6;bg1;Keebio;Iris Rev. 5a
+5357;10;9;g1;Keebio;Quefrency Rev. 5
+6256;10;6;;Keebio;Iris Rev. 6
+6356;10;6;m9;Keebio;Iris Rev. 6a
+6357;10;9;m9;Keebio;Quefrency Rev. 6
+6456;10;6;m9;Keebio;Iris Rev. 6b
+7256;10;6;m9;Keebio;Iris Rev. 7
+8256;10;6;m9;Keebio;Iris Rev. 8
+8356;5;6;m9;Keebio;Irispad Rev. 8
+@CB3A
+C12A;3;4;;;Coban Pad 12A
+CC3A;1;3;;;Coban Pad 3A
+CC9A;1;8;m27;;Coban Pad 9A
+@CBBC
+C100;2;4;;;Deck-8
+C101;2;4;m9;;Deck-8 RGB
+@CBD0
+C000;5;15;;;Curve0 ANSI
+C001;6;16;;;Curve0 75% ANSI
+@CCCD
+BBBC;10;8;;;Split67
+@CDCD
+5337;5;14;g1;;Boardwalk
+5338;5;17;g1;;Boardrun Classic
+5339;5;17;g1;;Boardrun Bizarre
+@D010
+0301;1;5;m28;DOIO;KB03-01
+0401;1;5;m9;DOIO;KB04-01
+0901;4;5;m9;DOIO;KB09-01
+1201;3;5;m29;DOIO;KB12-01
+1601;4;5;m9;DOIO;KB16-01
+1901;5;5;g1;DOIO;KB19-01
+3001;6;7;m30;DOIO;DOIO
+3801;6;8;m9;DOIO;KB38-01
+3F01;4;6;m9;DOIO;KB3x
+@D143
+0007;2;3;;;6key
+@D1F1
+0100;2;7;;;FnRow v1
+@D5D0
+992D;5;14;g1;;Stratos
+@D60D
+3100;8;16;;Durgod;Taurus K310
+3200;7;16;;Durgod;Taurus K320
+4AD3;5;15;m9;Durgod;Hades
+4AD4;5;15;m9;Durgod;Hades
+6A1A;6;16;m9;Durgod;Galaxy
+7EC5;5;14;m9;Durgod;Venus
+@D772
+000A;5;14;g1;;dyz60
+000B;4;13;g1;;dyz40
+000C;12;9;g1;;dyz.tkl
+0012;4;13;g1;;selka40
+0017;5;14;g1;;Synthesis60 rev2
+001A;5;14;g1;;dyz60-hs
+@D812
+0004;3;5;g1;;Nightly Boards Octopad
+0007;6;14;g1;;Nightly Boards [n]60-S
+0009;5;13;g1;;Nightly Boards [n]40-o
+0010;4;13;g1;;Nightly Boards Adellein
+0012;5;14;;;Paraluman
+0013;5;16;;;DeskDaily Alter
+0014;2;6;g1;;Octopad+
+0015;5;14;;;Conde60
+0024;5;14;;;Daily60
+@DC9E
+12ED;6;15;;;Red Herring
+177A;8;6;;;Masonry
+@DE00
+0F70;5;17;;;Alveus
+@DE17
+60F0;5;14;g1;;De60fs
+80F1;6;17;g1;;DE80
+@DE29
+7325;3;8;m9;;REVPAD
+7342;6;5;m9;;Thirty
+@DE43
+1284;5;16;;;Iskar
+@DEAF
+0913;4;5;;;dumbpad
+@DEB4
+60EB;5;14;;;Monoflex 60
+@DEED
+0001;5;15;;;punk75
+@E015
+C386;6;18;;;Emu
+C387;6;18;;;Emu Hotswap
+@E117
+6161;5;14;;;61Key by 0xC7
+@E720
+0001;5;15;;;Gen One G1_65
+@EB50
+EB52;6;15;;;Cherish 75
+@EB69
+3700;6;4;;;kt3700
+4001;4;13;;;Lisa
+6001;5;14;;;kt60-M
+6003;5;14;;;Diablo
+6004;5;14;;;kt60HS-T
+6005;5;14;;;imi60
+6006;5;14;b;;kt60-MU
+6007;5;14;;;kt60HS-T v2
+6008;5;14;;;kt356 Mini
+6009;5;14;;;imi60-HS
+6010;5;14;;;kt60HS-T v3
+6501;5;15;;;Aperture
+9001;10;11;;;Ortho Slayer
+@ECED
+3663;5;16;m9;;FancyAlice66
+@EDED
+0065;5;15;;MelGeek;MJ65 REV3
+0068;5;15;;MelGeek;MoJo68 rev1
+0080;6;16;;MelGeek;Mach80 rev1
+0081;6;15;;MelGeek;tegic rev1
+6060;5;15;bg1;MelGeek;MJ6XY
+6063;5;14;;MelGeek;MJ63 REV1
+6064;5;14;;MelGeek;MJ64 REV1
+6570;6;14;;MelGeek;Z70 Ultra Rev1
+7075;6;16;;MelGeek;MOJO75 REV1
+ED61;5;14;;MelGeek;MJ61 REV1
+@F100
+AD78;7;15;b;;Adelheid
+@F1F1
+0025;5;5;g1;;Winry25T
+0315;1;24;m9;;Winry315
+@F21E
+6E6E;5;16;g1;;Capsule65
+@F2E7
+1226;6;16;m9;Feker;IK75
+@F35B
+FAB0;5;4;g1;;customMK Genesis
+FAB1;6;4;g1;;customMK Genesis Rev2
+FAB5;6;14;g1;;customMK EVO70
+FAB6;5;16;bg1;;customMK EVO70 R2
+FAB8;6;7;;;customMK ErgoStrafer
+FAB9;6;7;m9;;customMK ErgoStrafer RGB
+FABA;2;6;m9;;customMK cmk11
+@F7E0
+0412;8;5;g1;Boardsource;Microdox
+@F901
+F902;10;7;g1;;Zodiark
+@F984
+B5E8;12;9;bg1;;Skeletn87
+B5E9;12;9;bg1;;Skeletn87 Hotswap
+@FA7E
+0000;5;15;;;ARISU
+@FB9C
+3F42;5;15;;;Novus
+4D1B;5;16;;;HAND Engineering Fidelity
+6D8A;5;15;;;Borsdorf
+74B6;20;20;;;Cupar19 Giant Macro Pad
+B260;5;15;;;Keebcats Denis
+B265;5;16;;;Keebcats Dougal
+@FBFB
+0050;4;14;;;tmo50
+@FC32
+0287;10;6;g1;;Sofle v1
+1287;10;7;g1;;Sofle v2 RGB
+@FEAE
+8844;4;12;g1;;Minivan
+8858;4;12;g1;;JetVan
+8870;5;14;bg1;;Bananasplit
+@FEFE
+3488;3;5;g1;;SKMT 15k
+@FF21
+AA03;5;14;;;Prophet
+@FFFE
+0002;4;12;m16;Inland;MK47
+0005;6;16;m10;MonsGeek;M1
+0007;6;16;m16;Inland;KB83
+000A;6;21;m9;MonsGeek;M5
+000D;6;21;m10;Akko;5108
+000E;4;12;m10;Akko;Top40
+0010;6;17;m10;Akko;ACR87
+0011;5;16;m10;MonsGeek;M6
+0012;6;16;m10;;CHOSFOX CF81
+4155;8;15;bg1;;Vermillion's Ergo - Armored Edition

@@ -1,0 +1,230 @@
+import { Plain, Problem } from "problem.slint";
+import { CheckButton } from "check.slint";
+import { FollowsNote } from "lights.slint";
+import { Theme } from "theme.slint";
+import { KeyboardCard, SetupCard } from "types.slint";
+import { KeyboardDrawing } from "drawings.slint";
+import { Caption } from "mouse.slint";
+import { ChosenLine, GroupPills, KeyMap, KeyboardEditor, LooseKeys } from "keymap.slint";
+import { BrightnessSlider, LightEditor, LightPanel } from "lighting.slint";
+import { OnboardEditor, OnboardFooter, OnboardHeader, OnboardPanel } from "onboard.slint";
+import { RepeatPart } from "pointer.slint";
+import { PageFoot, PageTitle, Rule, SectionBar } from "parts.slint";
+import { DriverCard } from "drivers.slint";
+import { MemoryCard, SetupEditor, SetupHeader, SetupPanel, SetupSelector } from "setup.slint";
+
+export { KeyboardEditor, OnboardEditor }
+
+component Line inherits Text {
+    font-size: Theme.small-size;
+    color: Theme.text-label;
+    wrap: word-wrap;
+}
+
+export component KeyboardPage {
+    // The width the page has (from the window's).
+    in property <length> page-width;
+
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <SetupCard> setup: SetupEditor.setup;
+    // Changes possible: read, and either tried in RAM or nothing keeps them from being stored.
+    property <bool> editable: root.keyboard.read && (root.keyboard.ram || root.keyboard.vendor-app == "");
+    // The section shown: 0 the lighting, 1 how deep the keys act, 2 what they do, 3 the screen,
+    // 4 the profiles it plays by itself, 5 the setup in its memory, 6 Windows.
+    property <int> tab: SetupEditor.tab;
+    property <bool> tuned: root.tab >= 1 && root.tab <= 3;
+    // Its drawing is of use in the section shown.
+    property <bool> keys-shown: root.keyboard.read && (root.tab == 0 || (root.tab == 4 && OnboardEditor.card.read) || ((root.tab == 1 || root.tab == 2) && root.setup.read));
+    // What is lit but is no key only matters to the lighting.
+    property <bool> loose-shown: root.keys-shown && root.keyboard.unplaced && (root.tab != 4 || OnboardEditor.card.part == 0);
+    // On the other layers of the lighting, a click on the drawing only shows a press.
+    property <bool> choosing: root.keys-shown && !(root.tab == 0 && root.keyboard.effects && LightEditor.light.layer != 0);
+    property <bool> takes: root.editable || root.tab != 0;
+    property <bool> wide: root.page-width >= 760px;
+    property <bool> in-game: root.setup.program != "";
+    property <bool> groups;
+
+    pure function pages() -> string {
+        return root.setup.shows == 0 ? @tr("Its own screen") : root.setup.second-page == "" ? SetupEditor.kind-name(root.setup.first-page) : SetupEditor.kind-name(root.setup.first-page) + @tr("between two names" => ", ") + SetupEditor.kind-name(root.setup.second-page);
+    }
+
+    VerticalLayout {
+        spacing: Theme.page-gap;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 16px;
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                PageTitle {
+                    title: @tr("Keyboard");
+                    device: root.keyboard.name;
+                    detail: root.keyboard.read ? root.keyboard.name : "";
+                    untried: root.keyboard.untested ? @tr("RigsApp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes.", root.keyboard.name) : "";
+                }
+            }
+            if root.keyboard.read && root.setup.read: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                SetupSelector { }
+            }
+            if root.keyboard.read: VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                CheckButton { kind: "keyboard"; }
+            }
+        }
+
+        // No keyboard, or not read yet.
+        if !root.keyboard.present: HorizontalLayout {
+            spacing: 24px;
+            VerticalLayout {
+                alignment: center;
+                KeyboardDrawing {
+                    width: 180px;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                horizontal-stretch: 1;
+                Text {
+                    text: @tr("No keyboard RigsApp knows is plugged in.");
+                    font-size: Theme.heading-size;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: @tr("For now, RigsApp knows the Corsair K70 LUX RGB, the SteelSeries Apex keyboards and the Fnatic miniSTREAK. Plug one in and its keys show up here.");
+                    color: Theme.text-soft;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.keyboard.present && !root.keyboard.read: Text {
+            text: @tr("Reading the keyboard…");
+            color: Theme.text-secondary;
+        }
+
+        if root.keyboard.read: SectionBar {
+            current: root.tab;
+            tabs: [
+                { id: 0, name: @tr("Lighting"), value: LightEditor.whole-name(), there: true, icon: "palette", hue: Theme.kind-media },
+                { id: 1, name: @tr("Response"), value: root.setup.differs ? @tr("Varies by key") : SetupEditor.depth(root.setup.every), there: root.keyboard.has-depth, icon: "hand-tap", hue: Theme.kind-device },
+                { id: 2, name: @tr("Keys"), value: root.setup.changes == 0 ? @tr("keys" => "None changed") : root.setup.changes == 1 ? @tr("keys" => "1 changed") : @tr("keys" => "{} changed", root.setup.changes), there: root.keyboard.has-actions, icon: "keyboard", hue: Theme.kind-key },
+                { id: 3, name: @tr("Screen"), value: root.pages(), there: root.keyboard.has-screen, icon: "monitor", hue: Theme.kind-web },
+                { id: 4, name: @tr("Without RigsApp"), value: @tr("{} profiles", OnboardEditor.card.profiles), there: OnboardEditor.card.profiles > 0, icon: "user-square", hue: Theme.kind-macro },
+                { id: 5, name: @tr("Memory"), value: @tr("{} profiles", SetupEditor.stored.length), there: root.keyboard.has-memory && SetupEditor.stored.length > 0, icon: "floppy-disk", hue: Theme.kind-macro },
+                { id: 6, name: @tr("Windows"), value: @tr("Repeat and driver"), there: true, icon: "windows-logo", hue: Theme.kind-click },
+            ];
+            chosen(id) => {
+                SetupEditor.show-tab(id);
+            }
+        }
+
+        if root.keyboard.read && root.tab == 4: OnboardHeader { }
+        if root.keyboard.read && root.tab != 4 && root.tab != 6 && (SetupEditor.adding || root.setup.error != "" || root.setup.problem != "" || (root.tab != 0 && !root.setup.read)): SetupHeader { }
+
+        // What needs the user's attention.
+        if root.keyboard.read && root.tab == 0 && root.keyboard.vendor-app != "" && !root.keyboard.ram: Line {
+            text: @tr("{} is running, so RigsApp won’t save anything to the keyboard. Quit it, or try your colors without saving, below.", root.keyboard.vendor-app);
+            color: Theme.warning;
+        }
+        if root.keyboard.read && root.tab == 0 && root.keyboard.not-written != "": Problem {
+            text: @tr("The last changes weren’t saved: {}", Plain.say(root.keyboard.not-written));
+            cause: root.keyboard.not-written;
+        }
+        if root.keyboard.read && root.tab == 0 && root.keyboard.own-lighting: Line {
+            text: @tr("The keyboard is showing its own lighting, which RigsApp can’t read. Your first choice here replaces it on every key. You can bring it back anytime.");
+        }
+        if root.keyboard.read && root.tab == 0 && root.in-game && !LightEditor.light.own: Line {
+            text: @tr("{} uses your everyday lighting. Changes here only apply to this game.", root.setup.game);
+        }
+
+        if root.keys-shown && root.keyboard.width > 0: KeyMap {
+            keys: KeyboardEditor.keys;
+            columns: root.keyboard.width;
+            rows: root.keyboard.height;
+            screen: root.keyboard.has-screen;
+            enabled: root.takes;
+            click-at(x, y, adding) => {
+                KeyboardEditor.click-at(x, y, adding);
+            }
+            select-area(x0, y0, x1, y1, adding) => {
+                KeyboardEditor.select-area(x0, y0, x1, y1, adding);
+            }
+            toggle-key(key) => {
+                KeyboardEditor.toggle-key(key);
+            }
+        }
+        if root.choosing && root.wide: HorizontalLayout {
+            spacing: 24px;
+            ChosenLine {
+                horizontal-stretch: 1;
+                groups <=> root.groups;
+                whole: root.tab == 2 || (root.tab == 4 && OnboardEditor.card.part != 0) ? @tr("No key chosen") : @tr("The whole keyboard");
+                hint: root.tab == 2 || root.tab == 4 ? "" : @tr("Or click some of its keys.");
+            }
+            if root.tab == 0: BrightnessSlider {
+                enabled: root.editable;
+            }
+        }
+        if root.choosing && !root.wide: ChosenLine {
+            groups <=> root.groups;
+            whole: root.tab == 2 || (root.tab == 4 && OnboardEditor.card.part != 0) ? @tr("No key chosen") : @tr("The whole keyboard");
+        }
+        if root.choosing && !root.wide && root.tab == 0: HorizontalLayout {
+            alignment: start;
+            BrightnessSlider {
+                enabled: root.editable;
+            }
+        }
+        if root.choosing && root.groups: GroupPills {
+            enabled: root.takes;
+        }
+        if root.loose-shown && root.choosing && root.groups: Caption {
+            text: @tr("Not on the drawing");
+        }
+        if root.loose-shown && root.choosing && root.groups: LooseKeys {
+            enabled: root.takes;
+        }
+
+        if root.keyboard.read && root.tab == 0: FollowsNote { device: root.keyboard.device; }
+        if root.keyboard.read && root.tab == 0: LightPanel {
+            enabled: root.editable;
+            wide: root.wide;
+            room: root.page-width;
+        }
+        if root.setup.read && root.tuned: SetupPanel {
+            wide: root.wide;
+        }
+        if OnboardEditor.card.read && root.tab == 4: OnboardPanel {
+            wide: root.wide;
+        }
+        if OnboardEditor.card.read && root.tab == 4: OnboardFooter { }
+        if root.setup.read && root.tab == 5: MemoryCard { }
+        if root.keyboard.read && root.tab == 6: RepeatPart { }
+        if root.keyboard.read && root.tab == 6: Rule { }
+        if root.keyboard.read && root.tab == 6: DriverCard {
+            page: 3;
+            subject: root.keyboard.name;
+        }
+
+        // The profiles it plays by itself have theirs, beside “Save”.
+        if root.keyboard.read && root.tab != 4 && root.tab != 6: PageFoot {
+            folds: false;
+            ruled: false;
+            note: root.tab != 0 ? "" : root.in-game ? @tr("Saved automatically, shown while you’re in {}.", root.setup.game) : root.keyboard.ram ? @tr("Showing on the keyboard, not saved.") : root.keyboard.pending ? @tr("Saving…") : root.keyboard.profile != "" ? @tr("Saved automatically in profile {}.", root.keyboard.profile) : "";
+            can-undo: root.tab != 0 || root.in-game ? root.setup.can-undo : root.keyboard.can-undo;
+            undo => {
+                if (root.tab != 0 || root.in-game) {
+                    SetupEditor.undo();
+                } else {
+                    KeyboardEditor.undo();
+                }
+            }
+        }
+    }
+}

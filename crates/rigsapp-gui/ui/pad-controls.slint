@@ -1,0 +1,510 @@
+// What the controllers page is made of. An edit shows at once and is saved a moment later, as a
+// complete, validated set of profiles.
+import { Theme } from "theme.slint";
+import { CardFrame, Icon, LinkButton, SecondaryButton, Segments, Slider } from "widgets.slint";
+import { Choice, ChoiceGrid, SettingRow } from "parts.slint";
+
+export struct PadSide {
+    mode: int, speed: int, inverted: bool, four: bool, click: int, touch: int, directions: [int],
+    dual: bool, press: int, release: int, haptic: int, full: int,
+    shape: int, inner: int, outer: int,
+    desktop-mode: int, desktop-dirs: [int], desktop-key: int,
+}
+export struct PadLive {
+    source: int, state: string, steam: bool, other-mapper: bool, feedback-unavailable: bool, battery: int, count: int, game: string, levels: [int], pressed: [bool],
+}
+export global PadEditor {
+    in-out property <bool> ready;
+    in-out property <bool> pending;
+    in-out property <bool> dirty;
+    in-out property <string> error;
+    in-out property <bool> enabled;
+    in-out property <bool> concurrent;
+    in-out property <int> family;
+    in-out property <int> meter;
+    in-out property <[string]> meters;
+    callback select-meter(int);
+    in-out property <int> pad-hint: 3;
+    out property <int> pictured: meters.length > 0 ? live.source : family != 3 ? family : pad-hint;
+    in-out property <int> priority;
+    in-out property <bool> games-only;
+    in-out property <[string]> profiles;
+    in-out property <int> profile;
+    in-out property <int> output;
+    in-out property <int> rumble;
+    in-out property <int> sony-touch;
+    in-out property <int> sony-speed;
+    in-out property <int> sony-click;
+    in-out property <int> sony-mic;
+    in-out property <bool> sony-motion;
+    in-out property <bool> sony-vibration;
+    out property <bool> sony: family == 1 || family == 3;
+    in-out property <int> pointer-speed;
+    in-out property <[int]> buttons;
+    in-out property <[int]> back;
+    in-out property <[PadSide]> sides;
+    in-out property <PadLive> live;
+    in-out property <[string]> actions;
+    in-out property <[string]> keys;
+    out property <string> default-name: @tr("Default");
+    out property <[string]> main-names: ["A  /  ×", "B  /  ○", "X  /  □", "Y  /  △", "LB  /  L1", "RB  /  R1",
+        @tr("Up"), @tr("Down"), @tr("Left"), @tr("Right"), "Menu", "View", "L3", "R3", "Guide", @tr("Unassigned")];
+    out property <[string]> basic: ["A  /  ×", "B  /  ○", "X  /  □", "Y  /  △", "LB  /  L1", "RB  /  R1", "LT  /  L2", "RT  /  R2",
+        @tr("Up"), @tr("Down"), @tr("Left"), @tr("Right"),
+        @tr("Left click"), @tr("Right click"), @tr("Unassigned"), "Menu", "View", "L3", "R3",
+        @tr("Touch keyboard"), "Guide", @tr("Touchpad click"), @tr("Middle click"), "X1", "X2"];
+    callback edit(string, int, int);
+    callback game(string);
+    // What each of them does, in a few characters.
+    in-out property <[string]> labels;
+    // The keys most games use, in `keys`.
+    in-out property <[int]> common;
+    in-out property <bool> can-undo;
+    callback undo();
+    // Puts one button back as it was before any change.
+    callback origin(string, int);
+    // The button chosen on the drawing: `main-names`, or 20 and 21 for the triggers, 22 for the pad.
+    in-out property <int> chosen: 1;
+    in-out property <bool> adding;
+    in-out property <int> side;
+    in-out property <bool> fetching;
+    in-out property <bool> follow;
+    in-out property <bool> imported;
+    callback steamless();
+    in-out property <bool> searched;
+    in-out property <[string]> choices;
+    in-out property <int> choice;
+    callback fetch(int);
+    callback search(string);
+    callback pick();
+    out property <[string]> sources: ["Windows", "Steam", "Microsoft Store", "Epic", "GOG", "Ubisoft", "Battle.net", @tr("Application")];
+    callback shortcut(string, int, int, int);
+    in-out property <string> listening;
+    callback listen(string,int,string);
+    callback end-listening();
+    callback save();
+    callback revert();
+
+    out property <bool> desktop: output == 2;
+    out property <bool> modern: family == 0 || family == 3;
+    out property <bool> valve: modern || family == 5;
+    out property <bool> active: live.state == "active" || live.state == "shared";
+    out property <bool> warning: live.other-mapper || live.state == "shared" || live.state == "conflict" || live.state == "no-driver"
+        || live.state == "blocked" || live.state == "worker-error" || live.state == "invalid-settings" || live.state == "unknown";
+    out property <string> status: !ready ? @tr("Connecting…")
+        : live.state == "steam" ? @tr("Steam has control")
+        : live.state == "conflict" ? @tr("Another controller app is active")
+        : live.state == "active" ? @tr("In game mode")
+        : live.state == "shared" ? @tr("Shared access")
+        : live.state == "learning" ? @tr("Input test")
+        : live.state == "locked" ? @tr("Session paused")
+        : live.state == "waiting-game" ? @tr("Waiting for a game")
+        : live.state == "no-driver" ? @tr("ViGEmBus unavailable")
+        : live.state == "blocked" ? @tr("Controller busy")
+        : live.state == "worker-error" ? @tr("Controller engine unavailable")
+        : live.state == "invalid-settings" ? @tr("Invalid preferences")
+        : live.state == "unknown" ? @tr("Detection paused")
+        : live.state == "starting" ? @tr("Starting…")
+        : live.state == "waiting-device" ? @tr("Waiting for input")
+        : @tr("Controller support off");
+}
+
+export component Label inherits Text {
+    font-size: Theme.text-size;
+    color: Theme.text-soft;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Note inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.small-size;
+    wrap: word-wrap;
+}
+
+export component Title inherits Text {
+    color: Theme.text;
+    font-size: Theme.heading-size;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+export component Range {
+    in property <string> label;
+    in property <int> value;
+    in property <int> low;
+    in property <int> high: 100;
+    in property <int> initial;
+    callback set(int);
+    HorizontalLayout {
+        spacing: 14px;
+        Label { text: root.label; width: 140px; }
+        Slider {
+            label: root.label;
+            value: root.value;
+            value-text: @tr("{}%", root.value);
+            minimum: root.low;
+            maximum: root.high;
+            step: 1;
+            default-value: root.initial;
+            changed(v) => { root.set(round(v)); }
+        }
+        Label { width: 48px; text: @tr("{}%", root.value); horizontal-alignment: right; }
+    }
+}
+
+component PadChoices inherits VerticalLayout {
+    in property <int> value;
+    callback give(int);
+    property <[int]> ids: [0, 1, 2, 3, 4, 5, 6, 7, 20, 8, 9, 16, 10, 11, 15, 17, 18, 21];
+    alignment: start;
+    Rectangle {
+        height: 6 * 42px - 8px;
+        for id[index] in root.ids: Choice {
+            x: mod(index, 3) * (parent.width + 8px) / 3;
+            y: floor(index / 3) * 42px;
+            width: (parent.width - 16px) / 3;
+            text: PadEditor.basic[id];
+            chosen: root.value == id;
+            clicked => {
+                root.give(id);
+            }
+        }
+    }
+}
+
+component KeyChoices {
+    in property <int> value;
+    callback give(int);
+    height: ceil(PadEditor.common.length / 3) * 42px - 8px;
+    for key[index] in PadEditor.common: Choice {
+        x: mod(index, 3) * (root.width + 8px) / 3;
+        y: floor(index / 3) * 42px;
+        width: (root.width - 16px) / 3;
+        text: PadEditor.keys[key];
+        chosen: root.value >= 25 && PadEditor.labels[root.value] == PadEditor.keys[key];
+        clicked => {
+            root.give(key);
+        }
+    }
+}
+
+component MouseChoices {
+    in property <int> value;
+    callback give(int);
+    property <[int]> ids: [12, 13, 22, 23, 24];
+    height: 2 * 42px - 8px;
+    for id[index] in root.ids: Choice {
+        x: mod(index, 3) * (root.width + 8px) / 3;
+        y: floor(index / 3) * 42px;
+        width: (root.width - 16px) / 3;
+        text: PadEditor.basic[id];
+        chosen: root.value == id;
+        clicked => {
+            root.give(id);
+        }
+    }
+}
+
+// What a button does: the controller's own buttons, a key or a mouse button.
+export component Chooser inherits VerticalLayout {
+    in property <string> name;
+    in property <string> field;
+    in property <int> index;
+    in property <int> value;
+    // 0: the controller, 1: a key, 2: the mouse; -1: where what it does now is.
+    property <int> picked: -1;
+    property <int> kind: root.value >= 25 || root.value == 19 ? 1 : root.value == 12 || root.value == 13 || root.value >= 22 ? 2 : PadEditor.desktop ? 1 : 0;
+    property <int> tab: root.picked >= 0 ? root.picked : root.kind;
+    property <int> first: PadEditor.desktop ? 1 : 0;
+    property <bool> every;
+    property <bool> ctrl;
+    property <bool> alt;
+    property <bool> shift;
+    property <bool> win;
+
+    changed index => {
+        root.picked = -1;
+        root.every = false;
+    }
+    changed field => {
+        root.picked = -1;
+        root.every = false;
+    }
+
+    function give(value: int) {
+        PadEditor.edit(root.field, root.index, value);
+    }
+
+    spacing: 12px;
+    Segments {
+        even: true;
+        label: root.name;
+        options: PadEditor.desktop ? [@tr("Key"), @tr("Mouse")] : [@tr("Controller"), @tr("Key"), @tr("Mouse")];
+        current: root.tab - root.first;
+        chosen(index) => {
+            root.picked = index + root.first;
+        }
+    }
+    if root.tab == 0: PadChoices {
+        value: root.value;
+        give(value) => {
+            root.give(value);
+        }
+    }
+    if root.tab == 1: VerticalLayout {
+        spacing: 12px;
+        if root.value >= 25: Text {
+            text: @tr("Now: {}", PadEditor.labels[root.value]);
+            font-weight: 600;
+            color: Theme.text;
+            overflow: elide;
+        }
+        if !root.every: KeyChoices {
+            value: root.value;
+            give(key) => {
+                PadEditor.shortcut(root.field, root.index, key, 0);
+            }
+        }
+        if root.every: VerticalLayout {
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for held[number] in ["Ctrl", "Alt", "Shift", "Win"]: Choice {
+                    width: 62px;
+                    text: held;
+                    chosen: number == 0 ? root.ctrl : number == 1 ? root.alt : number == 2 ? root.shift : root.win;
+                    clicked => {
+                        if (number == 0) {
+                            root.ctrl = !root.ctrl;
+                        } else if (number == 1) {
+                            root.alt = !root.alt;
+                        } else if (number == 2) {
+                            root.shift = !root.shift;
+                        } else {
+                            root.win = !root.win;
+                        }
+                    }
+                }
+            }
+            ChoiceGrid {
+                columns: 4;
+                options: PadEditor.keys;
+                chosen(key) => {
+                    PadEditor.shortcut(root.field, root.index, key, (root.ctrl ? 1 : 0) + (root.alt ? 2 : 0) + (root.shift ? 4 : 0) + (root.win ? 8 : 0));
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 14px;
+            SecondaryButton {
+                text: @tr("Press a key…");
+                clicked => {
+                    PadEditor.listen(root.field, root.index, root.name);
+                }
+            }
+            LinkButton {
+                text: root.every ? @tr("Fewer keys") : @tr("Every key");
+                tight: true;
+                clicked => {
+                    root.every = !root.every;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+    }
+    if root.tab == 2: MouseChoices {
+        value: root.value;
+        give(value) => {
+            root.give(value);
+        }
+    }
+}
+
+// A button that is not on the drawing: what it does, and changing it on the spot.
+export component Assignment inherits VerticalLayout {
+    in property <string> label;
+    in property <string> field;
+    in property <int> index;
+    in property <int> value;
+    property <bool> editing;
+
+    SettingRow {
+        text: root.label;
+        detail: PadEditor.labels[root.value];
+        SecondaryButton {
+            text: root.editing ? @tr("Close") : @tr("Change");
+            clicked => {
+                root.editing = !root.editing;
+            }
+        }
+    }
+    if root.editing: VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 16px;
+        spacing: 12px;
+        Chooser {
+            name: root.label;
+            field: root.field;
+            index: root.index;
+            value: root.value;
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: @tr("Do nothing");
+                tight: true;
+                clicked => {
+                    PadEditor.edit(root.field, root.index, 14);
+                }
+            }
+        }
+    }
+}
+
+export component ShortcutPrompt inherits Rectangle {
+    background: Theme.veil;
+    TouchArea { clicked => { PadEditor.end-listening(); } }
+    CardFrame {
+        width: min(460px, parent.width - 80px);
+        height: content.preferred-height;
+        content := VerticalLayout {
+            padding: 24px;
+            spacing: 15px;
+            Title { text: @tr("Assign a keyboard shortcut"); }
+            Label { text: PadEditor.listening; color: Theme.accent; }
+            Note { text: @tr("Press a key or combination here. To assign Shift, Ctrl or Alt alone, press and release it. Esc to cancel."); }
+            HorizontalLayout {
+                alignment: end;
+                SecondaryButton { text: @tr("Cancel"); clicked => { PadEditor.end-listening(); } }
+            }
+        }
+    }
+}
+
+component PadPlate {
+    in property <length> u;
+    in property <angle> angle;
+    width: 42 * root.u; height: self.width;
+    Rectangle {
+        transform-rotation: root.angle;
+        border-radius: 8 * root.u;
+        background: @linear-gradient(150deg,#353638,#242527);
+        border-width: 1.5 * root.u; border-color: #626365;
+        Rectangle {
+            width: 5 * root.u; height: self.width; border-radius: self.width / 2;
+            background: #7B7C7E;
+        }
+    }
+}
+
+// Live, original vector illustration. All input is measured before the deadzone.
+export component GamepadDrawing {
+    width: 218px;
+    height: self.width * 154 / 280;
+    property <length> u: self.width / 280;
+    property <bool> sony: PadEditor.pictured == 1;
+    property <bool> classic: PadEditor.pictured == 5;
+    property <bool> pads: PadEditor.pictured == 0 || PadEditor.pictured == 3;
+    property <int> cross-x: root.classic ? 60 : root.sony ? 62 : root.pads ? 96 : 92;
+    property <int> cross-y: root.classic ? 51 : root.sony ? 53 : root.pads ? 72 : 80;
+    for side[i] in [0,1]: Rectangle {
+        x: (i == 0 ? 48 : 175) * root.u; y: 7 * root.u;
+        width: 57 * root.u; height: 14 * root.u; border-radius: 6 * root.u;
+        background: PadEditor.live.pressed[4+i] ? Theme.ok : #535456;
+        Rectangle {
+            x: 5 * root.u; y: 2 * root.u; width: (parent.width - 10 * root.u) * PadEditor.live.levels[4+i] / 100;
+            height: 4 * root.u; border-radius: 2 * root.u; background: Theme.accent;
+        }
+    }
+    Path {
+        viewbox-width: 280; viewbox-height: 154;
+        commands: "M47 16 C60 9 89 12 107 17 Q140 21 173 17 C194 11 219 9 233 16 C254 27 271 93 269 125 C268 150 247 157 230 139 L195 109 Q190 105 177 107 Q140 111 103 107 Q91 105 85 109 L50 139 C33 157 12 150 11 125 C9 93 26 27 47 16Z";
+        fill: @linear-gradient(170deg, #545557 0%, #262729 48%, #131416 100%);
+        stroke: #656668; stroke-width: 1.5 * root.u;
+    }
+    Path {
+        viewbox-width: 280; viewbox-height: 154;
+        commands: "M33 35 Q47 9 91 19 L115 24 H165 L189 19 Q233 9 247 35 M73 104 L36 136 M207 104 L244 136";
+        stroke: #737476; stroke-width: 1 * root.u;
+    }
+    if root.pads || root.classic: Path {
+        viewbox-width: 280; viewbox-height: 154;
+        commands: "M42 18 Q61 9 86 15 Q113 23 140 21 Q167 23 194 15 Q219 9 238 18 C257 34 266 107 260 121 C250 143 226 137 209 120 C194 107 167 105 140 108 C113 105 86 107 71 120 C54 137 30 143 20 121 C14 107 23 34 42 18Z";
+        fill: @linear-gradient(175deg, #444547 0%, #252628 45%, #18191B 100%);
+        stroke: #515254; stroke-width: 1.5 * root.u;
+    }
+    if root.pads: Rectangle {
+        x: 108 * root.u; y: 31 * root.u; width: 64 * root.u; height: 3 * root.u;
+        border-radius: 1.5 * root.u; background: PadEditor.active ? Theme.accent : #555658;
+    }
+    if root.pads: PadPlate { x: 27 * root.u; y: 77 * root.u; angle: 12deg; u: root.u; }
+    if root.pads: PadPlate { x: 211 * root.u; y: 77 * root.u; angle: -12deg; u: root.u; }
+    if root.classic: HorizontalLayout {
+        x: 27 * root.u; y: 18 * root.u; width: 226 * root.u; height: 66 * root.u;
+        spacing: 94 * root.u;
+        for side in [0,1]: Rectangle {
+            border-radius: 33 * root.u; background: @linear-gradient(160deg, #38393B, #1A1B1D);
+            border-width: 1.5 * root.u; border-color: #6E6F71;
+            Rectangle {
+                x: 5 * root.u; y: 5 * root.u; width: 56 * root.u; height: self.width;
+                border-radius: self.width / 2; border-width: root.u; border-color: #161719;
+            }
+            if side == 1: Rectangle {
+                x: (29 + PadEditor.live.levels[2] * 0.22) * root.u;
+                y: (29 - PadEditor.live.levels[3] * 0.22) * root.u;
+                width: 8 * root.u; height: self.width;
+                border-radius: self.width / 2;
+                background: PadEditor.live.pressed[13] ? Theme.ok : #838486;
+            }
+        }
+    }
+    if root.sony: Rectangle {
+        x: 102 * root.u; y: 26 * root.u; width: 76 * root.u; height: 33 * root.u;
+        border-radius: 8 * root.u; background: #222325;
+        border-color: #58595B; border-width: root.u;
+        Rectangle { x: 19 * root.u; y: 26 * root.u; width: 38 * root.u; height: 2 * root.u; background: PadEditor.active ? Theme.accent : #555658; }
+    }
+    for item[i] in [0, 1]: Rectangle {
+        visible: !root.classic || i == 0;
+        x: (root.classic ? 77 : i == 0 ? (root.sony ? 76 : 40) : 163) * root.u;
+        y: (root.classic ? 67 : i == 0 && !root.sony ? 26 : root.pads ? 53 : 61) * root.u;
+        width: 41 * root.u; height: self.width; border-radius: self.width / 2;
+        background: #0F1012; border-color: #4D4E50; border-width: root.u;
+        Rectangle {
+            x: (5 + PadEditor.live.levels[i*2] * 0.075) * root.u;
+            y: (5 - PadEditor.live.levels[i*2+1] * 0.075) * root.u;
+            width: 31 * root.u; height: self.width; border-radius: self.width / 2;
+            border-width: 2 * root.u; border-color: PadEditor.live.pressed[12+i] ? Theme.ok : #6E6F71;
+            background: @linear-gradient(155deg,#464749,#242527);
+        }
+    }
+    for face[i] in ["A", "B", "X", "Y"]: Rectangle {
+        x: (i == 1 ? 228 : i == 2 ? 190 : 209) * root.u - (root.classic ? 43 * root.u : 0px);
+        y: (i == 0 ? 63 : i == 3 ? 25 : 44) * root.u + (root.classic ? 27 * root.u : root.pads ? -5 * root.u : 0px);
+        width: 18 * root.u; height: self.width; border-radius: self.width / 2;
+        background: PadEditor.live.pressed[i] ? Theme.primary : #17181A;
+        Text { text: root.sony ? ["×","○","□","△"][i] : face; color: PadEditor.live.pressed[i] ? white : Theme.accent; font-weight: 600;
+            font-size: 11 * root.u; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    for btn[i] in [0,1,2,3]: Rectangle {
+        x: (root.cross-x + (i == 2 ? -18 : i == 3 ? 6 : -6)) * root.u;
+        y: (root.cross-y + (i == 0 ? -18 : i == 1 ? 6 : -6)) * root.u;
+        width: 12 * root.u; height: self.width; border-radius: 3 * root.u;
+        background: PadEditor.live.pressed[6+i] ? Theme.accent : #18191B;
+    }
+    Rectangle { x: (root.cross-x - 6) * root.u; y: (root.cross-y - 6) * root.u; width: 12 * root.u; height: self.width; background: #18191B; }
+    for s[i] in [0,1]: Rectangle {
+        x: (i == 0 ? (root.sony ? 176 : 164) : root.sony ? 91 : 103) * root.u;
+        y: (root.sony ? 36 : 41) * root.u;
+        width: 10 * root.u; height: 7 * root.u; border-radius: 3 * root.u;
+        background: PadEditor.live.pressed[10+i] ? Theme.ok : #151618;
+    }
+    Rectangle {
+        x: 131 * root.u; y: (root.sony ? 73 : 46) * root.u; width: 18 * root.u; height: self.width; border-radius: self.width / 2;
+        background: PadEditor.live.pressed[14] ? Theme.ok : Theme.primary;
+        Icon { x: 3 * root.u; y: 3 * root.u; width: 12 * root.u; height: self.width;
+            colour: white; commands: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"; }
+    }
+}

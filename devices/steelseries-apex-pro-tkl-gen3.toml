@@ -1,0 +1,122 @@
+# SteelSeries Apex Pro TKL Gen 3, wired, French (ISO AZERTY) model.
+#
+# Device description file: the schema is documented at the top of logitech-g502-hero.toml.
+#
+# Key IDs, names, labels and groups are those of corsair-k70-lux-rgb.toml (same AZERTY keycaps).
+#
+# `led`: the keyboard names its keys by HID usage (the position on a US keyboard: `a` is 0x14, the
+# US Q). Rigsapp's index is that usage, except the modifiers (0x70-0x77 for usages 0xE0-0xE7), Fn
+# (0x78 for 0xF0) and the media button beside the screen (0x79 for 0xFB): see
+# `usage_of` in crates/rigsapp-hid/src/steelseries_apex/mod.rs.
+#
+# From documentation (Apex Control, github.com/Rikearon/apex-control, checked there on a US keyboard).
+# To check on a French keyboard with `rigsapp-cli led test --device apex`: the key `less` (0x64),
+# which a US keyboard does not have, and the places (`at`, in key units), above all the bottom row.
+# The screen and the volume roller, right of the function row, have no key of their own here.
+
+id = "apex"
+name = "SteelSeries Apex Pro TKL Gen 3"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1642
+
+keys = [
+    # Top row.
+    { id = "esc", name = "Esc", fr = "Échap", label = "Échap", led = 0x29, at = { x = 0, y = 0 } },
+    { id = "f1", name = "F1", led = 0x3A, group = "function", at = { x = 2, y = 0 } },
+    { id = "f2", name = "F2", led = 0x3B, group = "function", at = { x = 3, y = 0 } },
+    { id = "f3", name = "F3", led = 0x3C, group = "function", at = { x = 4, y = 0 } },
+    { id = "f4", name = "F4", led = 0x3D, group = "function", at = { x = 5, y = 0 } },
+    { id = "f5", name = "F5", led = 0x3E, group = "function", at = { x = 6.5, y = 0 } },
+    { id = "f6", name = "F6", led = 0x3F, group = "function", at = { x = 7.5, y = 0 } },
+    { id = "f7", name = "F7", led = 0x40, group = "function", at = { x = 8.5, y = 0 } },
+    { id = "f8", name = "F8", led = 0x41, group = "function", at = { x = 9.5, y = 0 } },
+    { id = "f9", name = "F9", led = 0x42, group = "function", at = { x = 11, y = 0 } },
+    { id = "f10", name = "F10", led = 0x43, group = "function", at = { x = 12, y = 0 } },
+    { id = "f11", name = "F11", led = 0x44, group = "function", at = { x = 13, y = 0 } },
+    { id = "f12", name = "F12", led = 0x45, group = "function", at = { x = 14, y = 0 } },
+    { id = "media", name = "Media button", fr = "Bouton multimédia", label = "Média", led = 0x79, at = { x = 17.25, y = 0 } },
+
+    # Number row.
+    { id = "square", name = "²", led = 0x35, group = "symbols", at = { x = 0, y = 1.25 } },
+    { id = "1", name = "& 1", label = "1", led = 0x1E, group = "numbers", at = { x = 1, y = 1.25 } },
+    { id = "2", name = "é 2", label = "2", led = 0x1F, group = "numbers", at = { x = 2, y = 1.25 } },
+    { id = "3", name = "\" 3", label = "3", led = 0x20, group = "numbers", at = { x = 3, y = 1.25 } },
+    { id = "4", name = "' 4", label = "4", led = 0x21, group = "numbers", at = { x = 4, y = 1.25 } },
+    { id = "5", name = "( 5", label = "5", led = 0x22, group = "numbers", at = { x = 5, y = 1.25 } },
+    { id = "6", name = "- 6", label = "6", led = 0x23, group = "numbers", at = { x = 6, y = 1.25 } },
+    { id = "7", name = "è 7", label = "7", led = 0x24, group = "numbers", at = { x = 7, y = 1.25 } },
+    { id = "8", name = "_ 8", label = "8", led = 0x25, group = "numbers", at = { x = 8, y = 1.25 } },
+    { id = "9", name = "ç 9", label = "9", led = 0x26, group = "numbers", at = { x = 9, y = 1.25 } },
+    { id = "0", name = "à 0", label = "0", led = 0x27, group = "numbers", at = { x = 10, y = 1.25 } },
+    { id = "rparen", name = ") °", label = ")", led = 0x2D, group = "symbols", at = { x = 11, y = 1.25 } },
+    { id = "equal", name = "= +", label = "=", led = 0x2E, group = "symbols", at = { x = 12, y = 1.25 } },
+    { id = "backspace", name = "Backspace", fr = "Retour arrière", label = "←", led = 0x2A, at = { x = 13, y = 1.25, w = 2 } },
+
+    # Letter rows.
+    { id = "tab", name = "Tab", led = 0x2B, at = { x = 0, y = 2.25, w = 1.5 } },
+    { id = "a", name = "A", led = 0x14, group = "letters", at = { x = 1.5, y = 2.25 } },
+    { id = "z", name = "Z", led = 0x1A, group = "letters", at = { x = 2.5, y = 2.25 } },
+    { id = "e", name = "E", led = 0x08, group = "letters", at = { x = 3.5, y = 2.25 } },
+    { id = "r", name = "R", led = 0x15, group = "letters", at = { x = 4.5, y = 2.25 } },
+    { id = "t", name = "T", led = 0x17, group = "letters", at = { x = 5.5, y = 2.25 } },
+    { id = "y", name = "Y", led = 0x1C, group = "letters", at = { x = 6.5, y = 2.25 } },
+    { id = "u", name = "U", led = 0x18, group = "letters", at = { x = 7.5, y = 2.25 } },
+    { id = "i", name = "I", led = 0x0C, group = "letters", at = { x = 8.5, y = 2.25 } },
+    { id = "o", name = "O", led = 0x12, group = "letters", at = { x = 9.5, y = 2.25 } },
+    { id = "p", name = "P", led = 0x13, group = "letters", at = { x = 10.5, y = 2.25 } },
+    { id = "caret", name = "^ ¨", label = "^", led = 0x2F, group = "symbols", at = { x = 11.5, y = 2.25 } },
+    { id = "dollar", name = "$ £", label = "$", led = 0x30, group = "symbols", at = { x = 12.5, y = 2.25 } },
+    { id = "enter", name = "Enter", fr = "Entrée", label = "Entrée", led = 0x28, at = { x = 13.75, y = 2.25, w = 1.25, h = 2 } },
+    { id = "capslock", name = "Caps Lock", fr = "Verr. Maj", label = "Verr Maj", led = 0x39, at = { x = 0, y = 3.25, w = 1.75 } },
+    { id = "q", name = "Q", led = 0x04, group = "letters", at = { x = 1.75, y = 3.25 } },
+    { id = "s", name = "S", led = 0x16, group = "letters", at = { x = 2.75, y = 3.25 } },
+    { id = "d", name = "D", led = 0x07, group = "letters", at = { x = 3.75, y = 3.25 } },
+    { id = "f", name = "F", led = 0x09, group = "letters", at = { x = 4.75, y = 3.25 } },
+    { id = "g", name = "G", led = 0x0A, group = "letters", at = { x = 5.75, y = 3.25 } },
+    { id = "h", name = "H", led = 0x0B, group = "letters", at = { x = 6.75, y = 3.25 } },
+    { id = "j", name = "J", led = 0x0D, group = "letters", at = { x = 7.75, y = 3.25 } },
+    { id = "k", name = "K", led = 0x0E, group = "letters", at = { x = 8.75, y = 3.25 } },
+    { id = "l", name = "L", led = 0x0F, group = "letters", at = { x = 9.75, y = 3.25 } },
+    { id = "m", name = "M", led = 0x33, group = "letters", at = { x = 10.75, y = 3.25 } },
+    { id = "ugrave", name = "ù %", label = "ù", led = 0x34, group = "symbols", at = { x = 11.75, y = 3.25 } },
+    { id = "asterisk", name = "* µ", label = "*", led = 0x32, group = "symbols", at = { x = 12.75, y = 3.25 } },
+    { id = "leftshift", name = "Left Shift", fr = "Maj gauche", label = "Maj", led = 0x71, group = "modifiers", at = { x = 0, y = 4.25, w = 1.25 } },
+    { id = "less", name = "< >", label = "<", led = 0x64, group = "symbols", at = { x = 1.25, y = 4.25 } },
+    { id = "w", name = "W", led = 0x1D, group = "letters", at = { x = 2.25, y = 4.25 } },
+    { id = "x", name = "X", led = 0x1B, group = "letters", at = { x = 3.25, y = 4.25 } },
+    { id = "c", name = "C", led = 0x06, group = "letters", at = { x = 4.25, y = 4.25 } },
+    { id = "v", name = "V", led = 0x19, group = "letters", at = { x = 5.25, y = 4.25 } },
+    { id = "b", name = "B", led = 0x05, group = "letters", at = { x = 6.25, y = 4.25 } },
+    { id = "n", name = "N", led = 0x11, group = "letters", at = { x = 7.25, y = 4.25 } },
+    { id = "comma", name = ", ?", label = ",", led = 0x10, group = "symbols", at = { x = 8.25, y = 4.25 } },
+    { id = "semicolon", name = "; .", label = ";", led = 0x36, group = "symbols", at = { x = 9.25, y = 4.25 } },
+    { id = "colon", name = ": /", label = ":", led = 0x37, group = "symbols", at = { x = 10.25, y = 4.25 } },
+    { id = "exclam", name = "! §", label = "!", led = 0x38, group = "symbols", at = { x = 11.25, y = 4.25 } },
+    { id = "rightshift", name = "Right Shift", fr = "Maj droite", label = "Maj", led = 0x75, group = "modifiers", at = { x = 12.25, y = 4.25, w = 2.75 } },
+
+    # Bottom row.
+    { id = "leftctrl", name = "Left Ctrl", fr = "Ctrl gauche", label = "Ctrl", led = 0x70, group = "modifiers", at = { x = 0, y = 5.25, w = 1.25 } },
+    { id = "leftwin", name = "Left Windows", fr = "Windows gauche", label = "Win", led = 0x73, group = "modifiers", at = { x = 1.25, y = 5.25, w = 1.25 } },
+    { id = "leftalt", name = "Alt", led = 0x72, group = "modifiers", at = { x = 2.5, y = 5.25, w = 1.25 } },
+    { id = "space", name = "Space", fr = "Espace", label = "Espace", led = 0x2C, at = { x = 3.75, y = 5.25, w = 6.25 } },
+    { id = "altgr", name = "Alt Gr", led = 0x76, group = "modifiers", at = { x = 10, y = 5.25, w = 1.25 } },
+    { id = "rightwin", name = "Right Windows", fr = "Windows droite", label = "Win", led = 0x77, group = "modifiers", at = { x = 11.25, y = 5.25, w = 1.25 } },
+    { id = "fn", name = "Fn", led = 0x78, group = "modifiers", at = { x = 12.5, y = 5.25, w = 1.25 } },
+    { id = "rightctrl", name = "Right Ctrl", fr = "Ctrl droite", label = "Ctrl", led = 0x74, group = "modifiers", at = { x = 13.75, y = 5.25, w = 1.25 } },
+
+    # Navigation block.
+    { id = "insert", name = "Insert", fr = "Inser", label = "Inser", led = 0x49, group = "navigation", at = { x = 15.25, y = 1.25 } },
+    { id = "home", name = "Home", fr = "Début", label = "Début", led = 0x4A, group = "navigation", at = { x = 16.25, y = 1.25 } },
+    { id = "pageup", name = "Page Up", fr = "Page précédente", label = "Pg ↑", led = 0x4B, group = "navigation", at = { x = 17.25, y = 1.25 } },
+    { id = "delete", name = "Delete", fr = "Suppr", label = "Suppr", led = 0x4C, group = "navigation", at = { x = 15.25, y = 2.25 } },
+    { id = "end", name = "End", fr = "Fin", label = "Fin", led = 0x4D, group = "navigation", at = { x = 16.25, y = 2.25 } },
+    { id = "pagedown", name = "Page Down", fr = "Page suivante", label = "Pg ↓", led = 0x4E, group = "navigation", at = { x = 17.25, y = 2.25 } },
+    { id = "up", name = "Up", fr = "Haut", label = "↑", led = 0x52, group = "arrows", at = { x = 16.25, y = 4.25 } },
+    { id = "left", name = "Left", fr = "Gauche", label = "←", led = 0x50, group = "arrows", at = { x = 15.25, y = 5.25 } },
+    { id = "down", name = "Down", fr = "Bas", label = "↓", led = 0x51, group = "arrows", at = { x = 16.25, y = 5.25 } },
+    { id = "right", name = "Right", fr = "Droite", label = "→", led = 0x4F, group = "arrows", at = { x = 17.25, y = 5.25 } },
+]
+
+[protocol]
+family = "steelseries-apex"

@@ -1,0 +1,254 @@
+// The picture behind the window, chosen on the settings page or in the first steps: the landscape and its colours, the
+// user's wallpaper or a picture of their own, a plain one or a black one.
+
+import { Theme } from "theme.slint";
+import { Backdrop } from "backdrop.slint";
+import { Glyph } from "glyph.slint";
+import { SwitchRow } from "parts.slint";
+import { LinkButton } from "widgets.slint";
+
+// A small picture and its name: what the background would be.
+component BackdropTile inherits Rectangle {
+    in property <image> picture;
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> chosen;
+    // Nothing to show yet: a click chooses it.
+    in property <bool> empty;
+    callback clicked();
+
+    width: 112px;
+    height: root.detail == "" ? 96px : 114px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    Rectangle {
+        y: 0px;
+        height: 70px;
+        border-radius: Theme.radius;
+        clip: true;
+        background: Theme.control;
+        Image {
+            width: 100%;
+            height: 100%;
+            source: root.picture;
+        }
+        if root.empty: Glyph {
+            name: "image"; // icon
+            hue: Theme.kind-media;
+            side: 26px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+        }
+    }
+    Rectangle {
+        y: 0px;
+        height: 70px;
+        border-radius: Theme.radius;
+        border-width: root.chosen || focus.has-focus ? 2px : 1px;
+        border-color: root.chosen || focus.has-focus ? Theme.accent : touch.has-hover ? Theme.card-border-hover : Theme.card-border;
+    }
+    Text {
+        x: 0px;
+        y: 76px;
+        width: 100%;
+        text: root.text;
+        color: root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+        font-weight: root.chosen ? 600 : 400;
+        overflow: elide;
+    }
+    if root.detail != "": Text {
+        x: 0px;
+        y: 94px;
+        width: 100%;
+        text: root.detail;
+        color: Theme.text-label;
+        font-size: Theme.small-size;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The eight colours of the landscape.
+component Palettes inherits Rectangle {
+    in property <int> current;
+    in property <length> room;
+    callback chosen(int);
+
+    property <[string]> names: [@tr("Dawn"), @tr("Day"), @tr("Sunset"), @tr("Night"), @tr("Violet"), @tr("Pink"), @tr("Green"), @tr("Gray")];
+    property <int> columns: root.room >= 980px ? 8 : root.room >= 484px ? 4 : 3;
+
+    height: ceil(root.names.length / root.columns) * 108px - 12px;
+    for name[index] in root.names: BackdropTile {
+        x: mod(index, root.columns) * 124px;
+        y: floor(index / root.columns) * 108px;
+        text: name;
+        picture: Backdrop.samples[index];
+        chosen: index == root.current;
+        clicked => { root.chosen(index); }
+    }
+}
+
+// The backgrounds there are, the one in use framed: on the settings page, and in the first steps.
+export component BackdropChoices inherits VerticalLayout {
+    in property <int> columns: 5;
+
+    spacing: 12px;
+    init => { Backdrop.look(); }
+    Rectangle {
+        height: ceil(5 / root.columns) * 108px - 12px;
+        BackdropTile {
+            x: mod(0, root.columns) * 124px;
+            y: floor(0 / root.columns) * 108px;
+            text: @tr("Landscape");
+            picture: Backdrop.samples[Backdrop.follows ? Backdrop.moments[Backdrop.moment] : Backdrop.colours];
+            chosen: Backdrop.kind == "mountains";
+            clicked => { Backdrop.choose-kind("mountains"); }
+        }
+        BackdropTile {
+            x: mod(1, root.columns) * 124px;
+            y: floor(1 / root.columns) * 108px;
+            text: @tr("My wallpaper");
+            picture: Backdrop.wallpaper-sample;
+            chosen: Backdrop.kind == "wallpaper";
+            clicked => { Backdrop.choose-kind("wallpaper"); }
+        }
+        BackdropTile {
+            x: mod(2, root.columns) * 124px;
+            y: floor(2 / root.columns) * 108px;
+            text: @tr("My own picture");
+            picture: Backdrop.own-sample;
+            empty: !Backdrop.has-own;
+            chosen: Backdrop.kind == "picture";
+            clicked => {
+                if (Backdrop.has-own) {
+                    Backdrop.choose-kind("picture");
+                } else {
+                    Backdrop.pick-picture();
+                }
+            }
+        }
+        BackdropTile {
+            x: mod(3, root.columns) * 124px;
+            y: floor(3 / root.columns) * 108px;
+            text: @tr("Plain");
+            picture: Backdrop.plain-sample;
+            chosen: Backdrop.kind == "plain";
+            clicked => { Backdrop.choose-kind("plain"); }
+        }
+        BackdropTile {
+            x: mod(4, root.columns) * 124px;
+            y: floor(4 / root.columns) * 108px;
+            text: @tr("Black");
+            picture: Backdrop.black-sample;
+            chosen: Backdrop.kind == "black";
+            clicked => { Backdrop.choose-kind("black"); }
+        }
+    }
+    if Backdrop.kind == "wallpaper" && Backdrop.no-wallpaper: Text {
+        text: @tr("Your Windows wallpaper couldn’t be read: the plain background is shown.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if Backdrop.own-issue != "": Text {
+        text: Backdrop.own-issue == "refused" ? @tr("This file couldn’t be used as a picture. Your background hasn’t changed.") : @tr("Your picture couldn’t be read anymore: the plain background is shown.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if Backdrop.unsaved: Text {
+        text: @tr("This choice couldn’t be saved: it will be lost when RigsApp closes.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if Backdrop.kind == "picture": HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Choose another picture");
+            tight: true;
+            clicked => { Backdrop.pick-picture(); }
+        }
+    }
+}
+
+export component BackdropSettings inherits VerticalLayout {
+    in property <length> page-width;
+    // The colours of the landscape are shown, to choose others.
+    property <bool> tuning;
+    // The moment whose colours are being chosen.
+    property <int> opened: Backdrop.moment;
+    property <[{name: string, from: int, to: int}]> moments: [
+        { name: @tr("Morning"), from: 5, to: 9 },
+        { name: @tr("Daytime"), from: 9, to: 17 },
+        { name: @tr("Evening"), from: 17, to: 21 },
+        { name: @tr("Night"), from: 21, to: 5 },
+    ];
+
+    spacing: 12px;
+    Text {
+        text: @tr("Background");
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    BackdropChoices { }
+    if Backdrop.kind == "mountains": HorizontalLayout {
+        alignment: start;
+        spacing: 28px;
+        SwitchRow {
+            width: min(484px, root.page-width * 0.6);
+            text: @tr("Follow the time of day");
+            detail: @tr("The colors change in the morning, during the day, in the evening and at night.");
+            checked: Backdrop.follows;
+            toggled(on) => { Backdrop.follow(on); }
+        }
+        VerticalLayout {
+            alignment: center;
+            LinkButton {
+                text: root.tuning ? @tr("Hide the colors") : @tr("Change the colors");
+                tight: true;
+                clicked => { root.tuning = !root.tuning; }
+            }
+        }
+    }
+    if Backdrop.kind == "mountains" && Backdrop.follows && root.tuning: HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        for part[index] in root.moments: BackdropTile {
+            text: part.name;
+            detail: @tr("{0}:00 to {1}:00", part.from, part.to);
+            picture: Backdrop.samples[Backdrop.moments[index]];
+            chosen: root.opened == index;
+            clicked => { root.opened = index; }
+        }
+    }
+    if Backdrop.kind == "mountains" && Backdrop.follows && root.tuning: Text {
+        text: @tr("Colors for this time of day: {}", root.moments[root.opened].name);
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if Backdrop.kind == "mountains" && root.tuning: Palettes {
+        room: root.page-width;
+        current: Backdrop.follows ? Backdrop.moments[root.opened] : Backdrop.colours;
+        chosen(colours) => { Backdrop.choose(Backdrop.follows ? root.opened : -1, colours); }
+    }
+}

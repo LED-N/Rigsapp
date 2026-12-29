@@ -1,0 +1,46 @@
+// What went wrong, in plain words, with the technical message one click away; and the name of
+// what is under the pointer.
+
+import { Theme } from "theme.slint";
+import { LinkButton } from "widgets.slint";
+
+export global Plain {
+    // What a technical message means (`src/plain_error.rs`).
+    pure callback say(string) -> string;
+}
+
+export component Problem inherits VerticalLayout {
+    // The whole sentence, `Plain.say(cause)` included.
+    in property <string> text;
+    in property <string> cause;
+    in property <color> colour: Theme.warning;
+    in property <int> weight: 400;
+    property <bool> open;
+
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.text;
+            color: root.colour;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        if Plain.say(root.cause) != root.cause: VerticalLayout {
+            alignment: start;
+            LinkButton {
+                text: root.open ? @tr("Hide details") : @tr("Details");
+                tight: true;
+                clicked => {
+                    root.open = !root.open;
+                }
+            }
+        }
+    }
+    if root.open && Plain.say(root.cause) != root.cause: Text {
+        text: root.cause;
+        color: Theme.text-label;
+        font-size: Theme.small-size;
+        wrap: word-wrap;
+    }
+}

@@ -1,0 +1,167 @@
+// "Where is that setting?": a few letters, and the places they lead to (`src/search.rs`).
+
+import { BrandedName } from "brands.slint";
+import { Theme } from "theme.slint";
+import { LineEdit } from "field.slint";
+import { Glyph } from "glyph.slint";
+
+export struct SearchHit {
+    icon: string,
+    name: string,
+    // The device it is about; empty: none.
+    device: string,
+    page: int,
+    section: int,
+}
+
+export global Search {
+    in-out property <bool> open;
+    in property <[SearchHit]> hits;
+    callback look(string);
+}
+
+component Hit {
+    in property <SearchHit> hit;
+    in property <bool> aimed;
+    callback chosen();
+    callback pointed();
+
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.hit.name;
+    accessible-description: root.hit.device;
+    accessible-action-default => {
+        root.chosen();
+    }
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.aimed ? Theme.control-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: root.hit.icon;
+                hue: root.aimed ? Theme.accent : Theme.text-soft;
+                side: 20px;
+            }
+        }
+        Text {
+            text: root.hit.name;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.hit.device != "": BrandedName {
+            device: root.hit.device;
+            max-width: 200px;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                root.pointed();
+            }
+        }
+        clicked => {
+            root.chosen();
+        }
+    }
+}
+
+// Over the whole window while it is open.
+export component SearchPanel {
+    property <int> aimed;
+    property <string> typed;
+    callback go(int, int);
+
+    function take(index: int) {
+        if (index >= 0 && index < Search.hits.length) {
+            root.go(Search.hits[index].page, Search.hits[index].section);
+            Search.open = false;
+        }
+    }
+
+    init => {
+        Search.look("");
+        field.focus();
+    }
+    Rectangle {
+        background: Theme.veil;
+        TouchArea {
+            clicked => {
+                Search.open = false;
+            }
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 72px;
+        width: min(560px, parent.width - 40px);
+        height: inside.preferred-height;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        background: Theme.panel;
+        // Nothing under it answers.
+        TouchArea { }
+        inside := VerticalLayout {
+            padding: 10px;
+            spacing: 8px;
+            keys := FocusScope {
+                height: 38px;
+                capture-key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        Search.open = false;
+                        return accept;
+                    }
+                    if (event.text == Key.DownArrow) {
+                        root.aimed = min(root.aimed + 1, max(0, Search.hits.length - 1));
+                        return accept;
+                    }
+                    if (event.text == Key.UpArrow) {
+                        root.aimed = max(0, root.aimed - 1);
+                        return accept;
+                    }
+                    reject
+                }
+                field := LineEdit {
+                    placeholder-text: @tr("Find a setting…");
+                    accessible-label: @tr("Find a setting…");
+                    edited(text) => {
+                        root.typed = text;
+                        root.aimed = 0;
+                        Search.look(text);
+                    }
+                    accepted => {
+                        root.take(root.aimed);
+                    }
+                }
+            }
+            if Search.hits.length > 0: VerticalLayout {
+                for hit[index] in Search.hits: Hit {
+                    hit: hit;
+                    aimed: index == root.aimed;
+                    pointed => {
+                        root.aimed = index;
+                    }
+                    chosen => {
+                        root.take(index);
+                    }
+                }
+            }
+            if Search.hits.length == 0: Text {
+                text: root.typed == "" ? @tr("For example: brightness, DPI, sleep, noise.") : @tr("Nothing here by that name.");
+                color: Theme.text-label;
+                horizontal-alignment: left;
+                height: 30px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

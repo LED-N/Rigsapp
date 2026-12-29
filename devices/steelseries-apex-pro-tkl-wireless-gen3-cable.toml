@@ -1,0 +1,15 @@
+# SteelSeries Apex Pro TKL Wireless Gen 3 (cable).
+# From documentation: nobody has tried it with Rigsapp (steelseries_apex/boards.rs says where from).
+# A wireless keyboard is two devices: its receiver, and itself by its cable.
+
+id = "apexprotklwlgen3-cable"
+name = "SteelSeries Apex Pro TKL Wireless Gen 3 (cable)"
+kind = "keyboard"
+vendor_id = 0x1038
+product_id = 0x1646
+untested = true
+
+keys_like = "apex"
+
+[protocol]
+family = "steelseries-apex"

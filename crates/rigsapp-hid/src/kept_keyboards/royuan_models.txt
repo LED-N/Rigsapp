@@ -1,0 +1,1016 @@
+# Keyboards with a RongYuan chip: "@vendor:product", then "number;what it has;brand;name".
+# n, o, l: the newer commands, the older ones, those of the lights only; s: the numbers of "one
+# colour" and "rainbow" are swapped; m: magnetic keys, and their travel in tenths of a millimetre
+# when it is not 33; r: more than one frequency; d: lights on the sides; w: wireless too;
+# p: how many profiles.
+@0461:4003
+338;lswp4;Akko;5075B Plus
+771;lswp4;Akko;3084BP-ISO-UK
+1868;lswp4;Akko;5108BP-ISO-UK
+@046A:012D
+2494;nmw35p4;Cherry;MX8.2
+@046A:0141
+2626;nm35p4;Cherry;K5
+@0DB0:32C0
+3409;nmrdwp2;MSI;STRIKE 700 HE
+@0DB0:EBBE
+3595;nmrdwp2;MSI;STRIKE 700 HE
+@145F:0379
+3103;nswp3;;JK61
+3589;nwp3;Trust;GXT873 Acira
+@145F:038D
+3364;nwp3;Trust;GXT1873 Revyn
+@145F:038E
+3608;nwp3;Trust;GXT1873 Revyn
+@2EA8:2124
+3088;nmrp2;Hammerwolf;Hammerwolf
+@3151:4003
+478;lp2;YUNZII;YZ-21
+594;lsdwp4;Akko;PC75B Plus+
+660;lwp3;YUNZII;YZ1108
+847;lwp2;YUNZII;YZ166
+1280;lswp4;Akko;3098B Plus
+1318;owp3;YUNZII;YZ1108
+1528;lsdwp4;Akko;5075B Plus-S
+2950;lswp4;Akko;3084BP-ISO-DE
+@3151:4010
+790;lwp2;YUNZII;YZ-21
+799;lwp2;YUNZII;YZ166
+882;lwp4;;B67
+1154;owp3;YUNZII;YZ-21
+1714;osdwp4;Akko;TOP75B
+2591;op3;YUNZII;B75
+2735;osdp4;Akko;TAC87
+3039;osp4;Akko;3108 V3
+3296;osp4;Akko;3087S US
+3612;owp4;;SayRose B67
+3656;osp4;Akko;3098S
+@3151:4015
+790;oswp4;Akko;5108B Plus
+853;owp3;Noppoo;C98
+888;owp3;Noppoo;F108
+913;owp3;Noppoo;C87P
+969;oswp4;MonsGeek;MG108B
+983;oswp4;MonsGeek;M1W
+994;owp3;Noppoo;C84
+1023;oswp4;Akko;5108B Plus
+1041;owp3;;MMD FIT68
+1042;osdwp4;Akko;5075B Plus
+1104;oswp4;Akko;MU02
+1106;owp3;YUNZII;YZ84
+1149;owp3;;K100Max
+1168;owp3;Attack Shark;K86
+1181;omwp2;YUNZII;YZ75 Pro
+1184;owp3;YUNZII;YZ84 pro
+1200;oswp4;MonsGeek;M3W
+1215;oswp4;MonsGeek;M7W
+1220;owp3;Noppoo;C98 Pro
+1222;owp3;Piifox;ER95
+1304;osmp3;Akko;MOD007PC-CX
+1308;oswp4;MonsGeek;M5W
+1343;owp3;Attack Shark;K75RGB
+1379;owp3;Epomaker;RT100
+1395;oswp4;Akko;MOD007B PC
+1419;oswp4;MonsGeek;ICE75
+1588;oswp4;Akko;MU01
+1591;owp3;YUNZII;YZ19
+1618;om37p3;Piifox;ER75
+1679;op3;Attack Shark;K75RGB
+1723;owp3;Epomaker;Dynatab75X-UK
+1724;owp3;Attack Shark;X85 PRO
+1725;omp2;YUNZII;RT68
+1753;omp2;YUNZII;RT75
+1766;owp3;Skillkorp;K20
+1767;owp3;Meetion;MK12
+1781;owp3;iKBC;3MRGB-101
+1812;odwp3;iKBC;3MRGB-207
+1815;owp3;Noppoo;C75 PRO
+1848;owp3;Piifox;WALKER 75
+1876;omwp2;YUNZII;AL75 PRO
+1879;owp3;Meetion;MK18
+1882;owp3;YUNZII;B75 PRO
+1884;owp3;Meetion;MK12
+1887;owp3;YUNZII;B75 PRO
+1888;owp3;YUNZII;B75 PRO
+1923;osdwp4;Akko;5098B
+1933;oswp4;MonsGeek;M1 V5
+1942;owp3;Meetion;MK14
+1967;owp3;Attack Shark;X86
+1981;omwp2;YUNZII;L75
+1991;oswp4;Akko;MU02
+1996;owp3;Attack Shark;X98 PRO
+2028;owp3;Meetion;MK14
+2029;odwp3;KiiBoom;kiiboom980X
+2049;odwp3;KiiBoom;kiiboom81
+2053;omp3;Piifox;WALKER 75
+2083;odwp3;iKBC;3MRGB-209
+2221;odwp3;iKBC;3MRGB-208
+2233;odwp3;iKBC;10
+2248;odwp3;iKBC;3MRGB-210
+2300;omp2;YUNZII;RT68
+2321;owp3;;HHKB
+2567;osdwp4;Akko;5075B Plus-S
+2573;omp2;YUNZII;RT75
+2656;owp3;ABKO;AO98
+3041;owp3;DNS;K2405
+3056;owp3;;Rival
+3222;odwp3;;MK11
+3227;owp2;ABKO;CJ87
+3240;owp2;;AKIRA CORE V2
+3268;owp2;EvoFox;Ronin X75
+3337;owp2;;ZEUS87
+3411;owp3;FL Esports;CMK75
+3430;owp3;FL Esports;MK100T
+3450;owp2;Volkano;VG-209-BK
+3455;odwp3;KiiBoom;phantom81 V4
+3469;owp2;;Lethal-GK1
+3498;owp3;;Wu06
+3499;owp3;;Wu06
+3526;owp3;;Jelly75
+3561;owp4;;C84
+3562;owp4;;C87P
+3563;owp4;;C98
+3564;owp4;;F108
+3571;owp4;;C98 Pro
+3648;owp2;EvoFox;Ronin X75 Plus
+3649;owp4;;Force98
+3699;owp3;;EX75
+3702;owp3;;HK610
+3706;omwp3;;7193
+3763;owp3;KMZ;KOOMZE H71
+@3151:4018
+1105;op2;YUNZII;YZ68
+1123;op2;YUNZII;YZ-21
+@3151:4035
+847;osmrwp3;Akko;MOD007B V3 HE
+1604;osmp4;MonsGeek;M1W HE
+1637;osmrwp4;Akko;MOD007B HE PC
+1674;osmp4;MonsGeek;MG75S HE
+1905;omp2;;RxD 60% HE
+1921;omrp4;AIM1;MATATAKI (US)
+2068;omp4;YUNZII;RT80
+2516;omp2;;AGK75
+3160;osmwp4;Akko;MOD007B HE
+3161;osmwp4;Akko;MOD007B HE
+@3151:5002
+2644;np3;YUNZII;QL108
+2675;nwp4;;K81
+2687;np2;YUNZII;B75
+2730;ndwp3;Attack Shark;K86
+2739;nswp4;MonsGeek;MG108B
+2751;ndwp3;iKBC;3MRGB-210
+2753;nsdwp4;Akko;5075B Plus
+2771;nwp4;Jedel;JEDELWKL100
+2786;nswp4;Akko;TAC87
+2804;nwp4;Attack Shark;X820 Ultra
+2809;ndwp3;iKBC;3MRGB-258
+2864;nwp4;Attack Shark;X85 MAX
+2895;ndwp4;Epomaker;RT85
+2896;nwp3;Noppoo;X68
+2922;nwp3;KZZI;Y98
+2923;ndwp4;YUNZII;AL75 PRO
+2925;nwp3;Royal Axe;XL98
+2931;nwp4;YUNZII;YZ75 MAX
+2933;nwp3;;MK1064
+2934;nwp3;Attack Shark;X98 PRO
+2936;ndwp3;Hator;HTK4100UA
+2943;nwp4;FL Esports;NX87 PRO
+2952;nwp3;Attack Shark;X85 PRO
+2958;nwp3;;K860
+2977;nwp3;;K80-E
+2983;np3;KZZI;Y98
+2993;ndwp3;ABKO;AKA108
+3000;nwp4;YUNZII;WOOD84
+3001;nwp4;YUNZII;WOOD68
+3004;nwp3;;K75
+3008;nswp3;Akko;KF106
+3013;nsdwp4;Akko;Air01
+3020;nwp3;;SS104
+3022;nwp4;FL Esports;Air87
+3031;nswp3;Akko;KF105
+3034;nswp4;Akko;MOD07 V5
+3047;ndwp4;Hator;HTK4160
+3049;ndp4;Hator;HTK1160
+3057;ndwp3;Hator;HTK3100UA
+3058;ndp3;Hator;HTK1100UA
+3059;ndwp3;Epomaker;RT75
+3060;ndwp3;Gamakay;TK75
+3062;ndwp3;Sunrose;JK82-2
+3071;ndwp2;;Gaming Keyboard
+3077;ndwp3;iKBC;3MRGB-209
+3095;nsdwp4;Akko;5087B V2 HE
+3097;ndwp3;Womier;KF112
+3102;ndwp3;iKBC;3MRGB-208
+3104;ndwp3;YUNZII;E87
+3118;np2;;ZEUS75
+3121;nwp3;;K77-B
+3127;nsdp4;Akko;5075S
+3130;nsdp4;Akko;5087 V3
+3142;nswp3;;JK61
+3147;nswp4;MonsGeek;FUN68
+3148;nwp4;Kreo;Swarm 65
+3152;nwp3;Epomaker;RT100 PRO
+3156;nwp3;;XXY-820 UK
+3158;nwp3;;Dravox
+3177;nwp4;;MOKURU
+3179;nwp3;KZZI;Y98
+3186;ndwp2;;GKG108-MK921
+3212;ndwp3;KZZI;Y75 PRO
+3213;nwp3;;Singular Core
+3223;nwp3;Epomaker;RT75
+3239;ndwp3;;SN012
+3245;nswp4;MonsGeek;MG108B
+3285;nswp4;Akko;5108 V5
+3293;nwp4;Noppoo;C98D
+3298;nwp3;;PanteonT27
+3305;nwp4;Noppoo;C87D
+3306;ndwp3;;Evie Alice01
+3311;nwp3;KZZI;K21 PRO
+3331;nwp3;KZZI;Y98 PRO
+3339;nwp3;;MK25076
+3358;nwp3;;Fierce-GK7
+3363;nwp3;;MK25075
+3384;ndwp3;;BJ75
+3413;nwp3;;971643
+3451;nwp3;Attack Shark;X85 PRO
+3452;nsdwp4;Akko;Air01 UK
+3461;ndwp2;Attack Shark;X820 Ultra
+3476;ndwp3;;M75 pro
+3478;nwp4;;XXY-820
+3501;nwp3;;GK1
+3504;nwp3;Attack Shark;X85 PRO
+3516;nwp3;FL Esports;MK980
+3549;nwp3;;B98 Pro
+3552;nwp4;;Havoc75
+3558;nwp4;;Vantage75
+3620;nwp2;;ZEUS75 PRO
+3626;nwp3;;K81Max
+3638;nwp3;;KY MK85
+3645;nwp3;;Evie PAD FT02
+3780;ndwp3;;K98 PRO
+3797;nwp3;;K75-UK
+@3151:5009
+1846;omp4;;AGK75
+@3151:5022
+2900;nwp3;KZZI;KC84 PRO
+@3151:5025
+2231;nwp3;Noppoo;Choc 68
+2279;nmwp4;EWEADNV;V99
+2284;nwp3;Epomaker;HE65 Mec
+2296;nwp4;EWEADNV;V82 RGB
+2297;nwp4;EWEADNV;V99
+2339;ndwp3;YUNZII;YZ75CZ
+2367;ndwp4;;PL108W
+2383;nwp3;EWEADNV;K75
+2395;nwp3;CoolKiller;CK75SE
+2397;nwp4;;KF202
+2408;nwp3;Attack Shark;X86
+2483;ndwp3;YUNZII;AL66
+2578;nmdwp3;EWEADNV;DEEP68
+2598;nwp3;YUNZII;YZ19
+2613;nwp4;;IK75
+2623;nwp4;;CK100
+2646;np4;EWEADNV;V99
+2655;nsdwp4;Akko;Armor Alice
+2667;ndwp3;;K87
+2688;nwp3;Noppoo;F108
+2694;nwp3;Noppoo;C98 Pro
+2821;nwp3;;K98 Pro
+2851;nwp4;;SKY75
+2854;nwp3;KZZI;yumi17
+2855;nwp3;KZZI;Yumi68
+2907;nwp4;Gamakay;TK101
+3135;nwp3;MONSTAR;X500 PRO
+3206;nwp3;;OBSIDIAN II
+3422;nwp4;;Y108
+3506;nwp3;Dark Alien;R83
+3511;nwp3;;N98
+3532;nwp3;;Luoyika K98
+3548;nwp3;;K60
+3554;ndwp3;;RO-MJ-97C
+3568;nwp4;;CHOC 68
+3574;nwp3;;MIST75
+3575;nwp3;;GK-98N
+3615;nwp4;;DK84
+3616;np4;;DK84
+3617;nwp4;;DK61
+3618;np4;;DK61
+3631;nwp3;KMZ;KOOMZE H75
+3639;nwp3;KMZ;KOOMZE H98
+3789;nwp3;;K21 PRO-B
+@3151:5029
+2114;nmr34p4;;AGK87
+2116;nmrd34p4;TitanHub;TITAN68 HE
+2220;nmr34p4;TitanHub;TITAN60
+2278;nmrp4;;KF068
+2330;nmr34p4;;AGK87
+2334;nmrp4;Gamakay;TK75-HE
+2338;nmrwp4;;KF068
+2344;nmrp4;KZZI;KC68
+2352;nsmrp4;MonsGeek;FUN60 Ultra
+2384;nmrp3;;KY-MK231
+2465;nmrp4;Epomaker;HE68 Mag
+2501;nmrp4;Gamakay;TK75-HE
+2554;nmrp4;EWEADNV;ZAP68 Ultra
+2563;nmrp4;Delux;RTS1 V2
+2600;nsmrp4;MonsGeek;FUN60 PRO
+2608;nmrp4;Ajazz;AK680MC
+2653;nmrdp3;EWEADNV;DEEP80
+2664;nmrp4;FL Esports;K268
+2674;nmrp2;Skyloong;GK61
+2681;nmrp2;Skyloong;GK68
+2683;nsmrp4;Akko;MOD007S V3-HE
+2699;nmrp4;FL Esports;Blend HE
+2704;nsmrp4;Akko;MOD007S V3-HE UK
+2708;nmrp4;FL Esports;K239 UK
+2711;nmrdp3;EWEADNV;DEEP68
+2723;nmrp4;;K67
+2737;nmrdp4;;Lomz 75S
+2749;nmrp4;FL Esports;K239 US
+2762;nmrp4;Epomaker;HE68 Lite
+2763;nmrp3;;MK129
+2764;nmrp4;;H60 Pro
+2773;nmrp4;;GT60
+2802;nmrp4;;SUPER75
+2816;nmrd34p4;TitanHub;Storm68
+2834;nmrp4;YUNZII;Gaming Keyboard
+2836;nsmrdp4;;Shine60
+2848;nmrp4;MageGee;Gaming Keyboard
+2866;nmrp4;;H60
+2875;nmrp4;;H60 Pro
+2879;nmrp4;;SUPER68
+2883;nmrp4;Epomaker;HE68 Lite
+2886;nmrdp2;KiiBoom;Cybrix29
+2897;nmrp4;;X68 Pro
+2899;nmrp4;;Gaming Keyboard
+2912;nmrp4;G-Tune;GMK-82
+2929;nmrp4;Attack Shark;X60
+2939;nmrp4;AIM1;MATATAKI (US)
+2942;nmrp4;Attack Shark;X65
+2955;nmrdp3;EWEADNV;Deep68
+2957;nmrp4;DNS;GP87 HE
+2960;nmrp2;;Nyf HE 61K
+2969;nmrwp4;;Mage x ZM
+2981;nmrp4;;GM870 Pro
+2982;nmrp4;Attack Shark;R86PRO HE
+2986;nmrp3;;SG9000
+2991;nmrp4;;FK51D2
+2996;nmrp4;;Gaming Keyboard
+2998;nmrp4;;Gaming Keyboard
+3017;nmrp4;;MAG-68 HE
+3026;nmrp4;AIM1;MATATAKI(US Separate)
+3032;nmrp3;;H60
+3033;nmrp3;;H60
+3035;nmrp4;EWEADNV;ZAP68
+3043;nmrp2;;Phantom X68RB
+3044;nmrp2;;Phantom X68PG
+3052;nsmrwp4;Akko;FUN60 KizunaAI SE
+3063;nmrp4;;FK51H0-B
+3067;nmrp2;;Gaming Keyboard
+3068;nmrp4;;LF67R1
+3075;nmrp4;;GK75
+3078;nmrp3;IDJ;H60 HE
+3079;nmrp3;IDJ;H60 HE
+3087;nmrp4;;CX68-2
+3088;nmrp2;Hammerwolf;Hammerwolf
+3089;nmrp2;Piifox;Defender 75
+3091;nsmrp4;MonsGeek;FUN68
+3096;nmrdp4;;B87
+3099;nsmrdp4;MonsGeek;Verve68
+3113;nsmrp4;Akko;MOD007 V5 HE
+3114;nmrp3;Rampage;Kaisel
+3123;nmrdp4;Attack Shark;R85 HE
+3131;nsmrdp4;Akko;5087S V2 HE
+3144;nmrp4;;75% HE Pro
+3145;nmrp4;;6990
+3151;nmrp4;Savio;ASTRAL
+3159;nmrdp4;;Z68A
+3163;nsmrp2;Akko;MOD68
+3166;nmrp4;;KX69 HE
+3171;nmrp4;;K69
+3187;nsmrp4;Akko;FUN87 KizunaAI PE
+3193;nmrdp4;;KCC04A
+3195;nmrp4;;MK658
+3204;nmrp4;;MK9060
+3215;nmrp4;;IK75
+3218;nmrp4;Ajazz;ALUX60
+3236;nmrp2;;MC68 MAX
+3242;nmrp4;;H60
+3244;nmrp4;;A68
+3246;nmrp2;KZZI;yumi68
+3264;nmrp4;;C84
+3267;nmrp4;;Maegnus Magnetic Keyboard
+3271;nmrp4;;MK9010
+3278;nmrp4;;RAPID
+3291;nmrp4;;Coke V68
+3292;nmrp4;;AST V68
+3321;nsmrp4;Akko;MOD007S V3-HE US
+3322;nsmrp4;Akko;MOD007S V3-HE UK
+3335;nmrp4;FL Esports;X80 HE
+3336;nmrdp3;FL Esports;NX108
+3342;nmrp2;;H60
+3343;nmrp3;;MK132
+3345;nmrdp3;;G1011
+3355;nmrp4;Blackstorm;Renegade
+3356;nmrp4;;KF109-72
+3367;nmrp4;Meetion;Magic A75
+3386;nmrwp3;;Beat65
+3397;nsmwp2;Akko;MOD68
+3402;nsmrp4;Akko;MOD007 V5 HE
+3403;nmrp4;;HOWL 75
+3414;nmrp3;;HG68 HE
+3425;nmrp4;;PSY P1
+3436;nmrdp4;;H60-Pro
+3437;nmrp4;;HOWL 75
+3463;nsmrdp4;MonsGeek;Verve68
+3465;nmrdp4;;H64 Pro
+3468;nmrp4;;H60-Pro
+3474;nmrp4;;75% HE Pro
+3513;nmrp4;;Core68 HE
+3520;nmrp4;;KB98
+3531;nmrdp4;;K73
+3570;nmrp4;;KB900L
+3587;nmrp4;XinMeng;Zero 68
+3588;nmrp4;;KB904L
+3598;nmrdp4;XinMeng;Zero 68
+3611;nmrp4;XinMeng;Zero 68
+3662;nmrp4;Epomaker;H60
+3663;nmrwp4;;C800 ALU
+3664;nmrp4;Epomaker;HE68 Lite
+3669;nmrp3;EvoFox;Ronin HS65
+3670;nmrp4;;GY-01
+3676;nmrp4;;MK10
+3683;nmrdwp4;;K67
+3711;nmrdp4;;KE87
+3719;nmrdp4;Womier;M68 HE PRO
+3725;nmrp4;GAMEPOWER;TIRUS HE80
+3734;nmrp4;;DK82 HE
+3746;nmr34p4;Epomaker;HE60
+3757;nmr34p3;Skillkorp;Magnetic Keyboard
+3798;nmrdp4;XinMeng;Zero 68
+3809;nmr34p4;;HE986 UK
+3814;nmrwp4;;DK82 HE UK
+9999;nmrw40p4;;9999
+@3151:502C
+2311;nmp4;MageGee;MK-BOX
+2406;nmp3;KEYCEO;MK221
+2729;nmp4;Jedel;KL166
+2790;nmp4;;GKX68
+2932;nmp4;SALPIDO;SHOT209
+3003;nmp4;FL Esports;FL750
+3007;nmp3;FL Esports;GP87 HE
+3037;nmp2;;Phantom X68RB
+3038;nmp2;;Phantom X68PG
+3225;omp4;EWEADNV;ZAP68SE
+3302;omp3;;GK505 Eon
+3366;omp3;;Gaming Keyboard
+3524;nmp3;FL Esports;FL750
+3539;omp3;FL Esports;GP87 HE
+3542;omp3;FL Esports;D75 HE
+3547;omp3;FL Esports;Flame65S
+3556;omp3;FL Esports;D98 HE
+3727;omp2;Epomaker;HE60 Lite
+3733;nmd35p3;Attack Shark;K13
+3760;omp3;Hawkgaming;HK550
+3771;om35p3;Hawkgaming;HK440
+@3151:502D
+1466;omp2;Attack Shark;K85
+2255;nmrp4;Ajazz;AK680 MAX
+2268;nmrp3;Attack Shark;X65 HE
+2270;nmrp4;Attack Shark;X68 HE
+2301;nmrp4;EWEADNV;K68
+2304;nsmrp4;MonsGeek;FUN60 PRO
+2310;nmrp3;;ZENITH PRO
+2314;nmrdp4;iKBC;CZ-206
+2326;nmrp4;XinMeng;Beat65
+2335;nmrp4;Mambasnake;M82 HE
+2348;nmrp4;EWEADNV;ZAP68
+2381;nsmrp4;MonsGeek;FUN60 Ultra
+2386;nmrdp4;;X107
+2446;nmrp4;Syntech;Chronos 68
+2450;nmrp4;Skyloong;GK75
+2464;nsmrp4;MonsGeek;FUN60 PRO
+2472;nmrp4;Attack Shark;X68 HE
+2485;nmrp4;Royal Axe;X68
+2496;nmrp2;MechLands;M75
+2499;nmrp4;Piifox;DEFENDER 68
+2507;nmrp4;Skyloong;GK75
+2535;nmrp4;XinMeng;Beat65
+2546;nmrp4;Micropack;K-68M
+2550;nmrp4;Epomaker;M65
+2552;nmrp3;Attack Shark;K85
+2572;nmr35p4;Gamakay;NS68
+2586;nmrdp4;Epomaker;KIIBOOM-68C
+2589;nmrp4;XinMeng;Beat68
+2621;nmrp4;Ajazz;ALUX60
+2622;nmrp4;Ajazz;ALUX60
+2648;nsmrp4;MonsGeek;FUN75
+2660;nmrwp4;Attack Shark;X87 Ultra
+2755;nmrp4;Attack Shark;X68 MAX
+2780;nmrp4;;N-J100
+2782;nsmrp2;Akko;TAC75 HE
+2796;nsmrp4;Royal Kludge;RK-X44-67
+2797;nmrp4;XinMeng;Beat75
+2810;nmrp4;Ajazz;NS67
+2828;nmrdp4;;Lomz 75S
+2844;nmrp4;Attack Shark;R82 HE
+2870;nmrdp4;Epomaker;65
+2902;nmrp4;Attack Shark;X68 HE
+2904;nmrdp4;VGN;Neon75
+2906;nmrdp3;EWEADNV;DEEP80
+2928;nmrp4;;B75
+2930;nmrp4;Gamepro;MK160B MAX
+3115;nsmrp3;;IROK ND_63
+3129;nsmrdp4;Akko;5075S HE
+3294;nmrp3;;N-J100 V1
+3334;nmrp3;Attack Shark;K85
+3340;nmrp3;Kysona;KM82 HE
+3362;nmrp3;Meetion;Magic A68
+3383;nmrp3;;E7 68 PRO V2
+3439;nmrp4;;FUEGO GKB904
+3650;nmrdp4;Attack Shark;R68 HE
+3697;nmrp2;;VELOX 6701
+@3151:502E
+2299;nsmwp4;MonsGeek;FUN60
+2869;nmwp4;FL Esports;GP75 HE
+3759;nmwp2;Epomaker;HE60 Lite
+@3151:502F
+2281;nmrwp4;;AGK75 U2
+2305;nsmrwp4;MonsGeek;FUN60 PRO
+2308;nmrwp4;Attack Shark;X65 PRO
+2336;nmrwp4;Ajazz;AK680 MAX
+2343;nmrwp4;Ajazz;AK680 MAX
+2356;nmrdwp4;Attack Shark;X82 PRO HE
+2368;nmrwp4;Mambasnake;X60 HE
+2370;nmrwp4;Attack Shark;X68 PRO HE
+2371;nmrwp4;Ajazz;AK680 MAX
+2376;nmrw40p4;Epomaker;HE65 Mag
+2425;nmrwp4;;AGK75 PRO
+2436;nmrwp4;XinMeng;Beat65
+2515;nmrwp3;Keydous;NJ68 PRO-CP
+2520;nmrw40p4;Epomaker;HE75 Mag
+2534;nmrdwp4;iKBC;CZ-206
+2576;nmrwp4;Keydous;NJ98-CP
+2590;nmrwp4;XinMeng;Beat68
+2629;nmrwp4;;AGK75 PRO
+2638;nmrwp4;Gamakay;NS68
+2651;nmrwp4;;AGK75 PRO
+2680;nmrwp4;XinMeng;Beat68
+2690;nmrwp4;;DK82 HE
+2746;nmrwp4;Ajazz;NS67 PRO
+2752;nmrwp4;;Nyf HE 82K
+2756;nmrwp4;Attack Shark;R75PRO HE
+2781;nmrdwp4;VGN;Neon75
+2788;nmrdwp2;;DS KEY
+2798;nmrwp4;Attack Shark;R82PRO HE
+2807;nsmrdwp4;Akko;5075B V2 HE
+2829;nsmrdwp4;Akko;5087B V2 HE
+2839;nsmrwp4;Akko;MOD007 V5 HE
+2859;nmrdwp4;VGN;Neon75
+2892;nmrw40p4;;Gaming Keyboard
+2901;nmrwp4;Attack Shark;X68 PRO HE
+2905;nmrdwp4;VGN;Neon75
+3064;nmrp4;;AGK75 U2
+3189;nmrdwp2;;DS KEY
+3481;nmrwp3;;SWIFT X85
+3735;nmrwp3;;DK68 HE-UK
+3736;nmrwp3;;DK968 HE-UK
+3805;nmrdwp2;;DS KEY
+@3151:5030
+2247;nsmrwp4;MonsGeek;M1 V5 TMR
+2306;nsmrwp4;MonsGeek;FUN60 MAX
+2307;nsmrwp4;MonsGeek;FUN60 Ultra
+2328;nmrwp4;;AGK75 PRO
+2387;nsmrwp4;MonsGeek;FUN60 Ultra
+2398;nmrwp4;VKMS;MAG75 Max
+2410;nmrdwp4;VKMS;VK99
+2426;nmrp4;EWEADNV;ZAP68
+2445;nmrwp2;YUNZII;RT75 PRO
+2447;nmrp4;FL Esports;NX68 pro
+2453;nsmrwp4;Akko;MOD007 V5 HE
+2454;nmrwp4;Keydous;NJ81-CP
+2510;nmrp4;EWEADNV;ZAP68 Ultra
+2518;nmrwp4;Womier;SK75 TMR
+2527;nmrwp4;EWEADNV;ZAP87
+2536;nsmrwp4;MonsGeek;M1 V5 TMR
+2555;nmrwp2;YUNZII;B75 pro
+2574;nmrdwp3;EWEADNV;DEEP80
+2581;nsmrwp4;Akko;Mineral02
+2585;nsmrwp4;MonsGeek;M3 V5
+2592;nmr34p4;Ajazz;ALUX68 PRO
+2593;nmrw34p4;Ajazz;ALUX68 PRO
+2594;nmrwp4;;F68 PRO
+2599;nmrw34p4;Ajazz;ALUX68 PRO
+2601;nsmrwp4;MonsGeek;M2 V5
+2605;nmrwp4;Ajazz;AK680MC
+2609;nmrwp4;Ajazz;AK680MC
+2611;nmrp4;;Gaming Keyboard
+2618;nmrwp4;;GK06-61
+2619;nsmrwp4;Akko;Gem02
+2624;nmrwp4;;YC100
+2628;nmrp4;;GKX68
+2633;nmrwp4;Attack Shark;Beat75
+2634;nmrp4;;F68
+2637;nmrwp4;EWEADNV;SMART 875
+2642;nmrwp4;Epomaker;G84 HE
+2650;nmrwp4;Attack Shark;X68 Ultra
+2652;nmrdwp3;EWEADNV;DEEP80
+2669;nmrwp4;FL Esports;GP75 HE
+2671;nmrwp4;XinMeng;Beat68
+2677;nmrwp4;MageGee;Gaming Keyboard
+2679;nsmrwp4;MonsGeek;M1 V5 TMR
+2683;nsmrp4;Akko;MOD007S V3-HE
+2703;nmrwp4;FL Esports;MK870 HE
+2704;nsmrp4;Akko;MOD007S V3-HE UK
+2709;nmrwp4;Gamakay;LK75
+2710;nmrdwp3;EWEADNV;DEEP68
+2712;nmrwp4;MageGee;MK25022
+2721;nsmrdwp4;MonsGeek;Verve68
+2731;nmrwp4;XinMeng;K982D
+2740;nmrwp4;MageGee;MK25020
+2743;nsmrdwp4;Akko;RAY68
+2761;nmrwp4;Epomaker;HE68 Lite
+2766;nmrdwp4;;MK-23
+2769;nmrwp4;Attack Shark;X85 Ultra
+2770;nmrwp4;XinMeng;Beat75
+2772;nmrwp4;;SG8992
+2775;nmrwp4;MageGee;Gaming Keyboard
+2776;nmrwp4;;SG8905
+2785;nsmrwp4;MonsGeek;FUN60 PRO
+2789;nmrwp4;MageGee;CAPTAIN87
+2792;nmrwp4;Attack Shark;X96 HE
+2793;nmrwp4;Attack Shark;R86PRO HE
+2795;nmrdwp4;XinMeng;K980
+2799;nmrwp4;EWEADNV;SEEK75
+2808;nmrwp4;Gamakay;LK75
+2811;nsmrwp4;MonsGeek;FUN68
+2817;nrwp4;;PLUX CST KB
+2819;nsmrwp4;MonsGeek;M1 V5 HE
+2832;nsmrdwp4;;Shine60
+2833;nmrwp4;Attack Shark;X68 Ultra
+2835;nsmrwp4;E-Dra;EK368RT
+2845;nsmrdwp4;MonsGeek;M2 V5 HE
+2852;nmrdwp4;Attack Shark;X87 Ultra
+2865;nmrwp4;YUNZII;RT75 PRO
+2871;nsmrwp4;Akko;MOD007B V3-HE(US)
+2872;nsmrwp4;Akko;MOD007B V3-HE ISO
+2874;nsmrwp2;MonsGeek;M3 V5 HE
+2881;nsmrdwp4;Akko;K0039
+2884;nmrp4;EWEADNV;SEEK75
+2885;nsmrwp4;Akko;Mineral02
+2887;nmrwp4;MageGee;Gaming Keyboard
+2893;nmrwp4;;KM9
+2903;nsmrwp4;Akko;Mineral01
+2916;nmrwp4;Sunrose;JK82-1
+2924;nsmrdp4;Akko;RAY68
+2935;nmrdwp3;Attack Shark;X82 PRO HE
+2938;nmrwp4;Attack Shark;X65 PRO
+2949;nsmrwp2;MonsGeek;M1 V5 TMR
+2959;nmrdwp4;Epomaker;G84 HE
+2964;nmrp4;Attack Shark;X96 HE
+2966;nmrwp4;;SG8992
+2967;nmrwp2;Skyloong;GK68
+2968;nmrdwp4;Attack Shark;R85 Ultra
+2972;nmrwp4;;SG8905
+2973;nmrdwp4;ABKO;NX108
+2976;nmrwp4;;Beat75
+2978;nmrwp4;Attack Shark;K85PRO HE
+2980;nmrwp4;;GM870 Pro
+2988;nmrwp4;FL Esports;X80 HE
+2999;nmrwp2;Skyloong;GK61
+3002;nmrwp4;;FK51D2
+3005;nmrwp2;;AGK75 U2
+3011;nmrdwp4;EWEADNV;ZAP87
+3012;nmrdwp4;FL Esports;NX108
+3025;nmrwp2;Ajazz;ALUX68 AIR
+3036;nmrwp4;EWEADNV;ZAP68
+3040;nmrdwp4;;B98
+3054;nmrdwp4;MageGee;Gaming Keyboard
+3055;nmrwp4;;Fib(68)
+3065;nmrwp2;Ajazz;NS87
+3066;nmrwp2;;Gaming Keyboard
+3069;nmrwp3;;TK35
+3070;nmrp3;;TK35
+3076;nmrwp2;;Varna Atlas
+3086;nmrdp3;Attack Shark;X82 HE
+3100;nmrwp2;YUNZII;RT75 PRO
+3105;nsmrdwp4;Akko;Armor Alice
+3106;nmrwp2;;KA67
+3108;nmrp4;GAMEPOWER;TIRUS HE80
+3112;nmrdwp4;Ajazz;NS87
+3137;nmrwp2;;GK6940 ultra
+3138;nmrdwp3;Gamakay;TK75
+3146;nmrdwp4;MageGee;AIR68
+3162;nsmrwp2;Akko;MOD68
+3167;nmrdwp4;Gamakay;TK75
+3196;nmrdwp2;;K87
+3200;nsmrdp4;Akko;TAC87
+3201;nmrdwp4;iKBC;MK25069
+3219;nmrwp3;KZZI;RT68
+3221;nmrdwp2;Attack Shark;X820 pro
+3226;nmrdwp2;KZZI;YZ75 PRO-CZ
+3243;nmrwp4;;KX78 HE
+3257;nmrdwp2;Colorful;QY98 Ultra
+3273;nsmrwp4;Akko;Gem 02
+3275;nsmrwp4;Akko;Gem 01
+3277;nmrdwp4;XinMeng;X98 V3
+3284;nmrdp2;;K1
+3290;nmrdwp3;;DK68 HE
+3299;nsmrw34p4;MonsGeek;FUN60 MAX
+3300;nsmrwp2;Akko;M1 V5 HE
+3316;nmrwp3;;HG68 HE
+3332;nmrwp2;Royal Kludge;RK A72 HE
+3333;nmrwp4;Royal Kludge;RK A72 HE
+3341;nsmrwp2;Akko;MOD68 ISO
+3357;nsmrdwp4;Akko;5075 V3 HE
+3359;nsmrdwp4;Akko;5087 V3 HE
+3365;nmrdwp4;Epomaker;HE108
+3376;nmrdwp2;VGN;8670
+3379;nmrp3;Royal Kludge;RK-X44-68
+3380;nmrwp2;MageGee;MK25020
+3388;nmrdwp2;;R701
+3389;nmrwp4;;AMGK80-001
+3401;nsmrwp4;Akko;MOD007 V5 HE
+3404;nmrwp4;Womier;KF305
+3417;nmrwp4;Epomaker;HE65 V2
+3427;nmrwp4;Legion;K98
+3431;nmrdwp4;;H60-Pro
+3449;nmrdwp2;;702
+3459;nmrwp3;Keydous;NJ81-CP V3
+3460;nsmrdwp4;MonsGeek;Verve68T
+3464;nmrdwp4;;H64 Pro
+3466;nmrwp3;Keydous;NJ80-CP V3
+3467;nmrwp4;;H60-Pro
+3473;nmrwp2;Piifox;ER 75 PRO
+3475;nmrdp2;;GK7MX
+3486;nmrdwp4;XinMeng;X87
+3487;nmrdwp4;;K84-CZ
+3496;nmrwp3;Keydous;NJ98-CP V4
+3503;nmrwp4;;MK25001
+3508;nmrwp3;KZZI;yumi68
+3512;nmrwp2;;AGK75 U2
+3530;nmrwp4;;K73
+3536;nmrdwp4;ASTROMEDA;AMGK80-001
+3537;nmrdwp4;ASTROMEDA;AMGK80-001
+3567;nmrdp2;;AGX60
+3578;nmrp3;Skillkorp;Magnetic Keyboard
+3590;nmrdwp4;Gamakay;TK75 TMR
+3591;nmrdwp4;Gamakay;TK75-V6
+3609;nmrdwp4;XinMeng;Zero 68
+3675;nmrwp4;;MK10
+3677;nmrwp4;;Hawk Gaming HK610S
+3678;nmrwp4;;FK51H4 HE
+3682;nmrdwp4;;K67
+3691;nmrp4;Epomaker;HE60 Wired
+3692;nmrwp4;Epomaker;HE60 Wireless
+3703;nmrdwp4;Epomaker;G84 HE JIS
+3705;nmrp2;;KF210-B
+3708;nmrdwp4;;SK61 HE
+3714;nmrdwp2;;Magic 80
+3722;nsmrwp4;MonsGeek;FUN60 PRO ISO
+3755;nmrwp4;YUNZII;RT75 PRO
+3785;nsmrw34p4;Akko;5075 V5 HE TMR
+3793;nmrwp3;Keydous;NJ98-CP V4S
+3799;nmrdwp4;XinMeng;Zero 68
+3800;nsmrw34p4;Akko;5075 V5 HE TMR
+3804;nmrwp4;Womier;SK75 TMR
+3906;nsmrwp4;MonsGeek;FUN60 MAX
+@3151:5033
+2342;nrwp4;;FF101
+2500;nrwp4;ABKO;AR87G
+2727;nrwp4;GVStone;GV10M-8K
+2801;nrwp4;GVStone;GV8M-8K
+2820;nrwp4;;Gaming Keyboard
+3085;nrwp3;FL Esports;NX87 PRO
+3224;nrdwp3;iKBC;MK25070
+3282;nrwp4;;VM108 PRO
+@3151:5041
+2873;ndwp4;;PL108W
+2888;ndwp4;;GKG108
+2953;ndwp3;;SPM PL87WA
+3117;ndwp2;ABKO;ACH105
+3415;nwp3;Hanson;218
+@3151:504C
+3198;nrdwp3;XinMeng;S87 Pro
+3263;nsrdwp4;Akko;5075 V3
+3265;nsrdwp4;Akko;5087 V3
+3280;nrdwp3;EWEADNV;X87S
+3349;nrdwp3;VGN;X128B
+3351;nrwp3;Royal Axe;XS98
+3405;nsrwp4;Akko;5108 V5
+3412;nrdwp4;;VK87
+3438;nrdwp3;Attack Shark;X87 Ultra
+3445;nrdwp3;XinMeng;S98
+3477;nrdwp3;Attack Shark;R86 Ultra
+3482;nrdwp4;;MKGP82
+3492;nrwp3;XinMeng;M101
+3502;nrdwp3;EWEADNV;X87S
+3521;nrwp3;Keydous;NJ80-AP800
+3522;nrdwp4;Keydous;AJ68
+3525;nrdwp3;;ST-MKS98
+3529;nrwp3;Piifox;WALKER 75
+3583;nrwp4;Keydous;AJ100
+3624;nrwp4;GVStone;GV10M-8K
+3647;nrdwp3;VGN;S87
+3655;nrdwp3;FL Esports;TX87 PRO
+3687;nrdwp4;Gamakay;TK75-V7
+3688;nrdwp4;Gamakay;TK75-V7
+3716;nrdwp3;;BJ87
+3721;nrwp3;Royal Axe;XL98-V2
+3726;nrdwp3;XinMeng;S98 Max
+3739;nsrwp4;Akko;5108 V5
+3775;nrwp3;KZZI;K19-8K
+3787;nrwp3;;MK26013
+@3151:504F
+3211;ndwp2;;PL108W
+@3151:5054
+3237;nmrdwp4;VGN;Neon75
+3518;nmrdwp2;Epomaker;HE75 V2
+3613;nmrdwp2;;8642
+@3151:5056
+3330;nwp3;;MG108B
+3354;ndwp3;;GMK80
+3419;nwp3;MageGee;MK25072
+3447;nwp3;KZZI;QK75
+3456;nwp3;;MK1064
+3493;nwp3;XinMeng;M101
+3495;nwp4;ADX;ADXMK1926
+3533;ndwp3;;AK1980W
+3569;nwp3;;MK100
+3573;ndwp3;Epomaker;TH80 V2
+3654;ndwp3;FL Esports;TX87
+3658;nsdwp4;Akko;Air01 UK
+3673;ndwp3;Epomaker;TH80 V3 MAX
+3674;ndwp3;Epomaker;TH65 Max
+3710;nwp4;;YK68 Pro
+3718;nwp4;;SKY-PAD
+3720;nwp4;CoolKiller;CK75SE
+3723;nwp3;;K48
+3740;nwp4;;VM71
+3741;nwp4;;VM87
+3744;ndwp4;;YG102C
+3750;nwp3;;Bladesage Q5
+3764;nwp3;KZZI;G75
+3765;ndwp3;KiiBoom;phantom81 V4
+3825;nwp3;;CR-F81
+@3299:273F
+3576;nmrp4;;Krux Morr
+@331A:3010
+2763;nmrp4;;Kanabo K6
+@347A:A236
+3203;nmwp2;;MG75
+@374A:A213
+2234;nmp4;VKMS;VK MAG75 Lite
+@374A:A216
+2227;nmp4;VKMS;VK MAG75 Pro
+2246;nmp4;VKMS;VK MAG 75
+@374A:A219
+2831;nmrdwp4;VKMS;VK99 Gaming
+@374A:A225
+2320;nmp4;VKMS;VK MAG68
+@374A:A228
+2560;nmwp4;VKMS;NB68
+@374A:A232
+3390;nmrp3;VKMS;VK MAG 68
+@374A:A233
+3194;nmrwp4;VKMS;VK MAG 68 Max
+@374A:A236
+2757;nmrwp4;VKMS;NB68 Max
+3111;nmrwp4;VKMS;NB68 Max
+3371;nmrdwp4;VGN;GK8640GW PRO
+@374A:A242
+2700;nwp4;VKMS;Mecha 75
+@374A:A250
+2963;nrwp4;VKMS;VK 75 PRO
+3247;nrwp3;VKMS;VK 75 Max
+@374A:A260
+3116;ndwp4;VKMS;VK 99 MAX
+@374A:A262
+3165;ndwp4;VKMS;VK99 Ultra
+@374A:A264
+3250;nmrwp4;VKMS;VK Cyber 68
+3289;nmrdwp4;VKMS;VK Cyber 68 PRO
+@374A:A267
+3276;nrdwp3;VKMS;VK 87 V2
+@374A:A270
+3581;nrdwp3;VKMS;VK 87 Max V2
+@379A:1803
+2791;nmrwp3;Hator;GEO65 HE
+2800;nmrdwp4;Hator;HTK3880UA
+2806;nmrwp3;Hator;K2405
+2853;nmrdp3;Hator;HTK1880UA
+2856;nmrdp3;Hator;HTK1880
+2857;nmrdwp4;Hator;HTK3880
+2858;nmrdwp4;Hator;HTK3880EU
+2876;nmrdwp4;Hator;HTK3860UA
+2917;nmrdp4;Hator;HTK1860UA
+2918;nmrdp4;Hator;HTK1860
+2919;nmrdwp4;Hator;HTK3860
+2920;nmrdwp4;Hator;HTK3860EU
+3125;nmrdwp3;Hator;K2506
+3126;nmrdwp3;Hator;K2506 UK
+@379A:1805
+2759;ndwp4;Hator;HTK3180UA
+2774;ndp4;Hator;HTK1180UA
+2823;ndwp4;Hator;HTK3160UA
+2862;ndwp4;Hator;HTK4180EU
+2909;ndp4;Hator;HTK1160UA
+3045;ndwp4;Hator;HTK3180
+3046;ndwp4;Hator;HTK4180
+3051;ndwp4;Hator;HTK3160
+@379A:1806
+2861;ndwp4;Hator;HTK4180UA
+2910;ndwp4;Hator;HTK4160UA
+3048;ndp4;Hator;HTK1160UA
+3050;ndwp4;Hator;HTK3160UA
+3051;ndwp4;Hator;HTK3160
+3174;ndp4;Hator;HTK1180
+3175;ndp4;Hator;HTK1180UA
+3176;ndp4;Hator;HTK1181
+3205;ndwp3;Hator;HTK4100UA
+3217;ndwp4;Hator;HTK4160EU
+3318;ndp3;Hator;HTK1100
+3319;ndwp3;Hator;HTK3100
+3320;ndwp3;Hator;HTK4100
+@38A9:0006
+3350;omp3;FL Esports;K2516
+@38A9:0015
+3528;nrdwp3;FL Esports;NX98 PRO
+3672;nrdwp3;FL Esports;TX108 PRO
+3731;nrwp3;FL Esports;NX87 PRO
+@38A9:0017
+3671;ndwp3;FL Esports;TX108
+3732;nwp3;FL Esports;NX87
+@38EE:0001
+3269;nsmrdwp4;MonsGeek;Shine68
+3397;nsmrwp4;Akko;MOD68
+3424;nsmrdwp4;Akko;5087V3 HE TMR
+3640;nsmrdwp4;Akko;5087 V5 HE
+3643;nsmrdwp4;Akko;5087 V5 HE
+3773;nsmrwp4;Akko;5108 V5 HE
+3779;nsmrwp4;Akko;5075 V5 HE
+3782;nsmrwp4;Akko;5087 V5 HE
+3791;nsmrwp4;Akko;5087 V5 HE TMR
+3813;nsmrw34p4;Akko;5087 V5 HE TMR
+3815;nsmrwp4;Akko;MOD68 HE
+3820;nsmrp4;Akko;MOD68 HE
+3827;nsmrwp4;Akko;5087 V5 HE TMR ISO
+3842;nsmrwp4;Akko;MOD007 V5 HE TMR
+3853;nsmrw34p4;MonsGeek;FUN60 Ultra TMR
+3869;nsmrwp4;Akko;5108 V5 HE
+3900;nsmrwp4;Akko;5087V5 HE
+3951;nsmrwp4;Akko;5075 V5 HE-B
+3956;nsmrwp4;Akko;5098 V5 HE
+3964;nsmrwp4;Akko;5075 V5 HE ISO
+4030;nsmrwp4;Akko;KF105
+4031;nsmrwp4;Akko;KF106
+4060;nsmrp4;Akko;5075 V5 HE ISO
+4088;nsmrp4;MonsGeek;FUN87 HE
+4158;nsmrwp2;MonsGeek;M1 V5 TMR ISO
+4176;nsmrwp4;Akko;KF105 TMR
+4177;nsmrwp4;Akko;KF106 TMR
+@38EE:0003
+3444;nsrwp4;Akko;5087 V5
+3448;nsrwp4;Akko;5075 V5
+3912;nsrwp4;Akko;5075 V5
+3913;nsrwp4;Akko;5087 V5
+3938;nsrwp4;Akko;5098 V5
+4135;nsrdwp4;Akko;K0069
+@38EE:0005
+3543;nsrwp4;Akko;5108 V5
+3579;nsrwp4;Akko;5087 V5
+3582;nsrwp4;Akko;5075 V5
+3954;nsrwp4;Akko;5075 V5 ISO
+3955;nsrwp4;Akko;5108 V5 ISO
+4010;nsrdwp4;Akko;Air01
+4017;nsrdwp4;Akko;Linx 68
+4018;nsrwp4;Akko;MG108B V2
+4311;nsrdwp4;Akko;Air01
+@38EE:0009
+3270;nsmrdp2;MonsGeek;Shine68
+3378;nsmrp2;Akko;MOD68 ISO
+3429;nsmrp4;MonsGeek;FUN68 ISO
+@38EE:000A
+3368;osp4;Akko;5075S
+3369;osp4;Akko;5075S
+@38EE:0016
+4049;nsmrdwp4;Akko;RAID 75 HE
+@38EE:0040
+4208;nsmrwp4;Akko;5098 V5 HE TMR
+4211;nsmrwp4;MonsGeek;M1 V5 TMR ISO
+4212;nsmrwp4;MonsGeek;M1 V5 TMR
+4341;nsmrp4;Akko;MOD007 PC HE
+4372;nsmrp4;MonsGeek;FUN60 PRO ISO
+@38EE:0046
+3993;nsrwp4;Akko;5098 V5
+4374;nsrp4;Akko;5075 V5 ISO
+4379;nsrwp4;Akko;5098 V5 ISO
+4397;nswp4;MonsGeek;M1 V5 ISO
+@391D:2001
+3421;nmrdp2;VGN;8670
+3566;nmrdp2;VGN;8670
+3694;nmrdwp2;VGN;8670
+@39AB:9016
+4134;nsmrp4;Akko;5075 V5 HE
+4180;nsmwp4;MonsGeek;FUN60 Pro JP
+4294;nsmp4;MonsGeek;FUN60 PRO

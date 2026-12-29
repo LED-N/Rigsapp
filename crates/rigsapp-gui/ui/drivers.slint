@@ -1,0 +1,185 @@
+// The Windows driver of the device a page is about, at the foot of that page: whether Windows
+// Update has a newer one, and installing it. Nothing is looked for until the user asks.
+import { Folder, Rule } from "parts.slint";
+import { Theme } from "theme.slint";
+import { LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+
+export struct DriverOffer {
+    title: string,
+    provider: string,
+    // Two digits, two digits, four digits; empty: no date.
+    day: string,
+    month: string,
+    year: string,
+}
+
+export global Drivers {
+    // Windows knows the page's device and its driver.
+    in-out property <bool> known;
+    // The one that came with Windows: `provider` and the date say nothing useful then.
+    in-out property <bool> generic;
+    in-out property <string> provider;
+    in-out property <string> version;
+    in-out property <string> day;
+    in-out property <string> month;
+    in-out property <string> year;
+    // Windows Update was asked.
+    in-out property <bool> checked;
+    // "", "checking", "installing".
+    in-out property <string> busy;
+    in-out property <[DriverOffer]> offers;
+    // One of them has a licence to accept: only Windows' settings can.
+    in-out property <bool> licence;
+    // How the last installation ended, or what kept Windows from looking: "installed",
+    // "restart", "refused", "offline", "busy", "disabled", "gone", "failed"; and Windows' code.
+    in-out property <string> result;
+    in-out property <string> code;
+
+    // The page, and the device it is about, changed.
+    callback show(int);
+    callback check();
+    callback install();
+    callback open-windows-update();
+
+    public pure function date(day: string, month: string, year: string) -> string {
+        return @tr("date" => "{2}-{1}-{0}", day, month, year);
+    }
+}
+
+export component DriverCard inherits Rectangle {
+    in property <int> page;
+    in property <string> subject;
+    // Alone on the page, under its own name; otherwise inside a part that has it already.
+    in property <bool> titled: true;
+
+    init => { Drivers.show(root.page); }
+    changed page => { Drivers.show(root.page); }
+    changed subject => { Drivers.show(root.page); }
+
+    property <bool> idle: Drivers.busy == "";
+    property <int> count: Drivers.offers.length;
+    property <bool> bad: Drivers.result != "" && Drivers.result != "installed" && Drivers.result != "restart";
+
+    VerticalLayout {
+        if Drivers.known: VerticalLayout {
+            spacing: 16px;
+            if root.titled: Rule { }
+            VerticalLayout {
+                spacing: 10px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 5px;
+                        if root.titled: Text {
+                            text: @tr("Windows driver");
+                            color: Theme.text; font-size: Theme.heading-size; font-weight: 600;
+                        }
+                        Text {
+                            text: Drivers.generic ? @tr("Supplied and updated by Windows. Version {}", Drivers.version) :
+                                Drivers.year == "" ? @tr("{0}, version {1}", Drivers.provider, Drivers.version) :
+                                @tr("{0}, version {1} from {2}", Drivers.provider, Drivers.version, Drivers.date(Drivers.day, Drivers.month, Drivers.year));
+                            color: Theme.text-secondary; wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            text: Drivers.busy == "checking" ? @tr("Checking…") : Drivers.checked ? @tr("Check again") : @tr("Check for a newer driver");
+                            enabled: root.idle;
+                            clicked => { Drivers.check(); }
+                        }
+                    }
+                }
+                if Drivers.busy == "checking": Text {
+                    text: @tr("Windows is asking Windows Update. This usually takes about ten seconds.");
+                    color: Theme.text-secondary; wrap: word-wrap;
+                }
+                if Drivers.busy == "installing": Text {
+                    text: @tr("Windows is downloading and installing the driver. The device may stop responding for a few seconds.");
+                    color: Theme.text-secondary; wrap: word-wrap;
+                }
+                if root.idle && Drivers.checked && root.count == 0 && Drivers.result == "": Text {
+                    text: @tr("Up to date: Windows Update has nothing newer for this device.");
+                    color: Theme.ok; wrap: word-wrap;
+                }
+                if root.count > 0 && Drivers.busy != "checking": VerticalLayout {
+                    spacing: 10px;
+                    for offer in Drivers.offers: VerticalLayout {
+                        spacing: 3px;
+                        Text {
+                            text: offer.title;
+                            color: Theme.text; font-weight: 600; wrap: word-wrap;
+                        }
+                        Text {
+                            text: offer.year == "" ? offer.provider : @tr("{0}, driver from {1}", offer.provider, Drivers.date(offer.day, offer.month, offer.year));
+                            color: Theme.accent; wrap: word-wrap;
+                        }
+                    }
+                    Text {
+                        text: Drivers.licence ? @tr("This driver has a license to accept. Install it from Windows Settings.") :
+                            @tr("Windows asks for your permission once, then installs with no other pop-ups. Drivers come from Windows Update, which checks their signature.");
+                        color: Theme.text-secondary; wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        if !Drivers.licence: PrimaryButton {
+                            text: Drivers.busy == "installing" ? @tr("Installing…") : @tr("Install");
+                            enabled: root.idle;
+                            clicked => { Drivers.install(); }
+                        }
+                        if Drivers.licence: SecondaryButton {
+                            text: @tr("Open Windows Update");
+                            clicked => { Drivers.open-windows-update(); }
+                        }
+                    }
+                }
+                if root.idle && Drivers.result != "": Text {
+                    color: root.bad ? Theme.warning : Theme.ok;
+                    wrap: word-wrap;
+                    text: Drivers.result == "installed" ? @tr("Driver installed.") :
+                        Drivers.result == "restart" ? @tr("Driver installed. Restart your PC to finish.") :
+                        Drivers.result == "refused" ? @tr("Nothing was installed: Windows needs your permission.") :
+                        Drivers.result == "offline" ? @tr("Can’t reach Windows Update. Check your connection, then try again.") :
+                        Drivers.result == "busy" ? @tr("Windows is already installing something or waiting for a restart. Try again afterwards.") :
+                        Drivers.result == "disabled" ? @tr("Windows Update is turned off on this PC, so RigsApp can’t look for drivers.") :
+                        Drivers.result == "gone" ? @tr("Windows Update no longer offers this driver. Check again.") :
+                        Drivers.code == "" ? @tr("That didn’t work.") :
+                        @tr("It didn’t work. Windows error: {}", Drivers.code);
+                }
+                if root.idle && root.bad && Drivers.result != "refused": HorizontalLayout {
+                    alignment: start;
+                    LinkButton { text: @tr("Open Windows Update"); tight: true; clicked => { Drivers.open-windows-update(); } }
+                }
+            }
+        }
+    }
+}
+
+// The same, put away under what a page's last section sets.
+export component DriverFolder inherits VerticalLayout {
+    in property <int> page;
+    in property <string> subject;
+    property <bool> open;
+
+    init => { Drivers.show(root.page); }
+    changed page => { Drivers.show(root.page); }
+    changed subject => { Drivers.show(root.page); }
+
+    if Drivers.known: VerticalLayout {
+        padding-top: 14px;
+        Folder {
+            icon: "windows-logo"; // icon
+            hue: Theme.kind-web;
+            title: @tr("Windows driver");
+            state: Drivers.generic ? @tr("Supplied by Windows") : Drivers.version;
+            open: root.open;
+            fold => { root.open = !root.open; }
+            if root.open: DriverCard {
+                page: root.page;
+                subject: root.subject;
+                titled: false;
+            }
+        }
+    }
+}

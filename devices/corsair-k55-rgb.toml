@@ -1,0 +1,19 @@
+# Corsair K55 RGB: three zones of light, no LED per key.
+#
+# Written from the documentation (OpenRGB): never tried.
+
+id = "k55"
+name = "Corsair K55 RGB"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B3D
+untested = true
+
+keys = [
+    { id = "zone1", name = "Zone 1", led = 0, at = { x = 0, y = 0, w = 7.5, h = 6 } },
+    { id = "zone2", name = "Zone 2", led = 1, at = { x = 7.5, y = 0, w = 7.5, h = 6 } },
+    { id = "zone3", name = "Zone 3", led = 2, at = { x = 15, y = 0, w = 7.5, h = 6 } },
+]
+
+[protocol]
+family = "corsair-live"

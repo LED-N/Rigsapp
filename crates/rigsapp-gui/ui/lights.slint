@@ -1,0 +1,396 @@
+// The lights page: the same light on every device that has some, shown on their drawings. It is
+// in the navigation once two devices could follow; each keeps the light of its own page
+// underneath.
+//
+// The program fills `LightSync` and answers its callbacks. A change shows at once, then goes to
+// the service, which keeps it and lights the devices. Nothing is written in them.
+
+import { Theme } from "theme.slint";
+import { ColourPicker } from "mouse.slint";
+import { Kinds } from "devices.slint";
+import { Hint, PageFoot, StripTile, SwitchRow, WordSlider } from "parts.slint";
+
+// Where a device stands on the scene, and the width its name has, centred under it.
+export struct LitPlace {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    name-width: length,
+}
+
+export struct LitDevice {
+    id: string,
+    name: string,
+    kind: string,
+    follows: bool,
+    // What it shows, when it is not the light chosen: "fixed", "breathing" or "cycle"; "never":
+    // it would keep each change in its memory; "fans": RigsApp would have to set its fans; "helper":
+    // the page of the lights inside the PC adds what it needs.
+    instead: string,
+    // Its own light may only come back once the PC was turned off.
+    keeps-last: bool,
+    // No width: it is not on the scene.
+    place: LitPlace,
+}
+
+export global LightSync {
+    // In the navigation: two devices could follow, or they do.
+    in-out property <bool> offered;
+    in-out property <bool> on;
+    // 0 a steady colour, 1 breathing, 2 the colours in turn, 3 a rainbow.
+    in-out property <int> pattern: 3;
+    in-out property <color> colour: #7353F0;
+    // 0 slow, 100 fast.
+    in-out property <float> speed;
+    in-out property <float> brightness: 100;
+    in-out property <[LitDevice]> devices;
+    in-out property <bool> can-undo;
+    in-out property <string> error;
+    // Changes with what `follows` answers.
+    in-out property <int> revision;
+    // The devices in the dark, as they are lit now (`light_stage.rs`).
+    in-out property <image> scene;
+    in-out property <length> scene-height;
+
+    // The page has this much room for the scene.
+    callback arrange(length);
+    callback set-on(bool);
+    callback set-pattern(int);
+    callback set-colour(color);
+    callback type-colour(string);
+    callback set-speed(float);
+    callback set-brightness(float);
+    callback set-follows(string, bool);
+    callback undo();
+    // Whether this device shows the light of all of them now.
+    pure callback follows(string, int) -> bool;
+}
+
+// On a device's own page, over its light.
+export component FollowsNote inherits VerticalLayout {
+    in property <string> device;
+    if LightSync.follows(root.device, LightSync.revision): Hint {
+        text: @tr("It matches your other devices. Change its light here and it stops following them.");
+    }
+}
+
+// A device on the scene, already painted there: its name, and the click that leaves it out.
+component StagedDevice {
+    in property <LitDevice> device;
+    property <LitPlace> place: root.device.place;
+    property <string> state: !LightSync.on ? Kinds.name(root.device.kind) :
+        !root.device.follows ? @tr("Keeps its own light") :
+        root.device.instead == "fixed" ? @tr("Stays static") :
+        root.device.instead == "breathing" ? @tr("Breathes instead") :
+        root.device.instead == "cycle" ? @tr("One color at a time") : Kinds.name(root.device.kind);
+
+    function toggle() {
+        if (LightSync.on) {
+            LightSync.set-follows(root.device.id, !root.device.follows);
+        }
+    }
+
+    x: root.place.x + root.place.width / 2 - self.width / 2;
+    y: root.place.y;
+    width: max(root.place.width, root.place.name-width);
+    height: root.place.height + 44px;
+    accessible-role: switch;
+    accessible-label: root.device.name;
+    accessible-description: root.state;
+    accessible-checkable: true;
+    accessible-checked: LightSync.on && root.device.follows;
+    accessible-enabled: LightSync.on;
+    accessible-action-default => {
+        root.toggle();
+    }
+    forward-focus: focus;
+
+    Text {
+        x: (root.width - self.width) / 2;
+        y: root.place.height + 8px;
+        width: root.place.name-width;
+        text: root.device.name;
+        font-weight: 600;
+        color: !LightSync.on || (!root.device.follows && !touch.has-hover) ? Theme.text-label : Theme.text;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    Text {
+        x: (root.width - self.width) / 2;
+        y: root.place.height + 25px;
+        width: root.place.name-width;
+        text: touch.has-hover && LightSync.on ? (root.device.follows ? @tr("Leave it out") : @tr("Light it too")) : root.state;
+        font-size: Theme.small-size;
+        color: touch.has-hover && LightSync.on ? Theme.text : Theme.text-label;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    if focus.has-focus: Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - 2px;
+        width: 24px;
+        height: 2px;
+        background: Theme.accent;
+    }
+    focus := FocusScope {
+        enabled: LightSync.on;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggle();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: LightSync.on;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.toggle();
+        }
+    }
+}
+
+component Scene {
+    in property <length> room;
+    // In pixels of the screen: another screen may show as much, but finer.
+    property <float> pixels: root.room / 1phx;
+
+    changed pixels => {
+        LightSync.arrange(root.room);
+    }
+    init => {
+        LightSync.arrange(root.room);
+    }
+    height: LightSync.scene-height;
+    Image {
+        x: 0px;
+        y: 0px;
+        // On whole pixels: it is only copied.
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        source: LightSync.scene;
+    }
+    for device in LightSync.devices: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 0px;
+        height: 0px;
+        if device.place.width > 0px: StagedDevice {
+            device: device;
+        }
+    }
+}
+
+// The light being chosen.
+export struct LightLook {
+    // As `LightSync.pattern`; 4: dark; -1: none of them.
+    pattern: int,
+    colour: color,
+    speed: float,
+    brightness: float,
+}
+
+// Its effect, one tile each.
+export component LookTiles {
+    in property <LightLook> look;
+    // Nothing shows a rainbow without it.
+    in property <bool> rainbow: true;
+    // Being dark can be chosen too.
+    in property <bool> dark;
+    callback chosen(int);
+
+    property <[{ pattern: int, text: string }]> colours: root.rainbow ? [
+        { pattern: 3, text: @tr("Rainbow") },
+        { pattern: 2, text: @tr("Color cycle") },
+        { pattern: 1, text: @tr("Breathing") },
+        { pattern: 0, text: @tr("Steady") },
+    ] : [
+        { pattern: 0, text: @tr("Steady") },
+        { pattern: 1, text: @tr("Breathing") },
+        { pattern: 2, text: @tr("Color cycle") },
+    ];
+    property <int> count: root.colours.length + (root.dark ? 1 : 0);
+    property <int> columns: root.width >= root.count * 140px ? root.count : root.count == 5 ? 3 : 2;
+    property <length> step: (root.width + 10px) / root.columns;
+
+    height: ceil(root.count / root.columns) * 86px - 10px;
+    for tile[index] in root.colours: StripTile {
+        x: mod(index, root.columns) * root.step;
+        y: floor(index / root.columns) * 86px;
+        width: root.step - 10px;
+        text: tile.text;
+        chosen: root.look.pattern == tile.pattern;
+        effect: tile.pattern == 0 ? "fixed" : tile.pattern == 1 ? "breathing" : tile.pattern == 2 ? "cycle" : "wave";
+        first: root.look.colour;
+        clicked => { root.chosen(tile.pattern); }
+    }
+    if root.dark: StripTile {
+        x: mod(root.count - 1, root.columns) * root.step;
+        y: floor((root.count - 1) / root.columns) * 86px;
+        width: root.step - 10px;
+        text: @tr("lights" => "Off");
+        chosen: root.look.pattern == 4;
+        effect: "off";
+        clicked => { root.chosen(4); }
+    }
+}
+
+component SpeedSlider inherits WordSlider {
+    label-width: 90px;
+    text: @tr("Speed");
+    low: @tr("Slow");
+    high: @tr("Fast");
+    default-value: 40;
+}
+
+component BrightnessSlider inherits WordSlider {
+    label-width: 90px;
+    text: @tr("Brightness");
+    low: @tr("Dark");
+    high: @tr("Bright");
+    minimum: 5;
+    default-value: 100;
+}
+
+component Colours inherits VerticalLayout {
+    in property <color> colour;
+    callback picked(color);
+    callback typed(string);
+    alignment: start;
+    padding-top: 10px;
+    ColourPicker {
+        colour: root.colour;
+        picked(colour) => { root.picked(colour); }
+        typed(text) => { root.typed(text); }
+    }
+}
+
+// Then its colour, its speed, its brightness: those the effect has.
+export component LookSettings inherits VerticalLayout {
+    in property <length> room;
+    in property <LightLook> look;
+    callback set-colour(color);
+    callback type-colour(string);
+    callback set-speed(float);
+    callback set-brightness(float);
+    property <bool> wide: root.room >= 636px;
+    property <length> half: (root.room - 40px) / 2;
+    property <bool> coloured: root.look.pattern <= 1;
+
+    if root.wide: HorizontalLayout {
+        spacing: 40px;
+        if root.coloured: Colours {
+            width: root.half;
+            colour: root.look.colour;
+            picked(colour) => { root.set-colour(colour); }
+            typed(text) => { root.type-colour(text); }
+        }
+        if !root.coloured: SpeedSlider {
+            width: root.half;
+            value: root.look.speed;
+            changed(value) => { root.set-speed(value); }
+        }
+        VerticalLayout {
+            width: root.half;
+            alignment: start;
+            if root.look.pattern == 1: SpeedSlider {
+                value: root.look.speed;
+                changed(value) => { root.set-speed(value); }
+            }
+            BrightnessSlider {
+                value: root.look.brightness;
+                changed(value) => { root.set-brightness(value); }
+            }
+        }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: 8px;
+        if root.coloured: Colours {
+            colour: root.look.colour;
+            picked(colour) => { root.set-colour(colour); }
+            typed(text) => { root.type-colour(text); }
+        }
+        if root.look.pattern > 0: SpeedSlider {
+            value: root.look.speed;
+            changed(value) => { root.set-speed(value); }
+        }
+        BrightnessSlider {
+            value: root.look.brightness;
+            changed(value) => { root.set-brightness(value); }
+        }
+    }
+}
+
+// What the scene does not say.
+component Notes inherits VerticalLayout {
+    spacing: 4px;
+    alignment: start;
+    for device in LightSync.devices: VerticalLayout {
+        if device.keeps-last && device.follows: Hint {
+            text: @tr("{}: may keep its last color until you turn the PC off.", device.name);
+        }
+        if device.instead == "fans": Hint {
+            text: @tr("{}: only takes lighting from the program that controls its fans. Choose a speed for one of them in Fans.", device.name);
+        }
+        if device.instead == "helper": Hint {
+            text: @tr("{}: turn its lights on once in “In my PC”.", device.name);
+        }
+        if device.instead == "never": Hint {
+            text: @tr("{}: keeps its own light, because it would save every change permanently.", device.name);
+        }
+    }
+    Hint {
+        text: @tr("Nothing is saved in your devices. Each one gets its own light back when you turn this off or quit RigsApp.");
+    }
+}
+
+export component LightsPage inherits VerticalLayout {
+    in property <length> page-width;
+    property <length> room: root.page-width + 16px;
+
+    spacing: Theme.page-gap;
+    alignment: start;
+    SwitchRow {
+        text: @tr("The same light everywhere");
+        detail: LightSync.on ? @tr("Click a device to leave it out.") : @tr("Or give each one its own light, on its page.");
+        checked: LightSync.on;
+        toggled(on) => { LightSync.set-on(on); }
+    }
+    if LightSync.error != "": Text {
+        text: @tr("The lights couldn’t be changed:") + " " + LightSync.error;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    Scene { room: root.room; }
+    LookTiles {
+        width: root.room;
+        look: {
+            pattern: LightSync.on ? LightSync.pattern : -1,
+            colour: LightSync.colour,
+            speed: LightSync.speed,
+            brightness: LightSync.brightness,
+        };
+        chosen(pattern) => { LightSync.set-pattern(pattern); }
+    }
+    if LightSync.on: LookSettings {
+        room: root.room;
+        look: {
+            pattern: LightSync.pattern,
+            colour: LightSync.colour,
+            speed: LightSync.speed,
+            brightness: LightSync.brightness,
+        };
+        set-colour(colour) => { LightSync.set-colour(colour); }
+        type-colour(text) => { LightSync.type-colour(text); }
+        set-speed(value) => { LightSync.set-speed(value); }
+        set-brightness(value) => { LightSync.set-brightness(value); }
+    }
+    Notes { }
+    PageFoot {
+        folds: false;
+        can-undo: LightSync.can-undo;
+        undo => { LightSync.undo(); }
+    }
+}

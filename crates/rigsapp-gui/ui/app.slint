@@ -1,0 +1,598 @@
+// Rigsapp: persistent navigation and a scrollable active page.
+
+import { Plain, Problem } from "problem.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Dock, Overview, TopNavigation } from "navigation.slint";
+import { Backdrop, BackdropPicture } from "backdrop.slint";
+import { Theme } from "theme.slint";
+import { Brand, Brands } from "brands.slint";
+import { Shapes } from "drawings.slint";
+import { Drawings, DrawnModel, Paint } from "model.slint";
+import { BatteryDay, BatteryMoment, BatteryStory, Connection, DeviceCard, DeviceControlRow, DeviceSettingRow, Gear, DeviceLightCard, DeviceKeysCard, LogitechCard, InventoryRow, DpiSlot, HeadsetCard, HeadsetSettingsCard, KeptKey, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyShortcut, KeyboardCard, LightingZone, MeterLevel, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, OwnPadName, NoticeKind, PresetBand, PresetCard, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenFrame, ScreenKind, ScreenPage, SetupCard, SetupChoice, TapPair, VoiceChoice, VoiceDial, WirelessCard, MouseDelay, MouseTuning, OnboardCard, OnboardStrip } from "types.slint";
+import { Banner, IconButton, MeterWatch, PrimaryButton, Tooltip } from "widgets.slint";
+import { Desk, DockEntry } from "desk.slint";
+import { HomePage, Music } from "home.slint";
+import { InventoryText } from "devices.slint";
+import { DisguiseEditor } from "disguise.slint";
+import { SoundRow, SoundsEditor } from "soundboard.slint";
+import { Calibration } from "calibration.slint";
+import { MicrophonePage, VoiceText } from "micro.slint";
+import { MouseEditor, MouseText } from "mouse.slint";
+import { MousePage } from "mouse-page.slint";
+import { KeyWalk } from "keymap.slint";
+import { KeyboardEditor, OnboardEditor, KeyboardPage } from "keyboard.slint";
+import { LightEditor } from "lighting.slint";
+import { MatchCard, MatchEditor, MatchGame, MatchPart } from "matches.slint";
+import { SetupEditor } from "setup.slint";
+import { HeadsetEditor, HeadsetPage } from "headset.slint";
+import { BatteryEditor } from "battery.slint";
+import { LogitechEditor, LogitechPage } from "logitech.slint";
+import { LibraryEditor, MacroDraft, MacroStep, PcAction, PcMacro } from "actions.slint";
+import { MouseMore, MouseMoreEditor } from "mouse-more.slint";
+import { PointerEditor, PointerSettings } from "pointer.slint";
+import { DeviceVolume, Volumes } from "volumes.slint";
+import { HeadsetSound, HeadsetSoundCard } from "headset-sound.slint";
+import { PresetEditor } from "preset.slint";
+import { GenericPad } from "generic.slint";
+import { PadEditor, PadSide, PadLive, ShortcutPrompt } from "pad-controls.slint";
+import { Mixer, MixLevel, MixTrack, MixerPage } from "mixer.slint";
+import { Host, VideoAdapter, SensorValue } from "host.slint";
+import { FanCard, FanPoint, FanRow, FanUnit, Fans, FansPage } from "fans.slint";
+import { DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Decks, DecksPage } from "decks.slint";
+import { Check, CheckedButton, CheckedStick, CheckPage, CheckTone, StickMark } from "check.slint";
+import { CaseLights, CasePage, CasePart } from "case.slint";
+import { LightsHead } from "lights-head.slint";
+import { Room, RoomLamp, RoomLink, RoomPage } from "room.slint";
+import { LightLook, LightSync, LightsPage, LitDevice, LitPlace } from "lights.slint";
+import { Webcam, WebcamBackground, WebcamPage, WebcamPreset, WebcamSetting } from "webcam.slint";
+import { Hardware, HardwarePage, Cooler, SmartMouse, Lamp, LightStyle } from "hardware.slint";
+import { Scenes, ProfilePart, ProfileRow, ProfilesPage } from "profiles.slint";
+import { Share, ShareKey, SharePage, ShareRow, ShareText } from "share.slint";
+import { SetupCheck } from "readiness.slint";
+import { Preferences, PreferencesPage } from "preferences.slint";
+import { Delivery } from "updates.slint";
+import { Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy } from "health.slint";
+import { DriverOffer, Drivers } from "drivers.slint";
+import { PadsPage } from "pads.slint";
+import { Emojis } from "emoji.slint";
+import { Glyphs } from "glyph.slint";
+import { Advanced, EffectArt, Hint, Sections } from "parts.slint";
+import { Frame } from "menu.slint";
+import { Search, SearchHit, SearchPanel } from "search.slint";
+import { TitleBar } from "title-bar.slint";
+import { Welcome } from "welcome-start.slint";
+import { WelcomePage } from "welcome.slint";
+
+// What the Rust code names (src/main.rs, src/view.rs).
+export { InstallWindow, InstallStage } from "install.slint";
+export { MicrophoneModels, MicrophoneRow } from "which-microphone.slint";
+export { Backdrop, DockEntry, MatchCard, MatchEditor, MatchGame, MatchPart, Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy, CaseLights, CasePart, Room, RoomLamp, RoomLink, LightLook, Emojis, Glyphs, LightSync, LitDevice, LitPlace, Welcome, Theme, Share, ShareKey, ShareRow, ShareText, Decks, DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Fans, FanCard, FanPoint, FanRow, FanUnit, Sections, Desk, Music, Frame, Advanced, DeviceVolume, LibraryEditor, MacroDraft, MacroStep, MouseMore, MouseMoreEditor, PcAction, PcMacro, PointerEditor, PointerSettings, Volumes, Webcam, WebcamBackground, WebcamPreset, WebcamSetting, SetupCheck, GenericPad, Host, VideoAdapter, SensorValue, Overview, Delivery, Preferences, Scenes, ProfilePart, ProfileRow, VoiceText, Hardware, Cooler, SmartMouse, Lamp, LightStyle, Mixer, MixTrack, Calibration, PadEditor, PadSide, PadLive, InventoryText, Connection, DeviceCard, Gear, InventoryRow, DpiSlot, HeadsetCard, HeadsetEditor, HeadsetSettingsCard, DeviceLightCard, DeviceKeysCard, LogitechCard, LogitechEditor, DeviceControlRow, DeviceSettingRow, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyboardCard, KeyboardEditor, KeyShortcut, LightEditor, LightingZone, MeterLevel, MeterWatch, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, MouseEditor, MouseText, NoticeKind, PresetBand, PresetCard, PresetEditor, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenKind, ScreenPage, SetupCard, SetupChoice, SetupEditor, TapPair, VoiceChoice, VoiceDial, WirelessCard, ScreenFrame, DriverOffer, Drivers, MixLevel, MouseDelay, MouseTuning, OnboardCard, EffectArt, OnboardEditor, OnboardStrip, Shapes, Plain, KeyWalk, Search, SearchHit, Drawings, DrawnModel, Paint, Brand, Brands, DisguiseEditor, SoundRow, SoundsEditor, BatteryEditor, BatteryDay, BatteryMoment, BatteryStory, Check, CheckedButton, CheckedStick, CheckTone, StickMark, KeptKey, HeadsetSound, HeadsetSoundCard }
+
+export component AppWindow inherits Window {
+    // The program's version.
+    in property <string> version;
+    // Made-up devices (`Rigsapp --demo`): no service.
+    in property <bool> demo;
+    in property <Connection> connection: Connection.connecting;
+    // Connection.unreachable: why.
+    in property <string> connection-error;
+
+    in property <[DeviceCard]> devices;
+    // Everything plugged in: drawn on the home page; and the entries of the navigation.
+    in property <[Gear]> gear;
+    in property <[Gear]> navigation;
+    in property <[InventoryRow]> inventory;
+    in property <[WirelessCard]> wireless;
+    in property <MicrophoneCard> microphone;
+    // The microphones to choose from, the presets: read when the microphone page opens.
+    in property <[string]> microphones;
+    // Its short name; empty: Rigsapp manages none.
+    in property <string> microphone-name;
+    in-out property <int> microphone-index: -1;
+    in property <bool> microphone-unplugged;
+    in property <[string]> presets;
+    in-out property <int> preset-index: -1;
+    // The levels, while a page shows them: before processing, and what goes out.
+    in property <MeterLevel> input-level;
+    in property <MeterLevel> output-level;
+
+    in property <HeadsetCard> headset;
+    in property <[string]> outputs;
+    in property <int> output-index: -1;
+    in property <[string]> profiles;
+    in-out property <int> profile-index: -1;
+    in property <string> active-profile;
+    in property <bool> applying-profile;
+    in property <NoticeKind> notice;
+    in property <string> notice-subject;
+    in property <[string]> notice-lines;
+
+    // The page shown: 0 home, 1 microphone, 2 mouse, 3 keyboard, 4 profiles, 5 settings, 6 controllers,
+    // 7 mixer, 8 hardware, 9 headset, 10 webcam, 11 fans,
+    // 12 key decks, 13 lights, 14 those inside the PC, 15 the lamps of the room.
+    in-out property <int> page: 0;
+
+    callback set-microphone-used(bool);
+    callback set-microphone-on(bool);
+    callback set-bypass(bool);
+    callback choose-microphone(int);
+    callback start-microphone(int);
+    callback choose-preset(string);
+    // "off", "live", "take".
+    callback listen(string);
+    callback record-take(bool);
+    callback set-headset-bypass(bool);
+    callback set-microphone-muted(bool);
+    callback set-own-voice(bool, int);
+    callback read-outputs();
+    callback choose-output(int);
+    callback undo-preset-changes();
+    callback open-presets-folder();
+    callback choose-profile(string);
+    // The profile a game put in place of the active one, while it is in front; empty: none.
+    in property <string> game-profile;
+    // Another page is shown.
+    callback page-shown(int);
+    callback choose-unit(string);
+    callback restart-service();
+    callback dismiss-notice();
+
+    property <bool> connected: root.connection == Connection.connected;
+
+    changed page => {
+        if (Check.open) {
+            Check.leave();
+        }
+        Advanced.open = false;
+        // None: the first one that device has, which is not always the one numbered 0.
+        Sections.open = root.page >= 20 ? -1 : 0;
+        // It was about what was done on the page left.
+        root.dismiss-notice();
+        root.page-shown(self.page);
+        Mixer.watch(root.page == 7);
+        Hardware.watch(root.page == 8 || root.page == 13 || root.page == 14 || root.page == 15);
+        Webcam.watch(root.page == 10);
+        if root.page == 4 {
+            Scenes.open();
+            Share.open();
+        }
+        if root.page == 5 { Delivery.reload(); }
+        if root.page == 5 || root.page == 6 { SetupCheck.scan(); }
+        scroll.content-y = 0px;
+        root.open-section();
+    }
+    // The section the search leads to, once its page shows; -1: none.
+    property <int> wanted-section: -1;
+    function open-section() {
+        if (root.wanted-section >= 0) {
+            Sections.open = root.wanted-section;
+            // What a controller keeps itself has its own sections.
+            if (root.page == 6 && LogitechEditor.pad >= 0 && root.wanted-section == 1) {
+                Sections.open = 10;
+            }
+            // Its tiles.
+            if (root.page == 5) {
+                Preferences.open = root.wanted-section - 1;
+            }
+            if (root.page == 3) {
+                SetupEditor.show-tab(root.wanted-section);
+            }
+            root.wanted-section = -1;
+        }
+    }
+
+    // How much of the page is out of sight.
+    out property <length> hidden: max(0px, scroll.content-height - scroll.visible-height);
+
+    // The list of settings replaces the page, or the page comes back.
+    property <string> share-view: Share.view;
+    // So does the test of a device.
+    property <bool> checking: Check.open;
+    changed checking => { scroll.content-y = 0px; }
+    changed share-view => { scroll.content-y = 0px; }
+
+    in property <image> brand-icon;
+    icon: root.brand-icon;
+    title: "RigsApp";
+    preferred-width: 1180px;
+    preferred-height: 800px;
+    min-width: 760px;
+    min-height: 520px;
+    background: Theme.ground;
+    // The title bar is ours (title-bar.slint).
+    no-frame: true;
+    resize-border-width: root.maximized ? 0px : 5px;
+    init => {
+        Frame.height = root.height;
+    }
+    changed height => {
+        Frame.height = root.height;
+    }
+    default-font-family: Theme.font;
+    default-font-size: Theme.text-size;
+
+    private property <bool> narrow: root.width < 945px;
+    private property <length> margin: root.narrow ? 32px : 48px;
+    // In a very wide window, a setting would end up far from its name.
+    private property <length> whole: root.width - 2 * root.margin;
+    private property <length> beside: max(0px, (root.whole - Theme.page-width) / 2);
+    private property <length> available: root.whole - 2 * root.beside - 16px;
+    // The service said nothing yet: a page made of what it says is empty, and says why once it lasts.
+    private property <bool> troubled: root.connection == Connection.lost || root.connection == Connection.outdated || root.connection == Connection.unreachable;
+    private property <bool> late;
+    private property <bool> waiting: root.late && !root.connected && !root.troubled && root.page != 0 && root.page != 4 && root.page != 5 && root.page != 7 && root.page != 8 && root.page != 10;
+    Timer {
+        interval: 500ms;
+        running: !root.connected && !root.late;
+        triggered => { root.late = true; }
+    }
+    changed connected => { root.late = false; }
+    private property <bool> bannered: root.troubled || root.notice != NoticeKind.none;
+    // The first steps, over everything but the title bar; a service in trouble comes first.
+    private property <bool> guided: Welcome.open && !root.troubled;
+    BackdropPicture {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        // Blurred behind choices as wide as a small window.
+        home: root.page == 0 && !(root.guided && Welcome.step > 0 && root.width < 900px);
+    }
+    HorizontalLayout {
+        visible: !root.guided;
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        // The page, under the title bar
+        VerticalLayout {
+            Rectangle {
+                height: Frame.bar;
+            }
+            // In sight however far the page has scrolled.
+            banners := VerticalLayout {
+                padding-top: root.bannered ? 4px : 0px;
+                padding-bottom: root.bannered ? 12px : 0px;
+                padding-left: root.margin + root.beside;
+                padding-right: root.margin + root.beside;
+                spacing: 10px;
+                // The service: stopped, from another version, or not reachable
+                if root.troubled: Banner {
+                    tone: "alert";
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.connection == Connection.lost ? @tr("The RigsApp service has stopped.") : root.connection == Connection.outdated ? @tr("The running service comes from another version of RigsApp.") : @tr("The RigsApp service couldn’t start.");
+                                color: Theme.text;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            if root.connection != Connection.unreachable: Text {
+                                text: root.connection == Connection.lost ? @tr("Your microphone, profiles and batteries are no longer being handled.") : root.connection == Connection.outdated ? @tr("Restart it to use this window. Your microphone will cut out for a moment.") : "";
+                                color: Theme.text-soft;
+                                font-size: Theme.text-size;
+                                wrap: word-wrap;
+                            }
+                            if root.connection == Connection.unreachable: Problem {
+                                text: Plain.say(root.connection-error);
+                                cause: root.connection-error;
+                                colour: Theme.text-soft;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            PrimaryButton {
+                                text: root.connection == Connection.unreachable ? @tr("Try again") : @tr("Restart the service");
+                                clicked => {
+                                    root.restart-service();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // What became of the user's last action
+                if root.notice != NoticeKind.none: Banner {
+                    tone: root.notice == NoticeKind.profile-applied ? "success" : root.notice == NoticeKind.profile-partly ? "alert" : "error";
+                    HorizontalLayout {
+                        padding: 14px;
+                        padding-right: 8px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.notice == NoticeKind.profile-applied ? @tr("Profile “{}” applied.", root.notice-subject) : root.notice == NoticeKind.profile-partly ? @tr("Profile “{}” partly applied:", root.notice-subject) : root.notice == NoticeKind.profile-failed ? @tr("Profile “{}” not applied:", root.notice-subject) : root.notice == NoticeKind.preset-failed ? @tr("The preset couldn’t be changed:") : root.notice == NoticeKind.headset-failed ? @tr("The headset couldn’t be changed:") : root.notice == NoticeKind.mouse-failed ? @tr("The mouse couldn’t be changed:") : root.notice == NoticeKind.mouse-unread ? @tr("The mouse couldn’t be read:") : root.notice == NoticeKind.keyboard-failed ? @tr("The keyboard couldn’t be changed:") : root.notice == NoticeKind.device-failed ? @tr("The device couldn’t be changed:") : root.notice == NoticeKind.keyboard-unread ? @tr("The keyboard couldn’t be read:") : @tr("The microphone couldn’t be set:");
+                                color: Theme.text;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            for line in root.notice-lines: Problem {
+                                text: Plain.say(line);
+                                cause: line;
+                                colour: Theme.text-soft;
+                            }
+                        }
+                        IconButton {
+                            commands: "M6 6l12 12M18 6L6 18";
+                            label: @tr("Close");
+                            clicked => {
+                                root.dismiss-notice();
+                            }
+                        }
+                    }
+                }
+            }
+            scroll := ScrollView {
+                visible: root.page != 0;
+                VerticalLayout {
+                    padding-top: 4px;
+                    padding-bottom: 20px;
+                    padding-left: root.margin + root.beside;
+                    padding-right: root.margin + root.beside;
+                    spacing: 14px;
+                    alignment: start;
+
+                    if root.waiting: Hint {
+                        text: @tr("Connecting to the RigsApp service…");
+                    }
+
+                    // Without the service, nothing it said holds: the banner above says why.
+                    if root.page == 1 && root.connected: MicrophonePage {
+                        microphone: root.microphone;
+                        microphones: root.microphones;
+                        microphone-index <=> root.microphone-index;
+                        microphone-unplugged: root.microphone-unplugged;
+                        presets: root.presets;
+                        preset-index <=> root.preset-index;
+                        input-level: root.input-level;
+                        output-level: root.output-level;
+                        view-top: scroll.absolute-position.y;
+                        view-bottom: scroll.absolute-position.y + scroll.visible-height;
+                        // The window's width less the navigation, the margins and a scroll bar.
+                        page-width: root.available;
+                        set-used(used) => {
+                            root.set-microphone-used(used);
+                        }
+                        set-on(on) => {
+                            root.set-microphone-on(on);
+                        }
+                        set-bypass(on) => {
+                            root.set-bypass(on);
+                        }
+                        start-microphone(index) => { root.start-microphone(index); }
+                        choose-microphone(index) => {
+                            root.choose-microphone(index);
+                        }
+                        choose-preset(name) => {
+                            root.choose-preset(name);
+                        }
+                        headset: root.headset;
+                        outputs: root.outputs;
+                        output-index: root.output-index;
+                        listen(to) => {
+                            root.listen(to);
+                        }
+                        record-take(on) => {
+                            root.record-take(on);
+                        }
+                        set-headset-bypass(on) => {
+                            root.set-headset-bypass(on);
+                        }
+                        set-microphone-muted(on) => {
+                            root.set-microphone-muted(on);
+                        }
+                        set-own-voice(on, volume) => {
+                            root.set-own-voice(on, volume);
+                        }
+                        read-outputs => {
+                            root.read-outputs();
+                        }
+                        choose-output(index) => {
+                            root.choose-output(index);
+                        }
+                        undo-preset-changes => {
+                            root.undo-preset-changes();
+                        }
+                        open-presets-folder => {
+                            root.open-presets-folder();
+                        }
+                    }
+                    if Check.open: CheckPage { page-width: root.available; }
+                    if !Check.open && root.page == 2 && root.connected: MousePage {
+                        gear: root.gear;
+                        // The window's width less the navigation, the margins and a scroll bar.
+                        page-width: root.available;
+                    }
+                    if !Check.open && root.page == 3 && root.connected: KeyboardPage {
+                        page-width: root.available;
+                    }
+                    if root.page == 9 && root.connected: HeadsetPage {
+                        page-width: root.available;
+                        gear: root.gear;
+                        microphone: root.microphone-name;
+                        microphone-on: root.microphone.on;
+                        heard: root.headset;
+                        set-own-voice(on, volume) => {
+                            root.set-own-voice(on, volume);
+                        }
+                        open-page(page) => { root.page = page; }
+                    }
+                    if !Check.open && root.page >= 20 && root.connected: LogitechPage {
+                        page-width: root.available;
+                        gear: root.gear;
+                        page: root.page;
+                    }
+                    if !Check.open && root.page == 6 && root.connected: PadsPage {
+                        page-width: root.available;
+                    }
+                    if root.page == 7: MixerPage { page-width: root.available; }
+                    if root.page == 8: HardwarePage {
+                        page-width: root.available;
+                        inventory: root.inventory;
+                        case-lights: CaseLights.offered;
+                        open-page(page) => { root.page = page; }
+                    }
+                    if root.page == 11 && root.connected: FansPage { page-width: root.available; }
+                    if root.page == 12 && root.connected: DecksPage { page-width: root.available; }
+                    if root.page == 13 && root.connected: VerticalLayout {
+                        spacing: 16px;
+                        LightsHead { page <=> root.page; }
+                        LightsPage { page-width: root.available; }
+                    }
+                    if root.page == 14 && root.connected: VerticalLayout {
+                        spacing: 16px;
+                        LightsHead { page <=> root.page; }
+                        CasePage { page-width: root.available; }
+                    }
+                    if root.page == 15 && root.connected: VerticalLayout {
+                        spacing: 16px;
+                        LightsHead { page <=> root.page; }
+                        RoomPage { page-width: root.available; }
+                    }
+                    if root.page == 10: WebcamPage { page-width: root.available; }
+                    if root.page == 4 && Share.view != "": SharePage {
+                        page-width: root.available;
+                        connected: root.connected;
+                    }
+                    if root.page == 4 && Share.view == "": ProfilesPage {
+                        page-width: root.available;
+                        connected: root.connected;
+                        active: root.active-profile;
+                        applying: root.applying-profile;
+                        choose(name) => { root.choose-profile(name); }
+                    }
+                    if root.page == 5: PreferencesPage {
+                        connected: root.connected;
+                        version: root.version;
+                        count: root.inventory.length;
+                        demo: root.demo;
+                        page-width: root.available;
+                        open-page(page) => { root.page = page; }
+                    }
+                }
+            }
+            // The devices, over the foot of the window.
+            Rectangle { height: dock.height; }
+        }
+    }
+    if root.page == 0 && !root.guided: HomePage {
+        // Under the banner, never over it.
+        y: Frame.bar + banners.height;
+        width: root.width;
+        height: root.height - Frame.bar - banners.height;
+        margin: root.margin;
+        foot: dock.height;
+        microphone: root.microphone;
+        headset: root.headset;
+        microphone-level: root.output-level;
+        connected: root.connected;
+        choose-unit(id) => { root.choose-unit(id); }
+        open-page(page) => { root.page = page; }
+        set-microphone-on(on) => { root.set-microphone-on(on); }
+        set-microphone-muted(on) => { root.set-microphone-muted(on); }
+        set-own-voice(on, volume) => { root.set-own-voice(on, volume); }
+    }
+    // Where the page goes on out of sight, it fades into what is behind it instead of being cut.
+    Image {
+        visible: !root.guided && root.page != 0 && scroll.content-y < 0px && !root.bannered;
+        y: Frame.bar;
+        width: root.width;
+        height: Backdrop.fade;
+        source: Backdrop.fading-top;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    Image {
+        visible: !root.guided && root.page != 0 && root.hidden + scroll.content-y > 0px;
+        y: root.height - Backdrop.foot - Backdrop.fade;
+        width: root.width;
+        height: Backdrop.fade;
+        source: Backdrop.fading-foot;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    dock := Dock {
+        // The last of the first steps needs the room; so does the second in a small window.
+        visible: !root.guided || Welcome.step == 0 || (Welcome.step == 1 && root.width >= 900px);
+        x: 0px;
+        y: root.height - self.height;
+        // The music is on its right, or the buttons of the first steps.
+        width: root.page == 0 ? root.width - 236px - root.margin : root.width;
+        window: root.width;
+        margin: root.margin;
+        large: root.page == 0 && root.height >= 720px && root.width >= 1000px;
+        page: root.page;
+        chosen: Desk.selected;
+        devices: root.guided ? Desk.plugged : Desk.dock;
+        microphone-on: root.connected && root.microphone.on && !root.microphone.muted;
+        microphone-muted: root.connected && root.microphone.on && root.microphone.muted;
+        pick(entry) => {
+            if (entry.key != "") {
+                Desk.select(entry.key, entry.gear.unit);
+            }
+            if (root.page != 0 || entry.key == "") {
+                if (entry.gear.unit != "") {
+                    root.choose-unit(entry.gear.unit);
+                }
+                root.page = entry.gear.page;
+                Desk.open-one(entry.gear.page, entry.gear);
+            }
+        }
+    }
+    if root.page == 6 && PadEditor.listening != "": ShortcutPrompt { }
+    if root.guided: WelcomePage {
+        y: Frame.bar;
+        width: root.width;
+        height: root.height - Frame.bar;
+        connection: root.connection;
+        microphone: root.microphone;
+        microphone-level: root.output-level;
+        margin: root.margin;
+        foot: dock.height;
+        microphones: root.microphones;
+        microphone-index: root.microphone-index;
+        refused: root.notice != NoticeKind.none ? root.notice-lines : [];
+        set-microphone-used(used) => {
+            root.dismiss-notice();
+            root.set-microphone-used(used);
+        }
+        choose-microphone(index) => {
+            root.dismiss-notice();
+            root.choose-microphone(index);
+        }
+    }
+    TitleBar {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        maximized: root.maximized;
+        searches: !root.guided;
+    }
+    if !root.guided: TopNavigation {
+        x: 0px;
+        y: 0px;
+        // The search and the window's own buttons.
+        width: root.width - 196px;
+        margin: root.margin;
+        profiles: root.connected ? root.profiles : [];
+        profile: root.game-profile != "" ? root.game-profile : root.active-profile;
+        for-game: root.game-profile != "";
+        applying: root.applying-profile;
+        connection: root.connection;
+        demo: root.demo;
+        page <=> root.page;
+        choose-profile(name) => { root.choose-profile(name); }
+    }
+    if Search.open && !root.guided: SearchPanel {
+        width: root.width;
+        height: root.height;
+        go(page, section) => {
+            root.wanted-section = section;
+            if (root.page == page) {
+                root.open-section();
+            } else {
+                root.page = page;
+            }
+        }
+    }
+    Tooltip { }
+}

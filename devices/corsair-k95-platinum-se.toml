@@ -1,0 +1,14 @@
+# Corsair K95 RGB PLATINUM SE: the keys of the K95 RGB PLATINUM.
+#
+# Written from the documentation: to check on the hardware with `rigsapp-cli led test --device k95platinumse`.
+
+id = "k95platinumse"
+name = "Corsair K95 RGB PLATINUM SE"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B82
+untested = true
+keys_like = "k95platinum"
+
+[protocol]
+family = "corsair-live"

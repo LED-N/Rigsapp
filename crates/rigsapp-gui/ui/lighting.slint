@@ -1,0 +1,1227 @@
+// The Lighting section of the keyboard page: what the keys show (a still colour each, or an effect),
+// what a key pressed does, and the lighting when nobody uses the PC. A keyboard too slow for
+// effects only has the still colours and the brightness.
+//
+// The program fills `LightEditor` and answers its callbacks; it also plays the effects on the
+// drawing, with an invented sound and an invented screen, while the page can be seen.
+
+import { Theme } from "theme.slint";
+import { ClipCard, KeyboardCard, LightCard, LightPreset, LightStop, LightStrip } from "types.slint";
+import { LinkButton, Segments, Slider, Switch } from "widgets.slint";
+import { ColourField, ColourPicker } from "mouse.slint";
+import { Block, KeyboardEditor, KeyboardText, Word } from "keymap.slint";
+import { Problem } from "problem.slint";
+import { Glyph } from "glyph.slint";
+import { MatchEditor, MatchOthers, MatchParts } from "matches.slint";
+import { Arrow, Choice, Drawers, EffectPicture, PictureTile, StripTile, SwitchLine } from "parts.slint";
+
+export global LightEditor {
+    in property <LightCard> light;
+    in property <[LightPreset]> presets;
+    in property <[LightStop]> stops;
+    in property <ClipCard> clip;
+
+    callback show-layer(int);
+    callback use-preset(string);
+    // An effect by its kind; "still": the keys' own colours.
+    callback set-motion(string);
+    // One still colour, whatever the keys showed.
+    callback set-still(color);
+    callback set-period(float);
+    callback set-angle(float);
+    callback set-size(float);
+    callback set-reverse(bool);
+    callback select-stop(int);
+    callback move-stop(int, float);
+    // A colour more, at this place of the scale.
+    callback add-stop(float);
+    callback remove-stop();
+    // The colour chosen, whatever it is: a still key's, the effect's, the reaction's.
+    callback set-colour(color);
+    callback set-colour-text(string);
+    callback set-echo(string);
+    callback set-lasts(float);
+    callback set-idle(string);
+    callback set-after(float);
+    // A photo, a GIF or a short video: asks for the file, or plays the last one again.
+    callback choose-clip();
+    callback play-last-clip();
+    callback set-clip-speed(float);
+    callback set-clip-start(float);
+    callback set-clip-whole(bool);
+    callback set-clip-vivid(bool);
+    // The game shown has the everyday lighting again.
+    callback as-every-day();
+
+    public pure function brush(s: LightStrip) -> brush {
+        return @linear-gradient(90deg, s.c0 s.p0 * 1%, s.c1 s.p1 * 1%, s.c2 s.p2 * 1%, s.c3 s.p3 * 1%, s.c4 s.p4 * 1%, s.c5 s.p5 * 1%, s.c6 s.p6 * 1%, s.c7 s.p7 * 1%);
+    }
+
+    public pure function preset-name(preset: string) -> string {
+        return preset == "rainbow" ? @tr("Rainbow") : preset == "rainbow-split" ? @tr("Rolling rainbow") : preset == "prism" ? @tr("Prism") : preset == "drain" ? @tr("Whirlpool") : preset == "disco" ? @tr("Disco") : preset == "highway" ? @tr("Green flash") : preset == "haze" ? @tr("Purple haze") : preset == "radioactive" ? @tr("Radioactive") : preset == "alarm" ? @tr("Alarm") : preset == "ice" ? @tr("Ice") : preset == "sun" ? @tr("Sun") : preset == "dusk" ? @tr("Dusk") : preset == "spectrum" ? @tr("PC sound") : preset == "mirror" ? @tr("Screen colors") : @tr("Orange");
+    }
+
+    public pure function motion-name(motion: string) -> string {
+        return motion == "still" ? @tr("Static color") : motion == "gradient" ? @tr("Gradient") : motion == "breathing" ? @tr("Breathing") : motion == "fade" ? @tr("Fade") : motion == "wave" ? @tr("Wave") : motion == "circle" ? @tr("Circle") : motion == "spiral" ? @tr("Spiral") : motion == "stars" ? @tr("Stars") : motion == "spectrum" ? @tr("PC sound") : motion == "clip" ? @tr("Photo or video") : @tr("Screen colors");
+    }
+
+    public pure function motion-about(motion: string) -> string {
+        return motion == "still" ? @tr("Each key keeps its own color.") : motion == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : motion == "breathing" ? @tr("The keys fade in and out together, one color after another.") : motion == "fade" ? @tr("The keys all shift from one color to the next.") : motion == "wave" ? @tr("The colors sweep across the keyboard.") : motion == "circle" ? @tr("The colors spread out from the middle in circles.") : motion == "spiral" ? @tr("The colors spin around the middle.") : motion == "stars" ? @tr("Keys light up at random; the first color is the background.") : motion == "spectrum" ? @tr("The keys follow what your PC is playing: bass on the left, treble on the right. RigsApp only listens while this effect is on and records nothing.") : @tr("Each key takes the color of its part of the screen. RigsApp keeps no images. Some full-screen games and protected videos stay black.");
+    }
+
+    // What the whole keyboard shows, in a few words.
+    public pure function whole-name() -> string {
+        return KeyboardEditor.keyboard.own-lighting && !LightEditor.light.own ? @tr("Its own lighting") : LightEditor.light.whole-preset != "" ? LightEditor.preset-name(LightEditor.light.whole-preset) : LightEditor.light.whole-motion != "" ? LightEditor.motion-name(LightEditor.light.whole-motion) : @tr("Several effects");
+    }
+
+    public pure function direction(angle: float) -> string {
+        return angle == 0 ? @tr("To the right") : angle == 90 ? @tr("Downward") : angle == 180 ? @tr("To the left") : angle == 270 ? @tr("Upward") : @tr("{}°", angle);
+    }
+
+    public pure function seconds(value: float) -> string {
+        return @tr("{} s", value.to-fixed(value < 10 && abs(value - round(value)) > 0.01 ? 1 : 0));
+    }
+
+    // From seconds to hours.
+    public pure function while-away(seconds: float) -> string {
+        return seconds < 60 ? @tr("{} s", round(seconds)) : seconds < 3600 ? @tr("{} min", round(seconds / 60)) : mod(round(seconds / 60), 60) == 0 ? @tr("{} h", round(seconds / 3600)) : @tr("{0} h {1} min", floor(seconds / 3600), mod(round(seconds / 60), 60));
+    }
+}
+
+component Note inherits Text {
+    font-size: Theme.small-size;
+    color: Theme.text-label;
+    wrap: word-wrap;
+}
+
+// A value: its words, itself, its slider.
+component Value inherits VerticalLayout {
+    in property <string> text;
+    in property <string> shown;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 1;
+    in property <float> usual;
+    in property <bool> log;
+    in property <bool> enabled: true;
+    out property <float> held: slider.shown;
+    callback changed(float);
+
+    spacing: 2px;
+    HorizontalLayout {
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.shown;
+            color: Theme.text-soft;
+        }
+    }
+    slider := Slider {
+        value: root.value;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        default-value: root.usual;
+        log: root.log;
+        enabled: root.enabled;
+        label: root.text;
+        value-text: root.shown;
+        changed(value) => {
+            root.changed(value);
+        }
+    }
+}
+
+// An effect ready to use: a keyboard in its colours, its name.
+component PresetTile {
+    in property <LightPreset> preset;
+    in property <bool> enabled;
+    property <string> name: LightEditor.preset-name(root.preset.preset);
+
+    min-width: 104px;
+    height: self.width * 0.3 + 40px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.preset.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        root.ask();
+    }
+    forward-focus: focus;
+
+    function ask() {
+        if (root.enabled) {
+            LightEditor.use-preset(root.preset.preset);
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.preset.chosen || (touch.has-hover && root.enabled) ? Theme.card-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        opacity: root.enabled ? 1 : 0.5;
+        keys := Rectangle {
+            x: 10px;
+            y: 10px;
+            width: parent.width - 20px;
+            height: self.width * 0.3;
+            border-radius: 3px;
+            clip: true;
+            EffectPicture {
+                effect: "preset:" + root.preset.preset;
+                playing: root.enabled && (root.preset.chosen || touch.has-hover);
+            }
+        }
+        Rectangle {
+            visible: root.preset.chosen || focus.has-focus;
+            y: parent.height - self.height;
+            height: 3px;
+            border-bottom-left-radius: Theme.radius;
+            border-bottom-right-radius: Theme.radius;
+            background: Theme.accent;
+        }
+        Text {
+            x: 10px;
+            y: keys.y + keys.height + 6px;
+            width: parent.width - 20px;
+            text: root.name;
+            font-weight: root.preset.chosen ? 600 : 400;
+            color: root.preset.chosen ? Theme.text : Theme.text-soft;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.ask();
+        }
+    }
+}
+
+component Presets inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <length> room;
+    // The first six only, until the user asks for the others.
+    in-out property <bool> all: true;
+    property <int> columns: root.room >= 760px ? 6 : root.room >= 420px ? 3 : 2;
+    property <int> count: root.all ? LightEditor.presets.length : min(6, LightEditor.presets.length);
+    property <int> rows: ceil(root.count / root.columns);
+    property <length> line: ((root.width + 8px) / root.columns - 8px) * 0.3 + 48px;
+
+    Rectangle {
+        height: root.rows * root.line - 8px;
+        for preset[index] in LightEditor.presets: PresetTile {
+            property <length> cell: (parent.width + 8px) / root.columns;
+            visible: index < root.count;
+            x: mod(index, root.columns) * self.cell;
+            y: index < root.count ? floor(index / root.columns) * root.line : 0px;
+            width: self.cell - 8px;
+            preset: preset;
+            enabled: root.enabled && index < root.count;
+        }
+    }
+}
+
+// The effect's colours on its scale: a click on the bar adds one, a mark is dragged.
+export component ColourScale {
+    in property <bool> enabled;
+    in property <[LightStop]> stops;
+    in property <brush> strip;
+    in property <int> chosen;
+    in property <bool> can-add;
+    callback add(float);
+    callback select(int);
+    callback move(int, float);
+    callback remove();
+
+    property <length> mark: 14px;
+    property <length> track: self.width - self.mark;
+
+    height: 40px;
+    opacity: root.enabled ? 1 : 0.5;
+
+    bar := Rectangle {
+        x: root.mark / 2;
+        width: root.track;
+        y: 0;
+        height: 18px;
+        border-radius: 2px;
+        background: root.strip;
+        TouchArea {
+            enabled: root.enabled && root.can-add;
+            mouse-cursor: self.enabled ? MouseCursor.copy : MouseCursor.default;
+            clicked => {
+                root.add(clamp(self.mouse-x / self.width * 100, 0, 100));
+            }
+        }
+    }
+    for stop[index] in root.stops: Rectangle {
+        property <bool> chosen: index == root.chosen;
+        x: root.track * stop.at / 100;
+        y: 22px;
+        width: root.mark;
+        height: 18px;
+        border-radius: 2px;
+        background: stop.colour;
+        border-width: self.chosen ? 2px : 1px;
+        border-color: self.chosen ? Theme.text : Theme.control-border;
+        accessible-role: slider;
+        accessible-label: @tr("Color {0} of {1}", index + 1, root.stops.length);
+        accessible-value: stop.at;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-action-increment => {
+            root.move(index, stop.at + 1);
+        }
+        accessible-action-decrement => {
+            root.move(index, stop.at - 1);
+        }
+        forward-focus: focus;
+        focus := FocusScope {
+            enabled: root.enabled;
+            changed has-focus => {
+                if (self.has-focus) {
+                    root.select(index);
+                }
+            }
+            key-pressed(event) => {
+                if (event.text == Key.RightArrow) {
+                    root.move(index, stop.at + 1);
+                    return accept;
+                }
+                if (event.text == Key.LeftArrow) {
+                    root.move(index, stop.at - 1);
+                    return accept;
+                }
+                if (event.text == Key.Delete) {
+                    root.remove();
+                    return accept;
+                }
+                reject
+            }
+        }
+        if focus.has-focus: Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: Theme.radius;
+            border-width: 1px;
+            border-color: Theme.accent;
+        }
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    focus.focus();
+                    root.select(index);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.move(index, clamp((parent.x + self.mouse-x - root.mark / 2) / root.track * 100, 0, 100));
+                }
+            }
+        }
+    }
+}
+
+component Colour inherits VerticalLayout {
+    in property <bool> enabled;
+    ColourPicker {
+        colour: LightEditor.light.colour;
+        enabled: root.enabled;
+        picked(colour) => {
+            LightEditor.set-colour(colour);
+        }
+        typed(text) => {
+            LightEditor.set-colour-text(text);
+        }
+    }
+}
+
+// Which way the colours go: four ways in one click, any other on the dial.
+component Direction inherits HorizontalLayout {
+    in property <float> angle;
+    in property <bool> enabled;
+    callback chosen(float);
+
+    spacing: 8px;
+    opacity: root.enabled ? 1 : 0.5;
+    Text {
+        text: @tr("Direction");
+        color: root.enabled ? Theme.text : Theme.text-label;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    Text {
+        text: LightEditor.direction(round(root.angle));
+        color: Theme.text-label;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+    }
+    for way in [
+        { angle: 180, icon: "arrow-fat-left" },
+        { angle: 270, icon: "arrow-fat-up" },
+        { angle: 90, icon: "arrow-fat-down" },
+        { angle: 0, icon: "arrow-fat-right" },
+    ]: Arrow {
+        icon: way.icon;
+        label: LightEditor.direction(way.angle);
+        chosen: root.angle == way.angle;
+        enabled: root.enabled;
+        clicked => { root.chosen(way.angle); }
+    }
+    dial := Rectangle {
+        width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        background: turn.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        accessible-role: slider;
+        accessible-label: @tr("Direction");
+        accessible-value: root.angle;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 345;
+        accessible-action-increment => {
+            root.chosen(mod(root.angle + 15, 360));
+        }
+        accessible-action-decrement => {
+            root.chosen(mod(root.angle + 345, 360));
+        }
+        Rectangle {
+            x: parent.width / 2 + 13px * cos(root.angle * 1deg) - self.width / 2;
+            y: parent.height / 2 + 13px * sin(root.angle * 1deg) - self.height / 2;
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+        turn := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: self.enabled ? MouseCursor.grab : MouseCursor.default;
+            function follow() {
+                root.chosen(mod(round(atan2((self.mouse-y - self.height / 2) / 1px, (self.mouse-x - self.width / 2) / 1px) / 15deg) * 15 + 360, 360));
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                    self.follow();
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    self.follow();
+                }
+            }
+        }
+    }
+}
+
+// The effect shown: its kind, how it moves.
+component EffectBlock inherits Block {
+    in property <bool> enabled;
+    // The keys can have their own still colour (not the idle lighting).
+    in property <bool> still;
+    property <LightCard> light: LightEditor.light;
+    property <[string]> motions: ["still", "gradient", "breathing", "fade", "wave", "circle", "spiral", "stars", "spectrum", "mirror"];
+    property <int> count-hidden: root.still ? 0 : 1;
+    property <int> count: root.motions.length - root.count-hidden;
+    property <int> columns: max(2, floor((root.width + 8px) / 124px));
+    property <length> cell: (root.width + 8px) / root.columns;
+
+    title: @tr("Effect");
+    Rectangle {
+        height: ceil(root.count / root.columns) * 76px - 8px;
+        for motion[index] in root.motions: StripTile {
+            visible: index > 0 || root.still;
+            x: mod(index - root.count-hidden, root.columns) * root.cell;
+            y: floor(max(0, index - root.count-hidden) / root.columns) * 76px;
+            width: root.cell - 8px;
+            tall: 28px;
+            text: LightEditor.motion-name(motion);
+            effect: motion == "still" ? "fixed" : motion == "fade" ? "cycle" : motion == "stars" ? "starlight" : motion;
+            first: root.light.has-colours && root.light.colour.to-hsv().value > 0.1 ? root.light.colour : Theme.accent;
+            chosen: root.light.motion == motion && !root.light.mixed;
+            enabled: root.enabled && (index > 0 || root.still);
+            clicked => {
+                LightEditor.set-motion(motion);
+            }
+        }
+    }
+    Note {
+        text: root.light.mixed ? @tr("The selected keys have different effects. A change will make them all the same.") : LightEditor.motion-about(root.light.motion);
+    }
+    if root.light.has-period: period := Value {
+        text: root.light.motion == "stars" ? @tr("Star duration") : @tr("One loop lasts");
+        value: root.light.period;
+        shown: LightEditor.seconds(self.held);
+        minimum: 0.5;
+        maximum: 60;
+        step: 0.1;
+        usual: 5;
+        log: true;
+        enabled: root.enabled;
+        changed(value) => {
+            LightEditor.set-period(value);
+        }
+    }
+    if root.light.has-angle: Direction {
+        angle: root.light.angle;
+        enabled: root.enabled;
+        chosen(angle) => {
+            LightEditor.set-angle(angle);
+        }
+    }
+    if root.light.has-size: Value {
+        text: root.light.motion == "stars" ? @tr("How many") : @tr("Color width");
+        value: root.light.size;
+        shown: @tr("{}%", round(self.held));
+        minimum: 5;
+        maximum: 400;
+        step: 5;
+        usual: 100;
+        log: true;
+        enabled: root.enabled;
+        changed(value) => {
+            LightEditor.set-size(value);
+        }
+    }
+    if root.light.has-way: HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.light.motion == "circle" ? @tr("Toward the middle") : @tr("Reversed");
+            color: root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                label: root.light.motion == "circle" ? @tr("Toward the middle") : @tr("Reversed");
+                checked: root.light.reverse;
+                enabled: root.enabled;
+                toggled(on) => {
+                    LightEditor.set-reverse(on);
+                }
+            }
+        }
+    }
+}
+
+component ColoursBlock inherits Block {
+    in property <bool> enabled;
+    property <LightCard> light: LightEditor.light;
+    property <bool> scaled: root.light.motion != "still";
+
+    title: root.scaled ? @tr("Colors") : @tr("Color");
+    if root.light.has-colours && root.scaled: ColourScale {
+        enabled: root.enabled;
+        stops: LightEditor.stops;
+        strip: LightEditor.brush(root.light.strip);
+        chosen: root.light.stop;
+        can-add: root.light.can-add;
+        add(at) => {
+            LightEditor.add-stop(at);
+        }
+        select(index) => {
+            LightEditor.select-stop(index);
+        }
+        move(index, at) => {
+            LightEditor.move-stop(index, at);
+        }
+        remove => {
+            LightEditor.remove-stop();
+        }
+    }
+    if root.light.has-colours && root.scaled: HorizontalLayout {
+        spacing: 16px;
+        Note {
+            text: root.light.can-add ? @tr("Click the bar to add a color, drag a marker to move it.") : @tr("Eight colors at most. Drag a marker to move it.");
+            horizontal-stretch: 1;
+        }
+        if root.enabled && LightEditor.stops.length > 1: VerticalLayout {
+            alignment: start;
+            LinkButton {
+                text: @tr("Remove this color");
+                font-size: Theme.small-size;
+                tight: true;
+                clicked => {
+                    LightEditor.remove-stop();
+                }
+            }
+        }
+    }
+    if root.light.has-colours: Colour {
+        enabled: root.enabled;
+    }
+    if !root.scaled && root.enabled: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: KeyboardEditor.keyboard.chosen == 0 ? @tr("Turn every key off") : @tr("Turn these keys off");
+            tight: true;
+            clicked => {
+                LightEditor.set-colour(#000000);
+            }
+        }
+    }
+    if !root.light.has-colours: Note {
+        text: @tr("The colors come from the screen.");
+    }
+}
+
+// The two columns of an effect, one under the other on a narrow page.
+component EffectEditor inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <bool> still;
+    in property <bool> wide;
+
+    spacing: 24px;
+    if root.wide: HorizontalLayout {
+        spacing: 32px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            EffectBlock {
+                enabled: root.enabled;
+                still: root.still;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            ColoursBlock {
+                enabled: root.enabled;
+            }
+        }
+    }
+    if !root.wide: EffectBlock {
+        enabled: root.enabled;
+        still: root.still;
+    }
+    if !root.wide: ColoursBlock {
+        enabled: root.enabled;
+    }
+}
+
+component Lasting inherits Value {
+    text: @tr("Duration");
+    value: LightEditor.light.lasts;
+    shown: LightEditor.seconds(self.held);
+    minimum: 0.1;
+    maximum: 5;
+    step: 0.1;
+    usual: 0.6;
+    log: true;
+    changed(value) => {
+        LightEditor.set-lasts(value);
+    }
+}
+
+component ReactionEditor inherits VerticalLayout {
+    in property <length> room;
+    in property <bool> enabled;
+    in property <bool> wide;
+    property <LightCard> light: LightEditor.light;
+    property <[string]> echoes: ["none", "fade", "line", "ripple"];
+
+    spacing: 24px;
+    Block {
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            for echo[index] in root.echoes: StripTile {
+                width: min(150px, (root.room - 24px) / 4);
+                text: index == 0 ? @tr("Nothing") : index == 1 ? @tr("It lights up") : index == 2 ? @tr("Its row") : @tr("A ripple");
+                effect: index == 0 ? "off" : index == 1 ? "reactive" : index == 2 ? "line" : "ripple";
+                first: root.light.echo != "none" && root.light.colour.to-hsv().value > 0.1 ? root.light.colour : Theme.accent;
+                chosen: root.light.echo == echo;
+                enabled: root.enabled;
+                clicked => {
+                    LightEditor.set-echo(echo);
+                }
+            }
+        }
+        Note {
+            text: root.light.echo == "none" ? @tr("Added on top of the background. RigsApp doesn’t read your keys while this is off.") : @tr("RigsApp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off.");
+        }
+    }
+    if root.light.echo != "none" && root.wide: HorizontalLayout {
+        spacing: 32px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            Lasting {
+                enabled: root.enabled;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            Colour {
+                enabled: root.enabled;
+            }
+        }
+    }
+    if root.light.echo != "none" && !root.wide: Lasting {
+        enabled: root.enabled;
+    }
+    if root.light.echo != "none" && !root.wide: Colour {
+        enabled: root.enabled;
+    }
+}
+
+component IdleEditor inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <bool> wide;
+    in property <length> room;
+    property <LightCard> light: LightEditor.light;
+    property <[string]> kinds: ["never", "off", "effect"];
+
+    spacing: 24px;
+    Block {
+        HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            for kind[index] in root.kinds: PictureTile {
+                width: min(150px, (root.room - 16px) / 3);
+                icon: index == 0 ? "keyboard" : index == 1 ? "moon" : "sparkle"; // icon
+                hue: index == 0 ? Theme.kind-key : index == 1 ? Theme.kind-macro : Theme.kind-media;
+                text: index == 0 ? @tr("Nothing changes") : index == 1 ? @tr("Lights off") : @tr("Another effect");
+                chosen: root.light.idle == kind;
+                enabled: root.enabled;
+                clicked => {
+                    LightEditor.set-idle(kind);
+                }
+            }
+        }
+        if root.light.idle != "never": HorizontalLayout {
+            spacing: 32px;
+            Value {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                text: @tr("After this long without touching the keyboard or mouse");
+                value: root.light.after;
+                shown: LightEditor.while-away(self.held);
+                minimum: 5;
+                maximum: 18000;
+                step: 5;
+                usual: 300;
+                log: true;
+                enabled: root.enabled;
+                changed(value) => {
+                    LightEditor.set-after(value);
+                }
+            }
+            if root.wide: Rectangle {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+            }
+        }
+    }
+    if root.light.idle == "effect": Presets {
+        enabled: root.enabled;
+        room: root.room;
+    }
+    if root.light.idle == "effect": EffectEditor {
+        enabled: root.enabled;
+        wide: root.wide;
+    }
+}
+
+// How bright the keyboard is, on a slider.
+export component BrightnessSlider inherits HorizontalLayout {
+    in property <bool> enabled;
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    // Never set by Rigsapp: the keyboard's own key left it somewhere, most likely full.
+    property <int> level: root.keyboard.brightness < 0 ? root.keyboard.max-brightness : root.keyboard.brightness;
+
+    spacing: 12px;
+    horizontal-stretch: 0;
+    Text {
+        horizontal-stretch: 0;
+        text: @tr("Brightness");
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+        slider := Slider {
+            width: 160px;
+            minimum: 0;
+            maximum: max(1, root.keyboard.max-brightness);
+            step: 1;
+            default-value: root.keyboard.max-brightness;
+            value: root.level;
+            enabled: root.enabled && !root.keyboard.own-lighting;
+            label: @tr("Brightness");
+            value-text: KeyboardText.brightness-name(round(self.shown), root.keyboard.max-brightness);
+            changed(level) => {
+                KeyboardEditor.set-brightness(round(level));
+            }
+        }
+    }
+    Text {
+        text: root.keyboard.brightness < 0 ? "" : slider.value-text;
+        width: 62px;
+        horizontal-alignment: right;
+        color: Theme.text-label;
+        vertical-alignment: center;
+    }
+}
+
+component Swatch {
+    in property <color> colour;
+    in property <string> name;
+    in property <bool> chosen;
+    in property <bool> enabled;
+    callback clicked();
+
+    width: 28px;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+    if root.chosen || focus.has-focus: Rectangle {
+        border-radius: Theme.radius + 1px;
+        border-width: 2px;
+        border-color: focus.has-focus ? Theme.accent : Theme.text;
+    }
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 20px;
+        height: 20px;
+        border-radius: Theme.radius;
+        background: root.colour;
+        opacity: root.enabled ? 1 : 0.5;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A colour in one click; the bars for any other one open on demand.
+export component ColourRow inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> heading;
+    // The colour is the one in use: its swatch is ringed.
+    in property <bool> known: true;
+    in property <color> colour;
+    in property <bool> enabled: true;
+    in property <bool> unlit: true;
+    in property <length> room: 420px;
+    callback picked(color);
+    callback typed(string);
+    property <bool> other;
+
+    spacing: 12px;
+    FlexboxLayout {
+        spacing-horizontal: 18px;
+        spacing-vertical: 8px;
+        cross-axis-alignment: center;
+        if root.title != "": Text {
+            text: root.title;
+            font-size: root.heading ? Theme.heading-size : Theme.text-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            for swatch in [
+                { colour: #FFFFFF, name: @tr("White") },
+                { colour: #FF1E1E, name: @tr("Red") },
+                { colour: #FF6A00, name: @tr("Orange") },
+                { colour: #FFC400, name: @tr("Yellow") },
+                { colour: #7CFF2A, name: @tr("Green") },
+                { colour: #00FF8C, name: @tr("Mint") },
+                { colour: #00D2FF, name: @tr("Cyan") },
+                { colour: #1E5BFF, name: @tr("Blue") },
+                { colour: #7353F0, name: @tr("Violet") },
+                { colour: #FF2EB6, name: @tr("Pink") },
+            ]: Swatch {
+                colour: swatch.colour;
+                name: swatch.name;
+                chosen: root.known && root.colour == swatch.colour;
+                enabled: root.enabled;
+                clicked => {
+                    root.picked(swatch.colour);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Choice {
+                width: 84px;
+                text: @tr("Other…");
+                chosen: root.other;
+                enabled: root.enabled;
+                clicked => {
+                    root.other = !root.other;
+                }
+            }
+            if root.unlit: Choice {
+                width: 84px;
+                text: @tr("Unlit");
+                chosen: root.known && root.colour == #000000;
+                enabled: root.enabled;
+                clicked => {
+                    root.picked(#000000);
+                }
+            }
+        }
+    }
+    if root.other: HorizontalLayout {
+        alignment: start;
+        ColourField {
+            width: min(420px, root.room);
+            colour: root.colour;
+            enabled: root.enabled;
+            picked(colour) => {
+                root.picked(colour);
+            }
+            typed(text) => {
+                root.typed(text);
+            }
+        }
+    }
+}
+
+component ClipLook inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <bool> fill: true;
+    in property <bool> strong: true;
+
+    spacing: 12px;
+    if root.fill: SwitchLine {
+        text: @tr("Fill the keyboard, even if the edges are cut off");
+        checked: !LightEditor.clip.whole;
+        enabled: root.enabled;
+        toggled(on) => {
+            LightEditor.set-clip-whole(!on);
+        }
+    }
+    if root.strong: SwitchLine {
+        text: @tr("Stronger colors");
+        checked: LightEditor.clip.vivid;
+        enabled: root.enabled;
+        toggled(on) => {
+            LightEditor.set-clip-vivid(on);
+        }
+    }
+}
+
+// The user's own photo, GIF or video on the keys, then how it is shown.
+component ClipRow inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <bool> wide;
+    in property <length> room;
+    property <ClipCard> film: LightEditor.clip;
+
+    spacing: 16px;
+    FlexboxLayout {
+        spacing-horizontal: 18px;
+        spacing-vertical: 8px;
+        cross-axis-alignment: center;
+        Text {
+            text: @tr("Or a photo, a GIF or a video");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            if root.film.name != "": Choice {
+                width: min(root.room - 168px, 240px);
+                icon: root.film.still ? "image" : "film-strip"; // icon
+                hue: Theme.kind-media;
+                text: root.film.name;
+                chosen: root.film.playing;
+                enabled: root.enabled;
+                clicked => {
+                    if (!root.film.playing) {
+                        LightEditor.play-last-clip();
+                    }
+                }
+            }
+            Choice {
+                width: 160px;
+                text: root.film.reading ? @tr("Reading…") : root.film.name != "" ? @tr("Another file…") : @tr("Choose a file…");
+                enabled: root.enabled && !root.film.reading;
+                clicked => {
+                    LightEditor.choose-clip();
+                }
+            }
+            if root.film.name == "": Text {
+                text: @tr("GIF or video: 12 seconds at most");
+                font-size: Theme.text-size;
+                color: Theme.text-label;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.film.problem != "" || root.film.gone: Problem {
+        text: root.film.problem != "" ? @tr("Windows can’t read this file. Try a JPEG or PNG photo, a GIF or an MP4 video.") : @tr("RigsApp can’t find this photo or video anymore. Choose its file again.");
+        cause: root.film.problem;
+    }
+    if root.film.playing && !root.film.gone: HorizontalLayout {
+        spacing: 32px;
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            spacing: 16px;
+            if !root.film.still: Value {
+                text: @tr("Speed");
+                value: root.film.speed;
+                shown: @tr("× {}", self.held.to-fixed(abs(self.held - round(self.held)) > 0.01 ? 1 : 0));
+                minimum: 0.2;
+                maximum: 4;
+                step: 0.1;
+                usual: 1;
+                log: true;
+                enabled: root.enabled;
+                changed(value) => {
+                    LightEditor.set-clip-speed(value);
+                }
+            }
+            if root.film.latest-start > 0: Value {
+                text: @tr("Start (12 seconds are played)");
+                value: root.film.start;
+                shown: LightEditor.seconds(self.held);
+                minimum: 0;
+                maximum: root.film.latest-start;
+                step: 0.5;
+                usual: 0;
+                enabled: root.enabled;
+                changed(value) => {
+                    LightEditor.set-clip-start(value);
+                }
+            }
+            if !root.wide || root.film.still: ClipLook {
+                enabled: root.enabled;
+                // A photo has nothing else: one on each side.
+                strong: !root.wide;
+            }
+        }
+        if root.wide: VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            ClipLook {
+                enabled: root.enabled;
+                fill: !root.film.still;
+            }
+        }
+    }
+}
+
+// The lighting, under the drawing: an effect ready to use or one colour, then what is seldom
+// changed, folded.
+export component LightPanel inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <bool> wide;
+    in property <length> room;
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <LightCard> light: LightEditor.light;
+    property <bool> in-game: root.light.in-game;
+    property <bool> background: !root.keyboard.effects || root.light.layer == 0;
+    property <bool> still: root.light.motion == "still" && !root.light.mixed && !root.keyboard.own-lighting;
+    property <bool> more;
+    property <bool> all: root.more || root.light.beyond;
+    property <bool> tuning;
+    // A clip has its settings beside its file.
+    property <bool> adjustable: root.background && root.keyboard.effects && (root.light.motion != "clip" || root.light.mixed);
+    property <bool> keeping;
+
+    // One group open at a time. On another layer, the drawing shows a press or the lighting of
+    // an absence.
+    function reveal(index: int) {
+        root.keeping = index == 5;
+        root.tuning = index == 1;
+        LightEditor.show-layer(index == 2 ? 1 : index == 3 ? 2 : index == 4 ? 3 : 0);
+    }
+
+    spacing: 24px;
+    if root.background && root.keyboard.effects: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            Text {
+                text: @tr("Choose your lighting");
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-stretch: 1;
+            }
+            if !root.light.beyond: LinkButton {
+                text: root.all ? @tr("Show fewer") : @tr("See all {}", LightEditor.presets.length);
+                tight: true;
+                clicked => {
+                    root.more = !root.more;
+                }
+            }
+        }
+        Presets {
+            enabled: root.enabled;
+            room: root.room;
+            all: root.all;
+        }
+    }
+    if root.background: ColourRow {
+        title: root.keyboard.effects ? @tr("Or a single color") : @tr("Choose a color");
+        heading: true;
+        known: root.still;
+        colour: root.still ? root.light.colour : #FFFFFF;
+        enabled: root.enabled;
+        room: root.room;
+        picked(colour) => {
+            LightEditor.set-still(colour);
+        }
+        typed(text) => {
+            LightEditor.set-motion("still");
+            LightEditor.set-colour-text(text);
+        }
+    }
+    if root.background && root.keyboard.effects: ClipRow {
+        enabled: root.enabled;
+        wide: root.wide;
+        room: root.room;
+    }
+
+    VerticalLayout {
+        spacing: 20px;
+        Drawers {
+            tabs: [
+                { icon: "keyboard", hue: Theme.kind-key, there: !root.background, name: @tr("On the keys"), value: LightEditor.whole-name() },
+                { icon: "sliders-horizontal", hue: Theme.kind-click, there: root.adjustable, name: @tr("Adjust this effect"), value: root.light.mixed ? "" : LightEditor.motion-name(root.light.motion) },
+                { icon: "hand-tap", hue: Theme.kind-device, there: root.keyboard.effects, name: @tr("On key press"), value: root.light.echo == "none" ? @tr("Nothing") : root.light.echo == "fade" ? @tr("It lights up") : root.light.echo == "line" ? @tr("Its row") : @tr("A ripple") },
+                { icon: "moon", hue: Theme.kind-macro, there: root.keyboard.effects, name: @tr("When I’m away"), value: root.light.idle == "never" ? @tr("Nothing changes") : root.light.idle == "off" ? @tr("Off after {}", LightEditor.while-away(root.light.after)) : @tr("Another effect after {}", LightEditor.while-away(root.light.after)) },
+                { icon: "game-controller", hue: Theme.kind-pc, there: MatchEditor.shown.there, name: @tr("My games"), value: MatchEditor.shown.playing == 0 ? @tr("Not shown") : MatchEditor.shown.playing == 1 ? @tr("One on the keys") : @tr("{} on the keys", MatchEditor.shown.playing) },
+                { icon: "arrow-counter-clockwise", hue: Theme.kind-web, there: !root.in-game, name: @tr("Just try it"), value: root.keyboard.ram ? @tr("Trying") : "" },
+            ];
+            open: root.keeping ? 5 : root.light.layer == 3 ? 4 : root.light.layer == 1 ? 2 : root.light.layer == 2 ? 3 : root.adjustable && root.tuning ? 1 : -1;
+            chosen(index) => { root.reveal(index); }
+        }
+        if root.adjustable && root.tuning: EffectEditor {
+            enabled: root.enabled;
+            still: true;
+            wide: root.wide;
+        }
+        if root.light.layer == 1: ReactionEditor {
+            room: root.room;
+            enabled: root.enabled;
+            wide: root.wide;
+        }
+        if root.light.layer == 2: IdleEditor {
+            enabled: root.enabled;
+            wide: root.wide;
+            room: root.room;
+        }
+        if root.light.layer == 3: MatchParts {
+            enabled: root.enabled;
+            room: root.room;
+        }
+        if root.light.layer == 3 && MatchEditor.shown.on && MatchEditor.shown.has-colour: ColourRow {
+            title: MatchEditor.name(MatchEditor.parts[MatchEditor.shown.part].part);
+            colour: MatchEditor.parts[MatchEditor.shown.part].hue;
+            unlit: false;
+            enabled: root.enabled;
+            room: root.room;
+            picked(colour) => {
+                MatchEditor.set-colour(colour);
+            }
+            typed(text) => {
+                MatchEditor.set-colour-text(text);
+            }
+        }
+        if root.light.layer == 3 && MatchEditor.shown.on: MatchOthers {
+            enabled: root.enabled;
+        }
+        if root.keeping: VerticalLayout {
+            spacing: 12px;
+            SwitchLine {
+                text: @tr("Try the lighting without saving it");
+                checked: root.keyboard.ram;
+                toggled(on) => {
+                    KeyboardEditor.set-ram(on);
+                }
+            }
+            if !root.keyboard.effects && root.keyboard.stores: Note {
+                text: root.keyboard.brightness < 0 ? @tr("RigsApp hasn’t set the brightness yet. The keyboard is still at the level set with its own brightness key.") : @tr("The keyboard’s own brightness key also changes this without telling RigsApp, so the value shown here may be off.");
+            }
+            HorizontalLayout {
+                spacing: 24px;
+                alignment: start;
+                if root.keyboard.gives-back && !root.keyboard.own-lighting && root.keyboard.profile == "": LinkButton {
+                    text: @tr("Bring back the keyboard’s own lighting");
+                    tight: true;
+                    clicked => {
+                        KeyboardEditor.own-lighting();
+                    }
+                }
+                if root.keyboard.stores: LinkButton {
+                    text: @tr("Open the backups folder");
+                    tight: true;
+                    clicked => {
+                        KeyboardEditor.open-backups();
+                    }
+                }
+            }
+        }
+    }
+    if root.in-game && root.light.own: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Back to everyday settings");
+            tight: true;
+            clicked => {
+                LightEditor.as-every-day();
+            }
+        }
+    }
+}

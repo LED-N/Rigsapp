@@ -1,0 +1,110 @@
+# Rigsapp audio preset "voice-clean".
+#
+# A preset is the chain of effects the microphone's voice goes through, in the order of the
+# [[effect]] tables below (mono, 48 kHz). To make your own, copy one and edit the copy:
+#   rigsapp-cli audio presets copy voice-clean my-voice
+# then open %APPDATA%\Rigsapp\audio\presets\my-voice.toml (keep it UTF-8) and try it on a
+# recording:
+#   rigsapp-cli audio process recording.wav --preset my-voice
+#
+# Every [[effect]] has a `type`; any setting left out takes its default (in brackets below),
+# and `enabled = false` skips the effect. Levels are in dBFS (0 = full scale), times in ms.
+#
+#   gain        gain_db [0]
+#   high-pass   frequency_hz [80], slope_db [24] (12, 24, 36 or 48 dB per octave)
+#   low-pass    frequency_hz [16000], slope_db [24]
+#   isolate     max_reduction_db [100] (lower it to keep a little of what surrounds the voice).
+#               Keeps the voice and removes the rest, also while you speak. Adds 40 ms of
+#               delay; before denoise
+#   denoise     max_reduction_db [100] (lower it to keep a little of the room: 100 = all
+#               RNNoise can). Adds 20 ms of delay.
+#               Voice gate, driven by RNNoise's voice detection: gate_reduction_db [0] (how
+#               much everything is lowered while you are not speaking: keyboard, mouse;
+#               0 = off), gate_threshold [0.15] (how sure RNNoise must be that it hears a
+#               voice, 0 to 1), gate_hold_ms [200], gate_release_ms [100]. With a background
+#               45 dB under the voice or more, the voice itself is left as it is
+#               The whine of USB microphones (1 kHz and its multiples) always goes
+#   leveler     automatic level, after denoise: target_db [-30] (voice level aimed at, as
+#               `rigsapp-cli audio analyze` measures it), max_boost_db [30], max_cut_db [15],
+#               memory_s [20] (seconds of speech measured: shorter follows sooner),
+#               voice_floor_db [-70] (quieter is not taken as voice), voice_range_db [15]
+#               (more than this far under the voice is not taken as voice either: other
+#               voices, what a headset leaks; 60 = everything above the floor is)
+#   auto-tone   max_change_db [6]: brings the lows, body, presence and air of the voice towards
+#               those of a voice well recorded, whatever the microphone; after leveler
+#   gate        threshold_db [-50], ratio [3], max_reduction_db [20], attack_ms [2],
+#               hold_ms [150], release_ms [150]
+#   eq          bands = [{ type, frequency_hz, gain_db [0], q [0.707], enabled [true] }, …]
+#               band types: peak, low-shelf, high-shelf, low-pass, high-pass, notch,
+#               band-pass; up to 16 bands; a higher q is narrower
+#   compressor  threshold_db [-24], ratio [3], knee_db [6], attack_ms [5], release_ms [120],
+#               makeup_db [0]
+#   de-esser    frequency_hz [6500] (center of the band lowered), threshold_db [-10] (how
+#               strong the hiss may get compared with the whole voice: vowels sit around
+#               -30, an "s" around -2), max_reduction_db [6]
+#   limiter     ceiling_db [-1], lookahead_ms [5], release_ms [60]
+
+description = "Clean, natural voice for voice chat: clear and even, background noise removed, never too loud."
+
+# The leveler brings the voice to about -30 dBFS RMS, the level the rest of the chain is tuned
+# for, whatever the microphone and its gain. Gives about -32 LUFS: to sound louder or quieter,
+# change the compressor's makeup_db.
+
+# Rumble and desk thumps, under the voice.
+[[effect]]
+type = "high-pass"
+frequency_hz = 70
+slope_db = 12
+
+# Everything that is not a voice, also while you speak: keyboard, knocks on the desk, fans.
+[[effect]]
+type = "isolate"
+
+# Fans, room noise, keyboard. A trace of the room (40 dB down) keeps the voice natural, and a
+# microphone already without noise keeps its own sound while you speak.
+# While you are not speaking, the voice gate lowers everything 40 dB more. It waits and closes
+# slowly: quicker, it ate the ends of words (measured: the voice was harder to understand).
+[[effect]]
+type = "denoise"
+max_reduction_db = 40
+gate_reduction_db = 40
+gate_hold_ms = 400
+gate_release_ms = 250
+
+# Same level whatever the microphone, its gain and how far you sit.
+[[effect]]
+type = "leveler"
+
+# Clear on any microphone: a dull one is opened up, a bright one is left alone.
+[[effect]]
+type = "auto-tone"
+
+# To taste (the page's "bass" and "clarity"); a little air on top.
+[[effect]]
+type = "eq"
+bands = [
+    { type = "peak", frequency_hz = 110, gain_db = 0, q = 0.8 },         # warmth
+    { type = "high-shelf", frequency_hz = 3000, gain_db = 4 },           # clarity
+]
+
+# A raised voice stays a little louder than a calm one, a shout does not hurt.
+[[effect]]
+type = "compressor"
+threshold_db = -14
+ratio = 4
+knee_db = 12
+attack_ms = 8
+release_ms = 250
+makeup_db = 2
+
+# Only the harshest "s" sounds.
+[[effect]]
+type = "de-esser"
+frequency_hz = 6500
+threshold_db = -3
+max_reduction_db = 3
+
+# Room left under full scale: the voice chat's own volume control has nothing to push down.
+[[effect]]
+type = "limiter"
+ceiling_db = -6

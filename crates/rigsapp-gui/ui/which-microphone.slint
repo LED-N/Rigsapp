@@ -1,0 +1,63 @@
+// Which microphone it is: many tell Windows no more than "USB PnP Audio Device".
+
+import { DropMenu, MenuRow } from "menu.slint";
+import { LinkButton } from "widgets.slint";
+
+export struct MicrophoneRow {
+    // Its name in Windows, whole.
+    windows: string,
+    // The id of its drawing, empty without one.
+    model: string,
+    // The user said which one it is.
+    told: bool,
+}
+
+export global MicrophoneModels {
+    // In the order of the microphones the pages list.
+    in property <[MicrophoneRow]> rows;
+    // Those the user may choose from.
+    in property <[string]> titles;
+    // -1: none of these.
+    callback tell(string, int);
+}
+
+// Nothing when the microphone says itself which one it is.
+export component WhichMicrophone inherits HorizontalLayout {
+    in property <MicrophoneRow> microphone;
+
+    alignment: start;
+    if root.microphone.windows != "" && (root.microphone.told || root.microphone.model == ""): Rectangle {
+        width: link.preferred-width;
+        height: link.preferred-height;
+        link := LinkButton {
+            text: root.microphone.told ? @tr("Not this model?") : @tr("Which model is it?");
+            tight: true;
+            clicked => {
+                menu.show();
+            }
+        }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            count: MicrophoneModels.titles.length + (root.microphone.told ? 1 : 0);
+            label: link.text;
+            picked(index) => {
+                MicrophoneModels.tell(root.microphone.windows, index < MicrophoneModels.titles.length ? index : -1);
+            }
+            for title[index] in MicrophoneModels.titles: MenuRow {
+                place: index;
+                title: title;
+                clicked => {
+                    menu.pick(index);
+                }
+            }
+            if root.microphone.told: MenuRow {
+                place: MicrophoneModels.titles.length;
+                title: @tr("None of these");
+                clicked => {
+                    menu.pick(self.place);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 120" data-kind="lamp">
+  <title>Spot</title>
+  <path class="shell" d="M32 0H68C70.2 0 72 1.8 72 4V8C72 10.2 70.2 12 68 12H32C29.8 12 28 10.2 28 8V4C28 1.8 29.8 0 32 0Z"/>
+  <path class="steel" d="M49 12H51C52.1 12 53 12.9 53 14V28C53 29.1 52.1 30 51 30H49C47.9 30 47 29.1 47 28V14C47 12.9 47.9 12 49 12Z"/>
+  <path class="body" d="M30 30H70C74 30 77 33 78 37L86 92H14L22 37C23 33 26 30 30 30Z"/>
+  <path class="led" d="M14 92H86C86 102 70 109 50 109C30 109 14 102 14 92Z"/>
+</svg>

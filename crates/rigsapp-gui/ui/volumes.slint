@@ -1,0 +1,295 @@
+// How loud Windows plays or listens on a device, whatever its brand: the headset's own two
+// ends on its page, every device on the mixer's.
+//
+// The program fills `Volumes` and answers its callbacks.
+
+import { Theme } from "theme.slint";
+import { Icon, IconButton, Slider } from "widgets.slint";
+import { Block } from "parts.slint";
+import { Glyph } from "glyph.slint";
+import { Gear } from "types.slint";
+
+export struct DeviceVolume {
+    // As the program knows it.
+    number: int,
+    name: string,
+    // It plays; otherwise it listens.
+    output: bool,
+    // The one most programs use.
+    current: bool,
+    // Its short name.
+    model: string,
+    // 0 to 100.
+    level: int,
+    muted: bool,
+}
+
+export global Volumes {
+    in property <[DeviceVolume]> headset;
+    in property <[DeviceVolume]> every;
+    // What Windows plays on now; of no kind: speakers.
+    in property <Gear> heard;
+
+    callback set-level(int, int);
+    callback set-muted(int, bool);
+}
+
+// Mutes, or lets be heard again: the waves say how loud.
+export component MuteButton {
+    in property <string> name;
+    in property <bool> muted;
+    in property <int> level;
+    in property <color> hue: Theme.text-soft;
+    callback clicked();
+
+    width: 34px;
+    height: 34px;
+    accessible-role: button;
+    accessible-label: root.muted ? @tr("Unmute {}", root.name) : @tr("Mute {}", root.name);
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: touch.has-hover ? Theme.control-hover : transparent;
+        animate background { duration: Theme.quick; }
+    }
+    Glyph {
+        x: 6px;
+        y: 6px;
+        side: 22px;
+        name: root.muted || root.level == 0 ? "speaker-x" : root.level < 50 ? "speaker-low" : "speaker-high"; // icon
+        hue: root.muted ? Theme.text-label : root.hue;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// An application's own icon, drawn at the size `app_icon.rs` gives it. Without one: the first
+// letter of its name, or a bell for the sounds of Windows and those programs share.
+export component AppIcon inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> letter;
+    in property <color> hue: Theme.text-soft;
+
+    alignment: center;
+    Rectangle {
+        width: 28px;
+        height: 28px;
+        if root.icon.width > 0: Image {
+            width: 100%;
+            height: 100%;
+            source: root.icon;
+        }
+        if root.icon.width == 0: Rectangle {
+            border-radius: Theme.radius;
+            background: root.hue.with-alpha(0.18);
+            if root.letter != "": Text {
+                text: root.letter;
+                color: root.hue;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if root.letter == "": Icon {
+                x: 5px;
+                y: 5px;
+                width: 18px;
+                height: 18px;
+                commands: "M6 17v-6a6 6 0 0 1 12 0v6l2 1H4zM10 21h4";
+                colour: root.hue;
+            }
+        }
+    }
+}
+
+// An application, in its own colour: how loud it may be, and what it plays now inside the bar.
+export component SoundRow {
+    in property <string> name;
+    in property <string> detail;
+    in property <int> level;
+    in property <bool> muted;
+    in property <image> icon;
+    in property <string> letter;
+    in property <color> hue: Theme.accent;
+    // What it plays now, from 0 to 1.
+    in property <float> meter;
+    // It can leave the list, or come back to it when it is set aside.
+    in property <bool> placeable;
+    in property <bool> aside;
+    callback place();
+    callback changed(int);
+    callback mute(bool);
+
+    height: 58px;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+    }
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: root.placeable ? 10px : 16px;
+        spacing: 14px;
+        AppIcon {
+            icon: root.icon;
+            letter: root.letter;
+            hue: root.hue;
+            opacity: root.muted ? 0.45 : 1;
+        }
+        VerticalLayout {
+            width: 24%;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.name;
+                font-weight: 600;
+                color: root.muted ? Theme.text-label : Theme.text;
+                overflow: elide;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            MuteButton {
+                name: root.name;
+                muted: root.muted;
+                level: root.level;
+                hue: root.hue;
+                clicked => { root.mute(!root.muted); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            fader := Slider {
+                minimum: 0;
+                maximum: 100;
+                step: 1;
+                default-value: 100;
+                bar: root.muted ? Theme.kind-none : root.hue;
+                playing: root.meter;
+                value: root.level;
+                label: root.name;
+                value-text: @tr("{}%", root.level);
+                changed(level) => {
+                    root.changed(round(level));
+                }
+            }
+        }
+        Text {
+            text: root.muted ? @tr("Muted") : @tr("{}%", round(fader.shown));
+            width: 48px;
+            font-weight: 600;
+            color: root.muted ? Theme.text-label : Theme.text;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        if root.placeable: VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: root.aside ? "M12 19V5M6 11l6-6 6 6" : "M12 5v14M6 13l6 6 6-6";
+                colour: Theme.text-label;
+                label: root.aside ? @tr("Always show {}", root.name) : @tr("Move {} to the other apps", root.name);
+                clicked => {
+                    root.place();
+                }
+            }
+        }
+    }
+}
+
+export component VolumeLine inherits HorizontalLayout {
+    in property <DeviceVolume> device;
+    in property <string> text: root.device.name;
+    // Its level is written at the end; not when the page already shows it large.
+    in property <bool> counted: true;
+
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        Glyph {
+            side: 22px;
+            name: root.device.output ? (Volumes.heard.kind == "headset" && Volumes.heard.name == root.device.model ? "headphones" : "speaker-hifi") : "microphone"; // icon
+            hue: root.device.muted ? Theme.text-label : root.device.output ? Theme.kind-click : Theme.kind-media;
+        }
+    }
+    Text {
+        text: root.text;
+        width: 34%;
+        color: Theme.text;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        alignment: center;
+        MuteButton {
+            name: root.text;
+            muted: root.device.muted;
+            level: root.device.level;
+            clicked => {
+                Volumes.set-muted(root.device.number, !root.device.muted);
+            }
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        level := Slider {
+            minimum: 0;
+            maximum: 100;
+            step: 1;
+            default-value: 100;
+            value: root.device.level;
+            label: root.text;
+            value-text: @tr("{}%", root.device.level);
+            changed(level) => {
+                Volumes.set-level(root.device.number, round(level));
+            }
+        }
+    }
+    if root.counted: Text {
+        text: root.device.muted ? @tr("Muted") : @tr("{}%", round(level.shown));
+        width: 48px;
+        color: Theme.text-soft;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+export component HeadsetVolumes inherits Block {
+    title: @tr("Volume in Windows");
+    for device in Volumes.headset: VolumeLine {
+        device: device;
+        text: device.output ? @tr("What you hear") : @tr("Your voice");
+    }
+}
+
+export component EveryVolume inherits Block {
+    title: @tr("Volume of each device");
+    spacing: 6px;
+    for device in Volumes.every: VolumeLine {
+        device: device;
+    }
+}

@@ -1,0 +1,630 @@
+// The keyboard page's tab for the profiles in the keyboard's own memory: what it does without
+// Rigsapp, or on another PC. One profile shows at a time: its lighting, what its keys do, its
+// competition mode.
+//
+// The program fills `OnboardEditor` and answers its callbacks. Changes stay in the window until
+// the user has them written in the profile.
+
+import { Plain, Problem } from "problem.slint";
+import { Theme } from "theme.slint";
+import { Glyph } from "glyph.slint";
+import { KeyShortcut, LightStop, OnboardCard, OnboardStrip } from "types.slint";
+import { IconButton, LinkButton, SecondaryButton, Segments } from "widgets.slint";
+import { MouseText } from "mouse.slint";
+import { Arrow, Block, Choice, Folder, PictureTile, Rule, SliderLine, StripTile, SwitchLine, Word } from "parts.slint";
+import { ColourRow, ColourScale } from "lighting.slint";
+import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
+import { KeyboardEditor } from "keymap.slint";
+
+export global OnboardEditor {
+    in property <OnboardCard> card;
+    in property <[LightStop]> stops;
+    in property <OnboardStrip> strip;
+    // The keys that do something else, on the layer shown.
+    in property <[KeyShortcut]> changed-keys;
+
+    callback show-profile(int);
+    // Writes the profile shown in the keyboard; puts it back as it was before Rigsapp; has the
+    // keyboard use it.
+    callback store();
+    callback restore();
+    callback choose();
+    callback undo();
+    callback show-part(int);
+
+    callback set-effect(string);
+    callback set-style(string);
+    callback set-speed(float);
+    callback set-direction(string);
+    callback set-on-release(bool);
+    callback select-stop(int);
+    callback move-stop(int, float);
+    callback add-stop(float);
+    callback remove-stop();
+    // The colour chosen, in the part shown.
+    callback set-colour(color);
+    callback set-colour-text(string);
+
+    callback show-layer(bool);
+    callback capture(bool);
+    callback pick(bool);
+    callback own-action();
+    callback clear-key(string);
+    callback give-action(string);
+    callback give-macro(string);
+
+    callback set-off(bool);
+    callback set-random(bool);
+    callback set-brightness(float);
+
+    public pure function brush(s: OnboardStrip) -> brush {
+        return @linear-gradient(90deg, s.c0 s.p0 * 1%, s.c1 s.p1 * 1%, s.c2 s.p2 * 1%, s.c3 s.p3 * 1%, s.c4 s.p4 * 1%, s.c5 s.p5 * 1%, s.c6 s.p6 * 1%, s.c7 s.p7 * 1%, s.c8 s.p8 * 1%, s.c9 s.p9 * 1%);
+    }
+
+    public pure function effect-name(effect: string) -> string {
+        return effect == "still" ? @tr("Static color") : effect == "gradient" ? @tr("Gradient") : effect == "pulse" ? @tr("Breathing") : effect == "fade" ? @tr("Fade") : effect == "wave" ? @tr("Wave") : effect == "rain" ? @tr("Rain") : effect == "reactive" ? @tr("Key press") : @tr("Ripple");
+    }
+
+    public pure function effect-about(effect: string) -> string {
+        return effect == "still" ? @tr("Each key keeps its own color.") : effect == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : effect == "pulse" ? @tr("The keys fade in and out together.") : effect == "fade" ? @tr("The keys all shift from one color to the next.") : effect == "wave" ? @tr("The colors sweep across the keyboard.") : effect == "rain" ? @tr("Drops of light run across the keyboard.") : effect == "reactive" ? @tr("The key you press lights up, then fades.") : effect == "ripple" ? @tr("A ripple spreads from the key you press.") : @tr("RigsApp doesn’t recognize this profile’s effect. It stays until you choose another one.");
+    }
+}
+
+component Note inherits Text {
+    font-size: Theme.small-size;
+    color: Theme.text-label;
+    wrap: word-wrap;
+}
+
+component Words inherits FlexboxLayout {
+    spacing-horizontal: 16px;
+    spacing-vertical: 4px;
+}
+
+// Two columns on a wide page, one under the other otherwise.
+component Column inherits VerticalLayout {
+    alignment: start;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    spacing: 24px;
+}
+
+// Above the drawing: which profile, and which part of it.
+export component OnboardHeader inherits VerticalLayout {
+    property <OnboardCard> card: OnboardEditor.card;
+
+    spacing: 12px;
+    if root.card.error != "": Problem {
+        text: @tr("The keyboard’s own profiles couldn’t be read: {}", Plain.say(root.card.error));
+        cause: root.card.error;
+    }
+    if !root.card.read && root.card.error == "": Text {
+        text: @tr("Reading the keyboard…");
+        color: Theme.text-secondary;
+    }
+    if root.card.read: Rectangle {
+        property <length> cell: min(150px, (self.width - 30px) / 4);
+        height: 100px;
+        for number in 4: PictureTile {
+            x: number * (parent.cell + 10px);
+            width: parent.cell;
+            height: 100px;
+            side: 38px;
+            emoji: MouseText.profile-emoji(number);
+            hue: MouseText.profile-hue(number);
+            text: @tr("Profile {}", number + 1);
+            detail: root.card.active == number + 1 ? @tr("In use") : "";
+            enabled: root.card.busy == "";
+            chosen: root.card.profile == number + 1;
+            clicked => {
+                OnboardEditor.show-profile(number + 1);
+            }
+        }
+    }
+    if root.card.read && root.card.profile != root.card.active && root.card.busy == "": HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Use this profile");
+            tight: true;
+            clicked => {
+                OnboardEditor.choose();
+            }
+        }
+    }
+    if root.card.read: Note {
+        text: @tr("What the keyboard does without RigsApp, on another PC or a console. Its keys and competition mode always come from here, its lighting only when RigsApp is closed.");
+    }
+    if root.card.read && root.card.vendor-app != "": Text {
+        text: @tr("{} is running. Quit it before saving to the keyboard.", root.card.vendor-app);
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.card.read: HorizontalLayout {
+        alignment: start;
+        spacing: 24px;
+        for name[index] in [@tr("Lighting"), @tr("Keys"), @tr("Competition mode")]: Word {
+            text: name;
+            chosen: root.card.part == index;
+            clicked => {
+                OnboardEditor.show-part(index);
+            }
+        }
+    }
+    if root.card.read && root.card.part == 1: HorizontalLayout {
+        alignment: start;
+        Segments {
+            label: @tr("Which press");
+            options: [@tr("Normal press"), @tr("With Fn")];
+            current: root.card.with-fn ? 1 : 0;
+            chosen(index) => {
+                OnboardEditor.show-layer(index == 1);
+            }
+        }
+    }
+}
+
+component EffectPart inherits Block {
+    property <OnboardCard> card: OnboardEditor.card;
+
+    title: @tr("Choose your lighting");
+    FlexboxLayout {
+        spacing-horizontal: 8px;
+        spacing-vertical: 8px;
+        for effect in ["still", "gradient", "pulse", "fade", "wave", "rain", "reactive", "ripple"]: StripTile {
+            property <color> hue: root.card.has-colour && root.card.colour.to-hsv().value > 0.1 ? root.card.colour : Theme.accent;
+            width: 118px;
+            text: OnboardEditor.effect-name(effect);
+            effect: effect == "still" ? "fixed" : effect;
+            first: effect == "fade" ? #FF7EB6 : self.hue;
+            chosen: root.card.effect == effect;
+            clicked => {
+                OnboardEditor.set-effect(effect);
+            }
+        }
+    }
+    Note {
+        text: OnboardEditor.effect-about(root.card.effect);
+    }
+    if root.card.has-speed: SliderLine {
+        text: @tr("Speed");
+        value: root.card.speed;
+        value-text: @tr("{}%", round(self.shown));
+        minimum: 0;
+        maximum: 100;
+        default-value: 50;
+        changed(value) => {
+            OnboardEditor.set-speed(value);
+        }
+    }
+    if root.card.has-direction: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: @tr("Direction");
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Rectangle { width: 8px; }
+        Arrow {
+            icon: "arrow-fat-left";
+            label: @tr("To the left");
+            chosen: root.card.direction == "left";
+            clicked => { OnboardEditor.set-direction("left"); }
+        }
+        Arrow {
+            icon: "arrow-fat-up";
+            label: @tr("Upward");
+            chosen: root.card.direction == "up";
+            clicked => { OnboardEditor.set-direction("up"); }
+        }
+        Arrow {
+            icon: "arrow-fat-down";
+            label: @tr("Downward");
+            chosen: root.card.direction == "down";
+            clicked => { OnboardEditor.set-direction("down"); }
+        }
+        Arrow {
+            icon: "arrow-fat-right";
+            label: @tr("To the right");
+            chosen: root.card.direction == "right";
+            clicked => { OnboardEditor.set-direction("right"); }
+        }
+    }
+    if root.card.reacts: Words {
+        for release in [false, true]: Word {
+            text: release ? @tr("On release") : @tr("On press");
+            chosen: root.card.on-release == release;
+            clicked => {
+                OnboardEditor.set-on-release(release);
+            }
+        }
+    }
+    if root.card.effect != "" && root.card.effect != "still": Note {
+        text: @tr("The drawing gives you an idea. The keyboard plays the effect once it’s saved and RigsApp is closed.");
+    }
+}
+
+component ColourPart inherits Block {
+    property <OnboardCard> card: OnboardEditor.card;
+    property <bool> still: root.card.effect == "still";
+
+    title: root.card.scale ? @tr("Colors") : @tr("Color");
+    if root.card.can-rainbow || root.card.can-random: Words {
+        Word {
+            text: root.card.effect == "fade" ? @tr("My colors") : @tr("My color");
+            chosen: root.card.style == "chosen";
+            clicked => {
+                OnboardEditor.set-style("chosen");
+            }
+        }
+        if root.card.can-rainbow: Word {
+            text: @tr("Rainbow");
+            chosen: root.card.style == "rainbow";
+            clicked => {
+                OnboardEditor.set-style("rainbow");
+            }
+        }
+        if root.card.can-random: Word {
+            text: @tr("Random");
+            chosen: root.card.style == "random";
+            clicked => {
+                OnboardEditor.set-style("random");
+            }
+        }
+    }
+    if root.card.scale: ColourScale {
+        enabled: true;
+        stops: OnboardEditor.stops;
+        strip: OnboardEditor.brush(OnboardEditor.strip);
+        chosen: root.card.stop;
+        can-add: root.card.can-add;
+        add(at) => {
+            OnboardEditor.add-stop(at);
+        }
+        select(index) => {
+            OnboardEditor.select-stop(index);
+        }
+        move(index, at) => {
+            OnboardEditor.move-stop(index, at);
+        }
+        remove => {
+            OnboardEditor.remove-stop();
+        }
+    }
+    if root.card.scale: HorizontalLayout {
+        spacing: 16px;
+        Note {
+            text: root.card.can-add ? @tr("Click the bar to add a color, drag a marker to move it.") : @tr("Ten colors at most. Drag a marker to move it.");
+            horizontal-stretch: 1;
+        }
+        if OnboardEditor.stops.length > 1: VerticalLayout {
+            alignment: start;
+            LinkButton {
+                text: @tr("Remove this color");
+                font-size: Theme.small-size;
+                tight: true;
+                clicked => {
+                    OnboardEditor.remove-stop();
+                }
+            }
+        }
+    }
+    if root.card.has-colour: ColourRow {
+        colour: root.card.colour;
+        unlit: root.still;
+        picked(colour) => {
+            OnboardEditor.set-colour(colour);
+        }
+        typed(text) => {
+            OnboardEditor.set-colour-text(text);
+        }
+    }
+}
+
+component ActionPart inherits Block {
+    property <OnboardCard> card: OnboardEditor.card;
+    property <bool> ready: root.card.actionable > 0;
+    property <bool> done;
+
+    title: @tr("What the key does");
+    HorizontalLayout {
+        spacing: 14px;
+        if root.ready: Rectangle {
+            width: 52px;
+            height: 52px;
+            border-radius: Theme.radius;
+            background: MouseText.action-hue(root.card.action).with-alpha(0.14);
+            Glyph {
+                name: MouseText.action-icon(root.card.action);
+                hue: MouseText.action-hue(root.card.action);
+                side: 28px;
+            }
+        }
+        Text {
+            text: !root.ready ? (KeyboardEditor.keyboard.chosen > 0 ? @tr("This key can’t do anything else.") : @tr("Select keys on the drawing first.")) : root.card.actionable == 1 ? @tr("{0}: {1}", root.card.key-name, MouseText.action-text(root.card.action)) : @tr("{0} keys: {1}", root.card.actionable, MouseText.action-text(root.card.action));
+            color: root.ready ? Theme.text : Theme.text-label;
+            font-weight: root.ready ? 600 : 400;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+        SecondaryButton {
+            text: root.card.capturing ? @tr("Press a key… (Esc to cancel)") : @tr("Press the key you want");
+            enabled: root.ready;
+            clicked => {
+                OnboardEditor.capture(!root.card.capturing);
+            }
+        }
+        SecondaryButton {
+            text: root.card.picking ? @tr("Click it on the drawing…") : @tr("Show it on the drawing");
+            enabled: root.ready;
+            clicked => {
+                OnboardEditor.pick(!root.card.picking);
+            }
+        }
+    }
+    Note {
+        text: @tr("One key, or a combination like Ctrl+C.");
+    }
+    HorizontalLayout {
+        alignment: start;
+        Word {
+            text: @tr("Its own key");
+            chosen: root.ready && root.card.action.kind == "own";
+            enabled: root.ready;
+            clicked => {
+                OnboardEditor.own-action();
+            }
+        }
+    }
+    VerticalLayout {
+        Rule { }
+        Folder {
+            icon: "lightning";
+            hue: Theme.kind-macro;
+            title: @tr("Program, website, text or macro");
+            state: root.card.action.kind == "macro" || root.card.action.kind == "pc" ? root.card.action.name : "";
+            open: root.done;
+            fold => {
+                root.done = !root.done;
+            }
+            if root.done: VerticalLayout {
+                spacing: 12px;
+                if LibraryEditor.macros.length > 0: VerticalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: @tr("Macros played by the keyboard");
+                        font-size: Theme.small-size;
+                        font-weight: 600;
+                        color: Theme.text-secondary;
+                    }
+                    Words {
+                        for one in LibraryEditor.macros: Word {
+                            text: one.name;
+                            enabled: root.ready && one.play == 0;
+                            chosen: root.card.action.kind == "macro" && root.card.action.name == one.name;
+                            clicked => {
+                                OnboardEditor.give-macro(one.name);
+                            }
+                        }
+                    }
+                    Note {
+                        text: @tr("They work without RigsApp. Only for macros made of keys and played once. After editing a macro, assign it to the key again.");
+                    }
+                }
+                PcActions {
+                    enabled: root.ready;
+                    given: root.card.action.kind == "pc" ? root.card.action.name : "";
+                    give(name) => {
+                        OnboardEditor.give-action(name);
+                    }
+                }
+            }
+        }
+    }
+}
+
+component ChangedPart inherits Block {
+    title: @tr("Changed keys");
+    if OnboardEditor.changed-keys.length == 0: Note {
+        text: @tr("None on this layer: every key works as usual.");
+    }
+    for shortcut in OnboardEditor.changed-keys: HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: MouseText.action-icon(shortcut.action);
+                hue: MouseText.action-hue(shortcut.action);
+                side: 20px;
+            }
+        }
+        Text {
+            text: shortcut.name;
+            width: 34%;
+            color: Theme.text;
+            font-weight: 600;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text {
+            text: MouseText.action-text(shortcut.action);
+            color: Theme.text-soft;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        IconButton {
+            commands: "M6 6l12 12M18 6L6 18";
+            label: @tr("{} works as usual again", shortcut.name);
+            clicked => {
+                OnboardEditor.clear-key(shortcut.key);
+            }
+        }
+    }
+}
+
+component OffPart inherits Block {
+    property <OnboardCard> card: OnboardEditor.card;
+
+    title: @tr("Disabled keys");
+    Note {
+        text: @tr("The keyboard’s competition key turns this mode on and off. Disabled keys do nothing, and the keyboard shows a single color.");
+    }
+    SwitchLine {
+        text: root.card.actionable == 0 ? @tr("Select keys on the drawing first.") : root.card.actionable == 1 ? @tr("{} does nothing in this mode", root.card.key-name) : @tr("The {} selected keys do nothing in this mode", root.card.actionable);
+        checked: root.card.chosen-off;
+        enabled: root.card.actionable > 0;
+        toggled(on) => {
+            OnboardEditor.set-off(on);
+        }
+    }
+    Text {
+        text: root.card.off == "" ? @tr("No keys are disabled.") : @tr("Disabled: {}", root.card.off);
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+}
+
+component CompetitionColour inherits Block {
+    property <OnboardCard> card: OnboardEditor.card;
+
+    title: @tr("Color for this mode");
+    Words {
+        for random in [false, true]: Word {
+            text: random ? @tr("Random") : @tr("My color");
+            chosen: root.card.random == random;
+            clicked => {
+                OnboardEditor.set-random(random);
+            }
+        }
+    }
+    if !root.card.random: ColourRow {
+        colour: root.card.competition-colour;
+        unlit: false;
+        picked(colour) => {
+            OnboardEditor.set-colour(colour);
+        }
+        typed(text) => {
+            OnboardEditor.set-colour-text(text);
+        }
+    }
+    if root.card.brightness >= 0: SliderLine {
+        text: @tr("Brightness");
+        value: root.card.brightness;
+        value-text: @tr("{}%", round(self.shown));
+        minimum: 1;
+        maximum: 100;
+        default-value: 100;
+        changed(value) => {
+            OnboardEditor.set-brightness(value);
+        }
+    }
+}
+
+// Under the drawing: the part shown.
+export component OnboardPanel inherits VerticalLayout {
+    in property <bool> wide;
+    property <int> part: OnboardEditor.card.part;
+    property <bool> colours: OnboardEditor.card.effect != "";
+    property <bool> known: OnboardEditor.card.competition;
+
+    spacing: 24px;
+    if root.wide && (root.part != 2 || root.known): HorizontalLayout {
+        spacing: 32px;
+        Column {
+            if root.part == 0: EffectPart { }
+            if root.part == 1: ActionPart { }
+            if root.part == 2: OffPart { }
+        }
+        Column {
+            if root.part == 0 && root.colours: ColourPart { }
+            if root.part == 1: ChangedPart { }
+            if root.part == 2: CompetitionColour { }
+        }
+    }
+    if !root.wide && root.part == 0: EffectPart { }
+    if !root.wide && root.part == 0 && root.colours: ColourPart { }
+    if !root.wide && root.part == 1: ActionPart { }
+    if !root.wide && root.part == 1: ChangedPart { }
+    if !root.wide && root.part == 2 && root.known: OffPart { }
+    if !root.wide && root.part == 2 && root.known: CompetitionColour { }
+    if root.part == 2 && !root.known: Note {
+        text: @tr("RigsApp doesn’t know how this keyboard stores its competition mode, so it stays as it is.");
+    }
+    if root.part == 1 && LibraryEditor.open: Rule { }
+    if root.part == 1 && LibraryEditor.open: LibraryPanel {
+        wide: root.wide;
+    }
+}
+
+// What becomes of the changes.
+export component OnboardFooter inherits VerticalLayout {
+    property <OnboardCard> card: OnboardEditor.card;
+    property <bool> free: root.card.busy == "";
+
+    spacing: 16px;
+    Rule { }
+    if root.card.failed != "": Problem {
+        text: @tr("Not done: {}", Plain.say(root.card.failed));
+        cause: root.card.failed;
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            Text {
+                text: root.card.busy == "writing" ? @tr("Saving to the keyboard… Keep it plugged in.") : root.card.changed ? @tr("Not saved to the keyboard yet. Leaving this page discards these changes.") : root.card.done == "stored" ? @tr("Saved to the keyboard and double-checked.") : root.card.done == "restored" ? @tr("This profile is back to how it was before RigsApp.") : @tr("Nothing has changed in this profile.");
+                color: root.card.changed ? Theme.text : Theme.text-label;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Undo my changes");
+                enabled: root.card.changed && root.free;
+                clicked => {
+                    OnboardEditor.undo();
+                }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Save to profile {}", root.card.profile);
+                enabled: root.card.changed && root.free && root.card.vendor-app == "";
+                clicked => {
+                    OnboardEditor.store();
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 24px;
+        if root.card.restorable && root.free && root.card.vendor-app == "": LinkButton {
+            text: @tr("Restore profile {} to how it was before RigsApp", root.card.profile);
+            tight: true;
+            clicked => {
+                OnboardEditor.restore();
+            }
+        }
+        LinkButton {
+            text: @tr("Open the backups folder");
+            tight: true;
+            clicked => {
+                KeyboardEditor.open-backups();
+            }
+        }
+    }
+    Note {
+        text: @tr("Before each save, RigsApp puts a copy of all four profiles in the backups folder.");
+    }
+}

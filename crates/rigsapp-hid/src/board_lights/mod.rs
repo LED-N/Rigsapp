@@ -1,0 +1,554 @@
+//! Motherboards whose lights are reached by USB: no driver, no administrator. One file per
+//! maker, each written from the documentation of OpenRGB (GPL: facts only, nothing copied).
+//! **Never tried on a real motherboard.**
+//!
+//! - `asus`: Aura, since 2018. Pictures drawn by Rigsapp.
+//! - `gigabyte`: RGB Fusion 2, since 2018. One colour at a time, drawn by Rigsapp.
+//! - `asrock`: Polychrome USB, since 2019. Its own effects, whose settings it tells: they are
+//!   put back.
+//!
+//! **What may be sent** is a list per maker (`allowed`), checked before every write: what shows a
+//! light until the PC loses its power. What would store it, or change how many lights a
+//! header has and the order of its colours, is never sent.
+//!
+//! Left out: MSI's (a wrong report once broke some motherboards for good, and nobody here can
+//! try one), and every motherboard whose lights are on the bus of the memory modules.
+
+mod asrock;
+mod asus;
+mod gigabyte;
+
+use std::time::Duration;
+
+pub use crate::coolers::{Afterwards, Error, Pace};
+
+use crate::coolers::turn;
+use crate::hid_transport::{CollectionSpec, HidTransport};
+use crate::listing::{Collection, HidList, Wanted};
+use crate::logitech_hidpp20::{Light, LightKind, Lights};
+use crate::transport::{Transport, TransportError};
+
+const REPLY: Duration = Duration::from_millis(500);
+/// Reports looked at for the right one.
+const LOOKED_AT: usize = 12;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Family {
+    Asus,
+    Gigabyte,
+    Asrock,
+}
+
+const MODELS: &[(u16, u16, Family)] = &[
+    (0x0B05, 0x18F3, Family::Asus),
+    (0x0B05, 0x1939, Family::Asus),
+    (0x0B05, 0x19AF, Family::Asus),
+    (0x0B05, 0x1AA6, Family::Asus),
+    (0x0B05, 0x1BED, Family::Asus),
+    (0x048D, 0x8297, Family::Gigabyte),
+    (0x048D, 0x8950, Family::Gigabyte),
+    (0x048D, 0x5702, Family::Gigabyte),
+    (0x048D, 0x5711, Family::Gigabyte),
+    (0x26CE, 0x01A2, Family::Asrock),
+];
+
+impl Family {
+    pub fn maker(self) -> &'static str {
+        match self {
+            Self::Asus => "ASUS",
+            Self::Gigabyte => "Gigabyte",
+            Self::Asrock => "ASRock",
+        }
+    }
+
+    /// Of the maker, for its own program.
+    pub fn vendor_id(self) -> u16 {
+        MODELS.iter().find(|of| of.2 == self).map_or(0, |of| of.0)
+    }
+
+    pub fn pace(self) -> Pace {
+        match self {
+            Self::Asus | Self::Gigabyte => Pace::Drawn {
+                moving: Duration::from_millis(100),
+                still: None,
+            },
+            Self::Asrock => Pace::Once,
+        }
+    }
+
+    pub fn afterwards(self) -> Afterwards {
+        match self {
+            Self::Asrock => Afterwards::ItsOwn,
+            Self::Asus | Self::Gigabyte => Afterwards::Stays,
+        }
+    }
+
+    pub fn lights(self) -> Lights {
+        const KINDS: [LightKind; 5] = [
+            LightKind::Off,
+            LightKind::Colours,
+            LightKind::Breathing,
+            LightKind::Cycle,
+            LightKind::Wave,
+        ];
+        let kinds = if self == Self::Gigabyte { &KINDS[..4] } else { &KINDS };
+        Lights::drawn(kinds, vec![1])
+    }
+
+    fn report_id(self) -> u8 {
+        match self {
+            Self::Asus => asus::REPORT,
+            Self::Gigabyte => gigabyte::REPORT,
+            Self::Asrock => 0,
+        }
+    }
+}
+
+/// A motherboard's lights, as Windows lists them.
+#[derive(Debug, Clone)]
+pub struct Found {
+    pub family: Family,
+    /// The same from one start of the PC to the next.
+    pub key: String,
+    product: u16,
+    collections: Vec<Collection>,
+}
+
+/// None is opened.
+pub fn find() -> std::io::Result<Vec<Found>> {
+    let list = HidList::of(
+        MODELS
+            .iter()
+            .map(|&(vendor, product, _)| Wanted::product(vendor, product)),
+    )?;
+    Ok(among(&list))
+}
+
+fn among(list: &HidList) -> Vec<Found> {
+    let mut found: Vec<Found> = list
+        .groups()
+        .iter()
+        .filter_map(|group| {
+            let first = group.collections().next()?;
+            let ids = (first.vendor_id, first.product_id);
+            let &(.., family) = MODELS.iter().find(|of| (of.0, of.1) == ids)?;
+            // Only what the maker keeps for itself.
+            let collections: Vec<_> = group
+                .collections()
+                .filter(|c| match family {
+                    Family::Gigabyte => gigabyte::is_its_own(c),
+                    Family::Asus | Family::Asrock => c.usage_page >= 0xFF00,
+                })
+                .cloned()
+                .collect();
+            (!collections.is_empty()).then(|| Found {
+                family,
+                key: first.instance().to_owned(),
+                product: ids.1,
+                collections,
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| a.key.cmp(&b.key));
+    found
+}
+
+impl Found {
+    pub fn open(&self) -> Result<Board<HidTransport>, TransportError> {
+        let ids = &[self.family.report_id()];
+        let mut failure = TransportError::NoOutputFor(ids[0]);
+        for collection in &self.collections {
+            let opened = HidTransport::open(&[CollectionSpec {
+                path: &collection.path,
+                output_report_ids: ids,
+            }]);
+            match opened {
+                // Gigabyte's takes feature reports only.
+                Ok(io) if self.family == Family::Gigabyte || io.output_len(ids[0]) == Some(65) => {
+                    return Ok(Board::new(io, self.family, self.product));
+                }
+                Ok(_) => {}
+                Err(error) => failure = error,
+            }
+        }
+        Err(failure)
+    }
+}
+
+/// The open lights of a motherboard.
+pub struct Board<T> {
+    io: T,
+    family: Family,
+    product: u16,
+    said: Option<String>,
+    /// Set once Rigsapp shows something, until it forgets it.
+    ready: Option<Ready>,
+}
+
+enum Ready {
+    Asus(asus::Layout),
+    Gigabyte,
+    /// What each zone showed.
+    Asrock(Vec<asrock::Zone>),
+}
+
+impl<T: Transport> Board<T> {
+    pub fn new(io: T, family: Family, product: u16) -> Self {
+        Self {
+            io,
+            family,
+            product,
+            said: None,
+            ready: None,
+        }
+    }
+
+    pub fn family(&self) -> Family {
+        self.family
+    }
+
+    /// What it said of itself since the last time, for the log.
+    pub fn take_said(&mut self) -> Option<String> {
+        self.said.take()
+    }
+
+    /// Shows `light` as it is `ms` milliseconds after the clock of the lights started.
+    pub fn light(&mut self, light: &Light, ms: u64) -> Result<(), Error> {
+        let _turn = turn()?;
+        let ready = match self.ready.take() {
+            Some(ready) => ready,
+            None => match self.family {
+                Family::Asus => Ready::Asus(asus::start(self)?),
+                Family::Gigabyte => {
+                    gigabyte::start(self)?;
+                    Ready::Gigabyte
+                }
+                Family::Asrock => Ready::Asrock(asrock::read(self)?),
+            },
+        };
+        let shown = match &ready {
+            Ready::Asus(layout) => asus::light(self, layout, light, ms),
+            Ready::Gigabyte => gigabyte::light(self, light, ms),
+            Ready::Asrock(zones) => asrock::light(self, zones, light),
+        };
+        // Kept even when it failed: what the zones showed before Rigsapp is only there.
+        self.ready = Some(ready);
+        shown
+    }
+
+    /// Rigsapp no longer shows `last` ([`Family::afterwards`]).
+    pub fn end_light(&mut self, last: &Light, ms: u64) -> Result<(), Error> {
+        match &self.ready {
+            Some(Ready::Asrock(zones)) => {
+                let _turn = turn()?;
+                let zones = zones.clone();
+                asrock::give_back(self, &zones)?;
+                self.ready = None;
+                Ok(())
+            }
+            Some(_) if crate::coolers::moves(last) => {
+                // A breath stops where it is brightest, never in the dark.
+                let ms = match last {
+                    Light::Breathing { period_ms, .. } => u64::from(*period_ms) / 2,
+                    _ => ms,
+                };
+                self.light(last, ms)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// After the PC slept: it must be told everything again.
+    pub fn forget_start(&mut self) {
+        // ASRock's own settings are not read twice: Rigsapp's could be there.
+        if !matches!(self.ready, Some(Ready::Asrock(_))) {
+            self.ready = None;
+        }
+    }
+
+    /// Sends one report of the maker's list, zeros after `start`.
+    fn send(&mut self, start: &[u8], allowed: fn(&[u8]) -> bool) -> Result<(), Error> {
+        if !allowed(start) {
+            return Err(Error::Blocked(start.to_vec()));
+        }
+        while self.io.read(Duration::ZERO)?.is_some() {}
+        let mut report = [0; 65];
+        report[..start.len()].copy_from_slice(start);
+        self.io.write(&report)?;
+        Ok(())
+    }
+
+    fn receive(&mut self, accepts: impl Fn(&[u8]) -> bool) -> Result<Vec<u8>, Error> {
+        for _ in 0..LOOKED_AT {
+            let report = self.io.read(REPLY)?.ok_or(Error::Silent)?;
+            if accepts(&report) {
+                return Ok(report);
+            }
+        }
+        Err(Error::Unexpected("other reports only"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::VecDeque;
+
+    use super::*;
+    use crate::color::Rgb;
+    use crate::logitech_hidpp20::Direction;
+
+    /// Answers as a motherboard of each maker would.
+    #[derive(Default)]
+    struct Simulated {
+        written: Vec<Vec<u8>>,
+        answers: VecDeque<Vec<u8>>,
+        /// ASRock: number, effect, two colours in its order, blue, speed.
+        zones: Vec<[u8; 6]>,
+        asked: u8,
+        /// Gigabyte: what it says of itself.
+        chip: Vec<u8>,
+    }
+
+    impl Transport for &mut Simulated {
+        fn can_write(&self, _: u8) -> bool {
+            true
+        }
+
+        fn write(&mut self, report: &[u8]) -> Result<(), TransportError> {
+            assert_eq!(report.len(), 65);
+            let mut answer = vec![0; 65];
+            match *report {
+                [0xEC, 0xB0, ..] => {
+                    answer[..2].copy_from_slice(&[0xEC, 0x30]);
+                    // Two headers for strips, three lights of its own.
+                    (answer[4 + 0x02], answer[4 + 0x1B]) = (2, 3);
+                }
+                [0xEC, 0x31, channel, ..] => {
+                    self.asked = channel;
+                    return Ok(());
+                }
+                [0xEC, 0xB1, ..] => {
+                    let kind = [0x10, 0x20, 0x21].get(usize::from(self.asked)).copied();
+                    answer[..4].copy_from_slice(&[0xEC, 0x31, self.asked, kind.unwrap_or(0)]);
+                }
+                [0, 0x14, 0, 2, ..] => {
+                    answer = vec![0; 64];
+                    answer[3..11].copy_from_slice(&[1, 0x1E, 60, 60, 9, 0x1E, 0x1E, 0x1E]);
+                }
+                [0, 0x14, 0, 1, ..] => {
+                    answer = vec![0; 64];
+                    answer[3] = 0b1_0101;
+                }
+                [0, 0x14, 0, 3, ..] => {
+                    answer = vec![0; 64];
+                    answer[3] = 0b1_0000;
+                }
+                [0, 0x11, 0, zone, ..] => {
+                    answer = vec![0; 64];
+                    let of = self.zones.iter().find(|of| of[0] == zone).unwrap();
+                    answer[2..8].copy_from_slice(of);
+                }
+                [0, 0x10, 0, zone, ..] => {
+                    answer = vec![0; 64];
+                    let of = self.zones.iter_mut().find(|of| of[0] == zone).unwrap();
+                    of.copy_from_slice(&report[3..9]);
+                    self.written.push(report.to_vec());
+                }
+                _ => {
+                    self.written.push(report.to_vec());
+                    return Ok(());
+                }
+            }
+            self.answers.push_back(answer);
+            Ok(())
+        }
+
+        fn read(&mut self, _: Duration) -> Result<Option<Vec<u8>>, TransportError> {
+            Ok(self.answers.pop_front())
+        }
+
+        fn send_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
+            assert_eq!(report.len(), 64);
+            self.written.push(report.to_vec());
+            Ok(())
+        }
+
+        fn read_feature(&mut self, report_id: u8) -> Result<Vec<u8>, TransportError> {
+            assert_eq!(report_id, 0xCC);
+            Ok(self.chip.clone())
+        }
+    }
+
+    /// The start of what a chip of Gigabyte's says of itself.
+    fn chip(flags: u8) -> Vec<u8> {
+        let mut chip = vec![0; 64];
+        chip[..12].copy_from_slice(&[0xCC, 1, 0, 7, 3, 5, 15, 0, 0, 0, 0, flags]);
+        chip[12..36].copy_from_slice(b"IT5701-GIGABYTE V3.5.15.");
+        chip
+    }
+
+    fn still(r: u8, g: u8, b: u8) -> Light {
+        Light::Colours {
+            everywhere: Rgb::new(r, g, b),
+            keys: Vec::new(),
+        }
+    }
+
+    const BREATH: Light = Light::Breathing {
+        colour: Rgb::new(200, 100, 0),
+        period_ms: 4000,
+        brightness: 50,
+    };
+
+    #[test]
+    fn asus_shows_pictures_and_stores_nothing() {
+        let mut io = Simulated::default();
+        let mut board = Board::new(&mut io, Family::Asus, 0x19AF);
+        board.light(&still(1, 2, 3), 0).unwrap();
+        board.light(&still(4, 5, 6), 0).unwrap();
+        drop(board);
+        let starts: Vec<_> = io.written.iter().map(|report| report[..8].to_vec()).collect();
+        assert_eq!(starts[0], [0xEC, 0x35, 0, 0, 0, 0xFF, 0, 0]);
+        assert_eq!(starts[2], [0xEC, 0x35, 2, 0, 0, 0xFF, 0, 0]);
+        assert_eq!(
+            starts[3],
+            [0xEC, 0x40, 0x84, 0, 3, 1, 2, 3],
+            "its own lights, shown at once"
+        );
+        assert_eq!(starts[4], [0xEC, 0x40, 0x00, 0, 20, 1, 2, 3], "then a strip, in pieces");
+        assert_eq!(starts[9], [0xEC, 0x40, 0x80, 100, 20, 1, 2, 3]);
+        assert_eq!(starts.len(), 3 + 2 * 13, "started once");
+    }
+
+    #[test]
+    fn gigabyte_shows_one_colour_on_each_group() {
+        let mut io = Simulated {
+            chip: chip(0),
+            ..Simulated::default()
+        };
+        let mut board = Board::new(&mut io, Family::Gigabyte, 0x5702);
+        board.light(&still(1, 2, 3), 0).unwrap();
+        let said = board.take_said().unwrap();
+        assert!(said.starts_with("IT5701-GIGABYTE V3.5.15., ") && board.take_said().is_none());
+        board.light(&BREATH, 0).unwrap();
+        board.end_light(&BREATH, 0).unwrap();
+        drop(board);
+        let starts: Vec<_> = io.written.iter().map(|report| report[..4].to_vec()).collect();
+        assert_eq!(
+            starts[..3],
+            [[0xCC, 0x60, 0, 0], [0xCC, 0x31, 0, 0], [0xCC, 0x32, 0, 0]]
+        );
+        assert_eq!(starts.len(), 3 + 3 * 9);
+        for picture in starts[3..].chunks(9) {
+            for (number, start) in picture[..8].iter().enumerate() {
+                assert_eq!(*start, [0xCC, 0x20 + number as u8, 1 << number, 0]);
+            }
+            assert_eq!(picture[8], [0xCC, 0x28, 0xFF, 0]);
+        }
+        let colour = |of: usize| {
+            let effect = &io.written[3 + of];
+            assert_eq!((effect[11], effect[12]), (1, 255));
+            [effect[16], effect[15], effect[14]]
+        };
+        assert_eq!((colour(0), colour(7)), ([1, 2, 3], [1, 2, 3]));
+        assert_eq!(colour(9), [0, 0, 0]);
+        assert_eq!(colour(18), [100, 50, 0], "left lit");
+    }
+
+    #[test]
+    fn gigabyte_takes_its_newest_chips_back_from_windows() {
+        let mut io = Simulated {
+            chip: chip(3),
+            ..Simulated::default()
+        };
+        let mut board = Board::new(&mut io, Family::Gigabyte, 0x5711);
+        board.light(&still(1, 2, 3), 0).unwrap();
+        drop(board);
+        let starts: Vec<_> = io.written.iter().map(|report| report[..4].to_vec()).collect();
+        assert_eq!(starts[1], [0xCC, 0x48, 0, 0]);
+        assert_eq!(starts.len(), 4 + 11 + 1);
+        assert_eq!(starts[4 + 8], [0xCC, 0x90, 0, 1]);
+        assert_eq!(starts[4 + 10], [0xCC, 0x92, 0, 4]);
+        assert_eq!(starts[15], [0xCC, 0x28, 0xFF, 7]);
+
+        // One that says nothing is lit all the same.
+        let mut io = Simulated::default();
+        let mut board = Board::new(&mut io, Family::Gigabyte, 0x8297);
+        board.light(&still(1, 2, 3), 0).unwrap();
+        assert!(board.take_said().unwrap().starts_with("it says nothing"));
+        drop(board);
+        assert_eq!(io.written.len(), 3 + 9);
+    }
+
+    #[test]
+    fn asrock_gets_its_own_light_back() {
+        let own = vec![[0, 1, 9, 8, 7, 0x20], [2, 4, 0, 0, 0, 0xE0], [4, 14, 1, 1, 1, 0]];
+        let mut io = Simulated {
+            zones: own.clone(),
+            ..Simulated::default()
+        };
+        let mut board = Board::new(&mut io, Family::Asrock, 0x01A2);
+        board.light(&still(1, 2, 3), 0).unwrap();
+        board.light(&BREATH, 0).unwrap();
+        board.forget_start();
+        assert_eq!(board.io.zones[0][1..5], [2, 50, 100, 0], "green first");
+        assert_eq!(
+            board.io.zones[2][1..5],
+            [2, 100, 50, 0],
+            "but where red and green are swapped"
+        );
+        board.end_light(&BREATH, 0).unwrap();
+        drop(board);
+        assert_eq!(io.zones, own);
+        assert_eq!(io.written.len(), 9);
+    }
+
+    #[test]
+    fn what_would_be_stored_is_never_sent() {
+        for start in [
+            [0xEC, 0x3F, 0x55, 0, 0],
+            [0xEC, 0x35, 0, 0, 1],
+            [0xEC, 0x52, 0x53, 0, 1],
+        ] {
+            assert!(!asus::allowed(&start), "{start:X?}");
+        }
+        for command in 0..=0xFF {
+            let short = [0x31, 0x32, 0x48, 0x60].contains(&command);
+            assert_eq!(gigabyte::allowed(&[0xCC, command, 0]), short, "{command:X}");
+            assert!(!gigabyte::allowed(&[0xCC, command, 1]), "{command:X}");
+            assert!(!gigabyte::allowed(&[0xCC, command, 0, 0]), "{command:X}");
+            let mut effect = [0; 17];
+            (effect[0], effect[1], effect[2], effect[11]) = (0xCC, command, 1, 1);
+            assert_eq!(gigabyte::allowed(&effect), command == 0x20, "{command:X}");
+        }
+        for command in (0..=0xFF).filter(|command| ![0x10, 0x11, 0x14].contains(command)) {
+            assert!(!asrock::allowed(&[0, command, 0, 1]), "{command:X}");
+        }
+    }
+
+    #[test]
+    fn only_the_makers_own_collection_is_opened() {
+        let found = among(&HidList::from_collections(vec![
+            Collection::sample((0x0B05, 0x19AF), (0xFF72, 0xA1), 2, "aura", "a"),
+            Collection::sample((0x0B05, 0x19AF), (0x0059, 1), 2, "aura", "b"),
+            Collection::sample((0x26CE, 0x01A2), (0x0001, 6), 0, "other", "c"),
+            Collection::sample((0x048D, 0x5702), (0xFF89, 0x10), 0, "fusion", "e"),
+            Collection::sample((0x048D, 0x5702), (0xFF89, 0xCC), 0, "fusion", "f"),
+            Collection::sample((0x048D, 0x1234), (0xFF89, 0xCC), 0, "unknown", "d"),
+        ]));
+        let opened: Vec<_> = (found.iter())
+            .map(|of| (of.family, of.collections.iter().map(|c| &*c.path).collect::<Vec<_>>()))
+            .collect();
+        assert_eq!(
+            opened,
+            [(Family::Asus, vec!["a"]), (Family::Gigabyte, vec!["f"])],
+            "of Gigabyte's two, the one that takes the light"
+        );
+        let wave = Light::Wave {
+            period_ms: 5000,
+            brightness: 100,
+            direction: Direction::Right,
+        };
+        assert!(Family::Asus.lights().accepts(&wave) && !Family::Gigabyte.lights().accepts(&wave));
+    }
+}

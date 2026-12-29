@@ -1,0 +1,44 @@
+// The top of the pages that light things: the devices (13), the inside of the PC (14), the lamps of
+// the room (15). The left column has one entry for all.
+
+import { Theme } from "theme.slint";
+import { CaseLights } from "case.slint";
+import { Hardware } from "hardware.slint";
+import { LightSync } from "lights.slint";
+import { PageTitle, SectionBar } from "parts.slint";
+import { Room } from "room.slint";
+import { LinkButton } from "widgets.slint";
+
+export component LightsHead inherits VerticalLayout {
+    in-out property <int> page;
+    // Lights inside the PC that RigsApp knows of, whoever drives them.
+    property <bool> inside: root.page == 14 || CaseLights.offered || Hardware.lamps.length > 0;
+
+    property <bool> devices: root.page == 13 || LightSync.offered;
+    property <bool> room: root.page == 15 || Room.linked > 0;
+
+    pure function name(pattern: int) -> string {
+        return pattern == 0 ? @tr("Steady") : pattern == 1 ? @tr("Breathing") : pattern == 2 ? @tr("Color cycle") : pattern == 3 ? @tr("Rainbow") : pattern == 4 ? @tr("lights" => "Off") : @tr("Each its own");
+    }
+
+    spacing: 14px;
+    HorizontalLayout {
+        PageTitle {
+            title: @tr("Lights");
+            horizontal-stretch: 1;
+        }
+        if !root.room: LinkButton {
+            text: @tr("Add lamps");
+            clicked => { root.page = 15; }
+        }
+    }
+    if (root.devices ? 1 : 0) + (root.inside ? 1 : 0) + (root.room ? 1 : 0) > 1: SectionBar {
+        tabs: [
+            { id: 13, icon: "mouse", hue: Theme.kind-media, name: @tr("My devices"), value: LightSync.on ? root.name(LightSync.pattern) : @tr("Each its own"), there: root.devices },
+            { id: 14, icon: "desktop-tower", hue: Theme.kind-device, name: @tr("In my PC"), value: !CaseLights.offered ? @tr("Colors") : root.name(CaseLights.look.pattern), there: root.inside },
+            { id: 15, icon: "lamp", hue: Theme.kind-pc, name: @tr("In my room"), value: Room.linked == 0 ? @tr("To link") : Room.follow ? @tr("Same as your devices") : Room.count == 0 ? "" : @tr("{n} of {} on" | "{n} of {} on" % Room.lit, Room.count), there: root.room },
+        ];
+        current: root.page;
+        chosen(page) => { root.page = page; }
+    }
+}

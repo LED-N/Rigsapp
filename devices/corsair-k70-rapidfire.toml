@@ -1,0 +1,14 @@
+# Corsair K70 RGB RAPIDFIRE: the keys of the K70 RGB.
+#
+# Written from the documentation: to check on the hardware with `rigsapp-cli led test --device k70rapidfire`.
+
+id = "k70rapidfire"
+name = "Corsair K70 RGB RAPIDFIRE"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B38
+untested = true
+keys_like = "k70rgb"
+
+[protocol]
+family = "corsair-live"

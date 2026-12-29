@@ -1,0 +1,279 @@
+// The hardware page: whether the PC is well. Every reading and the rest are among the advanced
+// settings; its lights are on their own page (`lamps.slint`).
+
+import { LineEdit } from "field.slint";
+import { Theme } from "theme.slint";
+import { LinkButton, SecondaryButton } from "widgets.slint";
+import { Block, Drawers, Hint, PageTitle, Sections, SettingRow } from "parts.slint";
+import { PointerEditor, PointerPart, RepeatPart } from "pointer.slint";
+import { InventoryRow } from "types.slint";
+import { InventoryList } from "devices.slint";
+import { Fact, FactCard, Host, HostPanel, Reading } from "host.slint";
+import { Glyph } from "glyph.slint";
+
+export struct SmartMouse {
+    key:string, name:string, sensitivity:int, options:string,
+    rate:int, writable:bool, slot:int,
+}
+export struct Cooler {
+    // In °C.
+    temp: float, fan-a:int, fan-b:int, pump:int, power-a:int, power-b:int, power-pump:int,
+}
+export struct LightStyle {
+    first: string, last: string, level: int, effect: int, pace: int, reverse: bool,
+}
+export struct Lamp {
+    style: LightStyle,
+    key:string, name:string, active:bool, sdk:bool, writable:bool, leds:int,
+}
+export global Hardware {
+    in-out property <bool> busy;
+    in-out property <bool> ready;
+    in-out property <bool> monitoring;
+    in-out property <string> result;
+    in-out property <[Lamp]> lamps;
+    in-out property <[string]> lamp-names;
+    in-out property <[Cooler]> coolers;
+    in-out property <[SmartMouse]> mice;
+    in-out property <bool> cooling-unavailable;
+    in-out property <bool> mice-unavailable;
+    in-out property <bool> lighting-unavailable;
+    // OpenRGB runs on this PC: only then is its block shown.
+    in-out property <bool> sdk-present;
+    in-out property <bool> sdk-busy;
+    in-out property <[Lamp]> sdk-lights;
+    in-out property <string> sdk-message;
+    callback sdk-scan();
+    callback sdk-paint(string,string,string,int);
+    callback sdk-undo(string);
+    callback watch(bool);
+    callback scan();
+    callback paint(string,LightStyle);
+    callback release(string);
+    callback set-dpi(string,string);
+    callback lighting-settings();
+    pure callback preview(string) -> color;
+    pure callback hex(color) -> string;
+    // The lights are not as they were when the page was opened.
+    in-out property <bool> can-undo;
+    callback undo();
+    // More at each `undo`: the page shows the lights as they are again.
+    in-out property <int> undone;
+}
+
+component CoolerCells inherits FlexboxLayout {
+    in property <Cooler> reading;
+    spacing-horizontal: 8px;
+    spacing-vertical: 14px;
+    Fact { name: @tr("Coolant"); value: @tr("{} °C", root.reading.temp.to-fixed(1)); }
+    Fact { name: @tr("Fan 1") + ", " + @tr("{}%", root.reading.power-a); value: root.reading.fan-a + " " + @tr("rpm"); }
+    Fact { name: @tr("Fan 2") + ", " + @tr("{}%", root.reading.power-b); value: root.reading.fan-b + " " + @tr("rpm"); }
+    Fact { name: @tr("Pump") + ", " + @tr("{}%", root.reading.power-pump); value: root.reading.pump + " " + @tr("rpm"); }
+}
+
+component CoolerFacts inherits FactCard {
+    in property <Cooler> reading;
+    icon: "drop";
+    hue: Theme.kind-web;
+    title: "Corsair H100i Platinum";
+    CoolerCells { reading: root.reading; }
+}
+
+component MouseDpi inherits Block {
+    in property <SmartMouse> mouse;
+    title: root.mouse.name;
+    Text {
+        text: root.mouse.sensitivity + " DPI" + (root.mouse.rate > 0 ? "   ·   " + root.mouse.rate + " Hz" : "")
+            + (root.mouse.slot < 255 ? "   ·   " + @tr("Receiver slot") + " " + root.mouse.slot : "");
+        color: Theme.text-soft;
+    }
+    Hint { text: @tr("Supported DPI") + "   " + root.mouse.options; }
+    if root.mouse.writable: HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        dpi := LineEdit {
+            width: 120px;
+            input-type: number;
+            placeholder-text: root.mouse.sensitivity + "";
+            accessible-label: "DPI";
+        }
+        SecondaryButton {
+            text: @tr("Apply DPI");
+            enabled: !Hardware.busy && dpi.text != "";
+            clicked => { Hardware.set-dpi(root.mouse.key, dpi.text); }
+        }
+    }
+    Hint {
+        text: root.mouse.writable ? @tr("Temporary setting. Onboard profiles are unchanged.") : @tr("Read only. The receiver couldn’t identify this mouse uniquely.");
+    }
+}
+
+// Every reading and every other setting, by groups: one open at a time.
+component Every inherits VerticalLayout {
+    in property <length> room;
+    // From 0; the page opens with all of them put away.
+    property <int> open: Sections.open - 1;
+
+    alignment: start;
+    spacing: 16px;
+    Drawers {
+        tabs: [
+            { icon: "gauge", hue: Theme.kind-key, there: Host.cpu != "", name: @tr("All readings"), value: "" },
+            { icon: "cursor-click", hue: Theme.kind-web, there: PointerEditor.windows.read, name: @tr("Pointer and keys"), value: "" },
+            { icon: "mouse", hue: Theme.kind-click, there: Hardware.mice.length > 0, name: @tr("Logitech mice"), value: "" },
+        ];
+        open: root.open;
+        chosen(index) => { Sections.open = index + 1; }
+    }
+    if root.open == 0: HostPanel { }
+    for cooler in root.open == 0 ? Hardware.coolers : []: VerticalLayout {
+        CoolerFacts { reading: cooler; }
+    }
+
+    if root.open == 1 && PointerEditor.windows.read: PointerPart { }
+    if root.open == 1 && PointerEditor.windows.read: RepeatPart { }
+
+    for mouse in root.open == 2 ? Hardware.mice : []: MouseDpi { mouse: mouse; }
+
+    VerticalLayout {
+        padding-top: 14px;
+        spacing: 8px;
+        if Hardware.mice-unavailable: Hint { text: @tr("HID++ scan unavailable."); }
+        HorizontalLayout {
+            spacing: 18px;
+            alignment: start;
+            LinkButton {
+                text: Hardware.busy ? @tr("Scanning…") : @tr("Look for devices again");
+                tight: true;
+                clicked => { Hardware.scan(); }
+            }
+            if Hardware.lamps.length == 0: LinkButton {
+                text: @tr("Windows lighting settings");
+                tight: true;
+                clicked => { Hardware.lighting-settings(); }
+            }
+        }
+    }
+}
+
+export component HardwarePage inherits VerticalLayout {
+    // There are lights inside the PC to set, on their page.
+    in property <bool> case-lights;
+    in property <[InventoryRow]> inventory;
+    in property <length> page-width;
+    callback open-page(int);
+    property <length> room: root.page-width + 16px;
+    // Above these a graphics card slows down, and the liquid of a cooler is no longer normal.
+    property <bool> hot-card: Host.graphics >= 85;
+    property <bool> hot-liquid: Hardware.coolers.length > 0 && Hardware.coolers[0].temp >= 50;
+    property <bool> measured: Host.graphics >= 0 || Hardware.coolers.length > 0;
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            title: @tr("Hardware");
+            detail: @tr("Inside your PC");
+            horizontal-stretch: 1;
+        }
+        if root.measured: HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Glyph {
+                    name: root.hot-card || root.hot-liquid ? "flame" : "shield-check"; // icon
+                    hue: root.hot-card || root.hot-liquid ? Theme.warning : Theme.ok;
+                }
+            }
+            Text {
+                text: root.hot-card ? @tr("The graphics card is running hot") : root.hot-liquid ? @tr("The coolant is hot") : @tr("All good, nothing is running hot");
+                color: Theme.text-soft;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if Hardware.result != "" && Hardware.result != "done": Text {
+        color: Theme.warning;
+        wrap: word-wrap;
+        text: Hardware.result == "hex" ? @tr("Use six hexadecimal digits for each color.") :
+            Hardware.result == "dpi" ? @tr("Check the DPI range, the receiver and G HUB.") :
+            @tr("The light isn’t available. Check the Windows priority and other lighting programs.");
+    }
+    if Hardware.cooling-unavailable: Text {
+        text: @tr("Can’t read the cooler. Check iCUE and the USB connection.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if Host.cpu != "": HorizontalLayout {
+        spacing: 12px;
+        if Host.graphics >= 0: Reading {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "graphics-card";
+            name: @tr("Graphics card");
+            value: @tr("{} °C", Host.graphics);
+            level: Host.graphics / 100;
+            too-much: 0.85;
+            detail: root.hot-card ? @tr("Too hot") : @tr("Normal, up to 84 °C");
+        }
+        if Hardware.coolers.length > 0: Reading {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "drop";
+            name: @tr("Cooling");
+            value: @tr("{} °C", round(Hardware.coolers[0].temp));
+            level: Hardware.coolers[0].temp / 70;
+            much: 0.64;
+            too-much: 0.71;
+            detail: root.hot-liquid ? @tr("Too hot") : @tr("Normal");
+        }
+        Reading {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "cpu";
+            name: @tr("Processor");
+            value: Host.load >= 0 ? @tr("{}%", Host.load) : "…";
+            level: Host.load / 100;
+            detail: @tr("In use right now");
+        }
+        if Host.total > 0: Reading {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "memory";
+            name: @tr("Memory");
+            value: Host.used.to-fixed(1) + " " + @tr("GiB");
+            level: Host.memory / 100;
+            much: 0.85;
+            detail: @tr("Out of {}", round(Host.total)) + " " + @tr("GiB");
+        }
+    }
+    SettingRow {
+        icon: "fan";
+        hue: Theme.kind-web;
+        text: @tr("PC fans");
+        detail: @tr("Fans, pumps and water cooling: how fast they spin.");
+        SecondaryButton {
+            text: @tr("Adjust them");
+            clicked => { root.open-page(11); }
+        }
+    }
+    if Hardware.lamps.length > 0 || Hardware.sdk-present || root.case-lights: SettingRow {
+        icon: "palette";
+        hue: Theme.kind-media;
+        text: @tr("PC lights");
+        detail: @tr("The colors inside your PC");
+        SecondaryButton {
+            text: @tr("Adjust them");
+            clicked => { root.open-page(14); }
+        }
+    }
+    if Hardware.lighting-unavailable: Hint {
+        text: @tr("Dynamic Lighting is unavailable on this version of Windows.");
+    }
+    if root.inventory.length > 0: InventoryList {
+        inventory: root.inventory;
+        open-page(page) => { root.open-page(page); }
+    }
+    Every { room: root.room; }
+}

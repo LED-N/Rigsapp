@@ -1,0 +1,440 @@
+// The first start, in the look of the home page: what is plugged in, one device large and the
+// others at the foot of the window; the background, seen at once; then a few settings to begin
+// with, each showing the device it is about. Nothing is turned on but by the user, each choice
+// holds at once and is undone the same way, and none is written in a device. It goes over the
+// whole window, under the title bar; src/welcome.rs says when.
+
+import { Plain } from "problem.slint";
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Connection, Gear, LightPreset, MeterLevel, MicrophoneCard } from "types.slint";
+import { Welcome } from "welcome-start.slint";
+import { Icon, LevelMeter, LinkButton, PrimaryButton, SecondaryButton, Switch } from "widgets.slint";
+import { Hint, Rule, Selector, StripTile, SwitchRow } from "parts.slint";
+import { AppLogo, BrandMark } from "brands.slint";
+import { Icons } from "navigation.slint";
+import { Backdrop } from "backdrop.slint";
+import { BackdropChoices } from "background.slint";
+import { Desk, DeviceState } from "desk.slint";
+import { BigDevice } from "home.slint";
+import { LightEditor } from "lighting.slint";
+import { PointerEditor } from "pointer.slint";
+import { Preferences } from "preferences.slint";
+import { SetupCheck } from "readiness.slint";
+
+component Heading inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    in property <length> size: 28px;
+
+    spacing: 10px;
+    Text {
+        text: root.title;
+        font-size: root.size;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Text {
+        text: root.detail;
+        color: Theme.text-soft;
+        font-size: Theme.heading-size;
+        wrap: word-wrap;
+    }
+}
+
+// What a choice is about, in 20 x 20 lines, as in the navigation.
+global Signs {
+    public pure function of(about: string) -> string {
+        return about == "wireless" ? "M3.5 6H14.5A1.5 1.5 0 0 1 16 7.5V12.5A1.5 1.5 0 0 1 14.5 14H3.5A1.5 1.5 0 0 1 2 12.5V7.5A1.5 1.5 0 0 1 3.5 6zM18.5 8.5V11.5M5 8.8V11.2M8 8.8V11.2"
+            : about == "computer" ? "M10 2.5V9.5M6 4.8A6.8 6.8 0 1 0 14 4.8" : Icons.of(about);
+    }
+}
+
+// One choice of the last step; the device it is about is shown beside.
+component Choice inherits VerticalLayout {
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> switched;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> about;
+    callback toggled(bool);
+
+    Rectangle {
+        // Behind the controls: it only follows the pointer.
+        over := TouchArea {
+            changed has-hover => {
+                if (self.has-hover) {
+                    Welcome.point(root.about);
+                }
+            }
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            width: 20px;
+                            height: 20px;
+                            viewbox-width: 20;
+                            viewbox-height: 20;
+                            stroke-width: 1.5px;
+                            commands: Signs.of(root.about);
+                            colour: over.has-hover ? Theme.accent : Theme.text-soft;
+                        }
+                    }
+                    Text {
+                        text: root.text;
+                        font-size: Theme.heading-size;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    if root.switched: VerticalLayout {
+                        alignment: center;
+                        Switch {
+                            label: root.text;
+                            checked: root.checked;
+                            enabled: root.enabled;
+                            toggled(on) => {
+                                root.toggled(on);
+                            }
+                        }
+                    }
+                }
+                if root.detail != "": Text {
+                    text: root.detail;
+                    color: Theme.text-soft;
+                    wrap: word-wrap;
+                }
+                @children
+            }
+        }
+    }
+}
+
+// One of the lights offered.
+component LightTile inherits StripTile {
+    in property <LightPreset> light;
+
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    text: LightEditor.preset-name(root.light.preset);
+    effect: "preset:" + root.light.preset;
+    chosen: Welcome.lit && root.light.chosen;
+    clicked => {
+        Welcome.light(root.light.preset);
+    }
+}
+
+component Choices inherits VerticalLayout {
+    in property <string> microphone-status;
+    in property <[string]> microphones;
+    in property <int> microphone-index;
+    in property <MeterLevel> level;
+    in property <length> view-top;
+    in property <length> view-bottom;
+    property <bool> speaks: root.microphone-status != "" && root.microphone-status != "unused";
+    callback set-microphone-used(bool);
+    callback choose-microphone(int);
+
+    spacing: 24px;
+    if SetupCheck.sources > 0 && SetupCheck.cable: Choice {
+        about: "microphone";
+        text: @tr("A clearer voice");
+        detail: root.speaks ? @tr("In your voice apps and games, choose “CABLE Output” as the microphone.") : @tr("Less background noise and a steady volume, in every app and game that uses your microphone.");
+        switched: true;
+        checked: root.speaks;
+        toggled(on) => {
+            root.set-microphone-used(on);
+        }
+        if root.speaks && root.microphones.length > 1: Selector {
+            height: 32px;
+            options: root.microphones;
+            current: root.microphone-index;
+            label: @tr("Microphone used");
+            chosen(index) => {
+                root.choose-microphone(index);
+            }
+        }
+        // Speak: it moves.
+        if root.microphone-status == "running": LevelMeter {
+            reading: root.level;
+            thickness: 8px;
+            label: @tr("Output");
+            page: 0;
+            name: "welcome";
+            view-top: root.view-top;
+            view-bottom: root.view-bottom;
+        }
+    }
+    if SetupCheck.sources > 0 && !SetupCheck.cable && SetupCheck.installer: Choice {
+        about: "microphone";
+        text: @tr("A clearer voice");
+        detail: @tr("Your voice apps and games hear your processed voice through a virtual microphone. RigsApp installs it for you, just once.") + "\n" + @tr("VB-CABLE by VB-Audio (www.vb-cable.com) is donationware, all participations are welcome. Windows asks for your permission, then maybe for a restart.");
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton {
+                text: SetupCheck.installing ? @tr("Installing…") : @tr("Install");
+                enabled: !SetupCheck.installing;
+                clicked => {
+                    SetupCheck.install-cable();
+                }
+            }
+        }
+    }
+    if Welcome.mouse && PointerEditor.windows.read: Choice {
+        about: "mouse";
+        text: @tr("More precise aim");
+        detail: @tr("Turns off Windows acceleration, so the pointer follows your hand exactly.");
+        switched: true;
+        checked: !PointerEditor.windows.acceleration;
+        toggled(on) => {
+            PointerEditor.set("acceleration", on ? 0 : 1);
+        }
+    }
+    if Welcome.keyboard != "": Choice {
+        about: "keyboard";
+        text: @tr("Keyboard lighting");
+        // Two rows: the names keep their room.
+        HorizontalLayout {
+            spacing: 8px;
+            StripTile {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                text: @tr("As before");
+                strip: Theme.line;
+                tall: 36px;
+                chosen: !Welcome.lit;
+                clicked => {
+                    Welcome.light("");
+                }
+            }
+            LightTile {
+                light: Welcome.lights[0];
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            LightTile {
+                light: Welcome.lights[1];
+            }
+            LightTile {
+                light: Welcome.lights[2];
+            }
+        }
+    }
+    if Welcome.battery: Choice {
+        about: "wireless";
+        text: @tr("Batteries in the taskbar");
+        detail: @tr("Battery level of your wireless devices, next to the clock.");
+        switched: true;
+        checked: Preferences.taskbar-battery;
+        enabled: !Preferences.changing;
+        toggled(on) => {
+            Preferences.taskbar(on);
+        }
+    }
+    Choice {
+        about: "computer";
+        text: @tr("Start with Windows");
+        detail: @tr("Your settings are back as soon as your PC is on.");
+        switched: true;
+        checked: Preferences.start;
+        enabled: !Preferences.changing;
+        toggled(on) => {
+            Preferences.autostart(on);
+        }
+    }
+}
+
+// The device shown: its maker, its name, how it is.
+component Shown inherits VerticalLayout {
+    in property <Gear> gear;
+    in property <MicrophoneCard> microphone;
+
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: mark.width > 0px ? 8px : 0px;
+        VerticalLayout {
+            alignment: center;
+            mark := BrandMark {
+                device: root.gear.device;
+                tint: Theme.text;
+                size: 18px;
+            }
+        }
+        Text {
+            text: root.gear.name;
+            color: Theme.text;
+            font-size: 20px;
+            font-weight: 600;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+    }
+    how := DeviceState {
+        height: 0px;
+        gear: root.gear;
+        microphone: root.microphone;
+    }
+    Text {
+        text: how.text;
+        color: how.warns ? Theme.warning : Theme.text-soft;
+        font-size: Theme.heading-size;
+    }
+}
+
+export component WelcomePage inherits Rectangle {
+    in property <Connection> connection;
+    in property <MicrophoneCard> microphone;
+    in property <MeterLevel> microphone-level;
+    in property <[string]> microphones;
+    in property <int> microphone-index;
+    in property <length> margin;
+    // The devices at the foot of the window take this much of it.
+    in property <length> foot;
+    // Why the last choice was refused.
+    in property <[string]> refused;
+    callback set-microphone-used(bool);
+    callback choose-microphone(int);
+
+    property <int> step: Welcome.step;
+    property <bool> connected: root.connection == Connection.connected;
+    property <string> problem: Preferences.result == "startup" ? @tr("Couldn’t change this. Check the connection to the service.")
+        : Preferences.result == "taskbar" ? @tr("Couldn’t change the taskbar display. Check the connection to the service.")
+        : PointerEditor.refused != "" ? @tr("Windows refused: {}", PointerEditor.refused)
+        : root.refused.length > 0 ? Plain.say(root.refused[0]) : "";
+
+    // The words are where those of the home page are, and the device beside them. In a small
+    // window, the choices take the whole width.
+    property <bool> narrow: root.width < 900px;
+    property <bool> alone: root.narrow && root.step > 0;
+    property <length> words: root.alone ? root.width - 2 * root.margin : root.narrow ? 270px : 372px;
+    // The buttons keep their place from one step to the other.
+    property <length> buttons: 64px;
+    property <length> under: root.step == 2 && !root.narrow ? 16px : root.alone ? root.buttons : root.foot;
+
+    // The pictures of the second step are ready when it comes.
+    init => { Backdrop.look(); }
+    if root.connected && !root.alone: Rectangle {
+        for entry in Desk.plugged: Rectangle {
+            if entry.key == Desk.selected: BigDevice {
+                width: 100%;
+                height: 100%;
+                gear: entry.gear;
+                microphone: root.microphone;
+                margin: root.margin;
+                words: root.words;
+                above: 40px;
+                foot: root.step == 2 ? root.buttons : root.foot;
+                corner: self.foot;
+            }
+        }
+    }
+    scroll := ScrollView {
+        // Room for the line around what has the keyboard, and for the scroll bar.
+        x: root.margin - 8px;
+        y: 0px;
+        width: root.words + 24px;
+        height: root.height - root.under;
+        VerticalLayout {
+            padding: 8px;
+            padding-right: 16px;
+            alignment: center;
+            spacing: 24px;
+            if root.step == 0: HorizontalLayout {
+                alignment: start;
+                AppLogo { }
+            }
+            Heading {
+                size: root.step > 0 ? 28px : root.narrow ? 36px : 44px;
+                title: root.step == 0 ? @tr("Welcome to RigsApp") : root.step == 1 ? @tr("Choose your background") : @tr("A few settings to get started");
+                detail: root.step == 2 ? @tr("Turn on whatever you like, or nothing at all. You can set up the rest later by clicking a device on the home page.")
+                    : root.step == 1 ? @tr("It’s behind every page of RigsApp. You can change it anytime in Settings.")
+                    : !root.connected ? @tr("Looking for your devices…")
+                    : Desk.plugged.length == 0 ? @tr("Nothing RigsApp can control is plugged in yet. Plug in a mouse, keyboard or headset and it shows up here.")
+                    : @tr("Here’s what’s plugged into your PC. One app is all you need.");
+            }
+            if root.step == 0 && root.connected && Desk.plugged.length > 0: VerticalLayout {
+                for entry in Desk.plugged: VerticalLayout {
+                    if entry.key == Desk.selected: Shown {
+                        gear: entry.gear;
+                        microphone: root.microphone;
+                    }
+                }
+            }
+            if root.step == 1: BackdropChoices {
+                columns: root.alone ? 5 : 3;
+            }
+            if root.step == 1 && Backdrop.kind == "mountains": SwitchRow {
+                text: @tr("Follow the time of day");
+                detail: @tr("The colors change in the morning, during the day, in the evening and at night.");
+                checked: Backdrop.follows;
+                toggled(on) => { Backdrop.follow(on); }
+            }
+            if root.step == 2 && root.problem != "": Hint {
+                text: root.problem;
+                color: Theme.warning;
+            }
+            if root.step == 2: Choices {
+                microphone-status: root.microphone.status;
+                microphones: root.microphones;
+                microphone-index: root.microphone-index;
+                level: root.microphone-level;
+                view-top: scroll.absolute-position.y;
+                view-bottom: scroll.absolute-position.y + scroll.visible-height;
+                set-microphone-used(on) => {
+                    root.set-microphone-used(on);
+                }
+                choose-microphone(index) => {
+                    root.choose-microphone(index);
+                }
+            }
+        }
+    }
+    if root.alone: Rule {
+        y: root.height - root.buttons;
+    }
+    HorizontalLayout {
+        x: root.width - root.margin - self.width;
+        y: root.height - root.buttons + (root.buttons - self.height) / 2;
+        width: self.preferred-width;
+        height: 36px;
+        spacing: 12px;
+        Text {
+            text: @tr("{} of {}", root.step + 1, 3);
+            color: Theme.text-soft;
+            vertical-alignment: center;
+        }
+        if root.step == 0: LinkButton {
+            text: @tr("Skip");
+            clicked => {
+                Welcome.leave();
+            }
+        }
+        if root.step > 0: SecondaryButton {
+            text: @tr("Back");
+            clicked => {
+                Welcome.step -= 1;
+                scroll.content-y = 0px;
+            }
+        }
+        PrimaryButton {
+            text: root.step < 2 ? @tr("Continue") : @tr("Finish");
+            enabled: root.connected;
+            clicked => {
+                if (root.step < 2) {
+                    Welcome.step += 1;
+                    scroll.content-y = 0px;
+                } else {
+                    Welcome.leave();
+                }
+            }
+        }
+    }
+}

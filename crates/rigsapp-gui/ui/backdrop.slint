@@ -1,0 +1,62 @@
+// The picture behind the whole window (`src/backdrop.rs`): sharp behind the device of the home
+// page, blurred and dark behind the settings. Drawn once at the window's size, then only copied.
+
+// The user's choice, and what it can be.
+export global Backdrop {
+    in property <image> home;
+    in property <image> page;
+    // What a page fades into, under the title bar and above the devices at the foot: strips of
+    // `page`, this high.
+    in property <image> fading-top;
+    in property <image> fading-foot;
+    out property <length> fade: 24px;
+    // The devices at the foot take this much of every page but the home page.
+    out property <length> foot: 84px;
+    // A new one is being drawn.
+    in property <bool> drawing;
+
+    // "mountains", "wallpaper", "picture", "plain" or "black".
+    in property <string> kind: "mountains";
+    // The colours change with the hour.
+    in property <bool> follows: true;
+    // The colours that never change; then those of each moment of the day: places in `samples`.
+    in property <int> colours;
+    in property <[int]> moments: [0, 1, 2, 3];
+    // The moment it is.
+    in property <int> moment;
+    // A small picture of each of the colours, then of the other backgrounds.
+    in property <[image]> samples;
+    in property <image> plain-sample;
+    in property <image> black-sample;
+    in property <image> wallpaper-sample;
+    // The user's own picture; empty: none was chosen yet.
+    in property <image> own-sample;
+    in property <bool> has-own;
+    // "refused": the file just chosen is no picture Windows can read. "lost": the one kept is gone.
+    in property <string> own-issue;
+    // The wallpaper could not be read.
+    in property <bool> no-wallpaper;
+    in property <bool> unsaved;
+
+    // The window has this size.
+    callback sized(length, length);
+    // The settings are shown: the small pictures are needed.
+    callback look();
+    callback choose-kind(string);
+    // Asks for a picture file, and makes it the background.
+    callback pick-picture();
+    callback follow(bool);
+    // For a moment of the day; -1: the colours that never change.
+    callback choose(int, int);
+}
+
+export component BackdropPicture inherits Image {
+    in property <bool> home;
+    source: root.home ? Backdrop.home : Backdrop.page;
+    // Stretched only while the window changes size.
+    image-fit: fill;
+    accessible-role: none;
+    changed width => { Backdrop.sized(root.width, root.height); }
+    changed height => { Backdrop.sized(root.width, root.height); }
+    init => { Backdrop.sized(root.width, root.height); }
+}

@@ -1,0 +1,1513 @@
+// What several pages are made of: a titled part, a thin line, a choice as a word.
+
+import { BrandedName } from "brands.slint";
+import { Theme } from "theme.slint";
+import { Emoji } from "emoji.slint";
+import { Glyph } from "glyph.slint";
+import { DropMenu, MenuRow } from "menu.slint";
+import { Icon, KeyFocus, SecondaryButton, Slider, Switch, Tip } from "widgets.slint";
+
+// A part of the page: its title, then what it holds, without a frame.
+export component Block inherits VerticalLayout {
+    in property <string> title;
+    spacing: 12px;
+    if root.title != "": Text {
+        text: root.title;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    @children
+}
+
+export component Rule inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}
+
+// A choice among several, as a word: the one that holds is underlined. Also the page's tabs.
+export component Word {
+    in property <string> text;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // Room between the word and its line.
+    in property <length> drop: 4px;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    VerticalLayout {
+        padding-top: 4px;
+        spacing: root.drop;
+        Text {
+            text: root.text;
+            font-weight: root.chosen ? 600 : 400;
+            color: !root.enabled ? Theme.text-label : root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+        }
+        Rectangle {
+            height: 2px;
+            background: root.chosen ? (root.enabled ? Theme.accent : Theme.track) : transparent;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -4px;
+        width: parent.width + 8px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A setting on a slider: its words, its value, its slider.
+export component SliderLine inherits VerticalLayout {
+    in property <string> text;
+    // The value as written: `shown` with its unit.
+    in property <string> value-text;
+    in property <bool> enabled: true;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <float> step: 1;
+    in property <float> default-value;
+    in property <bool> log;
+    // Its two ends in colours: from slow to fast, from light to strong.
+    in property <bool> coloured;
+    // What the slider points at, also while it is held.
+    out property <float> shown: slider.shown;
+    callback changed(float);
+
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            horizontal-stretch: 1;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.value-text;
+            color: Theme.text-soft;
+            horizontal-alignment: right;
+        }
+    }
+    slider := Slider {
+        colours: Theme.effort;
+        coloured: root.coloured;
+        enabled: root.enabled;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        default-value: root.default-value;
+        log: root.log;
+        value: root.value;
+        label: root.text;
+        value-text: root.value-text;
+        changed(value) => {
+            root.changed(value);
+        }
+    }
+}
+
+// A switch with its words, on one line.
+export component SwitchLine inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    spacing: 12px;
+    Text {
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.text-label;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+    VerticalLayout {
+        alignment: center;
+        Switch {
+            small: true;
+            label: root.text;
+            checked: root.checked;
+            enabled: root.enabled;
+            toggled(on) => {
+                root.toggled(on);
+            }
+        }
+    }
+}
+
+// A choice among a few, with a few words on what it gives: the foot of the one that holds is coloured.
+export component Tile {
+    in property <string> title;
+    in property <string> detail;
+    // Before its name (`icons/`), in this colour.
+    in property <string> icon;
+    in property <color> hue: Theme.accent;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? root.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        animate background { duration: Theme.quick; }
+        // Only its foot is coloured: no frame.
+        Rectangle {
+            visible: root.chosen;
+            y: parent.height - self.height;
+            height: 3px;
+            border-bottom-left-radius: Theme.radius;
+            border-bottom-right-radius: Theme.radius;
+            background: root.hue;
+        }
+    }
+    VerticalLayout {
+        padding: 14px;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 10px;
+            if root.icon != "": Glyph {
+                name: root.icon;
+                hue: root.hue;
+            }
+            Text {
+                text: root.title;
+                font-weight: 600;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+        Text {
+            text: root.detail;
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A choice in a grid: only its name, the one that holds outlined.
+export component Choice {
+    in property <string> text;
+    // Before the text (`icons/`), in this colour.
+    in property <string> icon;
+    in property <color> hue: Theme.accent;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 34px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: focus.has-focus ? 2px : 1px;
+        border-color: focus.has-focus ? Theme.accent : touch.has-hover ? Theme.control-border : Theme.line;
+        background: root.chosen ? Theme.control-hover : touch.has-hover ? Theme.nav-hover : transparent;
+        clip: true;
+        // As in a row of segments: a lighter ground, a violet line under it.
+        if root.chosen: Rectangle {
+            y: parent.height - 2px;
+            height: 2px;
+            background: root.enabled ? Theme.accent : Theme.track;
+        }
+    }
+    if root.icon != "": Glyph {
+        x: 10px;
+        y: (parent.height - self.height) / 2;
+        name: root.icon;
+        hue: root.enabled ? root.hue : Theme.text-label;
+        side: 20px;
+    }
+    Text {
+        x: root.icon != "" ? 40px : 8px;
+        width: parent.width - self.x - 8px;
+        height: 100%;
+        text: root.text;
+        font-weight: root.chosen ? 600 : 400;
+        color: !root.enabled ? Theme.text-label : root.chosen ? Theme.text : Theme.text-soft;
+        horizontal-alignment: root.icon != "" ? left : center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// The closed look of a list: what is chosen, and an arrow. What opens is up to the caller.
+export component DropButton {
+    in property <string> shown;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback open();
+
+    min-width: 120px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-value: root.shown;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        root.ask();
+    }
+    forward-focus: focus;
+
+    function ask() {
+        if (root.enabled) {
+            root.open();
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: root.enabled ? Theme.control-border : Theme.line;
+        background: touch.has-hover && root.enabled ? Theme.control-hover : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 10px;
+        Text {
+            text: root.shown;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: "M6 9l6 6 6-6";
+                colour: root.enabled ? Theme.text-soft : Theme.text-label;
+            }
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return || event.text == Key.DownArrow) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.ask();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// One of a list, which opens on a click: the mouse wheel over it changes nothing.
+export component Selector {
+    in property <[string]> options;
+    in property <int> current: -1;
+    // What to show when none is chosen.
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback chosen(int);
+
+    forward-focus: closed;
+    closed := DropButton {
+        width: 100%;
+        shown: root.current >= 0 && root.current < root.options.length ? root.options[root.current] : root.placeholder;
+        enabled: root.enabled;
+        label: root.label;
+        open => {
+            menu.show();
+        }
+    }
+    menu := DropMenu {
+        width: 100%;
+        height: 100%;
+        count: root.options.length;
+        current: root.current;
+        label: root.label;
+        picked(index) => {
+            root.chosen(index);
+        }
+        for option[index] in root.options: MenuRow {
+            place: index;
+            title: option;
+            checked: index == root.current;
+            clicked => {
+                menu.pick(index);
+            }
+        }
+    }
+}
+
+// "Advanced settings" at the foot of a page, and back.
+export component Fold {
+    in property <string> text;
+    in property <bool> open;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    height: 30px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Text {
+            text: root.text;
+            font-weight: 600;
+            color: touch.has-hover ? Theme.solid-hover : Theme.text;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: root.open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6";
+                colour: Theme.text-soft;
+            }
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -4px;
+        width: parent.width + 8px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// The page's name, and what it is about.
+// Beside a device's name: nobody has tried RigsApp with this model yet. What that means shows
+// under the pointer, and on a click.
+export component UntriedMark {
+    in property <string> about;
+    in-out property <bool> open;
+
+    accessible-role: button;
+    accessible-label: @tr("Not tested yet");
+    accessible-description: root.about;
+    accessible-action-default => {
+        root.open = !root.open;
+    }
+    forward-focus: keyed;
+    HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                border-width: 1px;
+                border-color: Theme.warning;
+            }
+        }
+        Text {
+            text: @tr("Not tested yet");
+            color: touch.has-hover ? Theme.text-soft : Theme.text-label;
+            vertical-alignment: center;
+        }
+    }
+    keyed := KeyFocus {
+        x: -4px;
+        width: parent.width + 8px;
+        pressed => {
+            root.open = !root.open;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && !root.open) {
+                Tip.show(root.about, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height + 4px, false);
+            } else {
+                Tip.hide(root.about);
+            }
+        }
+        clicked => {
+            Tip.hide(root.about);
+            root.open = !root.open;
+        }
+    }
+}
+
+export component PageTitle inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    // The device the page is about, for its maker's logo before `detail`.
+    in property <string> device;
+    // Never tried with this model: what the user should know. Empty: it was.
+    in property <string> untried;
+    property <bool> told;
+
+    spacing: 2px;
+    Text {
+        text: root.title;
+        font-size: Theme.page-title-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    if root.detail != "": HorizontalLayout {
+        alignment: start;
+        spacing: 14px;
+        BrandedName {
+            device: root.device;
+            text: root.detail;
+        }
+        if root.untried != "": UntriedMark {
+            about: root.untried;
+            open <=> root.told;
+        }
+    }
+    if root.told && root.untried != "": Text {
+        text: root.untried;
+        color: Theme.text-label;
+        wrap: word-wrap;
+    }
+}
+
+// A setting between two words ("Quiet", "Loud"), closed by a thin line.
+export component WordSlider inherits VerticalLayout {
+    in property <string> text;
+    in property <string> low;
+    in property <string> high;
+    in property <bool> enabled: true;
+    in property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    // Where it is: a double-click changes nothing, unless told otherwise.
+    in property <float> default-value: root.value;
+    // For screen readers.
+    in property <string> value-text: round(root.value);
+    in property <length> label-width: 130px;
+    in property <bool> coloured;
+    in property <brush> colours: Theme.effort;
+    callback changed(float);
+
+    padding-top: 10px;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            width: root.label-width;
+            text: root.text;
+            font-weight: 600;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Slider {
+                colours: root.colours;
+                coloured: root.coloured;
+                enabled: root.enabled;
+                minimum: root.minimum;
+                maximum: root.maximum;
+                step: root.step;
+                default-value: root.default-value;
+                value: root.value;
+                label: root.text;
+                value-text: root.value-text;
+                changed(value) => {
+                    root.changed(value);
+                }
+            }
+            if root.low != "" || root.high != "": HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: root.low;
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: root.high;
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                    horizontal-alignment: right;
+                }
+            }
+        }
+    }
+    Rule { }
+}
+
+// A setting's name and a few words on it; what sets it goes on the right.
+export component SettingRow inherits VerticalLayout {
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> enabled: true;
+    // Before its name (`icons/`), in this colour.
+    in property <string> icon;
+    in property <color> hue: Theme.accent;
+
+    padding-top: 10px;
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: root.icon != "" ? 14px : 20px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 26px;
+                name: root.icon;
+                hue: root.enabled ? root.hue : Theme.kind-none;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.text;
+                font-weight: 600;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                wrap: word-wrap;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                color: Theme.text-label;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            @children
+        }
+    }
+    Rule { }
+}
+
+export component SwitchRow inherits SettingRow {
+    in property <bool> checked;
+    callback toggled(bool);
+
+    Switch {
+        label: root.text;
+        checked: root.checked;
+        enabled: root.enabled;
+        toggled(on) => {
+            root.toggled(on);
+        }
+    }
+}
+
+// Whether the page shown has its advanced settings open: closed again with the page.
+export global Advanced {
+    in-out property <bool> open;
+}
+
+// The section of a device's page that is open (its id): the first one again with each page.
+export global Sections {
+    in-out property <int> open;
+}
+
+export struct SectionTab {
+    id: int,
+    name: string,
+    // What is set there now, in a few words.
+    value: string,
+    // This device has it.
+    there: bool,
+    // Its picture (`icons/`), in this colour.
+    icon: string,
+    hue: color,
+}
+
+component SectionCell inherits Rectangle {
+    in property <SectionTab> entry;
+    in property <bool> chosen;
+    // Only the picture, in a narrow page: the name comes under the pointer.
+    in property <bool> bare;
+    callback clicked();
+
+    accessible-role: tab;
+    accessible-label: root.entry.name;
+    accessible-description: root.entry.value;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    HorizontalLayout {
+        padding-left: root.bare ? 9px : 0px;
+        padding-right: self.padding-left;
+        padding-bottom: 8px;
+        spacing: 9px;
+        if root.entry.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph { name: root.entry.icon; hue: root.entry.hue; side: 20px; }
+        }
+        if !root.bare: Text {
+            text: root.entry.name;
+            font-size: Theme.heading-size;
+            font-weight: root.chosen ? 600 : 400;
+            color: root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+            vertical-alignment: center;
+        }
+    }
+    if root.chosen || touch.has-hover: Rectangle {
+        y: parent.height - self.height;
+        height: 3px;
+        background: root.chosen ? Theme.accent : Theme.track;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        changed has-hover => {
+            if (root.bare) {
+                if (self.has-hover) {
+                    Tip.show(root.entry.name, root.absolute-position.x, root.absolute-position.y + root.height, false);
+                } else {
+                    Tip.hide(root.entry.name);
+                }
+            }
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// The sections of a device's page, one at a time, on one line. Too many for a narrow page: only
+// the open one keeps its name.
+export component SectionBar {
+    in property <[SectionTab]> tabs;
+    in property <int> current;
+    callback chosen(int);
+
+    pure function one(index: int) -> int {
+        return index < root.tabs.length && root.tabs[index].there ? 1 : 0;
+    }
+    property <int> count: root.one(0) + root.one(1) + root.one(2) + root.one(3) + root.one(4) + root.one(5) + root.one(6) + root.one(7) + root.one(8) + root.one(9) + root.one(10);
+    property <bool> tight: root.width < root.count * 146px;
+
+    height: 42px;
+    accessible-role: tab-list;
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        // Out of the bar's own size: how many names show depends on it.
+        x: 0px;
+        width: self.preferred-width;
+        height: parent.height;
+        for tab[index] in root.tabs: HorizontalLayout {
+            // A section this device has not takes no room.
+            if tab.there: HorizontalLayout {
+                padding-right: root.tight ? 10px : 32px;
+                SectionCell {
+                    entry: tab;
+                    chosen: tab.id == root.current;
+                    bare: root.tight && !self.chosen;
+                    clicked => {
+                        root.chosen(tab.id);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// What becomes of the user's changes, and the way back: there only once something changed.
+export component UndoLine inherits HorizontalLayout {
+    in property <string> note;
+    in property <bool> can-undo;
+    callback undo();
+
+    min-height: 32px;
+    spacing: 16px;
+    horizontal-stretch: 0;
+    if root.note != "" || root.can-undo: Text {
+        text: root.note != "" ? root.note : @tr("Saves automatically.");
+        color: Theme.text-label;
+        vertical-alignment: center;
+    }
+    if root.can-undo: SecondaryButton {
+        text: @tr("Undo my changes");
+        clicked => {
+            root.undo();
+        }
+    }
+}
+
+// The foot of a page: its advanced settings on the left, undoing on the right.
+export component PageFoot inherits VerticalLayout {
+    in property <bool> undoes: true;
+    in property <bool> can-undo;
+    // What becomes of the changes, when it is not the usual.
+    in property <string> note;
+    // The page's last line has its own rule already.
+    in property <bool> ruled: true;
+    // It has settings put away; not a page made of sections.
+    in property <bool> folds: true;
+    callback undo();
+
+    spacing: 16px;
+    if root.ruled && (root.folds || root.can-undo || root.note != ""): Rule { }
+    HorizontalLayout {
+        spacing: 20px;
+        if root.folds: Fold {
+            text: @tr("Advanced settings");
+            open: Advanced.open;
+            clicked => {
+                Advanced.open = !Advanced.open;
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        @children
+        if root.undoes: UndoLine {
+            note: root.note;
+            can-undo: root.can-undo;
+            undo => {
+                root.undo();
+            }
+        }
+    }
+}
+
+// A group of settings that are seldom changed: a small tile until it is wanted.
+export struct DrawerTab {
+    // One of `icons/`, in this colour.
+    icon: string,
+    hue: color,
+    name: string,
+    // What is set there now, in a few words.
+    value: string,
+    there: bool,
+}
+
+component DrawerCell inherits Rectangle {
+    in property <DrawerTab> entry;
+    in property <bool> open;
+    callback clicked();
+
+    border-radius: Theme.radius;
+    background: root.open ? root.entry.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.entry.name;
+    accessible-description: root.entry.value;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => { root.clicked(); }
+    // Only its foot is coloured: no frame.
+    Rectangle {
+        visible: root.open;
+        y: parent.height - self.height;
+        height: 3px;
+        border-bottom-left-radius: Theme.radius;
+        border-bottom-right-radius: Theme.radius;
+        background: root.entry.hue;
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 26px;
+                name: root.entry.icon;
+                hue: root.entry.hue;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.entry.name;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+            if root.entry.value != "": Text {
+                text: root.entry.value;
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px; height: 14px;
+                commands: root.open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6";
+                colour: touch.has-hover ? Theme.text : Theme.text-label;
+            }
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// Such groups side by side; what the open one holds comes under them.
+export component Drawers {
+    in property <[DrawerTab]> tabs;
+    // Its place in `tabs`; -1: none.
+    in property <int> open: -1;
+    // The one to open, or -1 to close it.
+    callback chosen(int);
+
+    pure function one(index: int) -> int {
+        return index < root.tabs.length && root.tabs[index].there ? 1 : 0;
+    }
+    // How many show before this one.
+    pure function before(index: int) -> int {
+        return (index > 0 ? root.one(0) : 0) + (index > 1 ? root.one(1) : 0) + (index > 2 ? root.one(2) : 0) + (index > 3 ? root.one(3) : 0) + (index > 4 ? root.one(4) : 0) + (index > 5 ? root.one(5) : 0);
+    }
+    property <int> count: root.before(6);
+    // As many in a row as fit; the rows are even.
+    property <int> fitting: max(1, floor((root.width + 10px) / 210px));
+    property <int> rows: ceil(root.count / root.fitting);
+    property <int> columns: max(1, ceil(root.count / max(1, root.rows)));
+    // They reach the page's right edge; one alone would look empty.
+    property <length> cell: min((root.width - (root.columns - 1) * 10px) / root.columns, root.count == 1 ? 330px : root.width);
+
+    height: root.rows * 68px - (root.rows > 0 ? 10px : 0px);
+    for tab[index] in root.tabs: DrawerCell {
+        visible: tab.there;
+        x: mod(root.before(index), root.columns) * (root.cell + 10px);
+        y: floor(root.before(index) / root.columns) * 68px;
+        width: tab.there ? root.cell : 0px;
+        height: 58px;
+        entry: tab;
+        open: index == root.open;
+        clicked => { root.chosen(index == root.open ? -1 : index); }
+    }
+}
+
+// One such group alone.
+export component Folder inherits VerticalLayout {
+    in property <string> icon;
+    in property <color> hue: Theme.accent;
+    in property <string> title;
+    in property <string> state;
+    in property <bool> open;
+    callback fold();
+
+    Drawers {
+        tabs: [{ icon: root.icon, hue: root.hue, name: root.title, value: root.state, there: true }];
+        open: root.open ? 0 : -1;
+        chosen => { root.fold(); }
+    }
+    VerticalLayout {
+        padding-top: root.open ? 16px : 0px;
+        padding-bottom: root.open ? 8px : 0px;
+        spacing: 12px;
+        @children
+    }
+}
+
+// What needs a line of explanation, under a title or beside a setting.
+export component Hint inherits Text {
+    color: Theme.text-label;
+    wrap: word-wrap;
+}
+
+// A setting that needs no other: its icon, lit while it is on, its name, what it does, and its
+// switch, or what comes under it.
+export component SettingTile inherits Rectangle {
+    in property <string> icon;
+    in property <color> hue: Theme.accent;
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> lit: true;
+    in property <bool> switched;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    border-radius: Theme.radius;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.card-border;
+    // Alike side by side, whatever they say.
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    HorizontalLayout {
+        padding: Theme.tile-padding;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: start;
+            Glyph {
+                side: 26px;
+                name: root.icon;
+                hue: root.lit ? root.hue : Theme.kind-none;
+            }
+        }
+        VerticalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: root.title;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if root.switched: VerticalLayout {
+                    alignment: center;
+                    Switch {
+                        label: root.title;
+                        checked: root.checked;
+                        enabled: root.enabled;
+                        toggled(on) => { root.toggled(on); }
+                    }
+                }
+            }
+            if root.detail != "": Hint { text: root.detail; }
+            @children
+        }
+    }
+}
+
+// Several `Choice`s in columns, by their names; `chosen` counts from 0.
+export component ChoiceGrid {
+    in property <[string]> options;
+    in property <int> current: -1;
+    in property <int> columns: 3;
+    in property <bool> enabled: true;
+    callback chosen(int);
+
+    property <length> cell: (self.width - (root.columns - 1) * 8px) / root.columns;
+    height: ceil(root.options.length / root.columns) * 42px - 8px;
+    for option[index] in root.options: Choice {
+        x: mod(index, root.columns) * (root.cell + 8px);
+        y: floor(index / root.columns) * 42px;
+        width: root.cell;
+        text: option;
+        chosen: index == root.current;
+        enabled: root.enabled;
+        clicked => {
+            root.chosen(index);
+        }
+    }
+}
+
+// What the lighting effects do, on a few keys (`src/effect_art.rs`).
+export global EffectArt {
+    // The effect, its colours, the size in pixels of the screen, how many keys, and since when it
+    // plays (ms); below 0: a still picture.
+    pure callback picture(string, color, color, int, int, int, int, int) -> image;
+    // The picture of an effect its maker only numbers; "": none.
+    pure callback numbered(int) -> string;
+    // The user looks at the window: only then does anything move.
+    in property <bool> awake: true;
+}
+
+// An effect at a glance; it plays while `playing`.
+export component EffectPicture inherits Rectangle {
+    in property <string> effect;
+    in property <color> first: Theme.accent;
+    in property <color> second: #5EB1FF;
+    in property <bool> playing;
+    property <int> time: -1;
+
+    Image {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        image-fit: fill;
+        source: EffectArt.picture(root.effect, root.first, root.second, round(root.width / 1phx), round(root.height / 1phx), round(root.width / 9px), round(root.height / 9px), root.playing ? max(0, root.time) : -1);
+    }
+    changed playing => {
+        root.time = 0;
+    }
+    Timer {
+        interval: 80ms;
+        running: root.playing && EffectArt.awake && root.effect != "off" && root.effect != "fixed" && root.effect != "gradient";
+        triggered => {
+            // A day at most: no effect is longer.
+            root.time = mod(root.time + 80, 86400000);
+        }
+    }
+}
+
+// A way to go, as an arrow.
+export component Arrow {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 40px;
+    height: 40px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? Theme.accent.with-alpha(0.16) : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    Glyph {
+        side: 22px;
+        name: root.icon;
+        hue: root.chosen || focus.has-focus ? Theme.accent : Theme.text-soft;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A choice shown by a strip of its colours, or by the effect it is, its name under it.
+export component StripTile {
+    in property <string> text;
+    in property <brush> strip;
+    // Instead of the strip: an effect of `EffectPicture`, in these colours.
+    in property <string> effect;
+    in property <color> first: Theme.accent;
+    in property <color> second: #5EB1FF;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // Of the strip.
+    in property <length> tall: root.effect != "" ? 36px : 20px;
+    callback clicked();
+
+    height: root.tall + 40px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen || touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        opacity: root.enabled ? 1 : 0.5;
+        // Only its foot is coloured: no frame.
+        Rectangle {
+            visible: root.chosen;
+            y: parent.height - self.height;
+            height: 3px;
+            border-bottom-left-radius: Theme.radius;
+            border-bottom-right-radius: Theme.radius;
+            background: Theme.accent;
+        }
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            width: parent.width - 16px;
+            height: root.tall;
+            border-radius: 2px;
+            background: root.effect != "" ? transparent : root.strip;
+            clip: true;
+            if root.effect != "": EffectPicture {
+                effect: root.effect;
+                first: root.first;
+                second: root.second;
+                playing: root.enabled && (root.chosen || touch.has-hover);
+            }
+            @children
+        }
+        Text {
+            x: 8px;
+            y: root.tall + 14px;
+            width: parent.width - 16px;
+            text: root.text;
+            font-weight: root.chosen ? 600 : 400;
+            color: root.chosen ? Theme.text : Theme.text-soft;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// A choice shown by its picture, its name under it; in the colour of its kind once chosen.
+export component PictureTile {
+    // One of `icons/`, or an emoji for what is the user's own.
+    in property <string> icon;
+    in property <string> emoji;
+    in property <string> text;
+    // Under its name, smaller.
+    in property <string> detail;
+    in property <color> hue: Theme.accent;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    in property <length> side: 28px;
+    callback clicked();
+
+    min-width: 60px;
+    height: root.side + (root.detail != "" ? 64px : 46px);
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        root.ask();
+    }
+    forward-focus: focus;
+
+    function ask() {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? root.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        animate background { duration: Theme.quick; }
+        opacity: root.enabled ? 1 : 0.5;
+        // Only its foot is coloured: no frame.
+        Rectangle {
+            visible: root.chosen;
+            y: parent.height - self.height;
+            height: 3px;
+            border-bottom-left-radius: Theme.radius;
+            border-bottom-right-radius: Theme.radius;
+            background: root.hue;
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 10px;
+        width: root.side;
+        height: root.side;
+        opacity: root.enabled ? 1 : 0.5;
+        if root.icon != "": Glyph {
+            name: root.icon;
+            hue: root.hue;
+            side: root.side;
+        }
+        if root.emoji != "": Emoji {
+            name: root.emoji;
+            side: root.side;
+        }
+    }
+    Text {
+        x: 4px;
+        y: root.side + 16px;
+        width: parent.width - 8px;
+        text: root.text;
+        font-size: Theme.small-size;
+        font-weight: root.chosen ? 600 : 400;
+        color: !root.enabled ? Theme.text-label : root.chosen ? Theme.text : Theme.text-soft;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    if root.detail != "": Text {
+        x: 4px;
+        y: root.side + 34px;
+        width: parent.width - 8px;
+        text: root.detail;
+        font-size: Theme.small-size;
+        color: Theme.text-label;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.ask();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// A choice in a list: its name, the one that holds marked on its left.
+export component ListChoice {
+    in property <string> text;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 32px;
+    accessible-role: list-item;
+    accessible-label: root.text;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.chosen;
+    accessible-action-default => {
+        root.ask();
+    }
+    forward-focus: focus;
+
+    function ask() {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    Rectangle {
+        background: root.chosen ? Theme.card-hover : touch.has-hover ? Theme.nav-hover : transparent;
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    if root.chosen: Rectangle {
+        x: 0;
+        width: 3px;
+        background: Theme.accent;
+    }
+    Text {
+        x: 12px;
+        width: parent.width - 16px;
+        text: root.text;
+        color: !root.enabled ? Theme.text-label : root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+        font-weight: root.chosen ? 600 : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.ask();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+        border-radius: Theme.radius;
+    }
+}

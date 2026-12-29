@@ -1,0 +1,2095 @@
+// Logitech, Razer and Corsair devices, and the mice of the small makers: the settings each one says it has, whatever its model, and what its buttons
+// do. The page of a device that is not in the device base, and what the mouse page adds for the
+// newer mice.
+//
+// The program fills `LogitechEditor` and answers its callbacks. Each change goes to the device at
+// once, then shows what the device says.
+
+import { EqualizerPart, HeadsetSound, SidetonePart, SurroundPart } from "headset-sound.slint";
+import { Plain, Problem } from "problem.slint";
+import { CheckButton } from "check.slint";
+import { FollowsNote } from "lights.slint";
+import { BrandedName } from "brands.slint";
+import { DevicePicture, Kinds } from "devices.slint";
+import { DriverCard, DriverFolder } from "drivers.slint";
+import { ColourRow } from "lighting.slint";
+import { KeyMap, KeyboardText } from "keymap.slint";
+import { DropMenu, MenuRow } from "menu.slint";
+import { PadText } from "pad-text.slint";
+import { PointerPart, RepeatPart } from "pointer.slint";
+import { ButtonMaps, MouseText, Reach } from "mouse.slint";
+import { Glyph } from "glyph.slint";
+import { Drawings } from "model.slint";
+import { KeyTravel, SetupEditor } from "setup.slint";
+import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
+import { Choice, DropButton, EffectArt, Folder, Hint, ListChoice, PageFoot, PageTitle, PictureTile, Rule, SectionBar, SectionTab, Sections, SettingRow, SliderLine, StripTile, SwitchRow, Word } from "parts.slint";
+import { Theme } from "theme.slint";
+import { BatteryEditor, BatteryPart } from "battery.slint";
+import { DeviceControlRow, DeviceKeysCard, DeviceLightCard, DeviceSettingRow, Gear, KeyCap, KeyCapGroup, LogitechCard, MouseAction, MouseButtonRow, OwnPadName, PadTile } from "types.slint";
+import { LinkButton, SecondaryButton, Segments, Slider } from "widgets.slint";
+
+export global LogitechEditor {
+    // The device shown, as the service names it.
+    in-out property <string> key;
+    in property <LogitechCard> card;
+    // The settings of each section of the page (`Places`), those looked for first; the rarer ones,
+    // folded; the headset's equalizer.
+    in property <[[DeviceSettingRow]]> sections;
+    in property <[[DeviceSettingRow]]> rest;
+    in property <[DeviceSettingRow]> equalizer;
+    // The headset corrects its sound itself, with those bands or with ready-made curves.
+    in property <bool> own-equalizer;
+    in property <[DeviceControlRow]> controls;
+    // All that the buttons of a mouse that keeps them itself can do.
+    in property <[string]> own-jobs;
+    // The same around the drawing of a mouse, and their outlines on each drawing.
+    in property <[MouseButtonRow]> buttons;
+    in property <[string]> top-shapes;
+    in property <[string]> left-shapes;
+    in property <DeviceLightCard> light;
+    // One of its settings is how bright all its lights are.
+    in property <bool> dims;
+    in property <[KeyCap]> keys;
+    in property <[KeyCapGroup]> groups;
+    // The keyboard whose keys can be set one by one, and the groups of its keys.
+    in property <DeviceKeysCard> board;
+    in property <[KeyCap]> board-keys;
+    in property <[KeyCapGroup]> board-groups;
+    // The controllers that have settings of their own, the one shown (-1: what Rigsapp does for
+    // the games instead), and what its buttons do.
+    in property <[OwnPadName]> pads;
+    in property <int> pad: -1;
+    in property <[DeviceSettingRow]> pad-buttons;
+    // All the controllers plugged in, and the one shown.
+    in property <[PadTile]> pad-tiles;
+    in property <int> pad-tile;
+    callback choose-tile(int);
+    // Where each button is on the drawing (`PadPlaces`): its row in `pad-buttons`, or -1; the
+    // rows of those without a label there; the row chosen.
+    in property <[int]> pad-at;
+    in property <[int]> pad-loose;
+    in-out property <int> pad-button: -1;
+    // The settings of the left and of the right side: of the sticks, the triggers, the vibration.
+    in property <[[DeviceSettingRow]]> pad-sides;
+    // What each stick does nothing for, then where it is at its most, in %; -1: not known.
+    in property <[int]> pad-zones;
+    // What tells best how each section is set, and whether the other side is set otherwise.
+    in property <[DeviceSettingRow]> pad-values;
+    in property <[bool]> pad-uneven;
+    // The same for the mouse page's mouse, by section of that page.
+    in property <[DeviceSettingRow]> mouse-speed;
+    in property <[DeviceSettingRow]> mouse-clicks;
+    in property <[DeviceSettingRow]> mouse-lights;
+    in property <[DeviceSettingRow]> mouse-battery;
+    in property <[DeviceSettingRow]> mouse-memory;
+    in property <bool> mouse-enabled;
+    // Nobody has tried Rigsapp on that model yet.
+    in property <bool> mouse-untested;
+
+    // `from` and `setting` as in the row.
+    callback set(string, string, int);
+    // Its effect, colour, period in ms and brightness in %.
+    callback set-light(string, string, string, color, int, int);
+    callback type-colour(string, string, string);
+    // Of the page's device.
+    callback choose-control(int);
+    callback choose-way(string);
+    // M1, M2 or M3: what the keys G1, G2… do then.
+    callback choose-key-set(int);
+    // "own" or an effect, with its colour, period in ms, brightness in % and direction.
+    callback show-light(string, color, int, int, string);
+    // Of the keys chosen, or of everything.
+    callback colour-keys(color);
+    callback type-key-colour(string);
+    callback click-at(float, float, bool);
+    callback select-area(float, float, float, float, bool);
+    callback toggle-key(string);
+    // "": every key.
+    callback toggle-group(string);
+    // The same on the keyboard whose keys are set.
+    callback board-click-at(float, float, bool);
+    callback board-select-area(float, float, float, float, bool);
+    callback board-toggle-key(string);
+    callback board-toggle-group(string);
+    // Where the keys chosen, or all, act, and their Rapid Trigger, in tenths of a millimetre.
+    callback set-depth(int, int);
+    callback own-depths();
+    // "own", "nothing" or a ready-made one.
+    callback set-job(string);
+    callback set-pc-action(string);
+    callback capture(bool);
+    callback choose-pad(int);
+    callback undo();
+    callback retry();
+}
+
+// The sections of the page, as the program sorts the settings; the last one is Windows' own.
+global Places {
+    out property <int> buttons: 0;
+    out property <int> response: 1;
+    out property <int> speed: 2;
+    out property <int> clicks: 3;
+    out property <int> lights: 6;
+    out property <int> sound: 4;
+    out property <int> voice: 5;
+    out property <int> battery: 7;
+    out property <int> device: 8;
+    out property <int> windows: 9;
+
+    public pure function count(place: int) -> int {
+        return LogitechEditor.sections[place].length + LogitechEditor.rest[place].length;
+    }
+    // What is set there now: its first setting, or how many there are.
+    public pure function value(place: int) -> string {
+        return LogitechEditor.sections[place].length > 0 && LogitechEditor.sections[place][0].kind == "choice" ? LogitechText.choice(LogitechEditor.sections[place][0], LogitechEditor.sections[place][0].value)
+            : LogitechEditor.sections[place].length > 0 && LogitechEditor.sections[place][0].kind == "range" ? LogitechText.number(LogitechEditor.sections[place][0], LogitechEditor.sections[place][0].value)
+            : root.about(place);
+    }
+    // What a section without a single value is about.
+    pure function about(place: int) -> string {
+        return place == 1 ? @tr("How the keys answer") : place == 2 ? @tr("DPI, polling rate") : place == 3 ? @tr("Response, scrolling") : place == 4 ? @tr("What I hear") : place == 5 ? @tr("What others hear") : place == 6 ? @tr("Colors") : place == 7 ? @tr("Sleep") : place == 8 ? @tr("Everything else") : root.number(place);
+    }
+    public pure function number(place: int) -> string {
+        return root.count(place) == 1 ? @tr("1 setting") : @tr("{} settings", root.count(place));
+    }
+}
+
+// The names of the settings and of the buttons, translated.
+export global LogitechText {
+    public pure function setting(row: DeviceSettingRow) -> string {
+        return LogitechEditor.card.kind == "gamepad" ? PadText.setting(row)
+            : row.family == "dpi" ? @tr("Pointer speed (DPI)")
+            : row.family == "dpi-vertical" ? (row.detail > 0 ? @tr("Vertical, with {} DPI horizontal", row.detail) : @tr("Vertical (DPI)"))
+            : row.family == "lift-off" ? @tr("Lift-off distance")
+            : row.family == "report-rate" ? @tr("Polling rate (Hz)")
+            : row.family == "wireless-rate" ? @tr("Wireless polling rate (Hz)")
+            : row.family == "wired-rate" ? @tr("Wired polling rate (Hz)")
+            : row.family == "pointer-speed" ? @tr("Pointer speed")
+            : row.family == "wheel-mode" ? @tr("The wheel")
+            : row.family == "wheel-release" ? @tr("Free spin when you scroll fast")
+            : row.family == "wheel-force" ? @tr("Scroll wheel resistance")
+            : row.family == "wheel-high-resolution" ? @tr("Smooth scrolling")
+            : row.family == "wheel-invert" ? @tr("Reverse scroll direction")
+            : row.family == "thumb-wheel-invert" ? @tr("Reverse the thumb wheel")
+            : row.family == "haptic" ? @tr("Vibration under the thumb")
+            : row.family == "haptic-battery-saving" ? @tr("Less vibration on low battery")
+            : row.family == "press-force" ? @tr("Thumb rest click force")
+            : row.family == "angle-snapping" ? @tr("Angle snapping (straightens your lines)")
+            : row.family == "surface" ? (LogitechEditor.card.driven ? @tr("Surface it’s used on") : @tr("For glass or slippery pads"))
+            : row.family == "quick-clicks" ? @tr("Faster clicks")
+            : row.family == "motion-sync" ? @tr("Motion Sync (moves in step with the PC)")
+            : row.family == "ripple-control" ? @tr("Ripple Control (smoother at high DPI)")
+            : row.family == "noise-cancelling" ? @tr("Noise canceling")
+            : row.family == "disable-alt-tab" ? @tr("Disable Alt + Tab")
+            : row.family == "disable-alt-f4" ? @tr("Disable Alt + F4")
+            : row.family == "disable-shift-tab" ? @tr("Disable Shift + Tab")
+            : row.family == "hybrid-switches" ? @tr("Optical and mechanical clicks combined")
+            : row.family == "fn-lock" ? @tr("F1 to F12 without holding Fn")
+            : row.family == "backlight" ? @tr("Backlight")
+            : row.family == "brightness" && LogitechEditor.card.maker != "Logitech" ? @tr("Brightness")
+            : row.family == "backlight-level" || row.family == "brightness" ? @tr("Key brightness")
+            : row.family == "backlight-hands-away" ? @tr("Backlight timeout, hands away")
+            : row.family == "backlight-hands-near" ? @tr("Backlight timeout, hands nearby")
+            : row.family == "backlight-plugged-in" ? @tr("Backlight timeout, plugged in")
+            : row.family == "backlight-time" ? @tr("Turn the light off after")
+            : row.family == "disable-caps-lock" ? @tr("Disable Caps Lock")
+            : row.family == "disable-num-lock" ? @tr("Disable Num Lock")
+            : row.family == "disable-scroll-lock" ? @tr("Disable Scroll Lock")
+            : row.family == "disable-insert" ? @tr("Disable Insert")
+            : row.family == "disable-windows" ? @tr("Disable the Windows key")
+            : row.family == "os" || row.family == "os-pair" ? @tr("Key layout for")
+            : row.family == "change-host" ? @tr("Active computer")
+            : row.family == "sidetone" ? @tr("Hear my own voice")
+            : row.family == "sidetone-volume" ? @tr("Sidetone volume (my own voice)")
+            : row.family == "microphone-muted" ? @tr("Mute the microphone")
+            : row.family == "playback-muted" ? @tr("Mute the headset")
+            : row.family == "voice-prompts" ? @tr("Voice prompts")
+            : row.family == "reactive-light" ? @tr("Light on each click")
+            : row.family == "auto-off" ? @tr("Turn off automatically")
+            : row.family == "microphone-gain" ? @tr("Microphone volume")
+            : row.family == "microphone-snr" ? @tr("Clearer microphone")
+            : row.family == "microphone-noise" ? @tr("Remove background noise")
+            : row.family == "microphone-noise-level" ? @tr("Noise removal strength")
+            : row.family == "mix" ? @tr("Game and chat balance")
+            : row.family == "eco" ? @tr("Battery saver")
+            : row.family == "do-not-disturb" ? @tr("Do not disturb")
+            : row.family == "equalizer" ? LogitechText.frequency(row.detail)
+            : row.family == "light" ? LogitechText.light(row.detail, row.number)
+            : row.family == "left-click-point" ? @tr("Left click: actuation point")
+            : row.family == "right-click-point" ? @tr("Right click: actuation point")
+            : row.family == "left-rapid-trigger" ? @tr("Left click: Rapid Trigger")
+            : row.family == "right-rapid-trigger" ? @tr("Right click: Rapid Trigger")
+            : row.family == "left-haptics" ? @tr("Left click: feedback strength")
+            : row.family == "right-haptics" ? @tr("Right click: feedback strength")
+            : row.family == "bunny-hop" ? @tr("Spread out scrolls (for repeated jumps)")
+            : row.family == "dpi-steps" ? @tr("Number of DPI button steps")
+            : row.family == "dpi-step" ? @tr("Speed {} (DPI)", row.number)
+            : row.family == "lift-height" ? @tr("Stops tracking when lifted to")
+            : row.family == "landing-height" ? @tr("Tracks again when lowered to")
+            : row.family == "rotation" ? @tr("Rotate the sensor to suit my hand")
+            : row.family == "dynamic-sensitivity" ? @tr("Pointer acceleration")
+            : row.family == "speed-curve" ? (row.number == 1 ? @tr("My curve: very slow moves") : row.number == 2 ? @tr("My curve: slow moves") : row.number == 3 ? @tr("My curve: normal moves") : row.number == 4 ? @tr("My curve: fast moves") : @tr("My curve: very fast moves"))
+            : row.family == "wheel-acceleration" ? @tr("Scroll acceleration")
+            : row.family == "smart-reel" ? @tr("Free spin when you scroll fast")
+            : row.family == "last-key-wins" ? @tr("Opposite keys: last one pressed wins (Snap Tap)")
+            : row.family == "rapid-trigger-continuous" ? @tr("Rapid Trigger all the way up")
+            : row.family == "auto-sleep" ? @tr("Sleep when idle for")
+            : row.family == "low-battery" ? (LogitechEditor.card.kind == "headset" ? @tr("Low battery warning at") : @tr("Low battery light at"))
+            : row.family == "bass-boost" ? @tr("Bass boost")
+            : row.family == "dongle-light" ? @tr("Dongle light shows")
+            : row.family == "profile" ? (LogitechEditor.card.kind == "keyboard" ? @tr("Keyboard profile") : @tr("Mouse profile"))
+            : row.family == "dpi-active" ? @tr("Current speed")
+            : row.family == "dpi-first" ? @tr("Starting speed")
+            : row.family == "lights-dim-seconds" ? @tr("Dim the lights when idle for")
+            : row.family == "microphone-volume" ? @tr("Microphone volume")
+            : row.family == "microphone-light" ? @tr("Microphone light when muted")
+            : row.family == "volume-limiter" ? @tr("Limit loud sounds")
+            : row.family == "bluetooth-on" ? @tr("Turn Bluetooth on with the headset")
+            : row.family == "bluetooth-call" ? @tr("PC sound during a phone call")
+            : row.family == "noise-mode" ? @tr("Outside noise")
+            : row.family == "noise-strength" ? @tr("Noise canceling strength (1 to 3)")
+            : row.family == "transparency" ? @tr("Transparency level")
+            : row.family == "high-gain" ? @tr("Louder headphones (high gain)")
+            : row.family == "line-out" ? @tr("Station line output")
+            : row.family == "station-screen-off" ? @tr("Turn the station screen off after")
+            : row.family == "wear-pause" ? @tr("Pause when I take them off")
+            : row.family == "dongle-volume" ? @tr("Volume over the dongle")
+            : row.family == "bluetooth-volume" ? @tr("Volume over Bluetooth")
+            : row.family == "tap-left" ? (row.number == 1 ? @tr("Left ear, one tap") : @tr("Left ear, two taps"))
+            : row.family == "tap-right" ? (row.number == 1 ? @tr("Right ear, one tap") : @tr("Right ear, two taps"))
+            : row.family == "dpi-colour" ? @tr("Color for speed {}", row.number)
+            : row.family == "lift-off-mm" ? @tr("Stops tracking when lifted to")
+            : row.family == "debounce" ? @tr("Ignore accidental double clicks (debounce)")
+            : row.family == "sensor-mode" ? @tr("Sensor accuracy")
+            : row.family == "high-performance" || row.family == "performance" ? @tr("Sensor at full power")
+            : row.family == "hyper-mode" ? @tr("Sensor hyper mode")
+            : row.family == "wheel-guard" ? @tr("Ignore reverse scrolls for")
+            : row.family == "dpi-light" ? @tr("Light that shows the DPI speed")
+            : row.family == "dpi-light-brightness" ? @tr("Brightness of that light")
+            : row.family == "dpi-light-speed" ? @tr("Speed of that light")
+            : row.family == "lights-off-moving" ? @tr("Lights off while moving")
+            : row.family == "long-range" ? @tr("Longer wireless range")
+            : row.family == "receiver-light" ? @tr("Receiver light shows")
+            : row.family == "steady-path" ? @tr("Steadier pointer")
+            : row.family == "slam-clicks" ? @tr("Ignore clicks from slamming the mouse down")
+            : row.family == "burst" ? @tr("Sensor burst mode")
+            : row.family == "receiver-effect" ? @tr("Receiver light")
+            : row.family == "receiver-colour" ? @tr("Receiver light color")
+            : row.family == "receiver-pace" ? @tr("Receiver light speed")
+            : row.family == "receiver-brightness" ? @tr("Receiver light brightness")
+            : row.family == "sensor-forward" ? @tr("Move the sensor forward or back")
+            : row.family == "sensor-side" ? @tr("Move the sensor to one side")
+            : row.family == "left-analog" ? @tr("Left click: adjustable actuation")
+            : row.family == "left-click-depth" ? @tr("Left click: actuation point")
+            : row.family == "left-rapid-depth" ? @tr("Left click: reset distance")
+            : row.family == "left-release" ? @tr("Left click: release point")
+            : row.family == "left-intent" ? @tr("Left click: ignore accidental presses")
+            : row.family == "left-spdt" ? @tr("Left click: instant click (SPDT)")
+            : row.family == "right-analog" ? @tr("Right click: adjustable actuation")
+            : row.family == "right-click-depth" ? @tr("Right click: actuation point")
+            : row.family == "right-rapid-depth" ? @tr("Right click: reset distance")
+            : row.family == "right-release" ? @tr("Right click: release point")
+            : row.family == "right-intent" ? @tr("Right click: ignore accidental presses")
+            : row.family == "right-spdt" ? @tr("Right click: instant click (SPDT)")
+            : row.family == "left-click-filter" ? @tr("Left click: debounce")
+            : row.family == "right-click-filter" ? @tr("Right click: debounce")
+            : row.family == "middle-click-filter" ? @tr("Middle click: debounce")
+            : row.family == "forward-click-filter" ? @tr("Forward button: debounce")
+            : row.family == "back-click-filter" ? @tr("Back button: debounce")
+            : row.family == "debounce-release" ? @tr("Ignore accidental releases")
+            : row.family == "press-pause" ? @tr("Delay before a press counts")
+            : row.family == "release-pause" ? @tr("Delay before a release counts")
+            : row.family == "glass-mode" ? @tr("For a glass pad")
+            : row.family == "glass-lift-off-mm" ? @tr("Lift-off distance on glass")
+            : row.family == "smoothing" ? @tr("Smoother tracking at high DPI")
+            : row.family == "low-power-sensor" ? @tr("Low-power sensor mode")
+            : row.family == "light-when-lifted" ? @tr("Its light shows when it’s lifted")
+            : row.family == "jitter-filter" ? @tr("Remove jitter")
+            : row.family == "usb-high-speed" ? @tr("Fast USB connection")
+            : row.family == "left-handed" ? @tr("Swap left and right click")
+            : row.family == "tail-light" ? @tr("Rear light")
+            : row.family == "magnetic-clicks" ? @tr("Magnetic clicks")
+            : row.family == "receiver-shows" ? @tr("The receiver shows")
+            : row.family == "tachyon" ? @tr("Tachyon mode: fastest response")
+            : row.family == "opposite-left-right" ? @tr("Left and right held together (A and D)")
+            : row.family == "opposite-up-down" ? @tr("Forward and back held together (W and S)")
+            : row.family == "lights-sleep" ? @tr("Lights off when nobody’s typing")
+            : row.family == "lights-dim-minutes" ? @tr("Dim the lights after")
+            : row.family == "lights-off-minutes" ? @tr("Turn the lights off after")
+            : row.family == "invert-num-lock" ? @tr("Invert the Num Lock light")
+            : row.family == "debounce-filter" || row.family == "key-debounce" ? @tr("Ignore accidental double presses (debounce)")
+            : row.family == "key-depth" ? @tr("Actuation point")
+            : row.family == "key-rapid" ? @tr("Key reset distance")
+            : row.family == "side-lights" ? @tr("Side lights")
+            : row.family == "light-effect" ? @tr("Lighting effect")
+            : row.family == "light-speed" ? @tr("Lighting speed")
+            : row.family == "rainbow-light" ? @tr("All colors instead of one")
+            : row.family == "acceleration" ? @tr("Fast moves carry the pointer further")
+            : row.family == "deceleration" ? @tr("Slow moves carry the pointer less far")
+            : row.family == "zone-mode" ? @tr("Zone Mode: everything for the game")
+            : row.family == "zone-rate" ? @tr("Polling rate in Zone Mode (Hz)")
+            : row.family == "zone-dpi" ? @tr("Speed in Zone Mode")
+            : row.family == "logo-light" ? @tr("Logo light")
+            : row.family == "wheel-light" ? @tr("Scroll wheel light")
+            : row.family == "under-light" ? @tr("Underglow")
+            : row.family == "effect-colour" ? (row.number == 2 ? @tr("Second effect color") : @tr("Effect color"))
+            : row.family == "effect-background" ? @tr("Color of the other keys")
+            : row.family == "light-backwards" ? @tr("Reverse the effect")
+            : row.family == "light-when-charged" ? @tr("Its light shows when it’s fully charged")
+            : row.family == "screen" ? @tr("Its small screen")
+            : row.family == "screen-brightness" ? @tr("Screen brightness")
+            : row.family == "screen-animation" ? @tr("What the screen shows")
+            : row.family == "prompt-language" ? @tr("Voice prompt language")
+            : row.family == "noise-adaptive" ? @tr("Adapt to the room’s noise")
+            : row.family == "noise-level" ? @tr("Noise canceling strength")
+            : row.family == "dirac" ? @tr("Clearer sound (Dirac Opteo)")
+            : row.family == "microphone-kind" ? @tr("Microphone in use")
+            : row.family == "headset-volume" ? @tr("Headset volume")
+            : row.family == "prompt-volume" ? @tr("Voice prompt volume")
+            : row.family == "voice-focus" ? @tr("Voices stand out in transparency mode")
+            : row.family == "noise-button" ? @tr("Noise button cycles through")
+            : row.family == "noise-start" ? @tr("When turned on, start with")
+            : row.family == "bluetooth-switch" ? @tr("Bluetooth")
+            : row.family == "quick-sleep" ? @tr("Sleep sooner to save battery")
+            : row.family == "wasd-swap" ? @tr("Swap WASD and the arrow keys")
+            : row.family == "rapid-steady" ? @tr("Rapid Trigger: release delay")
+            : row.family == "rapid-through" ? @tr("Rapid Trigger over the whole travel")
+            : row.family == "every-key" ? @tr("Count every key held together")
+            : row.family == "mac-keys" ? @tr("Mac layout")
+            : row.family == "game-mode" ? @tr("Game mode")
+            : row.family == "left-light" ? @tr("Left light")
+            : row.family == "right-light" ? @tr("Right light")
+            : row.family == "dpi-button-light" ? @tr("DPI button light")
+            : row.family == "buttons-light" ? @tr("Button lights")
+            : row.family == "light-direction" ? @tr("Effect direction")
+            : row.family == "sidetone-ear" ? @tr("My voice, by the earcup microphones")
+            : row.family == "station-brightness" ? @tr("Station screen brightness")
+            : row.family == "station-dims" ? @tr("Dim the station screen when idle")
+            : row.family == "station-simple" ? @tr("Simpler station screen")
+            : row.family == "station-shows" ? @tr("The station screen shows")
+            : row.family == "station-idle" ? @tr("Station screen when idle")
+            : row.family == "station-idle-after" ? @tr("Station screen goes idle after")
+            : row.family == "stream-pc" ? @tr("Stream: PC sound")
+            : row.family == "stream-aux" ? @tr("Stream: line input")
+            : row.family == "stream-microphone" ? @tr("Stream: my voice")
+            : row.family == "microphone-tone" ? @tr("Tone of my voice")
+            : row.family == "bluetooth-tone" ? @tr("Bluetooth sound")
+            : row.family == "bluetooth-mute" ? @tr("Mute the game during a call")
+            : row.family == "dongle-lamp" ? @tr("Dongle light")
+            : row.family == "touchpad-speed" ? @tr("Touchpad speed")
+            : row.family == "touchpad-vertical" ? @tr("Two-finger scrolling")
+            : row.family == "touchpad-horizontal" ? @tr("Sideways scrolling")
+            : row.family == "rapid-trigger" ? @tr("Rapid Trigger")
+            : row.family == "key-priority" ? @tr("Key priority (Snap Tap)")
+            : row.family == "wheel-acceleration-level" ? @tr("Scroll acceleration strength")
+            : row.family == "smart-reel-level" ? @tr("How easily the wheel spins free")
+            : row.family == "equalizer-preset" ? @tr("Equalizer")
+            : row.family == "top-dead-zone" ? @tr("Ignored at the top")
+            : row.family == "bottom-dead-zone" ? @tr("Ignored at the bottom")
+            : row.family == "station-screen" ? @tr("Shown on the station")
+            : row.family == "auto-sleep-bluetooth" ? @tr("Over Bluetooth, sleep when idle for")
+            : row.setting;
+    }
+
+    // What the user should know before touching it.
+    public pure function detail(row: DeviceSettingRow) -> string {
+        return LogitechEditor.card.kind == "gamepad" ? PadText.detail(row)
+            : row.family == "change-host" ? @tr("It leaves this PC right away. Its own button brings it back.")
+            : row.family == "surface" && !LogitechEditor.card.driven ? @tr("Automatic, unless you choose.")
+            : row.family == "motion-sync" ? @tr("Steadier, for a tiny delay.")
+            : row.family == "sidetone" ? @tr("Softly in your ears while you talk.")
+            : row.family == "voice-prompts" ? @tr("The voice that says “power on” or “battery low”.")
+            : row.family == "reactive-light" ? @tr("Replaces the other light: only one of the two shows.")
+            : row.family == "auto-off" ? @tr("After this long without sound, to save battery.")
+            : row.family == "hybrid-switches" ? @tr("Off: optical only, for longer battery life.")
+            : row.family == "fn-lock" ? @tr("Off: these keys change volume, brightness…")
+            : row.family == "last-key-wins" ? @tr("For instant direction changes. Some games ban it.")
+            : row.family == "profile" ? (LogitechEditor.card.kind == "keyboard" ? @tr("Each profile has its own settings.") : @tr("Each profile has its own settings and buttons."))
+            : row.family == "tachyon" ? @tr("Keys get priority over lights, which move less smoothly.")
+            : row.family == "opposite-left-right" || row.family == "opposite-up-down" ? @tr("For instant direction changes. Some games ban it.")
+            : row.family == "zone-mode" ? @tr("It has its own speed and polling rate. Uses more battery.")
+            : row.family == "wasd-swap" ? @tr("The arrows type these letters, and the letters act as arrows.")
+            : row.family == "rapid-steady" ? @tr("For keys that let go when your finger trembles. 0: instantly.")
+            : row.family == "rapid-through" ? @tr("A pressed key stays this fast until you let go of it completely.")
+            : row.family == "every-key" ? @tr("Off, only a few keys count at the same time.")
+            : row.family == "light-effect" && (row.value < 300 || (row.value >= 400 && row.value < 900)) ? @tr("Names may differ from what your keyboard shows.")
+            : row.family == "debounce" ? @tr("Longer: no more double clicks from a worn button. Shorter: faster clicks.")
+            : row.family == "high-performance" || row.family == "performance" || row.family == "hyper-mode" ? @tr("Steadier in games, but uses more battery.")
+            : row.family == "long-range" ? @tr("For a distant receiver. Uses more battery.")
+            : row.family == "press-pause" ? @tr("For a worn button or a tremor. 0: instantly.")
+            : row.family == "usb-high-speed" ? @tr("Needed above 1000 Hz. Some older PCs need it off.")
+            : row.family == "low-power-sensor" ? @tr("Longer battery life, slightly less precise pointer.")
+            : row.family == "magnetic-clicks" ? @tr("Off: optical clicks, with no adjustable depth.")
+            : row.family == "glass-mode" ? @tr("Turn it off on a regular pad.")
+            : row.family == "rapid-trigger-continuous" ? @tr("Off: it only resets past the actuation point.")
+            : row.family == "stream-pc" ? @tr("What the station sends to its line output, for a stream.")
+            : row.family == "rapid-trigger" ? @tr("A key acts again as soon as it moves back down.")
+            : row.family == "key-priority" ? @tr("Of two opposite keys, the last one pressed wins. Some games ban it.")
+            : row.family == "top-dead-zone" ? @tr("A short travel that doesn't count, so a brushed key does nothing.")
+            : row.family == "bottom-dead-zone" ? @tr("The last bit of travel doesn't count, so a key held down never lets go.")
+            : row.family == "station-screen" ? @tr("RigsApp draws it while it is open. Turn the wheel, and the station shows its own for a moment.")
+            : "";
+    }
+
+    pure function frequency(hertz: int) -> string {
+        return hertz >= 1000 ? @tr("{} kHz", round(hertz / 100) / 10) : @tr("{} Hz", hertz);
+    }
+
+    pure function light(place: int, number: int) -> string {
+        return place == 1 ? @tr("Light") : place == 2 ? @tr("Logo light") : place == 3 ? @tr("Left light") : place == 4 ? @tr("Right light") : place == 5 ? @tr("All the lights") : @tr("Light {}", number + 1);
+    }
+
+    public pure function choice(row: DeviceSettingRow, value: int) -> string {
+        return LogitechEditor.card.kind == "gamepad" ? PadText.choice(row, value)
+            : row.family == "wheel-mode" ? (value == 1 ? @tr("Free spin") : value == 3 ? @tr("Fine notches") : @tr("Notched"))
+            : row.family == "last-key-wins" ? (value == 0 ? @tr("Off") : value == 1 ? @tr("Left and right (A, D)") : value == 2 ? @tr("Forward and back (W, S)") : value == 3 ? "← →" : value == 4 ? "↑ ↓" : @tr("Another pair"))
+            : row.family == "opposite-left-right" || row.family == "opposite-up-down" ? LogitechText.opposite(row.family == "opposite-left-right", value)
+            : row.family == "light-effect" ? LogitechText.effect(value)
+            : row.family == "dynamic-sensitivity" ? (value == 0 ? @tr("Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Gentle, then strong") : value == 3 ? @tr("All at once") : @tr("My own curve"))
+            : row.family == "dongle-light" ? (value == 0 ? @tr("Nothing") : value == 1 ? @tr("The connection") : value == 2 ? @tr("The battery") : @tr("Low battery only"))
+            : row.family == "lift-off" ? (value == 0 ? @tr("Very low") : value == 1 ? @tr("Low") : value == 2 ? @tr("Medium") : @tr("height" => "High"))
+            : row.family == "surface" && LogitechEditor.card.driven ? LogitechText.pad(value)
+            : row.family == "surface" ? (value == 0 ? @tr("Automatic") : value == 1 ? @tr("On") : @tr("Off"))
+            : row.family == "backlight" ? (value == 255 ? @tr("lights" => "Off") : value == 0 ? @tr("On") : value == 1 ? @tr("Automatic") : @tr("My brightness"))
+            : row.family == "os-pair" ? (value == 0 ? @tr("iPhone or Mac") : @tr("Android or Windows"))
+            : row.family == "os" ? LogitechText.system(value)
+            : row.family == "change-host" ? @tr("Computer {}", value + 1)
+            : row.family == "microphone-noise-level" ? (value == 0 ? @tr("Off") : value == 1 ? @tr("A little") : value == 2 ? @tr("Medium") : @tr("A lot"))
+            : row.family == "noise-mode" ? (value == 0 ? @tr("Original") : value == 1 ? @tr("Transparency") : @tr("Noise canceled"))
+            : row.family == "bluetooth-call" ? (value == 0 ? @tr("Stays the same") : value == 1 ? @tr("Gets quieter") : @tr("Is muted"))
+            : row.family == "line-out" ? (value == 1 ? @tr("Speakers") : @tr("A stream"))
+            : row.family == "tap-left" || row.family == "tap-right" ? LogitechText.tap(value)
+            : row.family == "prompt-language" ? (value == 0 ? @tr("Sounds only") : value == 1 ? @tr("English") : value == 3 ? @tr("Japanese") : @tr("Chinese"))
+            : row.family == "noise-button" ? LogitechText.noise-modes(value)
+            : row.family == "noise-start" ? (value == 0 ? @tr("Original") : value == 1 ? @tr("Transparency") : value == 2 ? @tr("Noise canceled") : @tr("How I left it"))
+            : row.family == "light-direction" ? (value == 0 ? @tr("To the right") : value == 1 ? @tr("To the left") : value == 2 ? @tr("Upward") : @tr("Downward"))
+            : row.family == "noise-level" ? (value == 0 ? @tr("Automatic") : value == 1 ? @tr("A little") : value == 2 ? @tr("Medium") : @tr("A lot"))
+            : row.family == "microphone-kind" ? (value == 0 ? @tr("Boom arm") : value == 1 ? @tr("On the cable") : @tr("Another one"))
+            : row.family == "screen-animation" ? @tr("Animation {}", value)
+            : row.family == "dpi-first" ? @tr("Speed {}", value)
+            : row.family == "profile" ? @tr("Profile {}", value)
+            : row.family == "dpi-active" ? @tr("Speed {}", value)
+            : row.family == "sensor-mode" ? (value == 0 ? @tr("Saves battery") : value == 1 ? @tr("Accurate") : @tr("Most accurate"))
+            : row.family == "dpi-light" ? (value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : @tr("Breathing"))
+            : row.family == "receiver-light" ? (value == 0 ? @tr("Nothing") : value == 1 ? @tr("The polling rate") : value == 2 ? @tr("The battery") : value == 3 ? @tr("Low battery only") : value == 4 ? @tr("My color") : @tr("How far I press"))
+            : row.family == "slam-clicks" ? (value == 1 ? @tr("A little") : value == 2 ? @tr("Medium") : @tr("A lot"))
+            : row.family == "receiver-effect" ? (value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Color cycle") : value == 10 ? @tr("Breathing") : value == 11 ? @tr("Flow") : value == 12 ? @tr("Mosaic") : value == 13 ? @tr("Aurora") : value == 14 ? @tr("Night city") : value == 15 ? @tr("Arc") : @tr("Wave"))
+            : row.family == "left-release" || row.family == "right-release" ? (value == 0 ? @tr("As usual") : value == 1 ? @tr("Early") : @tr("Late"))
+            : row.family == "left-spdt" || row.family == "right-spdt" ? (value == 0 ? @tr("Off") : value == 1 ? @tr("Safe") : @tr("Fastest"))
+            : row.family == "smoothing" ? (value == 0 ? @tr("Off") : value == 1 ? @tr("Without Ripple Control") : @tr("With Ripple Control"))
+            : row.family == "low-power-sensor" ? (value == 0 ? @tr("Maker’s default") : value == 1 ? @tr("Medium") : value == 2 ? @tr("A little") : @tr("Off"))
+            : row.family == "receiver-shows" ? (value == 0 ? @tr("The connection") : value == 1 ? @tr("The battery") : @tr("Low battery only"))
+            : row.family == "auto-off" || row.family == "station-screen-off" || row.family == "station-idle-after" || row.family == "auto-sleep" || row.family == "auto-sleep-bluetooth" || row.family == "debounce" || row.family == "key-debounce" || row.family == "lift-off-mm" || row.family == "glass-lift-off-mm" || row.family == "wheel-guard" ? LogitechText.number(row, value)
+            : row.family == "station-shows" ? (value == 0 ? @tr("The volume") : value == 1 ? @tr("The preset") : @tr("Sound levels"))
+            : row.family == "station-idle" ? (value == 0 ? @tr("Dims") : value == 1 ? @tr("Turns off") : @tr("Shows a screen saver"))
+            : row.family == "microphone-tone" ? (value == 0 ? @tr("As it is") : value == 1 ? @tr("Balanced") : value == 2 ? @tr("Radio, high voice") : value == 3 ? @tr("Radio, deep voice") : value == 4 ? @tr("Clear, deep voice") : value == 5 ? @tr("Clear, high voice") : value == 6 ? @tr("Deeper") : @tr("Less nasal"))
+            : row.family == "bluetooth-tone" ? (value == 0 ? @tr("Unchanged") : value == 1 ? @tr("More bass") : value == 2 ? @tr("Footsteps and voices") : @tr("Bass and treble"))
+            : row.family == "equalizer-preset" ? (value == 0 ? @tr("Flat") : value == 7 ? @tr("Games") : value == 8 ? @tr("Music") : value == 9 ? @tr("Films") : @tr("Yours"))
+            : row.family == "station-screen" ? (value == 0 ? @tr("Its own screen") : value == 1 ? @tr("The time") : value == 2 ? @tr("Time and date") : value == 3 ? @tr("My PC") : value == 4 ? @tr("The music") : value == 5 ? @tr("The batteries") : @tr("All in turn"))
+            : value;
+    }
+
+    // The number of the media key sent, or one of the maker's own.
+    pure function tap(value: int) -> string {
+        return value == 0 ? @tr("Nothing") : value == 205 ? @tr("Play or pause") : value == 181 ? @tr("Next track") : value == 182 ? @tr("Previous track") : value == 233 ? @tr("Louder") : value == 234 ? @tr("Quieter")
+            : value == 73 ? @tr("Surrounding noise") : value == 226 ? @tr("Mute the microphone") : value == 81 ? @tr("Voice assistant") : value == 83 ? @tr("Dongle or Bluetooth") : value;
+    }
+
+    pure function opposite(sideways: bool, value: int) -> string {
+        return value == 0 ? @tr("Off") : value == 1 ? @tr("Last one pressed wins") : value == 2 ? (sideways ? @tr("Left wins") : @tr("Forward wins")) : value == 3 ? (sideways ? @tr("Right wins") : @tr("Back wins")) : value == 4 ? @tr("Neither counts") : @tr("Both count");
+    }
+
+    // One bit for each: as it comes, cancelled, let in.
+    pure function noise-modes(modes: int) -> string {
+        return modes == 3 ? @tr("Original, noise canceled") : modes == 5 ? @tr("Original, transparency") : modes == 6 ? @tr("Noise canceled, transparency") : @tr("All three");
+    }
+
+    // Each family of devices has its numbers.
+    pure function effect(value: int) -> string {
+        return value < 100 ? LogitechText.keychron-effect(value) : value < 200 ? LogitechText.aula-effect(value - 100) : value < 300 ? LogitechText.redragon-effect(value - 200) : value < 340 ? LogitechText.rog-effect(value)
+            : value < 370 ? LogitechText.royuan-effect(value - 340) : value < 400 ? LogitechText.ajazz-effect(value - 370) : value < 500 ? LogitechText.via-effect(value - 400) : value < 600 ? LogitechText.under-effect(value - 500)
+            : value < 900 ? @tr("Effect {}", value - 600) : value < 940 ? LogitechText.roccat-effect(value - 900) : value < 1000 ? LogitechText.k-snake-effect(value - 940) : LogitechText.common-effect(value - 1000);
+    }
+
+    pure function royuan-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? @tr("Color cycle") : value == 4 ? @tr("Wave") : value == 5 ? @tr("Ripples") : value == 6 ? @tr("Raindrops")
+            : value == 7 ? @tr("Snake") : value == 8 ? @tr("On each key") : value == 9 ? @tr("Toward the middle") : value == 10 ? @tr("Sine wave") : value == 11 ? @tr("Kaleidoscope") : value == 12 ? @tr("Wave in lines") : value == 13 ? @tr("Key by key")
+            : value == 14 ? @tr("Laser") : value == 15 ? @tr("Wave in circles") : value == 16 ? @tr("Rainbow") : value == 17 ? @tr("Downpour") : value == 18 ? @tr("Meteor") : value == 19 ? @tr("Keys go dark") : @tr("Effect {}", value);
+    }
+
+    pure function ajazz-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("On each key") : value == 3 ? @tr("Keys go dark") : value == 4 ? @tr("Glitter") : value == 5 ? @tr("Falling") : value == 6 ? @tr("Many colors") : value == 7 ? @tr("Breathing")
+            : value == 8 ? @tr("Color cycle") : value == 9 ? @tr("From the middle") : value == 10 ? @tr("Scrolling") : value == 11 ? @tr("Rolling") : value == 12 ? @tr("Turning") : value == 13 ? @tr("Explosion") : value == 14 ? @tr("Launch") : value == 15 ? @tr("Ripples")
+            : value == 16 ? @tr("Flowing") : value == 17 ? @tr("Pulse") : value == 18 ? @tr("Diagonal") : value == 19 ? @tr("Shuttle") : value == 29 ? @tr("Key by key") : @tr("Effect {}", value);
+    }
+
+    // As the makers' own programs call them, but for those with a plain word.
+    // names: QMK's own, the same in every language.
+    pure function via-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? "Alphas Mods" : value == 3 ? "Gradient Up Down" : value == 4 ? "Gradient Left Right" : value == 5 ? @tr("Breathing") : value == 6 ? "Band Sat" : value == 7 ? "Band Val" : value == 8 ? "Band Pinwheel Sat" : value == 9 ? "Band Pinwheel Val"
+            : value == 10 ? "Band Spiral Sat" : value == 11 ? "Band Spiral Val" : value == 12 ? @tr("Color cycle") : value == 13 ? "Cycle Left Right" : value == 14 ? "Cycle Up Down" : value == 15 ? "Rainbow Moving Chevron" : value == 16 ? "Cycle Out In" : value == 17 ? "Cycle Out In Dual" : value == 18 ? "Cycle Pinwheel" : value == 19 ? "Cycle Spiral"
+            : value == 20 ? "Dual Beacon" : value == 21 ? "Rainbow Beacon" : value == 22 ? "Rainbow Pinwheels" : value == 23 ? @tr("Raindrops") : value == 24 ? "Jellybean Raindrops" : value == 25 ? "Hue Breathing" : value == 26 ? "Hue Pendulum" : value == 27 ? "Hue Wave" : value == 28 ? "Pixel Rain" : value == 29 ? "Pixel Flow"
+            : value == 30 ? "Pixel Fractal" : value == 31 ? "Typing Heatmap" : value == 32 ? "Digital Rain" : value == 33 ? "Reactive Simple" : value == 34 ? @tr("On each key") : value == 35 ? "Reactive Wide" : value == 36 ? "Reactive Multi Wide" : value == 37 ? "Reactive Cross" : value == 38 ? "Reactive Multi Cross" : value == 39 ? "Reactive Nexus"
+            : value == 40 ? "Reactive Multi Nexus" : value == 41 ? "Splash" : value == 42 ? "Multi Splash" : value == 43 ? "Solid Splash" : value == 44 ? "Solid Multi Splash" : value == 45 ? "Flower Blooming" : value == 46 ? @tr("Starry night") : value == 47 ? "Starlight Dual Sat" : value == 48 ? "Starlight Dual Hue" : value == 49 ? "Riverflow" : @tr("Effect {}", value);
+    }
+
+    // names: QMK's own. The same effects come several times, faster or the other way.
+    pure function under-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value <= 5 ? "Breathing " + (value - 1) : value <= 8 ? "Rainbow Mood " + (value - 5) : value <= 14 ? "Rainbow Swirl " + (value - 8) : value <= 20 ? "Snake " + (value - 14) : value <= 23 ? "Knight " + (value - 20) : value == 24 ? "Christmas"
+            : value <= 34 ? "Gradient " + (value - 24) : value == 35 ? "RGB Test" : value == 36 ? "Alternating" : value <= 42 ? "Twinkle " + (value - 36) : @tr("Effect {}", value);
+    }
+
+    pure function roccat-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? @tr("Flashes") : value == 4 ? @tr("Heartbeat") : value == 5 ? @tr("Wave") : value == 6 ? @tr("What I do (AIMO)") : value == 7 ? @tr("The battery") : @tr("Effect {}", value);
+    }
+
+    pure function k-snake-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Wave") : value == 2 ? @tr("Neon") : value == 3 ? @tr("Flashing in turn") : value == 4 ? @tr("Yo-yo") : value == 5 ? @tr("Flashes") : value == 6 ? @tr("Breathing") : @tr("Effect {}", value);
+    }
+
+    // Those of the devices of which only the lights are known, and of the keyboards of Cooler Master.
+    pure function common-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? @tr("Color cycle") : value == 4 ? @tr("Wave") : value == 5 ? (LogitechEditor.card.kind == "keyboard" ? @tr("On each key") : @tr("On each click")) : value == 6 ? @tr("Ripples") : value == 7 ? @tr("Raindrops") : value == 8 ? @tr("Snake") : value == 9 ? @tr("Starry night")
+            : value == 10 ? @tr("Aurora") : value == 11 ? @tr("Radar") : value == 12 ? @tr("Tornado") : value == 13 ? @tr("Fire") : value == 14 ? @tr("Key crosshairs") : value == 15 ? @tr("Snow") : value == 16 ? @tr("Heartbeat") : value == 17 ? @tr("Key fireballs") : value == 18 ? @tr("Water ripples") : value == 19 ? @tr("Key shockwaves")
+            : value == 20 ? @tr("Spiral") : value == 21 ? @tr("Key tornadoes") : value == 22 ? @tr("Meteor") : value == 23 ? @tr("Fading") : value == 24 ? @tr("Flashes") : value == 25 ? @tr("Double flashes") : value == 26 ? @tr("Laser") : value == 27 ? @tr("Drifting") : value == 28 ? @tr("Fading trail") : value == 29 ? @tr("Breathing colors")
+            : value == 30 ? @tr("Scanner") : value == 31 ? @tr("Matrix") : value == 32 ? @tr("Color to color") : value == 33 ? @tr("Curve") : value == 34 ? @tr("Random") : value == 35 ? @tr("Horizon") : value == 36 ? @tr("Fill and empty") : value == 37 ? @tr("Star trek") : value == 38 ? @tr("Flicker") : value == 39 ? @tr("Enraptured")
+            : value == 40 ? @tr("Surfing") : value == 41 ? @tr("One-color wave") : value == 42 ? @tr("From the middle") : value == 43 ? @tr("Loop") : value == 44 ? @tr("Two-color stars") : value == 45 ? @tr("Rolling") : value == 46 ? @tr("Spinning rainbow") : value == 47 ? @tr("Pulse") : value == 48 ? @tr("Yeti") : value == 49 ? @tr("Its own effect")
+            : value == 50 ? @tr("Key by key") : @tr("Effect {}", value);
+    }
+
+    // Its mice from 300, its headsets from 310, its keyboards from 320.
+    pure function rog-effect(value: int) -> string {
+        return value == 310 ? @tr("lights" => "Off") : value == 311 || value == 320 ? @tr("Steady") : value == 312 || value == 321 ? @tr("Breathing") : value == 313 ? @tr("Flashes") : value == 314 || value == 322 ? @tr("Color cycle")
+            : value == 300 ? @tr("My colors") : value == 303 || value == 315 ? @tr("Rainbow") : value == 304 ? @tr("On each click") : value == 305 ? @tr("Comet") : value == 306 ? @tr("The battery") : value == 316 ? @tr("Music (MQA)")
+            : value == 323 ? @tr("On each key") : value == 324 ? @tr("Wave") : value == 325 ? @tr("Ripples") : value == 326 ? @tr("Starry night") : value == 327 ? @tr("Quicksand") : value == 328 ? @tr("Current") : value == 329 ? @tr("Raindrops")
+            : value == 335 ? @tr("Key by key") : @tr("Effect {}", value);
+    }
+
+    // names: the maker's own.
+    pure function aula-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? "Rainbow Wave" : value == 4 ? "Flash Away" : value == 5 ? "Raindrops" : value == 6 ? "Rainbow Wheel" : value == 7 ? "Ripples"
+            : value == 8 ? "Stars" : value == 9 ? "Shadow" : value == 10 ? "Retro Snake" : value == 11 ? "Neon Stream" : value == 12 ? "Reactive" : value == 13 ? "Sine Wave" : value == 14 ? "Scanning" : value == 15 ? "Windmill"
+            : value == 16 ? "Waterfall" : value == 17 ? "Blossoming" : value == 18 ? "Rotating Storm" : value == 19 ? "Snow" : value == 20 ? "Flow" : value == 21 ? "Wave"
+            : value == 22 ? "Neon" : value == 23 ? "Radar" : value == 24 ? "Aurora" : value == 25 ? "Cross" : value == 26 ? "Speed Respond" : value == 27 ? "Auto Ripple" : value == 28 ? "Striation" : value == 29 ? "Fireworks"
+            : value == 30 ? "Spectrum Cycle" : value == 31 ? "Trail" : value == 32 ? "Digital Rain" : value == 33 ? "Mixed Flow" : value == 34 ? "Horizontal Scan" : value == 35 ? "Vortex" : value == 36 ? "Laser" : value == 37 ? "Radial Pulse" : value == 38 ? "Spiral" : value == 39 ? "Reverse Glow" : value == 99 ? @tr("Key by key") : @tr("Effect {}", value);
+    }
+
+    // names: the maker's own.
+    pure function redragon-effect(value: int) -> string {
+        return value == 1 ? "Wave Short" : value == 2 ? "Wave Long" : value == 3 ? "Color Wheel" : value == 4 ? "Spectrum" : value == 5 ? @tr("Breathing") : value == 6 ? @tr("Steady") : value == 7 ? "Reactive" : value == 8 ? "Reactive Ripple"
+            : value == 9 ? "Reactive Line" : value == 10 ? "Starlight Fast" : value == 11 ? "Blooming" : value == 12 ? "Vertical Wave" : value == 13 ? "Hurricane" : value == 14 ? "Accumulate" : value == 15 ? "Starlight Slow" : value == 16 ? "Visor"
+            : value == 18 ? "Circle Wave" : value == 19 ? @tr("lights" => "Off") : value == 20 ? @tr("Key by key") : @tr("Effect {}", value);
+    }
+
+    // names: as the maker's own program calls them, but for those with a plain word.
+    pure function keychron-effect(value: int) -> string {
+        return value == 0 ? @tr("lights" => "Off") : value == 1 ? @tr("Steady") : value == 2 ? @tr("Breathing") : value == 3 ? "Band Spiral" : value == 4 ? "Cycle All" : value == 5 ? "Cycle Left Right" : value == 6 ? "Cycle Up Down" : value == 7 ? "Rainbow Chevron"
+            : value == 8 ? "Cycle Out In" : value == 9 ? "Cycle Out In Dual" : value == 10 ? "Cycle Pinwheel" : value == 11 ? "Cycle Spiral" : value == 12 ? "Dual Beacon" : value == 13 ? "Rainbow Beacon" : value == 14 ? "Jellybean Raindrops" : value == 15 ? "Pixel Rain"
+            : value == 16 ? "Typing Heatmap" : value == 17 ? "Digital Rain" : value == 18 ? "Reactive Simple" : value == 19 ? "Reactive Multiwide" : value == 20 ? "Reactive Multinexus" : value == 21 ? "Splash" : value == 22 ? "Solid Splash" : value == 23 ? @tr("Key by key") : value == 24 ? "Mix" : @tr("Effect {}", value);
+    }
+
+    // names: the maker's own.
+    pure function pad(value: int) -> string {
+        return value == 0 ? @tr("Any pad") : value == 1 ? "Corsair MM Glass" : value == 2 ? "Corsair MM Pro" : value == 3 ? @tr("Another Corsair pad") : value == 4 ? "Corsair MM350 PRO" : "Corsair MM200";
+    }
+
+    // One bit a system: the first one named is the one the user knows it by.
+    pure function system(mask: int) -> string {
+        return mod(mask, 2) == 1 ? "Windows" : mod(floor(mask / 32), 2) == 1 ? "macOS" : mod(floor(mask / 64), 2) == 1 ? "iOS" : mod(floor(mask / 16), 2) == 1 ? "Android" : mod(floor(mask / 8), 2) == 1 ? "ChromeOS" : mod(floor(mask / 4), 2) == 1 ? "Linux" : @tr("Another system");
+    }
+
+    public pure function number(row: DeviceSettingRow, value: float) -> string {
+        return LogitechEditor.card.kind == "gamepad" ? PadText.number(row, value)
+            : row.family == "dpi" || row.family == "dpi-vertical" || row.family == "dpi-step" || row.family == "zone-dpi" ? @tr("{} DPI", round(value))
+            : row.family == "pointer-speed" || row.family == "haptic" || row.family == "sidetone" || row.family == "wheel-force" || row.family == "microphone-volume" || row.family == "microphone-light" || row.family == "transparency" || row.family == "dongle-volume" || row.family == "bluetooth-volume" ? @tr("{}%", round(100 * value / max(1, row.maximum)))
+            : row.family == "sidetone-volume" ? @tr("{}%", round(100 * (value - row.minimum) / max(1, row.maximum - row.minimum)))
+            : row.family == "low-battery" && value < 1 ? @tr("Never")
+            : row.family == "brightness" ? @tr("{}%", round(100 * value / max(1, row.maximum)))
+            : row.family == "low-battery" || row.family == "screen-brightness" ? @tr("{}%", round(value))
+            : row.family == "light-speed" && row.maximum <= 20 ? @tr("{} of {}", round(value - row.minimum) + 1, round(row.maximum - row.minimum) + 1)
+            : row.family == "light-speed" ? @tr("{}%", round(value))
+            : row.family == "headset-volume" || row.family == "prompt-volume" ? @tr("{}%", round(100 * value / max(1, row.maximum)))
+            : row.family == "lights-dim-minutes" || row.family == "lights-off-minutes" ? (value < 1 ? @tr("Never") : @tr("{} min", round(value)))
+            : row.family == "rotation" ? @tr("{}°", round(value))
+            : row.family == "mix" ? @tr("{}%", round(value / 2.55))
+            : row.family == "wheel-release" ? (value < 1 ? @tr("Never") : round(value))
+            : row.family == "auto-off" || row.family == "station-screen-off" ? (value < 1 ? @tr("Never") : @tr("{} min", round(value)))
+            : row.family == "backlight-time" || row.family == "station-idle-after" || row.family == "lights-dim-seconds" || row.family == "auto-sleep" || row.family == "auto-sleep-bluetooth" || row.family == "backlight-hands-away" || row.family == "backlight-hands-near" || row.family == "backlight-plugged-in" ? (value < 1 ? @tr("Never") : value < 90 ? @tr("{} s", round(value)) : @tr("{} min", round(value / 60)))
+            : row.family == "equalizer" || row.family == "microphone-gain" ? (value > 0 ? @tr("+{} dB", round(value)) : @tr("{} dB", round(value)))
+            : row.family == "left-rapid-trigger" || row.family == "right-rapid-trigger" || row.family == "left-haptics" || row.family == "right-haptics" ? (value < 1 ? @tr("Off") : round(value))
+            : row.family == "bunny-hop" ? (value < 1 ? @tr("Off") : @tr("{} ms", round(value)))
+            : row.family == "lift-off-mm" || row.family == "glass-lift-off-mm" || row.family == "key-depth" ? @tr("{} mm", round(value) / 10)
+            : row.family == "key-rapid" ? (value < 1 ? @tr("Off") : @tr("{} mm", round(value) / 10))
+            : row.family == "left-click-depth" || row.family == "right-click-depth" ? @tr("{} mm", round(value) / 100)
+            : row.family == "left-rapid-depth" || row.family == "right-rapid-depth" ? (value < 1 ? @tr("Off") : @tr("{} mm", round(value) / 1000))
+            : row.family == "receiver-brightness" && row.maximum <= 100 ? @tr("{}%", round(value))
+            : row.family == "receiver-brightness" || row.family == "receiver-pace" ? @tr("{}%", round(100 * value / max(1, row.maximum)))
+            : row.family == "debounce" || row.family == "key-debounce" || row.family == "debounce-release" || row.family == "press-pause" || row.family == "release-pause" || row.family == "rapid-steady" ? @tr("{} ms", round(value))
+            : row.family == "left-click-filter" || row.family == "right-click-filter" || row.family == "middle-click-filter" || row.family == "forward-click-filter" || row.family == "back-click-filter" ? @tr("{} ms", round(value))
+            : row.family == "wheel-guard" ? (value < 1 ? @tr("Off") : @tr("{} ms", round(value)))
+            : row.family == "station-brightness" || row.family == "stream-pc" || row.family == "stream-aux" || row.family == "stream-microphone" || row.family == "sidetone-ear" ? @tr("{}%", round(100 * value / max(1, row.maximum)))
+            : row.family == "touchpad-speed" ? @tr("{}%", round(value))
+            : row.family == "speed-curve" ? @tr("{}%", round(value))
+            : row.family == "top-dead-zone" || row.family == "bottom-dead-zone" ? @tr("{} mm", (value / 100).to-fixed(2))
+            : round(value);
+    }
+
+    // The makers' numbers for the buttons and the keys, the same on every device.
+    public pure function control(id: int) -> string {
+        return id == 0 ? @tr("Thumb wheel")
+            : id == 80 ? @tr("Left click") : id == 81 ? @tr("Right click") : id == 82 ? @tr("Wheel click")
+            : id == 83 ? @tr("Back button") : id == 86 ? @tr("Forward button")
+            : id == 195 || id == 208 || id == 215 ? @tr("Gesture button")
+            : id == 196 ? @tr("Button behind the wheel")
+            : id == 416 ? @tr("Thumb rest")
+            : id == 237 || id == 253 ? @tr("DPI button")
+            : id == 91 ? @tr("Wheel tilted left") : id == 93 ? @tr("Wheel tilted right")
+            : id >= 89 && id <= 109 ? @tr("Button {}", id - 83)
+            : id == 110 ? @tr("Show desktop key") : id == 111 ? @tr("Lock key") : id == 10 ? @tr("Calculator key")
+            : id == 191 || id == 266 ? @tr("Screenshot key")
+            : id == 199 ? @tr("Dimmer screen key") : id == 200 ? @tr("Brighter screen key")
+            : id >= 209 && id <= 211 ? @tr("Computer {} key", id - 208)
+            : id == 212 ? @tr("Search key") : id == 224 ? @tr("Task view key") : id == 225 ? @tr("Notifications key")
+            : id == 226 ? @tr("Backlight down key") : id == 227 ? @tr("Backlight up key")
+            : id == 228 ? @tr("Previous track key") : id == 229 ? @tr("Play key") : id == 230 ? @tr("Next track key")
+            : id == 231 ? @tr("Mute key") : id == 232 ? @tr("Volume down key") : id == 233 ? @tr("Volume up key")
+            : id == 234 ? @tr("Menu key") : id == 259 ? @tr("Dictation key") : id == 264 ? @tr("Emoji key")
+            : id == 197 || id == 284 ? @tr("Microphone key") : id == 285 ? @tr("Do not disturb key")
+            : id == 425 ? @tr("Cut key") : id == 426 ? @tr("Copy key") : id == 427 ? @tr("Paste key")
+            : id == 4608 ? @tr("MR key")
+            // Razer's, by themselves or with Hypershift.
+            : id >= 20480 && id < 28672 ? LogitechText.razer-button(mod(id, 4096))
+            // Corsair's.
+            : id == 33008 ? @tr("Dial turned left") : id == 33009 ? @tr("Dial turned right")
+            : id >= 32768 && id < 33008 ? LogitechText.corsair-button(id - 32768)
+            // A small maker's, by the same numbers.
+            // The knob of a Keychron keyboard, alone then with Fn.
+            : id == 45296 || id == 45552 ? @tr("Knob turned left") : id == 45297 || id == 45553 ? @tr("Knob turned right")
+            : id > 40960 && id < 40992 ? LogitechText.corsair-button(id - 40960)
+            // SteelSeries', by the same numbers.
+            : id > 49152 && id < 49184 ? LogitechText.corsair-button(id - 49152)
+            : id > 4096 && id < 16384 && mod(id, 4096) <= 32 ? @tr("G{} key", mod(id, 4096))
+            : @tr("Key {}", id);
+    }
+
+    pure function razer-button(id: int) -> string {
+        return id == 1 ? @tr("Left click") : id == 2 ? @tr("Right click") : id == 3 ? @tr("Wheel click")
+            : id == 4 ? @tr("Back button") : id == 5 ? @tr("Forward button")
+            : id == 11 ? @tr("Top front button") : id == 12 ? @tr("Top rear button")
+            : id == 14 ? @tr("Profile button") : id == 15 ? @tr("Sniper button")
+            : id == 52 ? @tr("Wheel tilted left") : id == 53 ? @tr("Wheel tilted right")
+            : id == 57 ? @tr("Thumb rest button")
+            : id >= 64 && id <= 75 ? @tr("Side button {}", id - 63)
+            : id == 96 ? @tr("DPI button") : id == 106 ? @tr("Wheel mode button") : id == 128 ? @tr("Third side button")
+            : @tr("Button {}", id);
+    }
+
+    pure function corsair-button(id: int) -> string {
+        return id == 1 ? @tr("Left click") : id == 2 ? @tr("Right click") : id == 3 ? @tr("Wheel click")
+            : id == 4 ? @tr("Back button") : id == 5 ? @tr("Forward button") : id == 6 ? @tr("DPI button")
+            : id == 7 ? @tr("DPI up button") : id == 8 ? @tr("DPI down button") : id == 9 ? @tr("Sniper button")
+            : id == 10 ? @tr("Profile button") : id == 11 ? @tr("Next profile button") : id == 12 ? @tr("Previous profile button")
+            : id == 13 ? @tr("Option button") : id == 14 ? @tr("Wheel tilted left") : id == 15 ? @tr("Wheel tilted right")
+            : id == 16 ? @tr("Back button on the right side") : id == 17 ? @tr("Forward button on the right side")
+            : id == 18 ? @tr("Elgato button") : id >= 19 && id <= 30 ? @tr("Side button {}", id - 18)
+            : @tr("Button {}", id);
+    }
+
+    public pure function job-name(job: string) -> string {
+        return job == "own" ? @tr("Its usual job") : job == "nothing" ? @tr("Nothing") : job == "desktops" ? @tr("Desktops and windows, by moving")
+            : job == "copy" ? @tr("Copy") : job == "paste" ? @tr("Paste") : job == "cut" ? @tr("Cut") : job == "undo" ? @tr("Undo") : job == "redo" ? @tr("Redo")
+            : job == "switch-window" ? @tr("Switch window") : job == "task-view" ? @tr("All open windows") : job == "show-desktop" ? @tr("Show the desktop")
+            : job == "desktop-left" ? @tr("Desktop on the left") : job == "desktop-right" ? @tr("Desktop on the right") : job == "capture" ? @tr("Screenshot")
+            : job == "tab-next" ? @tr("Next tab") : job == "tab-previous" ? @tr("Previous tab") : job == "close" ? @tr("Close the window")
+            : job == "zoom-in" ? @tr("Zoom in") : job == "zoom-out" ? @tr("Zoom out") : job == "enter" ? @tr("Enter") : job == "escape" ? @tr("Escape")
+            : job == "play" ? @tr("Play/pause") : job == "next" ? @tr("Next track") : job == "previous" ? @tr("Previous track")
+            : job == "mute" ? @tr("Mute") : job == "volume-up" ? @tr("Volume up") : job == "volume-down" ? @tr("Volume down") : job == "calculator" ? @tr("Calculator")
+            : job == "middle" ? @tr("Middle click") : job == "back" ? @tr("Back") : job == "forward" ? @tr("Forward")
+            : job == "left-click" ? @tr("Left click") : job == "right-click" ? @tr("Right click")
+            : job == "hypershift" ? "Hypershift" : job == "dpi-up" ? @tr("Faster pointer") : job == "dpi-down" ? @tr("Slower pointer") : job == "dpi-cycle" ? @tr("Next speed")
+            : job == "dpi-shift" ? @tr("Slow pointer while held") : job == "wheel-mode" ? @tr("Change the wheel mode") : job == "wheel-left" ? @tr("Scroll left") : job == "wheel-right" ? @tr("Scroll right") : job;
+    }
+
+    public pure function job(job: string, action: MouseAction) -> string {
+        return job != "" ? LogitechText.job-name(job) : MouseText.action-text(action);
+    }
+
+    // The kind of a job, as on the mouse page: 0 a click, 1 a key, 2 music, 3 Windows and the
+    // browser, 4 the device itself, 5 the PC, 6 nothing, 7 its usual work, 8 a shortcut.
+    public pure function kind(job: string, action: MouseAction) -> int {
+        return job == "" ? (action.kind == "pc" || action.kind == "macro" ? 5 : action.kind == "media" ? 2 : action.kind == "mouse" ? 0 : action.kind == "disabled" ? 6 : 1)
+            : job == "own" ? 7 : job == "nothing" ? 6
+            : job == "copy" || job == "paste" || job == "cut" || job == "undo" || job == "redo" || job == "enter" || job == "escape" || job == "zoom-in" || job == "zoom-out" || job == "tab-next" || job == "tab-previous" || job == "close" ? 8
+            : job == "switch-window" || job == "task-view" || job == "show-desktop" || job == "desktop-left" || job == "desktop-right" || job == "capture" || job == "calculator" || job == "desktops" ? 3
+            : job == "play" || job == "next" || job == "previous" || job == "mute" || job == "volume-up" || job == "volume-down" ? 2
+            : job == "middle" || job == "back" || job == "forward" || job == "left-click" || job == "right-click" ? 0 : 4;
+    }
+    pure function own-icon() -> string {
+        return LogitechEditor.card.kind == "keyboard" ? "keyboard" : LogitechEditor.card.kind == "headset" ? "headphones" : "mouse"; // icon
+    }
+    public pure function job-icon(job: string, action: MouseAction) -> string {
+        return LogitechText.kind-icon(LogitechText.kind(job, action));
+    }
+    pure function kind-icon(kind: int) -> string {
+        return kind == 0 ? "mouse" : kind == 1 ? "keyboard" : kind == 2 ? "music-notes" : kind == 3 ? "windows-logo" : kind == 4 ? "sliders-horizontal" : kind == 5 ? "app-window" : kind == 6 ? "prohibit" : kind == 8 ? "command" : LogitechText.own-icon(); // icon
+    }
+    public pure function job-hue(job: string, action: MouseAction) -> color {
+        return LogitechText.kind-hue(LogitechText.kind(job, action));
+    }
+    // Its usual work is that of a click, or of a key.
+    pure function kind-hue(kind: int) -> color {
+        return kind == 0 ? Theme.kind-click : kind == 1 || kind == 8 ? Theme.kind-key : kind == 2 ? Theme.kind-media : kind == 3 ? Theme.kind-web : kind == 4 ? Theme.kind-device : kind == 5 ? Theme.kind-pc : kind == 6 ? Theme.kind-none
+            : LogitechEditor.card.kind == "keyboard" ? Theme.kind-key : LogitechEditor.card.kind == "headset" ? Theme.kind-media : Theme.kind-click;
+    }
+
+    public pure function does(job: string, action: MouseAction, moves: bool) -> string {
+        return moves ? @tr("{}, and by moving", LogitechText.job(job, action)) : LogitechText.job(job, action);
+    }
+
+    public pure function light-name(effect: string) -> string {
+        return effect == "own" ? @tr("As before") : effect == "wave" ? @tr("Wave") : effect == "ripple" ? @tr("Key ripples") : effect == "reactive" ? (LogitechEditor.card.kind == "mouse" ? @tr("On each click") : @tr("On each key")) : effect == "starlight" ? @tr("Stars") : MouseText.effect-name(effect);
+    }
+
+    public pure function direction(direction: string) -> string {
+        return direction == "left" ? @tr("To the left") : direction == "up" ? @tr("Upward") : direction == "down" ? @tr("Downward") : direction == "outwards" ? @tr("From the middle") : @tr("To the right");
+    }
+
+    public pure function group(group: string) -> string {
+        return group == "game" ? @tr("G keys") : group == "macros" ? @tr("M keys") : KeyboardText.group-name(group);
+    }
+
+    public pure function way(way: string, wheel: bool) -> string {
+        return wheel ? (way == "left" ? @tr("Turned backward") : @tr("Turned forward"))
+            : way == "press" ? @tr("On press") : way == "up" ? @tr("Held, moved up") : way == "down" ? @tr("Held, moved down") : way == "left" ? @tr("Held, moved left") : @tr("Held, moved right");
+    }
+}
+
+component Words inherits FlexboxLayout {
+    spacing-horizontal: 18px;
+    spacing-vertical: 8px;
+}
+
+// The effects, side by side, each in its colours.
+component EffectTiles {
+    in property <[string]> effects;
+    in property <string> current;
+    in property <color> colour;
+    // The device has a lighting of its own to go back to.
+    in property <bool> own;
+    in property <bool> enabled: true;
+    callback chosen(string);
+
+    property <int> before: root.own ? 1 : 0;
+    property <int> count: root.effects.length + root.before;
+    property <int> columns: max(2, min(root.count, floor((root.width + 8px) / 140px)));
+    property <length> cell: min((root.width + 8px) / root.columns, 190px) - 8px;
+    // Black shows no colour.
+    property <color> shown: root.colour.to-hsv().value > 0.1 ? root.colour : Theme.accent;
+
+    height: ceil(root.count / root.columns) * 84px - 8px;
+    if root.own: StripTile {
+        x: 0px;
+        y: 0px;
+        width: root.cell;
+        enabled: root.enabled;
+        text: LogitechText.light-name("own");
+        strip: @linear-gradient(90deg, Theme.control-border, Theme.asleep 50%, Theme.control-border);
+        tall: 36px;
+        chosen: root.current == "own";
+        clicked => {
+            root.chosen("own");
+        }
+    }
+    for effect[index] in root.effects: StripTile {
+        x: mod(index + root.before, root.columns) * (root.cell + 8px);
+        y: floor((index + root.before) / root.columns) * 84px;
+        width: root.cell;
+        enabled: root.enabled;
+        text: LogitechText.light-name(effect);
+        effect: effect;
+        first: root.shown;
+        chosen: root.current == effect;
+        clicked => {
+            root.chosen(effect);
+        }
+    }
+}
+
+// A light: its effect, and what the effect takes.
+component LightRow inherits VerticalLayout {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+    in property <length> room;
+
+    function set(effect: string, colour: color, period: int, brightness: int) {
+        LogitechEditor.set-light(root.item.from, root.item.setting, effect, colour, period, brightness);
+    }
+
+    padding-top: 10px;
+    spacing: 12px;
+    Text {
+        text: LogitechText.setting(root.item);
+        font-weight: 600;
+        color: root.enabled ? Theme.text : Theme.text-label;
+    }
+    if root.item.effects.length > 1: EffectTiles {
+        width: root.room;
+        effects: root.item.effects;
+        current: root.item.effect;
+        colour: root.item.colour;
+        enabled: root.enabled;
+        chosen(effect) => {
+            root.set(effect, root.item.colour, root.item.period, root.item.brightness);
+        }
+    }
+    if root.item.effect == "fixed" || root.item.effect == "breathing": ColourRow {
+        room: root.room;
+        enabled: root.enabled;
+        unlit: false;
+        colour: root.item.colour;
+        picked(colour) => {
+            root.set(root.item.effect, colour, root.item.period, root.item.brightness);
+        }
+        typed(text) => {
+            LogitechEditor.type-colour(root.item.from, root.item.setting, text);
+        }
+    }
+    // 0: this device has a single pace.
+    if root.item.period > 0 && (root.item.effect == "breathing" || root.item.effect == "cycle"): SliderLine {
+        text: @tr("One turn lasts");
+        enabled: root.enabled;
+        minimum: 1000;
+        maximum: 20000;
+        step: 500;
+        default-value: 5000;
+        value: root.item.period;
+        value-text: @tr("{} s", round(self.shown / 1000));
+        changed(ms) => {
+            root.set(root.item.effect, root.item.colour, round(ms), root.item.brightness);
+        }
+    }
+    if (root.item.effect == "breathing" || root.item.effect == "cycle") && (!LogitechEditor.dims || root.item.brightness != 100): SliderLine {
+        text: @tr("Brightness");
+        enabled: root.enabled;
+        minimum: 1;
+        maximum: 100;
+        default-value: 100;
+        value: root.item.brightness;
+        value-text: @tr("{}%", round(self.shown));
+        changed(percent) => {
+            root.set(root.item.effect, root.item.colour, root.item.period, round(percent));
+        }
+    }
+    Rule { }
+}
+
+// A choice among many: a list that opens on a click.
+export component ListedChoice inherits SettingRow {
+    in property <DeviceSettingRow> item;
+
+    text: LogitechText.setting(root.item);
+    detail: LogitechText.detail(root.item);
+    Rectangle {
+        width: 200px;
+        DropButton {
+            width: 100%;
+            shown: LogitechText.choice(root.item, root.item.value);
+            enabled: root.enabled;
+            label: root.text;
+            open => {
+                menu.show();
+            }
+        }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            count: root.item.values.length;
+            current: root.item.number;
+            label: root.text;
+            picked(index) => {
+                LogitechEditor.set(root.item.from, root.item.setting, root.item.values[index]);
+            }
+            for value[index] in root.item.values: MenuRow {
+                place: index;
+                title: LogitechText.choice(root.item, value);
+                checked: value == root.item.value;
+                clicked => {
+                    menu.pick(index);
+                }
+            }
+        }
+    }
+}
+
+// The effects its maker numbers, each with what it does; many of them wait behind a link.
+component NumberedEffects inherits VerticalLayout {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+    property <bool> all;
+    in property <length> room;
+    property <int> columns: max(2, floor((root.room + 8px) / 140px));
+    property <length> cell: min((root.room + 8px) / root.columns, 190px);
+    property <int> few: 2 * root.columns;
+    // The one in use shows, wherever it is in the list.
+    property <int> count: root.all || root.item.values.length <= root.few + root.columns || root.item.number >= root.few ? root.item.values.length : root.few;
+
+    spacing: 10px;
+    Rectangle {
+        height: ceil(root.count / root.columns) * 84px - 8px;
+        for value[index] in root.item.values: StripTile {
+            visible: index < root.count;
+            x: mod(index, root.columns) * root.cell;
+            y: index < root.count ? floor(index / root.columns) * 84px : 0px;
+            width: root.cell - 8px;
+            enabled: root.enabled && index < root.count;
+            text: LogitechText.choice(root.item, value);
+            effect: EffectArt.numbered(value);
+            tall: 36px;
+            strip: Theme.control-border;
+            chosen: root.item.value == value;
+            clicked => {
+                LogitechEditor.set(root.item.from, root.item.setting, value);
+            }
+        }
+    }
+    if root.count < root.item.values.length: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("See all {}", root.item.values.length);
+            tight: true;
+            clicked => {
+                root.all = true;
+            }
+        }
+    }
+}
+
+// How fast the pointer goes: large, in its colour, and what it does on a screen.
+component SpeedRow inherits VerticalLayout {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+
+    padding-top: 6px;
+    spacing: 8px;
+    Text {
+        text: LogitechText.setting(root.item);
+        color: Theme.text-label;
+    }
+    Text {
+        text: round(slider.shown);
+        font-size: Theme.big-size;
+        font-weight: 600;
+        color: root.enabled ? MouseText.speed-hue(slider.shown) : Theme.text-label;
+    }
+    slider := Slider {
+        colours: Theme.effort;
+        coloured: true;
+        enabled: root.enabled;
+        minimum: root.item.minimum;
+        maximum: root.item.maximum;
+        step: max(1, root.item.step);
+        log: root.item.minimum > 0 && root.item.maximum > root.item.minimum * 20;
+        default-value: root.item.value;
+        value: root.item.value;
+        label: LogitechText.setting(root.item);
+        value-text: LogitechText.number(root.item, self.shown);
+        changed(value) => {
+            LogitechEditor.set(root.item.from, root.item.setting, round(value));
+        }
+    }
+    Reach { dpi: round(slider.shown); }
+    Rule { }
+}
+
+// Settings one under the other, each as what it accepts asks for.
+export component SettingList inherits VerticalLayout {
+    in property <[DeviceSettingRow]> rows;
+    in property <bool> enabled: true;
+    // How wide it may be.
+    in property <length> room;
+
+    // A controller's button can become any other: too many words to show at once.
+    pure function listed(row: DeviceSettingRow) -> bool {
+        return LogitechEditor.card.kind == "gamepad" && row.values.length > 8;
+    }
+
+    spacing: 6px;
+    for row in root.rows: VerticalLayout {
+        if row.kind == "switch": SwitchRow {
+            text: LogitechText.setting(row);
+            detail: LogitechText.detail(row);
+            checked: row.on;
+            enabled: root.enabled;
+            toggled(on) => {
+                LogitechEditor.set(row.from, row.setting, on ? 1 : 0);
+            }
+        }
+        if row.kind == "choice" && root.listed(row): ListedChoice {
+            item: row;
+            enabled: root.enabled;
+        }
+        if row.kind == "choice" && !root.listed(row): VerticalLayout {
+            padding-top: 10px;
+            spacing: 10px;
+            Text {
+                text: LogitechText.setting(row);
+                font-weight: 600;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                wrap: word-wrap;
+            }
+            if LogitechText.detail(row) != "": Text {
+                text: LogitechText.detail(row);
+                color: Theme.text-label;
+                wrap: word-wrap;
+            }
+            if row.family == "light-effect": NumberedEffects {
+                item: row;
+                room: root.room;
+                enabled: root.enabled;
+            }
+            if row.family != "light-effect": Words {
+                for value in row.values: Word {
+                    text: LogitechText.choice(row, value);
+                    chosen: row.value == value;
+                    enabled: root.enabled;
+                    clicked => {
+                        LogitechEditor.set(row.from, row.setting, value);
+                    }
+                }
+            }
+            Rule { }
+        }
+        if row.kind == "range" && row.family == "dpi": SpeedRow {
+            item: row;
+            enabled: root.enabled;
+        }
+        if row.kind == "range" && row.family != "dpi": VerticalLayout {
+            padding-top: 10px;
+            spacing: 10px;
+            SliderLine {
+                text: LogitechText.setting(row);
+                enabled: root.enabled;
+                minimum: row.minimum;
+                maximum: row.maximum;
+                step: max(1, row.step);
+                log: row.minimum > 0 && row.maximum > row.minimum * 20;
+                default-value: row.family == "equalizer" ? 0 : row.value;
+                coloured: row.family == "dpi-vertical" || row.family == "dpi-step" || row.family == "zone-dpi" || row.family == "pointer-speed";
+                value: row.value;
+                value-text: LogitechText.number(row, self.shown);
+                changed(value) => {
+                    LogitechEditor.set(row.from, row.setting, round(value));
+                }
+            }
+            if LogitechText.detail(row) != "": Text {
+                text: LogitechText.detail(row);
+                color: Theme.text-label;
+                wrap: word-wrap;
+            }
+            Rule { }
+        }
+        if row.kind == "light": LightRow {
+            item: row;
+            enabled: root.enabled;
+            room: root.room;
+        }
+    }
+}
+
+// Which keys a change is for, and the ways to choose others.
+component KeysLine inherits VerticalLayout {
+    in property <int> count;
+    in property <string> name;
+    in property <string> whole;
+    // The lights of a device that is no keyboard.
+    in property <bool> lights;
+    in property <bool> all;
+    in property <[KeyCapGroup]> groups;
+    property <bool> open;
+    // "": every key.
+    callback toggle(string);
+
+    spacing: 10px;
+    HorizontalLayout {
+        spacing: 14px;
+        alignment: start;
+        Text {
+            text: root.count == 0 ? root.whole : root.lights ? (root.count == 1 ? @tr("1 light selected") : @tr("{} lights selected", root.count)) : root.count == 1 ? (root.name != "" ? @tr("Selected key: {}", root.name) : @tr("1 key selected")) : @tr("{} keys selected", root.count);
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        if root.count > 0: LinkButton {
+            text: root.lights ? @tr("Select all lights") : @tr("Select the whole keyboard");
+            tight: true;
+            clicked => {
+                // Once lets go of all of them, else twice.
+                if (!root.all) {
+                    root.toggle("");
+                }
+                root.toggle("");
+            }
+        }
+        if root.groups.length > 0: LinkButton {
+            text: root.open ? @tr("Hide the groups") : @tr("Select by group…");
+            tight: true;
+            clicked => {
+                root.open = !root.open;
+            }
+        }
+    }
+    if root.open: Words {
+        Word {
+            text: root.lights ? @tr("All the lights") : @tr("All keys");
+            chosen: root.all;
+            clicked => {
+                root.toggle("");
+            }
+        }
+        for group in root.groups: Word {
+            text: LogitechText.group(group.group);
+            chosen: group.chosen;
+            clicked => {
+                root.toggle(group.group);
+            }
+        }
+    }
+}
+
+// The lights Rigsapp drives: what they show, and on a keyboard, key by key.
+component Lighting inherits VerticalLayout {
+    in property <length> room;
+    property <DeviceLightCard> light: LogitechEditor.light;
+    property <bool> coloured: root.light.effect == "fixed" || root.light.effect == "breathing" || root.light.effect == "ripple" || root.light.effect == "reactive" || root.light.effect == "starlight";
+    property <bool> timed: root.light.paced && (root.light.effect == "breathing" || root.light.effect == "cycle" || root.light.effect == "wave");
+    property <[string]> directions: root.light.paced ? ["right", "left", "up", "down", "outwards"] : ["right", "left"];
+
+    function show(effect: string, period: int, brightness: int, direction: string) {
+        LogitechEditor.show-light(effect, root.light.colour, period, brightness, direction);
+    }
+
+    spacing: 20px;
+    alignment: start;
+    EffectTiles {
+        width: root.room;
+        effects: root.light.effects;
+        current: root.light.effect;
+        colour: root.light.colour;
+        own: !LogitechEditor.card.keeps;
+        chosen(effect) => {
+            root.show(effect, root.light.period, root.light.brightness, root.light.direction);
+        }
+    }
+    if root.light.keys && root.light.effect == "fixed": KeyMap {
+        keys: LogitechEditor.keys;
+        columns: root.light.width;
+        rows: root.light.height;
+        click-at(x, y, adding) => {
+            LogitechEditor.click-at(x, y, adding);
+        }
+        select-area(x0, y0, x1, y1, adding) => {
+            LogitechEditor.select-area(x0, y0, x1, y1, adding);
+        }
+        toggle-key(key) => {
+            LogitechEditor.toggle-key(key);
+        }
+    }
+    if root.light.keys && root.light.effect == "fixed": KeysLine {
+        count: root.light.chosen;
+        whole: self.lights ? @tr("All the lights") : @tr("The whole keyboard");
+        lights: LogitechEditor.card.kind != "keyboard";
+        all: root.light.all-chosen;
+        groups: LogitechEditor.groups;
+        toggle(group) => {
+            LogitechEditor.toggle-group(group);
+        }
+    }
+    if root.coloured: ColourRow {
+        room: root.room;
+        known: !root.light.mixed;
+        unlit: root.light.effect == "fixed";
+        colour: root.light.colour;
+        picked(colour) => {
+            LogitechEditor.colour-keys(colour);
+        }
+        typed(text) => {
+            LogitechEditor.type-key-colour(text);
+        }
+    }
+    if root.light.effect == "wave": Words {
+        for direction in root.directions: Word {
+            text: LogitechText.direction(direction);
+            chosen: root.light.direction == direction;
+            clicked => {
+                root.show(root.light.effect, root.light.period, root.light.brightness, direction);
+            }
+        }
+    }
+    if root.timed: SliderLine {
+        text: @tr("One turn lasts");
+        minimum: 1000;
+        maximum: 20000;
+        step: 500;
+        default-value: 5000;
+        value: root.light.period;
+        value-text: @tr("{} s", round(self.shown / 1000));
+        changed(ms) => {
+            root.show(root.light.effect, round(ms), root.light.brightness, root.light.direction);
+        }
+    }
+    // Its own slider only when the device has none for all its lights.
+    if root.timed && (!LogitechEditor.dims || root.light.brightness != 100): SliderLine {
+        text: @tr("Brightness");
+        minimum: 1;
+        maximum: 100;
+        default-value: 100;
+        value: root.light.brightness;
+        value-text: @tr("{}%", round(self.shown));
+        changed(percent) => {
+            root.show(root.light.effect, root.light.period, round(percent), root.light.direction);
+        }
+    }
+    Hint {
+        text: LogitechEditor.card.keeps ? (root.light.effect == "unknown" ? @tr("The keyboard is showing another of its own effects. What you choose here is saved in its memory.") : @tr("The keyboard keeps this lighting in its own memory, even on another computer.")) : LogitechEditor.card.alone ? @tr("RigsApp restores this lighting every time the device turns on. “As before” brings back its own lighting.") : LogitechEditor.card.driven ? @tr("This lighting stays while RigsApp is running. “As before” gives a static rainbow if you changed something else here, otherwise its own lighting.") : @tr("This lighting stays while RigsApp is running. “As before” gives the device its own lights back.");
+    }
+}
+
+// A button of the device: its name, and what it does.
+component ControlLine {
+    in property <DeviceControlRow> item;
+    in property <bool> chosen;
+    callback clicked();
+
+    property <string> name: LogitechText.control(root.item.control);
+    property <string> does: LogitechText.does(root.item.job, root.item.action, root.item.moves);
+
+    height: 38px;
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.does;
+    accessible-checked: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        background: root.chosen ? Theme.card-hover : touch.has-hover ? Theme.nav-hover : transparent;
+        border-radius: Theme.radius;
+    }
+    if root.chosen: Rectangle {
+        x: 0;
+        width: 3px;
+        background: LogitechText.job-hue(root.item.job, root.item.action);
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: LogitechText.job-icon(root.item.job, root.item.action);
+                hue: LogitechText.job-hue(root.item.job, root.item.action);
+                side: 20px;
+            }
+        }
+        Text {
+            text: root.name;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.does;
+            color: root.item.job == "own" ? Theme.text-label : LogitechText.job-hue(root.item.job, root.item.action);
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    if focus.has-focus: Rectangle {
+        border-width: 2px;
+        border-color: Theme.accent;
+        border-radius: Theme.radius;
+    }
+}
+
+// Ready-made jobs of one kind, one under the other: two columns when there is room.
+component JobLines {
+    in property <[string]> jobs;
+    // Their names are long: two columns only on a wide panel.
+    in property <bool> long;
+    in property <string> current;
+    property <int> columns: root.jobs.length > 4 && root.width >= (root.long ? 460px : 300px) ? 2 : 1;
+    property <length> column: (root.width - (root.columns - 1) * 12px) / root.columns;
+    property <int> lines: ceil(root.jobs.length / root.columns);
+
+    height: root.lines * 32px;
+    accessible-role: list;
+    for job[index] in root.jobs: ListChoice {
+        x: floor(index / root.lines) * (root.column + 12px);
+        y: mod(index, root.lines) * 32px;
+        width: root.column;
+        text: LogitechText.job-name(job);
+        chosen: root.current == job;
+        clicked => {
+            LogitechEditor.set-job(job);
+        }
+    }
+}
+
+// What the chosen button does, large, and the kinds of things it can do instead, one open at a time.
+component JobPanel inherits VerticalLayout {
+    property <LogitechCard> card: LogitechEditor.card;
+    property <bool> wheel: root.card.control == 0;
+    property <[string]> ways: root.wheel ? ["left", "right"] : ["press", "up", "down", "left", "right"];
+    // It says itself all that its buttons can do.
+    property <bool> told: LogitechEditor.own-jobs.length > 0;
+    property <bool> own-kind: (root.card.alone || root.card.driven) && !root.card.single-keys && root.card.kind == "mouse";
+    // 0: a key, 1: shortcuts, 2: Windows, 3: sound, 4: clicks, 5: the device itself, 6: the PC,
+    // 7: nothing; -1: none. The one of what the button does, at first.
+    property <int> part: root.part-of(root.card.job, root.card.action);
+    property <string> about: root.card.control + root.card.way;
+    changed about => {
+        root.part = root.part-of(root.card.job, root.card.action);
+    }
+    property <color> hue: LogitechText.job-hue(root.card.job, root.card.action);
+    property <bool> clicks: root.own-kind || (!root.card.clicks-only && !root.card.keeps && !root.card.single-keys);
+    property <bool> itself: root.told || root.own-kind;
+    property <bool> free: !root.card.clicks-only;
+    property <bool> several: root.free && !root.card.single-keys;
+
+    pure function part-of(job: string, action: MouseAction) -> int {
+        return root.of-kind(LogitechText.kind(job, action), job != "");
+    }
+    pure function of-kind(kind: int, ready: bool) -> int {
+        return kind == 1 ? 0 : kind == 5 ? 6 : kind == 6 ? 7 : kind == 8 ? 1 : kind == 3 ? 2 : kind == 2 ? 3 : kind == 7 ? -1
+            : kind == 0 ? (root.told && ready ? 5 : 4) : 5;
+    }
+    // Where a kind shows among those this device can give.
+    pure function there(part: int) -> bool {
+        return part == 7 || (part == 4 ? root.clicks : part == 5 ? root.itself : part == 1 || part == 2 ? root.several : root.free);
+    }
+    pure function one(part: int) -> int {
+        return root.there(part) ? 1 : 0;
+    }
+    pure function before(index: int) -> int {
+        return (index > 0 ? root.one(4) : 0) + (index > 1 ? root.one(0) : 0) + (index > 2 ? root.one(3) : 0) + (index > 3 ? root.one(5) : 0)
+            + (index > 4 ? root.one(1) : 0) + (index > 5 ? root.one(2) : 0) + (index > 6 ? root.one(6) : 0) + (index > 7 ? 1 : 0);
+    }
+
+    alignment: start;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 14px;
+        Rectangle {
+            width: 60px;
+            height: 60px;
+            border-radius: Theme.radius;
+            background: root.hue.with-alpha(0.14);
+            Glyph {
+                name: LogitechText.job-icon(root.card.job, root.card.action);
+                hue: root.hue;
+                side: 32px;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: LogitechText.job(root.card.job, root.card.action);
+                font-size: Theme.title-size;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: root.card.of-key ? LogitechEditor.board.key-name : LogitechText.control(root.card.control);
+                    color: Theme.text-label;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                if root.card.job != "own": LinkButton {
+                    text: @tr("As before");
+                    tight: true;
+                    clicked => {
+                        LogitechEditor.set-job("own");
+                    }
+                }
+            }
+        }
+    }
+    if root.wheel || root.card.gestures: Words {
+        for way in root.ways: Word {
+            text: LogitechText.way(way, root.wheel);
+            chosen: root.card.way == way;
+            clicked => {
+                LogitechEditor.choose-way(way);
+            }
+        }
+    }
+    kinds := Rectangle {
+        property <int> columns: root.before(8) < 4 ? root.before(8) : 4;
+        property <length> cell: min(120px, (self.width - (self.columns - 1) * 8px) / self.columns);
+        height: ceil(root.before(8) / self.columns) * 82px - 8px;
+        for kind[index] in [
+            { part: 4, icon: "mouse", name: @tr("Click"), hue: Theme.kind-click },
+            { part: 0, icon: "keyboard", name: @tr("Key"), hue: Theme.kind-key },
+            { part: 3, icon: "music-notes", name: @tr("Music"), hue: Theme.kind-media },
+            { part: 5, icon: "sliders-horizontal", name: Kinds.name(root.card.kind), hue: Theme.kind-device },
+            { part: 1, icon: "command", name: @tr("Shortcut"), hue: Theme.kind-key },
+            { part: 2, icon: "windows-logo", name: "Windows", hue: Theme.kind-web },
+            { part: 6, icon: "app-window", name: @tr("Program"), hue: Theme.kind-pc },
+            { part: 7, icon: "prohibit", name: @tr("Nothing"), hue: Theme.kind-none },
+        ]: PictureTile {
+            property <int> place: root.before(index);
+            visible: root.there(kind.part);
+            x: mod(self.place, kinds.columns) * (kinds.cell + 8px);
+            y: floor(self.place / kinds.columns) * 82px;
+            width: kinds.cell;
+            icon: kind.icon;
+            text: kind.name;
+            hue: kind.hue;
+            chosen: root.part == kind.part;
+            clicked => {
+                root.part = kind.part;
+                LogitechEditor.capture(false);
+                if (kind.part == 7) {
+                    LogitechEditor.set-job("nothing");
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 10px;
+        if root.part == 5 && root.told: JobLines {
+            jobs: LogitechEditor.own-jobs;
+            current: root.card.job;
+        }
+        if root.part == 4 && root.clicks: JobLines {
+            jobs: root.own-kind ? ["left-click", "right-click", "middle", "back", "forward"] : ["middle", "back", "forward"];
+            current: root.card.job;
+        }
+        if root.part == 5 && root.own-kind: JobLines {
+            long: true;
+            jobs: root.card.driven ? ["dpi-up", "dpi-down", "dpi-cycle", "dpi-shift"] : root.card.tilts ? ["dpi-up", "dpi-down", "dpi-cycle", "dpi-shift", "wheel-mode", "wheel-left", "wheel-right"] : ["dpi-up", "dpi-down", "dpi-cycle", "dpi-shift"];
+            current: root.card.job;
+        }
+        if root.part == 5 && root.own-kind && root.card.alone && root.card.key-set == 1: JobLines {
+            jobs: ["hypershift"];
+            current: root.card.job;
+        }
+        if root.part == 5 && root.own-kind && root.card.alone && root.card.key-set == 1: Hint {
+            text: @tr("Hypershift: a second job for every button while this one is held.");
+        }
+        if root.part == 0: HorizontalLayout {
+            alignment: start;
+            SecondaryButton {
+                text: root.card.capturing ? @tr("Press the key now… (Esc to cancel)") : root.card.single-keys ? @tr("Choose the key…") : @tr("Choose the key or combination…");
+                clicked => {
+                    LogitechEditor.capture(!root.card.capturing);
+                }
+            }
+        }
+        if root.part == 0 && root.card.single-keys: Hint {
+            text: @tr("On its own, this mouse can only send one key at a time. For a shortcut like Ctrl + C, create a macro below and assign it to the button.");
+        }
+        if root.part == 3: JobLines {
+            jobs: ["play", "next", "previous", "mute", "volume-up", "volume-down"];
+            current: root.card.job;
+        }
+        if root.part == 1: JobLines {
+            jobs: ["copy", "paste", "cut", "undo", "redo", "enter", "escape", "zoom-in", "zoom-out", "tab-next", "tab-previous", "close"];
+            current: root.card.job;
+        }
+        if root.part == 2: JobLines {
+            jobs: root.card.keeps && root.card.kind == "keyboard" ? ["switch-window", "task-view", "show-desktop", "desktop-left", "desktop-right", "capture"] : ["switch-window", "task-view", "show-desktop", "desktop-left", "desktop-right", "capture", "calculator"];
+            current: root.card.job;
+        }
+        if root.part == 2 && root.card.gestures: JobLines {
+            jobs: ["desktops"];
+            current: root.card.job;
+        }
+        if root.part == 6: PcActions {
+            enabled: true;
+            given: root.card.job == "" && root.card.action.kind == "pc" ? root.card.action.name : "";
+            give(name) => {
+                LogitechEditor.set-pc-action(name);
+            }
+        }
+        if root.part == 7: Hint {
+            text: root.card.of-key ? @tr("This key is off.") : @tr("This button is off.");
+        }
+        if root.card.clicks-only: Hint {
+            text: @tr("On this mouse, RigsApp can only give a button a click or a change of speed.");
+        }
+    }
+}
+
+// Which set of jobs the page shows: M1, M2 or M3, or alone and with another key held.
+component KeySets inherits HorizontalLayout {
+    property <LogitechCard> card: LogitechEditor.card;
+    property <[string]> three: ["M1", "M2", "M3"];
+    property <[string]> two: [@tr("Pressed on its own"), root.card.keeps ? @tr("With Fn held") : @tr("With Hypershift held")];
+
+    alignment: start;
+    Segments {
+        label: @tr("Buttons and keys");
+        options: root.card.key-sets > 2 || (!root.card.alone && !root.card.keeps) ? root.three : root.two;
+        current: root.card.key-set - 1;
+        chosen(set) => {
+            LogitechEditor.choose-key-set(set + 1);
+        }
+    }
+}
+
+// The keyboard drawn to set its keys, and those chosen.
+component Board inherits VerticalLayout {
+    in property <string> whole;
+    property <DeviceKeysCard> board: LogitechEditor.board;
+
+    spacing: 16px;
+    KeyMap {
+        keys: LogitechEditor.board-keys;
+        columns: root.board.width;
+        rows: root.board.height;
+        click-at(x, y, adding) => {
+            LogitechEditor.board-click-at(x, y, adding);
+        }
+        select-area(x0, y0, x1, y1, adding) => {
+            LogitechEditor.board-select-area(x0, y0, x1, y1, adding);
+        }
+        toggle-key(key) => {
+            LogitechEditor.board-toggle-key(key);
+        }
+    }
+    KeysLine {
+        count: root.board.chosen;
+        name: root.board.key-name;
+        whole: root.whole;
+        all: root.board.all-chosen;
+        groups: LogitechEditor.board-groups;
+        toggle(group) => {
+            LogitechEditor.board-toggle-group(group);
+        }
+    }
+}
+
+// How deep the keys act, and how soon they act again.
+component Depths inherits VerticalLayout {
+    in property <bool> wide;
+    property <DeviceKeysCard> board: LogitechEditor.board;
+
+    spacing: 20px;
+    if root.board.chosen > 1 && root.board.mixed: Hint {
+        text: @tr("These keys don’t all share the same settings. A change applies to all of them.");
+    }
+    HorizontalLayout {
+        spacing: 24px;
+        KeyTravel {
+            press: press.shown / 10;
+            name: root.board.chosen == 1 ? root.board.key-name : "";
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 6px;
+            Text {
+                text: @tr("The key responds after");
+                color: Theme.text-label;
+            }
+            Text {
+                text: SetupEditor.depth(press.shown / 10);
+                font-size: Theme.big-size;
+                font-weight: 600;
+                color: SetupEditor.depth-hue(press.shown / 10);
+            }
+            press := Slider {
+                colours: Theme.depth;
+                coloured: true;
+                minimum: 1;
+                maximum: root.board.travel;
+                step: 1;
+                default-value: 20;
+                value: root.board.press;
+                label: @tr("The key responds after");
+                value-text: SetupEditor.depth(self.shown / 10);
+                changed(depth) => {
+                    LogitechEditor.set-depth(round(depth), root.board.rapid);
+                }
+            }
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: @tr("Barely touched");
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                }
+                Text {
+                    text: @tr("Pressed all the way");
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        spacing: 12px;
+        SwitchRow {
+            text: @tr("Quick release");
+            detail: @tr("The key releases as soon as you lift your finger a little (Rapid Trigger).");
+            checked: root.board.rapid > 0;
+            toggled(on) => {
+                LogitechEditor.set-depth(root.board.press, on ? 2 : 0);
+            }
+        }
+        if root.board.rapid > 0: SliderLine {
+            text: @tr("Release and press again after");
+            minimum: 1;
+            maximum: 10;
+            default-value: 2;
+            value: root.board.rapid;
+            value-text: SetupEditor.depth(self.shown / 10);
+            changed(depth) => {
+                LogitechEditor.set-depth(root.board.press, round(depth));
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: LogitechEditor.card.keeps ? @tr("Give every key the profile’s main depth") : @tr("Give every key its own depth back");
+                tight: true;
+                clicked => {
+                    LogitechEditor.own-depths();
+                }
+            }
+        }
+    }
+}
+
+// What holds for all the buttons.
+component ButtonNotes inherits Hint {
+    property <LogitechCard> card: LogitechEditor.card;
+
+    text: (root.card.keeps && root.card.guessed ? @tr("Saved in its own memory, even on another computer.") : root.card.keeps && root.card.kind == "keyboard" ? @tr("The keyboard saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change.") : root.card.keeps ? @tr("The mouse saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change.") : root.card.alone ? @tr("The device does this on its own. RigsApp restores your choices every time it turns on.") : @tr("Your choices work as long as RigsApp is running, even with its window closed.")) + (!root.card.alone && !root.card.keeps && root.card.key-sets > 0 ? " " + @tr("Once one G key has a job, the others do nothing until you give them one too.") : "") + (root.card.keeps && root.card.of-key ? " " + @tr("What a key does is saved in the keyboard, for Windows only. Nothing changes on a Mac.") : "");
+}
+
+// A mouse drawn large, a line from each button to its name and what else it does.
+component MouseButtons inherits VerticalLayout {
+    property <LogitechCard> card: LogitechEditor.card;
+
+    spacing: 20px;
+    alignment: start;
+    ButtonMaps {
+        buttons: LogitechEditor.buttons;
+        top-shapes: LogitechEditor.top-shapes;
+        left-shapes: LogitechEditor.left-shapes;
+        top-rows: root.card.top-rows;
+        left-rows: root.card.left-rows;
+        unplaced: root.card.unplaced;
+        drawn: Drawings.of(root.card.drawing);
+        selected: root.card.control;
+        widest: 236px;
+        title-of(row) => {
+            return LogitechText.control(row.control);
+        }
+        detail-of(row) => {
+            return row.job == "own" ? "" : LogitechText.does(row.job, row.action, row.moves);
+        }
+        detailed(row) => {
+            return true;
+        }
+        hue-of(row) => {
+            return LogitechText.job-hue(row.job, row.action);
+        }
+        // A second click leaves the button.
+        picked(row) => {
+            LogitechEditor.choose-control(row.control == root.card.control ? -1 : row.control);
+        }
+    }
+    if root.card.key-sets > 1: KeySets { }
+}
+
+// The buttons without a drawing to show them on, in a list.
+component ControlList inherits VerticalLayout {
+    alignment: start;
+    for row in LogitechEditor.controls: ControlLine {
+        item: row;
+        chosen: LogitechEditor.card.control == row.control;
+        clicked => {
+            LogitechEditor.choose-control(row.control);
+        }
+    }
+}
+
+component NothingChosen inherits VerticalLayout {
+    in property <bool> key;
+    spacing: 6px;
+    alignment: start;
+    Text {
+        text: root.key ? @tr("Choose a key") : @tr("Choose a button");
+        font-size: Theme.title-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Hint {
+        text: root.key ? @tr("Click a key on the drawing to change what it does.") : @tr("Click it on the drawing, or click its name, to see what it can do.");
+    }
+}
+
+// What the buttons of a mouse do, or the keys and dials of a keyboard.
+component ButtonsPart inherits VerticalLayout {
+    in property <bool> wide;
+    in property <length> room;
+    property <LogitechCard> card: LogitechEditor.card;
+    property <DeviceKeysCard> board: LogitechEditor.board;
+    property <bool> mapped: root.card.top-rows > 0;
+    property <bool> listed: LogitechEditor.controls.length > 0;
+
+    spacing: 24px;
+    if root.mapped && root.wide: HorizontalLayout {
+        spacing: 32px;
+        MouseButtons {
+            width: root.room - 352px;
+        }
+        VerticalLayout {
+            width: 320px;
+            alignment: start;
+            if root.card.control >= 0: JobPanel { }
+            if root.card.control < 0: NothingChosen { }
+        }
+    }
+    if root.mapped && !root.wide: MouseButtons { }
+    if root.mapped && !root.wide && root.card.control >= 0: JobPanel { }
+    if !root.mapped && root.board.changes: Board {
+        whole: @tr("No key chosen");
+    }
+    if !root.mapped && root.card.key-sets > 1: KeySets { }
+    if !root.mapped && root.board.changes && root.board.chosen > 0 && !root.card.of-key && root.card.control < 0: Hint {
+        text: root.board.chosen == 1 ? @tr("This key can’t be changed here.") : @tr("Select a single key to change what it does.");
+    }
+    if !root.mapped && root.listed && root.wide: HorizontalLayout {
+        spacing: 40px;
+        ControlList {
+            width: 340px;
+        }
+        VerticalLayout {
+            width: root.room - 380px;
+            alignment: start;
+            if root.card.control >= 0: JobPanel { }
+            if root.card.control < 0: Hint {
+                text: root.board.changes ? @tr("Choose a key or a button to change what it does.") : @tr("Choose a button to change what it does.");
+            }
+        }
+    }
+    if !root.mapped && root.listed && !root.wide: ControlList { }
+    if !root.mapped && !(root.listed && root.wide) && root.card.control >= 0: HorizontalLayout {
+        alignment: start;
+        JobPanel {
+            width: min(root.room, 720px);
+        }
+    }
+    if LibraryEditor.open: Rule { }
+    if LibraryEditor.open: LibraryPanel {
+        wide: root.wide;
+    }
+    if root.listed || root.board.changes: ButtonNotes { }
+}
+
+// The settings of a section; the rarer ones folded under them.
+export component SectionRows inherits VerticalLayout {
+    in property <int> place;
+    in property <length> room;
+    property <bool> open;
+    // The usual effects show above; these are all those of the maker.
+    property <bool> effects: LogitechEditor.rest[root.place].length == 1 && LogitechEditor.rest[root.place][0].family == "light-effect";
+
+    alignment: start;
+    spacing: 14px;
+    SettingList {
+        rows: LogitechEditor.sections[root.place];
+        room: root.room;
+    }
+    if LogitechEditor.rest[root.place].length > 0: Folder {
+        icon: "sliders-horizontal";
+        hue: Theme.kind-pc;
+        title: root.effects ? @tr("All its effects") : @tr("Other settings");
+        state: root.effects ? @tr("{} effects", LogitechEditor.rest[root.place][0].values.length) : LogitechEditor.rest[root.place].length;
+        open: root.open;
+        fold => {
+            root.open = !root.open;
+        }
+        if root.open: SettingList {
+            rows: LogitechEditor.rest[root.place];
+            room: root.room;
+        }
+    }
+}
+
+component Equalizer inherits VerticalLayout {
+    in property <length> room;
+    // Alone in its section, it is what the user came for.
+    property <bool> open: Places.count(Places.sound) == 0;
+
+    Folder {
+        icon: "wave-sine";
+        hue: Theme.kind-media;
+        title: @tr("Equalizer, saved in the headset");
+        state: @tr("{} bands", LogitechEditor.equalizer.length);
+        open: root.open;
+        fold => {
+            root.open = !root.open;
+        }
+        if root.open: SettingList {
+            rows: LogitechEditor.equalizer;
+            room: root.room;
+        }
+    }
+}
+
+// Settings shown but not to be changed.
+component Locked inherits Rectangle {
+    in property <bool> on;
+
+    VerticalLayout {
+        opacity: root.on ? 0.55 : 1;
+        @children
+    }
+    if root.on: TouchArea { }
+}
+
+export component LogitechPage inherits VerticalLayout {
+    in property <length> page-width;
+    in property <[Gear]> gear;
+    in property <int> page;
+
+    property <LogitechCard> card: LogitechEditor.card;
+    property <DeviceKeysCard> board: LogitechEditor.board;
+    property <DeviceLightCard> light: LogitechEditor.light;
+    // `page-width` leaves 16 px that this page fills, like its first line.
+    property <length> room: root.page-width + 16px;
+    property <bool> wide: root.page-width >= 700px;
+    property <bool> keyboard: root.card.kind == "keyboard";
+    property <bool> headset: root.card.kind == "headset";
+    // Only read (`can_change` in rigsapp-hid): the service refuses every change.
+    property <bool> locked: root.card.read-only;
+    // What Windows does for it: surround, and its own microphone in its ears.
+    property <bool> around: root.headset && HeadsetSound.card.surround >= 0;
+    property <bool> heard: root.headset && HeadsetSound.card.sidetone >= 0;
+    property <bool> battery-known: BatteryEditor.story.percent >= 0;
+    property <int> jobs: LogitechEditor.controls.length + (root.board.changes ? 1 : 0);
+
+    property <[SectionTab]> tabs: [
+        { id: 0, icon: root.keyboard ? "keyboard" : root.headset ? "hand-tap" : "cursor-click", hue: root.keyboard ? Theme.kind-key : root.headset ? Theme.kind-media : Theme.kind-click, there: root.jobs > 0 || Places.count(0) > 0, name: root.keyboard ? @tr("Keys") : root.headset ? @tr("Touch controls") : @tr("Buttons"), value: root.jobs == 0 ? Places.number(0) : root.card.changed == 0 ? @tr("No changes") : root.card.changed == 1 ? @tr("1 change") : @tr("{} changes", root.card.changed) },
+        { id: 1, icon: "hand-tap", hue: Theme.kind-device, there: root.board.travel > 0 || Places.count(1) > 0, name: @tr("Response"), value: root.board.travel == 0 ? Places.value(1) : root.card.depth == 0 ? @tr("Varies by key") : SetupEditor.depth(root.card.depth / 10) },
+        { id: 2, icon: "gauge", hue: Theme.kind-device, there: Places.count(2) > 0, name: @tr("Sensitivity"), value: Places.value(2) },
+        { id: 3, icon: "mouse", hue: Theme.kind-key, there: Places.count(3) > 0, name: @tr("Clicks and wheel"), value: Places.value(3) },
+        { id: 4, icon: "speaker-high", hue: Theme.kind-web, there: Places.count(4) + LogitechEditor.equalizer.length > 0 || root.around, name: @tr("Sound"), value: Places.count(4) > 0 ? Places.value(4) : LogitechEditor.equalizer.length > 0 ? @tr("Equalizer") : @tr("Surround sound") },
+        { id: 5, icon: "microphone", hue: Theme.kind-click, there: Places.count(5) > 0 || root.heard, name: @tr("Microphone"), value: Places.value(5) },
+        { id: 6, icon: "palette", hue: Theme.kind-media, there: root.light.present || Places.count(6) > 0, name: @tr("Lighting"), value: root.light.present ? LogitechText.light-name(root.light.effect) : Places.value(6) },
+        { id: 7, icon: "battery-high", hue: Theme.kind-key, there: root.battery-known || Places.count(7) > 0, name: @tr("Battery"), value: root.battery-known ? @tr("{}%", BatteryEditor.story.percent) : Places.value(7) },
+        { id: 8, icon: "sliders-horizontal", hue: Theme.kind-pc, there: Places.count(8) > 0, name: @tr("Device"), value: Places.value(8) },
+        { id: 9, icon: "windows-logo", hue: Theme.kind-web, there: root.keyboard || root.card.kind == "mouse", name: "Windows", value: root.keyboard ? @tr("Repeat and driver") : @tr("Pointer and driver") },
+        // Played by the PC, for a headset that has none of its own. Last: a section is found by its
+        // place here.
+        { id: 10, icon: "faders", hue: Theme.kind-media, there: root.headset && !LogitechEditor.own-equalizer && (HeadsetSound.card.found || HeadsetSound.card.on), name: @tr("Equalizer"), value: HeadsetSound.state },
+    ];
+    // A keyboard's are in the order of the keyboard page (keyboard.slint).
+    property <[SectionTab]> ordered: root.keyboard ? [root.tabs[6], root.tabs[1], root.tabs[0], root.tabs[2], root.tabs[3], root.tabs[4], root.tabs[5], root.tabs[7], root.tabs[8], root.tabs[9]] : root.tabs;
+    property <int> first: root.keyboard && root.tabs[6].there ? 6 : root.keyboard && root.tabs[1].there ? 1 : root.tabs[0].there ? 0 : root.tabs[1].there ? 1 : root.tabs[2].there ? 2 : root.tabs[3].there ? 3 : root.tabs[4].there ? 4 : root.tabs[5].there ? 5 : root.tabs[6].there ? 6 : root.tabs[7].there ? 7 : root.tabs[8].there ? 8 : root.tabs[10].there ? 10 : 9;
+    // Without a section for Windows, its driver goes under the last of them; alone, on the page.
+    property <int> last: root.tabs[9].there ? -1 : root.tabs[8].there ? 8 : root.tabs[7].there ? 7 : root.tabs[6].there ? 6 : root.tabs[5].there ? 5 : root.tabs[4].there ? 4 : root.tabs[3].there ? 3 : root.tabs[2].there ? 2 : root.tabs[1].there ? 1 : root.tabs[0].there ? 0 : -1;
+    // The one open, if this device has it.
+    property <int> open: Sections.open >= 0 && root.tabs[Sections.open].there ? Sections.open : root.first;
+    // Settings alone have the device drawn beside them.
+    property <bool> pictured: root.open >= 2 && root.open != 9 && !(root.open == 6 && root.light.present && root.light.keys) && !root.keyboard;
+    property <length> column: root.pictured && root.wide ? root.room * 0.62 - 40px : min(root.room, 720px);
+
+    spacing: Theme.page-gap;
+    HorizontalLayout {
+        spacing: 16px;
+        PageTitle {
+            horizontal-stretch: 1;
+            title: Kinds.name(root.card.kind);
+            device: root.card.maker + " " + root.card.name;
+            detail: root.card.connected ? root.card.name : @tr("{}, asleep or out of range", root.card.name);
+            // No copy of what the device never told.
+            untried: root.locked ? "" : root.card.keeps && !root.card.guessed ? @tr("RigsApp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change.", root.card.name) : @tr("RigsApp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes.", root.card.name);
+        }
+        if root.card.connected && (root.card.kind == "mouse" || root.keyboard): VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            CheckButton { kind: root.keyboard ? "keyboard" : "mouse"; }
+        }
+    }
+    if root.locked: Text {
+        text: @tr("RigsApp only changes the {} with firmware 2.13 or later. Update it in Wootility, then come back here.", root.card.name);
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.card.vendor != "" && !root.locked: Text {
+        text: @tr("{} is running and may restore its own settings.", root.card.vendor);
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.card.error != "": HorizontalLayout {
+        spacing: 20px;
+        Problem {
+            text: @tr("It couldn’t be read: {}", Plain.say(root.card.error));
+            cause: root.card.error;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: @tr("Try again");
+                clicked => {
+                    LogitechEditor.retry();
+                }
+            }
+        }
+    }
+    if root.card.error == "" && !root.card.read: Hint {
+        text: @tr("Reading the device…");
+    }
+    if root.card.read: SectionBar {
+        tabs: root.ordered;
+        current: root.open;
+        chosen(id) => {
+            LogitechEditor.capture(false);
+            Sections.open = id;
+        }
+    }
+
+    if root.card.read && root.open == 0 && root.jobs > 0: ButtonsPart {
+        wide: root.wide;
+        room: root.room;
+    }
+    if root.card.read && root.open == 1 && root.board.travel > 0: Locked {
+        on: root.locked;
+        Board {
+            whole: @tr("The whole keyboard");
+        }
+    }
+    if root.card.read && root.open == 1 && root.board.travel > 0: Locked {
+        on: root.locked;
+        HorizontalLayout {
+            alignment: start;
+            Depths {
+                width: root.column;
+                wide: root.wide;
+            }
+        }
+    }
+    if root.card.read && root.open == 1 && root.board.travel == 0 && root.card.maker == "Wooting": Hint {
+        text: @tr("RigsApp can’t read the depth of this keyboard’s keys, so it leaves it as it is.");
+    }
+    if root.card.read && root.open == 6: FollowsNote { device: LogitechEditor.key; }
+    if root.card.read && root.open == 6 && root.light.present && !(root.pictured && root.wide): Locked {
+        on: root.locked;
+        Lighting {
+            room: root.room;
+        }
+    }
+    if root.card.read && root.open != 9 && Places.count(root.open) + (root.open == 4 ? LogitechEditor.equalizer.length : 0) + (root.open == 6 && root.light.present && root.pictured && root.wide ? 1 : 0) + (root.open == 7 && root.battery-known ? 1 : 0) + ((root.open == 4 && root.around) || (root.open == 5 && root.heard) || root.open == 10 ? 1 : 0) > 0: Locked {
+        on: root.locked;
+        HorizontalLayout {
+            alignment: start;
+            spacing: 40px;
+            if root.pictured && root.wide: VerticalLayout {
+                width: root.room * 0.38;
+                alignment: start;
+                Rectangle {
+                    height: 260px;
+                    for item in root.gear: Rectangle {
+                        if item.page == root.page: DevicePicture {
+                            x: (parent.width - self.width) / 2;
+                            width: min(parent.width, parent.height);
+                            height: parent.height;
+                            gear: item;
+                            widest: 260px;
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                width: root.column;
+                alignment: start;
+                if root.open == 6 && root.light.present && root.pictured && root.wide: VerticalLayout {
+                    padding-bottom: 16px;
+                    Lighting {
+                        room: root.column;
+                    }
+                }
+                if root.open == 7 && root.battery-known: VerticalLayout {
+                    padding-bottom: 16px;
+                    BatteryPart { ruled: Places.count(7) > 0; }
+                }
+                SectionRows {
+                    place: root.open;
+                    room: root.column;
+                }
+                if root.open == 4 && LogitechEditor.equalizer.length > 0: Equalizer {
+                    room: root.column;
+                }
+                if root.open == 4 && root.around: SurroundPart { }
+                if root.open == 5 && root.heard: SidetonePart { }
+                if root.open == 10: EqualizerPart {
+                    room: root.column;
+                }
+            }
+        }
+    }
+    if root.card.read && root.open == 9: HorizontalLayout {
+        alignment: start;
+        VerticalLayout {
+            width: root.column;
+            if root.keyboard: RepeatPart { }
+            if root.card.kind == "mouse": PointerPart { }
+        }
+    }
+    if root.card.read && root.open == root.last: HorizontalLayout {
+        alignment: start;
+        DriverFolder {
+            width: root.column;
+            page: root.page;
+            subject: root.card.name;
+        }
+    }
+    if root.card.read && root.open == 9: DriverCard {
+        page: root.page;
+        subject: root.card.name;
+    }
+
+    if root.card.read && root.open != 9 && root.card.guessed: Hint {
+        text: root.card.kind == "mouse" ? @tr("This mouse can’t report its settings. Anything you haven’t changed here is shown as on a new one.") : root.card.kind == "keyboard" ? @tr("This keyboard can’t report its settings: it’s shown as new. A change may reset what you set in the maker’s app, and RigsApp can’t keep a copy.") : @tr("This headset can’t report all its settings. Anything you haven’t changed here is shown as on a new one.");
+    }
+    if root.open != 9: PageFoot {
+        folds: false;
+        ruled: false;
+        can-undo: root.card.can-undo;
+        undo => {
+            LogitechEditor.undo();
+        }
+    }
+}

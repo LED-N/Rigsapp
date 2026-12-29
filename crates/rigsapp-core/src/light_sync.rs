@@ -1,0 +1,438 @@
+//! The same light on every device at once: what the user chose ([`Sync`]), and how each kind of
+//! device is asked for it. No input or output.
+//!
+//! Rigsapp keeps the choice, never the devices: it is shown over what each of them was set to,
+//! and that comes back when the user turns it off or leaves a device out.
+//!
+//! The devices whose pictures Rigsapp draws all follow one clock ([`beat`]), so they breathe and
+//! change colour together. The others play an effect of their own, asked for with the same
+//! speed: they start together and may drift apart.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::RangeInclusive;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use serde::{Deserialize, Serialize};
+
+use crate::light_show::{Colour, Effect, Layer, Motion, Show, Stop};
+
+/// How long one round takes, in milliseconds: what every device takes.
+pub const PERIODS: RangeInclusive<u16> = 1000..=20_000;
+/// In percent.
+pub const BRIGHTNESS: RangeInclusive<u8> = 1..=100;
+/// A device alone has nothing to be in step with.
+pub const ENOUGH: usize = 2;
+
+/// The wheel of colours, where [`Motion::Fade`] and [`Motion::Wave`] go round it.
+const WHEEL: [(u8, [u8; 3]); 6] = [
+    (0, [255, 0, 0]),
+    (17, [255, 255, 0]),
+    (33, [0, 255, 0]),
+    (50, [0, 255, 255]),
+    (67, [0, 0, 255]),
+    (83, [255, 0, 255]),
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Pattern {
+    /// The user's colour, still.
+    Fixed,
+    /// The same, up from black and down again.
+    Breathing,
+    /// Every colour, one after the other.
+    Cycle,
+    /// The rainbow goes across each device.
+    #[default]
+    Wave,
+}
+
+impl Pattern {
+    pub const ALL: [Self; 4] = [Self::Fixed, Self::Breathing, Self::Cycle, Self::Wave];
+
+    /// What a device shows when it cannot show the pattern before.
+    pub fn plainer(self) -> Option<Self> {
+        match self {
+            Self::Wave => Some(Self::Cycle),
+            Self::Cycle | Self::Breathing => Some(Self::Fixed),
+            Self::Fixed => None,
+        }
+    }
+
+    pub fn moves(self) -> bool {
+        self != Self::Fixed
+    }
+
+    /// It shows the user's colour.
+    pub fn has_colour(self) -> bool {
+        matches!(self, Self::Fixed | Self::Breathing)
+    }
+}
+
+/// What the devices show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Look {
+    pub pattern: Pattern,
+    /// Also what a device shows that cannot show several.
+    pub colour: Colour,
+    pub period_ms: u16,
+    pub brightness: u8,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            pattern: Pattern::default(),
+            colour: Colour([0x73, 0x53, 0xF0]),
+            period_ms: 6000,
+            brightness: 100,
+        }
+    }
+}
+
+impl Look {
+    pub fn check(&self) -> Result<(), String> {
+        if !PERIODS.contains(&self.period_ms) {
+            return Err(format!("one round takes {} to {} ms", PERIODS.start(), PERIODS.end()));
+        }
+        if !BRIGHTNESS.contains(&self.brightness) {
+            return Err("the brightness goes from 1 to 100".to_owned());
+        }
+        Ok(())
+    }
+
+    fn dimmed(&self, colour: Colour) -> Colour {
+        Colour::BLACK.toward(colour, f32::from(self.brightness) / 100.0)
+    }
+
+    /// The user's colour, as bright as they want.
+    pub fn still(&self) -> Colour {
+        self.dimmed(self.colour)
+    }
+
+    /// The same on a keyboard whose pictures Rigsapp draws, with these keys. A still colour has
+    /// no effect: every key is [`Look::still`].
+    pub fn show(&self, keys: impl IntoIterator<Item = String>) -> Show {
+        let (motion, stops) = match self.pattern {
+            Pattern::Fixed => return Show::default(),
+            Pattern::Breathing => (
+                Motion::Breathing,
+                vec![Stop {
+                    at: 0,
+                    colour: self.still(),
+                }],
+            ),
+            Pattern::Cycle => (Motion::Fade, self.wheel()),
+            // Where the other devices' rainbows add the time, this one takes it away.
+            Pattern::Wave => (Motion::Wave, reversed(&self.wheel())),
+        };
+        Show {
+            layers: vec![Layer {
+                keys: keys.into_iter().collect(),
+                effect: Effect {
+                    motion,
+                    stops,
+                    period_ms: self.period_ms.into(),
+                    angle: 0,
+                    size: 100,
+                    reverse: false,
+                    film: None,
+                },
+            }],
+            ..Show::default()
+        }
+    }
+
+    fn wheel(&self) -> Vec<Stop> {
+        WHEEL
+            .iter()
+            .map(|&(at, colour)| Stop {
+                at,
+                colour: self.dimmed(Colour(colour)),
+            })
+            .collect()
+    }
+}
+
+/// The same colours round the other way, from the same start.
+fn reversed(stops: &[Stop]) -> Vec<Stop> {
+    let mut back: Vec<Stop> = stops
+        .iter()
+        .map(|stop| Stop {
+            at: (100 - stop.at) % 100,
+            colour: stop.colour,
+        })
+        .collect();
+    back.sort_by_key(|stop| stop.at);
+    back
+}
+
+/// What the user chose, as Rigsapp keeps it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sync {
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default)]
+    pub look: Look,
+    /// The devices that keep their own light, by their names in the program.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub left_out: BTreeSet<String>,
+}
+
+impl Sync {
+    /// What `device` shows instead of its own light, if it does.
+    pub fn look_of(&self, device: &str) -> Option<Look> {
+        (self.on && !self.left_out.contains(device)).then_some(self.look)
+    }
+}
+
+/// What the user chose for one light of the PC itself (a fan, a cooler, the motherboard): those
+/// have no page and no memory of their own that Rigsapp could rely on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OwnLight {
+    Dark,
+    Look(Look),
+}
+
+/// By the device's name in the program. Those that are not there keep the light they came with.
+pub type OwnLights = BTreeMap<String, OwnLight>;
+
+/// Everything chosen for the lights of the PC itself.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Chosen {
+    pub sync: Sync,
+    pub own: OwnLights,
+}
+
+impl Chosen {
+    /// What `device` shows; `None`: what it did before Rigsapp. The light of all the devices
+    /// goes first.
+    pub fn of(&self, device: &str) -> Option<OwnLight> {
+        let shared = self.sync.look_of(device).map(OwnLight::Look);
+        shared.or_else(|| self.own.get(device).copied())
+    }
+}
+
+/// What is missing for Rigsapp to set the light of a part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PartNeeds {
+    /// It only takes a light from the program that turns its fans, and Rigsapp turns none.
+    Fans,
+    /// Rigsapp's helper, or a newer one.
+    Helper,
+    /// A way that works: on a real one, none of those known changed anything.
+    NoWay,
+}
+
+/// Why a part does not take the light chosen for it, though it could.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LightProblem {
+    /// It does not answer, or answers with an error: it is tried again now and then.
+    Refused,
+    /// This program sets its lights, and is left to.
+    Held(String),
+}
+
+/// A motherboard that only lights what is plugged into it, by its maker and its name. Gigabyte's
+/// A620 have sockets for lights and none of their own.
+pub fn has_no_light_of_its_own(motherboard: &str) -> bool {
+    motherboard.to_uppercase().starts_with("GIGABYTE A620")
+}
+
+/// Something with lights inside the PC.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LitPart {
+    /// Also its name in [`Sync::left_out`] and [`OwnLights`].
+    pub id: String,
+    pub name: String,
+    /// "motherboard" or "cooler".
+    pub kind: String,
+    /// What it can show.
+    pub shows: Vec<Pattern>,
+    #[serde(default)]
+    pub needs: Option<PartNeeds>,
+    #[serde(default)]
+    pub problem: Option<LightProblem>,
+    /// Its own light may only come back once it lost its power.
+    #[serde(default)]
+    pub keeps_last: bool,
+}
+
+impl LitPart {
+    /// What it shows when `wanted` is chosen: the nearest it can.
+    pub fn nearest(&self, wanted: Pattern) -> Pattern {
+        std::iter::successors(Some(wanted), |pattern| pattern.plainer())
+            .find(|pattern| self.shows.contains(pattern))
+            .unwrap_or(Pattern::Fixed)
+    }
+}
+
+/// How well a device follows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Follows {
+    /// It shows the light chosen.
+    Exactly,
+    /// It cannot: it shows another pattern, the nearest.
+    Nearly(Pattern),
+    /// A hub that only takes a light from the program that turns its fans: Rigsapp turns none.
+    NeedsFans,
+    /// The motherboard's lights, through Rigsapp's helper: the user did not turn it on, or it is of
+    /// an older Rigsapp.
+    NeedsHelper,
+    /// It would write each change in its own memory, for good.
+    #[default]
+    #[serde(other)]
+    Not,
+}
+
+/// A device with lights.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Follower {
+    pub id: String,
+    pub name: String,
+    /// "keyboard", "mouse"…, if it is known.
+    #[serde(default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub follows: Follows,
+    /// Its own light may only come back once it lost its power.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_last: bool,
+}
+
+impl Follows {
+    /// Whether it can show anything of it now.
+    pub fn can(self) -> bool {
+        !matches!(self, Self::Not | Self::NeedsFans | Self::NeedsHelper)
+    }
+}
+
+/// Whether it is worth proposing: several devices could follow.
+pub fn is_offered(followers: &[Follower]) -> bool {
+    followers.iter().filter(|one| one.follows.can()).count() >= ENOUGH
+}
+
+/// When the clock of the moving lights started: the same moment for every device.
+pub fn beat() -> Instant {
+    static BEAT: OnceLock<Instant> = OnceLock::new();
+    *BEAT.get_or_init(Instant::now)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::light_show::{Moment, Point, Stage};
+
+    fn look(pattern: Pattern) -> Look {
+        Look {
+            pattern,
+            colour: Colour([200, 100, 0]),
+            period_ms: 4000,
+            brightness: 50,
+        }
+    }
+
+    fn at(look: &Look, ms: u64) -> Vec<Colour> {
+        let keys = [("a", 0.0), ("b", 5.0), ("c", 10.0)];
+        let show = look.show(keys.iter().map(|(key, _)| (*key).to_owned()));
+        show.check(|_| true).unwrap();
+        let points = keys.iter().map(|&(key, x)| (key, Point { x, y: 0.0 }, look.still()));
+        Stage::new(points, &show).frame(&Moment {
+            time: Duration::from_millis(ms),
+            ..Moment::default()
+        })
+    }
+
+    #[test]
+    fn a_keyboard_shows_each_pattern_as_bright_as_wanted() {
+        assert_eq!(at(&look(Pattern::Fixed), 500), [Colour([100, 50, 0]); 3]);
+        assert_eq!(at(&look(Pattern::Breathing), 0), [Colour::BLACK; 3]);
+        assert_eq!(at(&look(Pattern::Breathing), 2000), [Colour([100, 50, 0]); 3]);
+        assert_eq!(at(&look(Pattern::Cycle), 0), [Colour([128, 0, 0]); 3]);
+        let wave = at(&look(Pattern::Wave), 0);
+        assert!(wave[0] != wave[1] && wave[1] != wave[2]);
+        assert_eq!(wave[1], Colour([128, 0, 0]), "the middle is where the wheel starts");
+        // The colours of the wheel in the same order as everywhere else, at each place.
+        let later = at(&look(Pattern::Wave), 4000 / 3)[1].0;
+        assert!(later[1] > 100 && later[2] < 5, "red, then green: {later:?}");
+    }
+
+    #[test]
+    fn only_devices_left_in_follow_while_it_is_on() {
+        let mut sync = Sync::default();
+        assert_eq!(sync.look_of("apex"), None);
+        sync.on = true;
+        sync.left_out.insert("k70".to_owned());
+        assert_eq!(sync.look_of("apex"), Some(sync.look));
+        assert_eq!(sync.look_of("k70"), None);
+    }
+
+    #[test]
+    fn one_device_alone_is_not_bothered() {
+        let one = |follows| Follower {
+            id: "a".to_owned(),
+            name: "A".to_owned(),
+            kind: None,
+            follows,
+            keeps_last: false,
+        };
+        assert!(!is_offered(&[
+            one(Follows::Exactly),
+            one(Follows::Not),
+            one(Follows::NeedsFans)
+        ]));
+        assert!(is_offered(&[
+            one(Follows::Exactly),
+            one(Follows::Nearly(Pattern::Fixed))
+        ]));
+    }
+
+    #[test]
+    fn what_no_device_takes_is_refused() {
+        let mut look = Look::default();
+        look.check().unwrap();
+        look.period_ms = 500;
+        assert!(look.check().is_err());
+        look = Look {
+            brightness: 0,
+            ..Look::default()
+        };
+        assert!(look.check().is_err());
+    }
+
+    #[test]
+    fn what_a_device_does_travels_and_an_unknown_answer_is_a_no() {
+        for follows in [
+            Follows::Exactly,
+            Follows::Nearly(Pattern::Cycle),
+            Follows::NeedsFans,
+            Follows::Not,
+        ] {
+            let text = serde_json::to_string(&follows).unwrap();
+            assert_eq!(serde_json::from_str::<Follows>(&text).unwrap(), follows, "{text}");
+        }
+        assert_eq!(serde_json::from_str::<Follows>("\"later\"").unwrap(), Follows::Not);
+    }
+
+    #[test]
+    fn the_light_of_all_goes_before_a_light_of_its_own() {
+        let mut chosen = Chosen::default();
+        assert_eq!(chosen.of("board"), None);
+        chosen.own.insert("board".to_owned(), OwnLight::Dark);
+        assert_eq!(chosen.of("board"), Some(OwnLight::Dark));
+        chosen.sync.on = true;
+        assert_eq!(chosen.of("board"), Some(OwnLight::Look(Look::default())));
+        chosen.sync.left_out.insert("board".to_owned());
+        assert_eq!(chosen.of("board"), Some(OwnLight::Dark));
+        let text = serde_json::to_string(&chosen.own).unwrap();
+        assert_eq!(serde_json::from_str::<OwnLights>(&text).unwrap(), chosen.own);
+        assert!(!Follows::NeedsHelper.can());
+    }
+}

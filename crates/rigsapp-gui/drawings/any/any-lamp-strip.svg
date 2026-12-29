@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 40" data-kind="lamp">
+  <title>Light strip</title>
+  <path class="body" d="M4 0H426C428.2 0 430 1.8 430 4V16C430 18.2 428.2 20 426 20H4C1.8 20 0 18.2 0 16V4C0 1.8 1.8 0 4 0Z"/>
+  <path class="led" d="M14 20H416C418.2 20 420 21.8 420 24V25C420 27.2 418.2 29 416 29H14C11.8 29 10 27.2 10 25V24C10 21.8 11.8 20 14 20Z"/>
+</svg>

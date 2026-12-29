@@ -1,0 +1,403 @@
+// The user's matches on the keys: for each game, whether they are shown, what of them, on which keys, in
+// which colour. The drawing of the keyboard, above, plays an invented match meanwhile.
+//
+// The program fills `MatchEditor` (`match_page.rs`) and answers its callbacks.
+
+import { Theme } from "theme.slint";
+import { LinkButton, Switch } from "widgets.slint";
+import { Glyph } from "glyph.slint";
+import { Choice, SwitchLine } from "parts.slint";
+
+export struct MatchGame {
+    name: string,
+    on: bool,
+    // Not found on this PC: it cannot be turned on.
+    missing: bool,
+    // What it shows, one colour each.
+    hues: [color],
+}
+
+export struct MatchPart {
+    part: string,
+    // Its colour on the keys.
+    hue: color,
+    shown: bool,
+}
+
+export struct MatchCard {
+    // This keyboard can show a match.
+    there: bool,
+    // The game chosen, among `games`, and how many are shown.
+    game: int,
+    id: string,
+    name: string,
+    missing: bool,
+    // The game tells nobody: it is read on the screen.
+    seen: bool,
+    // The game speaks only from its next start on.
+    restart: bool,
+    playing: int,
+    on: bool,
+    keep-others: bool,
+    // The part chosen, among `parts`.
+    part: int,
+    // Its colour can be changed; it was.
+    has-colour: bool,
+    changed: bool,
+    // The keyboard has a small screen; it has a page for the match.
+    screen: bool,
+    on-screen: bool,
+}
+
+export global MatchEditor {
+    in property <MatchCard> shown;
+    in property <[MatchGame]> games;
+    in property <[MatchPart]> parts;
+
+    callback choose-game(int);
+    callback turn(bool);
+    callback choose(int);
+    callback show(int, bool);
+    callback set-colour(color);
+    callback set-colour-text(string);
+    // RigsApp's colour again.
+    callback usual-colour();
+    callback keep-others(bool);
+    // The page of the small screen that shows the match.
+    callback open-screen();
+
+    public pure function name(part: string) -> string {
+        return part == "health" ? @tr("in a game" => "Health") : part == "mana" ? @tr("Mana") : part == "armour" ? @tr("Armor") : part == "shield" && root.shown.id == "warzone" ? @tr("Armor plates") : part == "shield" ? @tr("Shield") : part == "food" ? @tr("Hunger") : part == "experience" ? @tr("Experience") : part == "ammunition" ? @tr("Ammo") : part == "grenades" ? @tr("Grenades") : part == "bomb" ? @tr("The bomb") : part == "spells" ? @tr("Your spells") : part == "abilities" ? @tr("Your spells") : part == "items" ? @tr("Your items") : part == "daylight" ? @tr("Day and night") : part == "summoners" ? @tr("Summoner spells") : part == "allies" ? @tr("Your team") : part == "enemies" ? @tr("Enemies") : part == "dragon" ? @tr("Dragon") : part == "baron" ? @tr("Baron") : part == "boost" ? @tr("Boost") : part == "blue" ? @tr("Blue’s goals") : part == "orange" ? @tr("Orange’s goals") : part == "clock" ? @tr("Time left") : @tr("Big moments");
+    }
+
+    public pure function place(part: string) -> string {
+        return part == "health" || part == "boost" ? @tr("Number row") : part == "mana" || part == "armour" || part == "shield" || part == "food" ? @tr("Bottom row") : part == "ammunition" || part == "clock" || part == "experience" ? @tr("F1 to F12") : part == "spells" ? @tr("Q W E R") : part == "abilities" ? @tr("Q W E D F R") : part == "summoners" ? @tr("D and F") : part == "allies" ? @tr("F1 to F5") : part == "enemies" ? @tr("F8 to F12") : part == "bomb" || part == "daylight" || part == "dragon" ? @tr("The arrows") : part == "grenades" || part == "items" || part == "baron" ? @tr("Above the arrows") : part == "blue" ? @tr("Bottom row, left") : part == "orange" ? @tr("Bottom row, right") : @tr("The other keys");
+    }
+
+    public pure function picture(part: string) -> string {
+        return part == "health" ? "heartbeat" : part == "mana" ? "drop" : part == "armour" ? "shield-check" : part == "shield" ? "shield-check" : part == "food" ? "fork-knife" : part == "experience" ? "star" : part == "ammunition" ? "stack" : part == "grenades" ? "flame" : part == "bomb" ? "timer" : part == "spells" ? "magic-wand" : part == "abilities" ? "magic-wand" : part == "items" ? "squares-four" : part == "daylight" ? "sun" : part == "summoners" ? "sparkle" : part == "allies" ? "users-three" : part == "enemies" ? "skull" : part == "dragon" ? "flame" : part == "baron" ? "alien" : part == "boost" ? "gauge" : part == "blue" ? "arrow-fat-left" : part == "orange" ? "arrow-fat-right" : part == "clock" ? "clock" : "lightning"; // icon
+    }
+
+    public pure function about(game: string, part: string) -> string {
+        return part == "health" && game == "overwatch" ? @tr("The row empties as you lose health, armor and shields included: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" && (game == "counter-strike" || root.shown.seen) ? @tr("The row empties as you lose health: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" ? @tr("The row empties as you lose health: green, then orange, then red. When you’re dead, it fills up until you’re back.") : part == "mana" && game == "dota" ? @tr("The row empties as you use mana.") : part == "mana" ? @tr("The row empties as you use mana. Yellow if your champion uses energy, like the other keys if they use nothing.") : part == "armour" ? @tr("The row empties as your armor wears out.") : part == "shield" && game == "warzone" ? @tr("The row empties as your plates break, and fills up as you put new ones in.") : part == "shield" ? @tr("The row empties as your shield takes hits, and fills up as you recharge it.") : part == "food" ? @tr("The row empties as you get hungry.") : part == "experience" ? @tr("The row fills up until your next level.") : part == "ammunition" ? @tr("What’s left in your magazine. The keys turn red and blink when it’s nearly empty, and dim while you reload.") : part == "grenades" ? @tr("One key for each kind you carry: white for a flashbang, gray for smoke, orange for fire… The last one lights up when you have the bomb.") : part == "bomb" ? @tr("The arrows blink while the bomb is planted, and turn blue once it’s defused. The game tells no app how many seconds are left, so RigsApp doesn’t show it.") : part == "spells" ? @tr("A spell lights up once you learn it, and gets brighter with each level. The game tells no app how long your spells take to come back, so RigsApp doesn’t show it.") : part == "abilities" ? @tr("A spell is lit when it’s ready. Once used, its key starts red and brightens until the spell is back. Your ultimate, R, is golden.") : part == "items" ? @tr("The six keys follow your six items in the game: lit when ready, red then brighter and brighter while they come back.") : part == "daylight" ? @tr("Yellow during the day, purple at night.") : part == "summoners" ? @tr("Each one in its own color: yellow for Flash, red for Ignite, purple for Teleport…") : part == "allies" ? @tr("You, then your teammates. Lit means alive. The key blinks 5 seconds before they’re back.") : part == "enemies" ? @tr("Lit means alive. The key blinks 5 seconds before they’re back.") : part == "dragon" ? @tr("The arrows light up one by one during the last minute, blink when the dragon appears, then stay lit while it’s there.") : part == "baron" ? @tr("The same countdown for Baron. When your team takes it, the keys show how long your bonus lasts.") : part == "boost" ? @tr("The row empties as you use your boost, and fills up on each pad.") : part == "blue" ? @tr("One key lights up for each goal of the blue team.") : part == "orange" ? @tr("One key lights up for each goal of the orange team.") : part == "clock" ? @tr("The row empties as time runs out, and blinks red for the last ten seconds. It stays golden in overtime.") : game == "counter-strike" ? @tr("A flash when you get a kill, then green or red when the round ends. White when a flashbang blinds you, orange when you’re on fire.") : game == "dota" ? @tr("A two-second flash when you get a kill.") : root.shown.seen ? @tr("A short red flash each time you’re hit.") : game == "rocket-league" ? @tr("Every goal lights up the keyboard, in the color of the team that scored.") : @tr("A two-second flash when you get a kill, or when a dragon, Baron or a whole team falls. Red when it’s the enemies’.");
+    }
+}
+
+// A game, with the colours it puts on the keys; a click shows its choices.
+component GameTile {
+    in property <MatchGame> game;
+    in property <bool> chosen;
+    property <bool> lit: root.game.on && !root.game.missing;
+    property <string> state: root.game.missing ? @tr("Not found on this PC") : root.game.on ? @tr("a match" => "Shown") : @tr("Not shown");
+    callback clicked();
+
+    height: 74px;
+    accessible-role: tab;
+    accessible-label: root.game.name;
+    accessible-description: root.state;
+    accessible-item-selected: root.chosen;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: focus.has-focus ? Theme.accent : touch.has-hover ? Theme.control-border : Theme.line;
+        background: root.chosen ? Theme.control-hover : touch.has-hover ? Theme.nav-hover : transparent;
+        clip: true;
+        if root.chosen: Rectangle {
+            y: parent.height - 2px;
+            height: 2px;
+            background: Theme.accent;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.game.name;
+            font-weight: 600;
+            color: root.game.missing ? Theme.text-label : Theme.text;
+            overflow: elide;
+        }
+        Text {
+            text: root.state;
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            overflow: elide;
+        }
+        Rectangle { height: 4px; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 4px;
+            for hue in root.game.hues: Rectangle {
+                width: 12px;
+                height: 4px;
+                border-radius: 2px;
+                background: root.lit ? hue : Theme.track;
+            }
+        }
+    }
+}
+
+// What some keys show, with its own switch; a click chooses it.
+component PartTile {
+    in property <MatchPart> part;
+    in property <bool> chosen;
+    in property <bool> enabled;
+    property <string> name: MatchEditor.name(root.part.part);
+    property <bool> lit: root.enabled && root.part.shown;
+    callback clicked();
+    callback toggled(bool);
+
+    height: 60px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: MatchEditor.place(root.part.part);
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? root.part.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-width: 1px;
+        border-color: Theme.card-border;
+        Rectangle {
+            visible: root.chosen;
+            y: parent.height - self.height;
+            height: 3px;
+            border-bottom-left-radius: Theme.radius;
+            border-bottom-right-radius: Theme.radius;
+            background: root.part.hue;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            root.clicked();
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: MatchEditor.picture(root.part.part);
+                hue: root.lit ? root.part.hue : Theme.text-label;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.name;
+                font-weight: 600;
+                color: root.lit ? Theme.text : Theme.text-label;
+                overflow: elide;
+            }
+            Text {
+                text: MatchEditor.place(root.part.part);
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Switch {
+                small: true;
+                label: root.name;
+                checked: root.part.shown;
+                enabled: root.enabled;
+                toggled(on) => {
+                    root.toggled(on);
+                }
+            }
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+export component MatchParts inherits VerticalLayout {
+    in property <bool> enabled;
+    in property <length> room;
+    property <MatchCard> shown: MatchEditor.shown;
+    property <int> columns: root.room >= 660px ? 3 : root.room >= 420px ? 2 : 1;
+    property <int> rows: ceil(MatchEditor.parts.length / root.columns);
+    property <int> abreast: root.room >= 560px ? 3 : 2;
+
+    spacing: 16px;
+    Rectangle {
+        height: ceil(MatchEditor.games.length / root.abreast) * 82px - 8px;
+        for game[index] in MatchEditor.games: GameTile {
+            property <length> cell: (parent.width + 8px) / root.abreast;
+            x: mod(index, root.abreast) * self.cell;
+            y: floor(index / root.abreast) * 82px;
+            width: self.cell - 8px;
+            game: game;
+            chosen: index == root.shown.game;
+            clicked => {
+                MatchEditor.choose-game(index);
+            }
+        }
+    }
+    SwitchLine {
+        text: @tr("Show my {} matches on the keys. Your own lighting comes back as soon as the match ends.", root.shown.name);
+        checked: root.shown.on;
+        enabled: root.enabled && !root.shown.missing;
+        toggled(on) => {
+            MatchEditor.turn(on);
+        }
+    }
+    if root.shown.missing: Text {
+        text: @tr("RigsApp didn’t find this game on your PC. Install it, then come back here.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if root.shown.on && root.shown.seen: Text {
+        text: @tr("This game tells no app how you’re doing, so RigsApp reads it on your screen, just like you. Nothing changes in the game.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if root.shown.on && root.shown.seen && root.shown.id != "minecraft": Text {
+        text: @tr("It only looks at the corner where your health is. No game maker has approved it though, so it’s your call.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if root.shown.on && root.shown.restart: Text {
+        text: @tr("If the game is open right now, restart it once: it only reads this choice when it starts.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if root.shown.on && root.shown.id == "dota": Text {
+        text: @tr("Dota 2 also needs “-gamestateintegration” in its launch options on Steam.");
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    if !root.shown.missing: Rectangle {
+        height: root.rows * 68px - 8px;
+        for part[index] in MatchEditor.parts: PartTile {
+            property <length> cell: (parent.width + 8px) / root.columns;
+            x: mod(index, root.columns) * self.cell;
+            y: floor(index / root.columns) * 68px;
+            width: self.cell - 8px;
+            part: part;
+            chosen: index == root.shown.part;
+            enabled: root.enabled && root.shown.on;
+            clicked => {
+                MatchEditor.choose(index);
+            }
+            toggled(on) => {
+                MatchEditor.show(index, on);
+            }
+        }
+    }
+    if !root.shown.missing: Text {
+        text: MatchEditor.about(root.shown.id, MatchEditor.parts[root.shown.part].part);
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+}
+
+// What the keys without a role do, and the way to the small screen.
+export component MatchOthers inherits VerticalLayout {
+    in property <bool> enabled;
+    property <MatchCard> shown: MatchEditor.shown;
+
+    spacing: 16px;
+    if root.shown.has-colour && root.shown.changed: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: @tr("Back to RigsApp’s color");
+            tight: true;
+            clicked => {
+                MatchEditor.usual-colour();
+            }
+        }
+    }
+    FlexboxLayout {
+        spacing-horizontal: 12px;
+        spacing-vertical: 8px;
+        cross-axis-alignment: center;
+        Text {
+            text: @tr("The other keys");
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Choice {
+            width: 150px;
+            text: @tr("Dimmed");
+            chosen: !root.shown.keep-others;
+            enabled: root.enabled;
+            clicked => {
+                MatchEditor.keep-others(false);
+            }
+        }
+        Choice {
+            width: 150px;
+            text: @tr("As usual");
+            chosen: root.shown.keep-others;
+            enabled: root.enabled;
+            clicked => {
+                MatchEditor.keep-others(true);
+            }
+        }
+    }
+    if root.shown.screen: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            text: root.shown.on-screen ? @tr("The match is on the small screen too") : @tr("Show the match on the small screen too");
+            tight: true;
+            clicked => {
+                MatchEditor.open-screen();
+            }
+        }
+    }
+}

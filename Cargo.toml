@@ -1,0 +1,202 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/rigsapp-backdrop",
+    "crates/rigsapp-camera",
+    "crates/rigsapp-core",
+    "crates/rigsapp-release",
+    "crates/rigsapp-controllers",
+    "crates/rigsapp-hid",
+    "crates/rigsapp-audio",
+    "crates/rigsapp-ipc",
+    "crates/rigsapp-fans",
+    "crates/rigsapp-devices",
+    "crates/rigsapp-cli",
+    "crates/rigsapp-service",
+    "crates/rigsapp-gui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+# The license is not chosen yet.
+
+[workspace.dependencies]
+url = "2.5"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std","fast","zeroize"] }
+sha2 = "0.10.9"
+# Windows' own TLS, to talk to a Hue Bridge; `ureq` already brings it for the updates.
+native-tls = "0.2.18"
+# The one cipher of the fast link of a Hue Bridge, which Windows' TLS does not offer.
+aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
+semver = "1.0.28"
+flate2 = "1.1.11"
+zeroize = "1.8"
+getrandom = "0.4.3"
+
+rigsapp-backdrop = { path = "crates/rigsapp-backdrop" }
+rigsapp-core = { path = "crates/rigsapp-core" }
+rigsapp-hid = { path = "crates/rigsapp-hid" }
+rigsapp-audio = { path = "crates/rigsapp-audio" }
+rigsapp-ipc = { path = "crates/rigsapp-ipc" }
+rigsapp-fans = { path = "crates/rigsapp-fans" }
+rigsapp-devices = { path = "crates/rigsapp-devices" }
+# Typed deserialization of the device description files.
+serde = { version = "1.0.229", features = ["derive"] }
+# Read-only use: the `display` (serializer) feature is left out.
+toml = { version = "1.2.3", default-features = false, features = ["std", "parse", "display", "serde"] }
+# The messages of the local channel between the service and its clients (CLI, interface):
+# nested, tolerant of versions through serde, readable when debugging.
+serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
+# Noise suppression for the microphone: a pure Rust port of RNNoise (BSD-3-Clause), a small
+# neural network trained on voice. The default features only add its command-line tool.
+nnnoiseless = { version = "0.5.2", default-features = false }
+# Fourier transforms of real signals, for the voice isolation (DeepFilterNet 3, whose network is
+# run by our own code). Already compiled with nnnoiseless.
+realfft = "3.5.1"
+# Raw Win32 bindings: process snapshot (vendor software detection), current user's registry
+# (Windows Dynamic Lighting state, start with Windows), console (Ctrl+C, key presses), folder
+# change notifications, and for the service: tray icon and its menu (Shell, WindowsAndMessaging,
+# HiDpi, LibraryLoader, and Gdi for the window class), single instance (a named mutex, whose
+# function needs Security), and the local channel (named pipes with overlapped I/O, the
+# security descriptor that keeps them to the current user, and the session number), and whether
+# the screen is seen (session locked or disconnected, display off: Power and SystemServices);
+# for the window: the names of the keys on the user's keyboard layout (KeyboardAndMouse).
+# For the fans' helper: a Windows service (Services).
+# For the HID devices: what Windows knows of them (DeviceAndDriverInstallation, Properties) and
+# their report sizes (HumanInterfaceDevice); their reports go through ReadFile and WriteFile.
+# Some decks of keys are serial ports (Communication); their keys play sounds (Multimedia, Debug).
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Devices_Communication",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Services",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Controls",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# COM bindings for WASAPI (audio devices, capture, playback), which windows-sys does not
+# cover. Only used by the FFI module of rigsapp-audio.
+windows = { version = "0.62.2", features = [
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Shell_PropertiesSystem",
+] }
+# Already built as part of `windows`: named here because its `#[implement]` macro (a Rust
+# object Windows calls back, such as the audio device notifications) refers to it by name.
+windows-core = { version = "0.62.2", default-features = false }
+# The interface's toolkit (step 6): `.slint` files compiled to Rust when building (no runtime
+# to install, no reflection), its own drawing of every widget, translations bundled in the
+# executable. Royalty-free license 2.0 (the "About" page credits Slint). Without its default
+# features: winit for the window (not Qt), AccessKit for screen readers, no tray icon (the
+# service has it); the renderer is chosen by rigsapp-gui's own features. `unstable-winit-030`
+# gives the window's attributes before it opens (a dark title bar): an API that may change in a
+# minor version of Slint, to check when updating it.
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "accessibility",
+    "unstable-winit-030",
+] }
+# Compiles the `.slint` files from rigsapp-gui's build.rs.
+slint-build = "1.19.1"
+
+[workspace.lints.rust]
+# `unsafe` is reserved to FFI modules, which opt in with `#![allow(unsafe_code)]`.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+# Every `unsafe` block must explain why it is sound in a `// SAFETY:` comment.
+undocumented_unsafe_blocks = "warn"
+
+# Keep local build artifacts bounded. Production files live in a separate
+# versioned install directory. Opt in to debug info via CARGO_PROFILE_DEV_DEBUG.
+[profile.dev]
+debug = 0
+incremental = false
+
+# Networks run in the tests: many times slower without optimisation.
+[profile.dev.package.rigsapp-backdrop]
+opt-level = 3
+[profile.dev.package.rigsapp-audio]
+opt-level = 2
+[profile.dev.package.nnnoiseless]
+opt-level = 3
+
+# Drawing is most of what the window's tests do: several times faster optimised.
+[profile.dev.package.i-slint-core]
+opt-level = 2
+[profile.dev.package.i-slint-renderer-software]
+opt-level = 2
+[profile.dev.package.resvg]
+opt-level = 2
+[profile.dev.package.usvg]
+opt-level = 2
+[profile.dev.package.tiny-skia-path]
+opt-level = 2
+[profile.dev.package.tiny-skia]
+opt-level = 2
+[profile.dev.package.swash]
+opt-level = 2
+[profile.dev.package.zeno]
+opt-level = 2
+[profile.dev.package.read-fonts]
+opt-level = 2
+[profile.dev.package.harfrust]
+opt-level = 2
+[profile.dev.package.parley]
+opt-level = 2
+[profile.dev.package.parley_engine]
+opt-level = 2
+[profile.dev.package.fontique]
+opt-level = 2
+[profile.dev.package.skrifa]
+opt-level = 2
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

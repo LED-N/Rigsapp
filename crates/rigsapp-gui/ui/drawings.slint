@@ -1,0 +1,610 @@
+// What the devices' drawings share, and the drawing of each kind for a model that has none of its
+// own (those are in `drawings/`, see `model.slint`). Each is laid out in its own units: the paths take them as they are.
+
+import { Theme } from "theme.slint";
+
+// The greys the devices are drawn with: the same light from the top left on each.
+export global Shades {
+    out property <brush> body: @linear-gradient(135deg, #3D4246 0%, #191B1D 100%);
+    out property <brush> under: @linear-gradient(180deg, #2E3235 0%, #1B1D1F 100%);
+    out property <brush> round: @linear-gradient(90deg, #17191B 0%, #3A3F43 50%, #1B1D1F 100%);
+    out property <brush> palm: @radial-gradient(circle, #43494D 0%, #16181A 100%);
+    out property <brush> face: @radial-gradient(circle, #3B4044 0%, #131517 100%);
+    out property <brush> lens: @radial-gradient(circle, #5A6A86 0%, #1A2030 35%, #050607 100%);
+    out property <brush> raised: @linear-gradient(180deg, #565C61 0%, #3C4145 100%);
+    out property <brush> wheel: @linear-gradient(180deg, #202325 0%, #4A5055 50%, #202325 100%);
+    out property <brush> steel: @linear-gradient(90deg, #5B6166 0%, #A9B0B5 45%, #6A7075 100%);
+    out property <brush> keycap: @linear-gradient(180deg, #41464A 0%, #2F3336 100%);
+    out property <brush> pale: @linear-gradient(135deg, #CDD1D4 0%, #8F9599 100%);
+    out property <brush> white: @linear-gradient(135deg, #F2F3F4 0%, #B9BEC2 100%);
+    out property <brush> rubber: @linear-gradient(180deg, #232628 0%, #141617 100%);
+    // Laid over a part: the light it catches, its shadow.
+    out property <brush> gloss: @linear-gradient(180deg, #FFFFFF26 0%, #FFFFFF00 100%);
+    // Light on a rounded part: a disc, and a band down it. Both fade out before their edge.
+    out property <brush> glow: @radial-gradient(circle, #FFFFFF22 0%, #FFFFFF12 35%, #FFFFFF00 70%);
+    out property <brush> sheen: @linear-gradient(90deg, #FFFFFF00 0%, #FFFFFF22 45%, #FFFFFF00 100%);
+    out property <brush> shade: @linear-gradient(180deg, #00000000 0%, #00000070 100%);
+    // What the keyboard of a friend's settings lies on, and the tiles under it.
+    out property <brush> desk: @linear-gradient(180deg, #00000052 0%, #00000085 100%);
+    out property <color> mat-edge: #FFFFFF24;
+    out property <color> screen: #08090A;
+    out property <color> edge: #6A6F73;
+    // The name of a key without light, on its dark cap.
+    out property <color> letter: #B9BEC2;
+    out property <color> part: #3E4246;
+    out property <color> ink: #0B0D0E;
+}
+
+// A drawing `units` wide and `tall` high: as large as its width says.
+export component Drawing {
+    in property <float> units: 1;
+    in property <float> tall: 1;
+    // Its contour: another colour under the pointer.
+    in property <color> outline: Shades.edge;
+    out property <length> u: self.width / root.units;
+    height: self.width * root.tall / root.units;
+    @children
+}
+
+// Any other mouse, seen from above.
+export component MouseDrawing inherits Drawing {
+    units: 200;
+    tall: 396;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M100 6C60 6 38 24 32 60C26 100 36 140 34 180C32 220 20 250 22 296C26 352 56 390 100 390C144 390 174 352 178 296C180 250 168 220 166 180C164 140 174 100 168 60C162 24 140 6 100 6Z";
+        fill: Shades.under;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M88 14C62 16 46 30 41 62C36 98 43 134 42 170C58 180 74 184 88 184Z";
+        fill: Shades.body;
+        stroke: #0B0D0E;
+        stroke-width: 1.8 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M112 14C138 16 154 30 159 62C164 98 157 134 158 170C142 180 126 184 112 184Z";
+        fill: Shades.body;
+        stroke: #0B0D0E;
+        stroke-width: 1.8 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M100 46a11 11 0 0 1 11 11v36a11 11 0 0 1 -11 11a11 11 0 0 1 -11 -11v-36a11 11 0 0 1 11 -11z";
+        fill: #08090A;
+        stroke: Shades.edge;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M100 51a7 7 0 0 1 7 7v34a7 7 0 0 1 -7 7a7 7 0 0 1 -7 -7v-34a7 7 0 0 1 7 -7z";
+        fill: #34393D;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M98.5 51h3v48h-3z";
+        fill: Theme.accent;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M97 122h6a5 5 0 0 1 5 5v16a5 5 0 0 1 -5 5h-6a5 5 0 0 1 -5 -5v-16a5 5 0 0 1 5 -5z";
+        fill: #4A4F54;
+        stroke: Shades.edge;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M42 184C64 194 82 196 100 196C118 196 136 194 158 184C160 226 171 250 169 294C164 346 138 380 100 380C62 380 36 346 31 294C29 250 40 226 42 184Z";
+        fill: Shades.palm;
+        stroke: #0B0D0E;
+        stroke-width: 1.8 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M32 150h2a5 5 0 0 1 5 5v28a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-28a5 5 0 0 1 5 -5z";
+        fill: #4A4F54;
+        stroke: Shades.edge;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M30 194h2a5 5 0 0 1 5 5v28a5 5 0 0 1 -5 5h-2a5 5 0 0 1 -5 -5v-28a5 5 0 0 1 5 -5z";
+        fill: #4A4F54;
+        stroke: Shades.edge;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+}
+
+// What is under the pointer on a drawing.
+export global Shapes {
+    // Among these outlines, the one at this point (in the drawing's units); -1: none.
+    pure callback hit([string], float, float) -> int;
+}
+
+// A button of a drawing, over it: lit under the pointer, violet once chosen.
+export component PartShape inherits Path {
+    in property <float> units;
+    in property <float> tall;
+    in property <bool> aimed;
+    in property <bool> chosen;
+    // The drawing shows no such button by itself.
+    in property <bool> added;
+    in property <color> hue: Theme.accent;
+    // Always a little of its colour, not only once chosen.
+    in property <bool> tinted;
+
+    viewbox-width: root.units;
+    viewbox-height: root.tall;
+    fill: root.chosen ? root.hue.with-alpha(root.tinted ? 0.42 : 0.2) : root.aimed ? (root.tinted ? root.hue.with-alpha(0.3) : Theme.text.with-alpha(0.16)) : root.added ? Shades.part : root.tinted ? root.hue.with-alpha(0.07) : transparent;
+    stroke: root.chosen ? root.hue : root.aimed ? Theme.text-soft : root.added ? Shades.edge : transparent;
+    stroke-width: root.chosen || root.aimed ? 1.6px : 1px;
+    stroke-line-join: round;
+}
+
+// Any other headset.
+export component HeadsetDrawing inherits Drawing {
+    units: 200;
+    tall: 204;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M47 60C50 4 150 4 153 60";
+        stroke: #5A6065;
+        stroke-width: 5 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M47 58C38 78 34 92 32 106";
+        stroke: #5A6065;
+        stroke-width: 5 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M36 104C18 100 6 118 6 150C6 182 18 200 36 196Z";
+        fill: Shades.body;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M27 112C18 118 15 132 15 150C15 168 18 182 27 188";
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M32 104L18 114V140";
+        stroke: #5A6065;
+        stroke-width: 5 * root.u;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M47 100h1a12 12 0 0 1 12 12v76a12 12 0 0 1 -12 12h-1a12 12 0 0 1 -12 -12v-76a12 12 0 0 1 12 -12z";
+        fill: Shades.round;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M42 108V192";
+        stroke: #0E1011;
+        stroke-width: 1 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M153 58C162 78 166 92 168 106";
+        stroke: #5A6065;
+        stroke-width: 5 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M164 104C182 100 194 118 194 150C194 182 182 200 164 196Z";
+        fill: Shades.body;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M173 112C182 118 185 132 185 150C185 168 182 182 173 188";
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M168 104L182 114V140";
+        stroke: #5A6065;
+        stroke-width: 5 * root.u;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M153 100h-1a12 12 0 0 0 -12 12v76a12 12 0 0 0 12 12h1a12 12 0 0 0 12 -12v-76a12 12 0 0 0 -12 -12z";
+        fill: Shades.round;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M158 108V192";
+        stroke: #0E1011;
+        stroke-width: 1 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M48 50C54 -2 146 -2 152 50L139 54C132 18 68 18 61 54Z";
+        fill: Shades.round;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+        stroke-line-join: round;
+    }
+}
+
+// Any other microphone; its light says whether it is on.
+export component MicrophoneDrawing inherits Drawing {
+    units: 90;
+    tall: 178;
+    in property <color> light: Theme.ok;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M11 168a34 8 0 1 0 68 0a34 8 0 1 0 -68 0z";
+        fill: Shades.under;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M41.5 112h7v54h-7z";
+        fill: Shades.under;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M45 4a24 24 0 0 1 24 24v64a24 24 0 0 1 -24 24a24 24 0 0 1 -24 -24v-64a24 24 0 0 1 24 -24z";
+        fill: Shades.round;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M21 62V28C21 14 31 4 45 4C59 4 69 14 69 28V62Z";
+        fill: #565B5F;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M36.6 7.2h1.6v1.6h-1.6zM39.8 7.2h1.6v1.6h-1.6zM43 7.2h1.6v1.6h-1.6zM46.2 7.2h1.6v1.6h-1.6zM49.4 7.2h1.6v1.6h-1.6zM52.6 7.2h1.6v1.6h-1.6zM32.1 10.4h1.6v1.6h-1.6zM35.3 10.4h1.6v1.6h-1.6zM38.5 10.4h1.6v1.6h-1.6zM41.7 10.4h1.6v1.6h-1.6zM44.9 10.4h1.6v1.6h-1.6zM48.1 10.4h1.6v1.6h-1.6zM51.3 10.4h1.6v1.6h-1.6zM54.5 10.4h1.6v1.6h-1.6zM57.7 10.4h1.6v1.6h-1.6zM26.9 13.6h1.6v1.6h-1.6zM30.1 13.6h1.6v1.6h-1.6zM33.4 13.6h1.6v1.6h-1.6zM36.6 13.6h1.6v1.6h-1.6zM39.8 13.6h1.6v1.6h-1.6zM43 13.6h1.6v1.6h-1.6zM46.2 13.6h1.6v1.6h-1.6zM49.4 13.6h1.6v1.6h-1.6zM52.6 13.6h1.6v1.6h-1.6zM55.8 13.6h1.6v1.6h-1.6zM59 13.6h1.6v1.6h-1.6zM25.7 16.8h1.6v1.6h-1.6zM28.9 16.8h1.6v1.6h-1.6zM32.1 16.8h1.6v1.6h-1.6zM35.3 16.8h1.6v1.6h-1.6zM38.5 16.8h1.6v1.6h-1.6zM41.7 16.8h1.6v1.6h-1.6zM44.9 16.8h1.6v1.6h-1.6zM48.1 16.8h1.6v1.6h-1.6zM51.3 16.8h1.6v1.6h-1.6zM54.5 16.8h1.6v1.6h-1.6zM57.7 16.8h1.6v1.6h-1.6zM60.9 16.8h1.6v1.6h-1.6zM23.8 20h1.6v1.6h-1.6zM26.9 20h1.6v1.6h-1.6zM30.1 20h1.6v1.6h-1.6zM33.4 20h1.6v1.6h-1.6zM36.6 20h1.6v1.6h-1.6zM39.8 20h1.6v1.6h-1.6zM43 20h1.6v1.6h-1.6zM46.2 20h1.6v1.6h-1.6zM49.4 20h1.6v1.6h-1.6zM52.6 20h1.6v1.6h-1.6zM55.8 20h1.6v1.6h-1.6zM59 20h1.6v1.6h-1.6zM62.2 20h1.6v1.6h-1.6zM65.4 20h1.6v1.6h-1.6zM22.5 23.2h1.6v1.6h-1.6zM25.7 23.2h1.6v1.6h-1.6zM28.9 23.2h1.6v1.6h-1.6zM32.1 23.2h1.6v1.6h-1.6zM35.3 23.2h1.6v1.6h-1.6zM38.5 23.2h1.6v1.6h-1.6zM41.7 23.2h1.6v1.6h-1.6zM44.9 23.2h1.6v1.6h-1.6zM48.1 23.2h1.6v1.6h-1.6zM51.3 23.2h1.6v1.6h-1.6zM54.5 23.2h1.6v1.6h-1.6zM57.7 23.2h1.6v1.6h-1.6zM60.9 23.2h1.6v1.6h-1.6zM64.1 23.2h1.6v1.6h-1.6zM23.8 26.4h1.6v1.6h-1.6zM26.9 26.4h1.6v1.6h-1.6zM30.1 26.4h1.6v1.6h-1.6zM33.4 26.4h1.6v1.6h-1.6zM36.6 26.4h1.6v1.6h-1.6zM39.8 26.4h1.6v1.6h-1.6zM43 26.4h1.6v1.6h-1.6zM46.2 26.4h1.6v1.6h-1.6zM49.4 26.4h1.6v1.6h-1.6zM52.6 26.4h1.6v1.6h-1.6zM55.8 26.4h1.6v1.6h-1.6zM59 26.4h1.6v1.6h-1.6zM62.2 26.4h1.6v1.6h-1.6zM65.4 26.4h1.6v1.6h-1.6zM22.5 29.6h1.6v1.6h-1.6zM25.7 29.6h1.6v1.6h-1.6zM28.9 29.6h1.6v1.6h-1.6zM32.1 29.6h1.6v1.6h-1.6zM35.3 29.6h1.6v1.6h-1.6zM38.5 29.6h1.6v1.6h-1.6zM41.7 29.6h1.6v1.6h-1.6zM44.9 29.6h1.6v1.6h-1.6zM48.1 29.6h1.6v1.6h-1.6zM51.3 29.6h1.6v1.6h-1.6zM54.5 29.6h1.6v1.6h-1.6zM57.7 29.6h1.6v1.6h-1.6zM60.9 29.6h1.6v1.6h-1.6zM64.1 29.6h1.6v1.6h-1.6zM67.3 29.6h1.6v1.6h-1.6zM23.8 32.8h1.6v1.6h-1.6zM26.9 32.8h1.6v1.6h-1.6zM30.1 32.8h1.6v1.6h-1.6zM33.4 32.8h1.6v1.6h-1.6zM36.6 32.8h1.6v1.6h-1.6zM39.8 32.8h1.6v1.6h-1.6zM43 32.8h1.6v1.6h-1.6zM46.2 32.8h1.6v1.6h-1.6zM49.4 32.8h1.6v1.6h-1.6zM52.6 32.8h1.6v1.6h-1.6zM55.8 32.8h1.6v1.6h-1.6zM59 32.8h1.6v1.6h-1.6zM62.2 32.8h1.6v1.6h-1.6zM65.4 32.8h1.6v1.6h-1.6zM22.5 36h1.6v1.6h-1.6zM25.7 36h1.6v1.6h-1.6zM28.9 36h1.6v1.6h-1.6zM32.1 36h1.6v1.6h-1.6zM35.3 36h1.6v1.6h-1.6zM38.5 36h1.6v1.6h-1.6zM41.7 36h1.6v1.6h-1.6zM44.9 36h1.6v1.6h-1.6zM48.1 36h1.6v1.6h-1.6zM51.3 36h1.6v1.6h-1.6zM54.5 36h1.6v1.6h-1.6zM57.7 36h1.6v1.6h-1.6zM60.9 36h1.6v1.6h-1.6zM64.1 36h1.6v1.6h-1.6zM67.3 36h1.6v1.6h-1.6zM23.8 39.2h1.6v1.6h-1.6zM26.9 39.2h1.6v1.6h-1.6zM30.1 39.2h1.6v1.6h-1.6zM33.4 39.2h1.6v1.6h-1.6zM36.6 39.2h1.6v1.6h-1.6zM39.8 39.2h1.6v1.6h-1.6zM43 39.2h1.6v1.6h-1.6zM46.2 39.2h1.6v1.6h-1.6zM49.4 39.2h1.6v1.6h-1.6zM52.6 39.2h1.6v1.6h-1.6zM55.8 39.2h1.6v1.6h-1.6zM59 39.2h1.6v1.6h-1.6zM62.2 39.2h1.6v1.6h-1.6zM65.4 39.2h1.6v1.6h-1.6zM22.5 42.4h1.6v1.6h-1.6zM25.7 42.4h1.6v1.6h-1.6zM28.9 42.4h1.6v1.6h-1.6zM32.1 42.4h1.6v1.6h-1.6zM35.3 42.4h1.6v1.6h-1.6zM38.5 42.4h1.6v1.6h-1.6zM41.7 42.4h1.6v1.6h-1.6zM44.9 42.4h1.6v1.6h-1.6zM48.1 42.4h1.6v1.6h-1.6zM51.3 42.4h1.6v1.6h-1.6zM54.5 42.4h1.6v1.6h-1.6zM57.7 42.4h1.6v1.6h-1.6zM60.9 42.4h1.6v1.6h-1.6zM64.1 42.4h1.6v1.6h-1.6zM67.3 42.4h1.6v1.6h-1.6zM23.8 45.6h1.6v1.6h-1.6zM26.9 45.6h1.6v1.6h-1.6zM30.1 45.6h1.6v1.6h-1.6zM33.4 45.6h1.6v1.6h-1.6zM36.6 45.6h1.6v1.6h-1.6zM39.8 45.6h1.6v1.6h-1.6zM43 45.6h1.6v1.6h-1.6zM46.2 45.6h1.6v1.6h-1.6zM49.4 45.6h1.6v1.6h-1.6zM52.6 45.6h1.6v1.6h-1.6zM55.8 45.6h1.6v1.6h-1.6zM59 45.6h1.6v1.6h-1.6zM62.2 45.6h1.6v1.6h-1.6zM65.4 45.6h1.6v1.6h-1.6zM22.5 48.8h1.6v1.6h-1.6zM25.7 48.8h1.6v1.6h-1.6zM28.9 48.8h1.6v1.6h-1.6zM32.1 48.8h1.6v1.6h-1.6zM35.3 48.8h1.6v1.6h-1.6zM38.5 48.8h1.6v1.6h-1.6zM41.7 48.8h1.6v1.6h-1.6zM44.9 48.8h1.6v1.6h-1.6zM48.1 48.8h1.6v1.6h-1.6zM51.3 48.8h1.6v1.6h-1.6zM54.5 48.8h1.6v1.6h-1.6zM57.7 48.8h1.6v1.6h-1.6zM60.9 48.8h1.6v1.6h-1.6zM64.1 48.8h1.6v1.6h-1.6zM67.3 48.8h1.6v1.6h-1.6zM23.8 52h1.6v1.6h-1.6zM26.9 52h1.6v1.6h-1.6zM30.1 52h1.6v1.6h-1.6zM33.4 52h1.6v1.6h-1.6zM36.6 52h1.6v1.6h-1.6zM39.8 52h1.6v1.6h-1.6zM43 52h1.6v1.6h-1.6zM46.2 52h1.6v1.6h-1.6zM49.4 52h1.6v1.6h-1.6zM52.6 52h1.6v1.6h-1.6zM55.8 52h1.6v1.6h-1.6zM59 52h1.6v1.6h-1.6zM62.2 52h1.6v1.6h-1.6zM65.4 52h1.6v1.6h-1.6zM22.5 55.2h1.6v1.6h-1.6zM25.7 55.2h1.6v1.6h-1.6zM28.9 55.2h1.6v1.6h-1.6zM32.1 55.2h1.6v1.6h-1.6zM35.3 55.2h1.6v1.6h-1.6zM38.5 55.2h1.6v1.6h-1.6zM41.7 55.2h1.6v1.6h-1.6zM44.9 55.2h1.6v1.6h-1.6zM48.1 55.2h1.6v1.6h-1.6zM51.3 55.2h1.6v1.6h-1.6zM54.5 55.2h1.6v1.6h-1.6zM57.7 55.2h1.6v1.6h-1.6zM60.9 55.2h1.6v1.6h-1.6zM64.1 55.2h1.6v1.6h-1.6zM67.3 55.2h1.6v1.6h-1.6zM23.8 58.4h1.6v1.6h-1.6zM26.9 58.4h1.6v1.6h-1.6zM30.1 58.4h1.6v1.6h-1.6zM33.4 58.4h1.6v1.6h-1.6zM36.6 58.4h1.6v1.6h-1.6zM39.8 58.4h1.6v1.6h-1.6zM43 58.4h1.6v1.6h-1.6zM46.2 58.4h1.6v1.6h-1.6zM49.4 58.4h1.6v1.6h-1.6zM52.6 58.4h1.6v1.6h-1.6zM55.8 58.4h1.6v1.6h-1.6zM59 58.4h1.6v1.6h-1.6zM62.2 58.4h1.6v1.6h-1.6zM65.4 58.4h1.6v1.6h-1.6z";
+        fill: Shades.ink;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M21 62V28C21 14 31 4 45 4C59 4 69 14 69 28V62Z";
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M42 84a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z";
+        fill: root.light;
+    }
+}
+
+// Any other webcam.
+export component WebcamDrawing inherits Drawing {
+    units: 140;
+    tall: 68;
+    in property <color> light: Theme.ok;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M52 44H88L94 66H46Z";
+        fill: Shades.under;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M12 4h116a12 12 0 0 1 12 12v18a12 12 0 0 1 -12 12h-116a12 12 0 0 1 -12 -12v-18a12 12 0 0 1 12 -12z";
+        fill: Shades.body;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M54 25a16 16 0 1 0 32 0a16 16 0 1 0 -32 0z";
+        fill: #0B0C0D;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M60 25a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z";
+        fill: Shades.lens;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M64.7 21.5a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z";
+        fill: #C9D3E6;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M16 21H36M16 25H36M16 29H36M104 21H124M104 25H124M104 29H124";
+        stroke: #0B0C0D;
+        stroke-width: 1.8 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M92.2 25a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z";
+        fill: root.light;
+    }
+}
+
+// A game controller.
+export component ControllerDrawing inherits Drawing {
+    units: 300;
+    tall: 212;
+    // Its button on the right in the accent colour.
+    in property <bool> lit: true;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M52 20C54 4 90 2 98 14L96 30H50ZM248 20C246 4 210 2 202 14L204 30H250Z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M44 34C60 22 90 20 104 28H196C210 20 240 22 256 34C280 54 300 130 298 172C296 206 266 212 248 188C236 170 226 158 208 158H92C74 158 64 170 52 188C34 212 4 206 2 172C0 130 20 54 44 34Z";
+        fill: Shades.body;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M112 36H188L182 78H118Z";
+        fill: #1A1C1E;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M101.5 38a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1 -3.5 3.5a3.5 3.5 0 0 1 -3.5 -3.5v-7a3.5 3.5 0 0 1 3.5 -3.5z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M198.5 38a3.5 3.5 0 0 1 3.5 3.5v7a3.5 3.5 0 0 1 -3.5 3.5a3.5 3.5 0 0 1 -3.5 -3.5v-7a3.5 3.5 0 0 1 3.5 -3.5z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M60 58H74V70H86V84H74V96H60V84H48V70H60Z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M224 56a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M224 98a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M203 77a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M245 77a9 9 0 1 0 18 0a9 9 0 1 0 -18 0z";
+        fill: Shades.part;
+        stroke: root.lit ? Theme.accent : root.outline;
+        stroke-width: (root.lit ? 1.5 : 1) * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M87 118a21 21 0 1 0 42 0a21 21 0 1 0 -42 0z";
+        fill: #15171A;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M93 118a15 15 0 1 0 30 0a15 15 0 1 0 -30 0z";
+        fill: Shades.face;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M98 118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z";
+        stroke: #0C0E0F;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M171 118a21 21 0 1 0 42 0a21 21 0 1 0 -42 0z";
+        fill: #15171A;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M177 118a15 15 0 1 0 30 0a15 15 0 1 0 -30 0z";
+        fill: Shades.face;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M182 118a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z";
+        stroke: #0C0E0F;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M145 96a5 5 0 1 0 10 0a5 5 0 1 0 -10 0z";
+        fill: Shades.part;
+        stroke: root.outline;
+        stroke-width: 1 * root.u;
+        stroke-line-join: round;
+    }
+}
+
+// Any keyboard whose keys are not known.
+export component KeyboardDrawing inherits Drawing {
+    units: 381;
+    tall: 141;
+    Rectangle {
+        border-radius: 6 * root.u;
+        background: Shades.body;
+        border-width: 1px;
+        border-color: root.outline;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M11 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM51 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM71 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM91 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM111 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM141 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM161 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM181 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM201 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM231 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM251 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM271 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM291 9h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM11 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM31 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM51 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM71 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM91 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM111 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM131 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM151 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM171 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM191 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM211 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM231 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM251 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM271 34h34a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-34a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM11 54h24a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-24a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM41 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM61 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM81 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM101 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM121 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM141 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM161 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM181 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM201 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM221 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM241 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM261 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM281 54h24a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-24a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM11 74h29a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-29a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM46 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM66 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM86 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM106 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM126 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM146 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM166 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM186 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM206 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM226 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM246 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM266 74h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM286 74h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM11 94h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM36 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM56 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM76 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM96 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM116 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM136 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM156 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM176 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM196 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM216 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM236 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM256 94h49a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-49a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM11 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM36 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM61 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM86 114h119a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-119a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM211 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM236 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM261 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM286 114h19a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-19a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM316 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM336 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM356 34h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM316 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM336 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM356 54h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM336 94h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM316 114h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM336 114h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM356 114h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z";
+        fill: Shades.part;
+    }
+}
+
+// Any mouse seen from its left side, front to the left: its thumb buttons are marked by the
+// page, at the places the device base gives them.
+export component MouseSideDrawing inherits Drawing {
+    units: 420;
+    tall: 200;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M24 150C18 110 40 72 110 52C190 30 300 20 362 40C406 56 414 112 404 160C400 178 390 186 370 186H52C34 186 26 172 24 150Z";
+        fill: Shades.under;
+        stroke: root.outline;
+        stroke-width: 2 * root.u;
+    }
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M30 112C80 96 150 90 210 92M58 158C150 170 290 170 392 154";
+        stroke: Shades.ink;
+        stroke-width: 3 * root.u;
+    }
+    Rectangle {
+        x: 78 * root.u;
+        y: 40 * root.u;
+        width: 46 * root.u;
+        height: 16 * root.u;
+        border-radius: 8 * root.u;
+        background: Shades.part;
+    }
+}
+
+// A device whose kind is not known: a plain box with a cable.
+export component DeviceDrawing inherits Drawing {
+    units: 96;
+    tall: 72;
+    Path {
+        viewbox-width: root.units;
+        viewbox-height: root.tall;
+        commands: "M14 22h68a6 6 0 0 1 6 6v32a6 6 0 0 1-6 6h-68a6 6 0 0 1-6-6v-32a6 6 0 0 1 6-6zM48 22V4";
+        fill: Shades.body;
+        stroke: root.outline;
+        stroke-width: 1.2 * root.u;
+    }
+}

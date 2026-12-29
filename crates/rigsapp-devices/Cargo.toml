@@ -1,0 +1,35 @@
+[package]
+name = "rigsapp-devices"
+description = "Rigsapp's devices above their protocols: opening them, backups, key lists, and Rigsapp profiles."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+rigsapp-audio.workspace = true
+rigsapp-backdrop.workspace = true
+rigsapp-core.workspace = true
+rigsapp-fans.workspace = true
+rigsapp-hid.workspace = true
+serde.workspace = true
+toml.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+native-tls.workspace = true
+aes-gcm.workspace = true
+getrandom.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Devices_Enumeration","Devices_Lights","Devices_Lights_Effects","Foundation_Collections","Graphics_Imaging","Media_Control","Storage","Storage_Streams","UI","Win32_System_WinRT","Win32_System_SystemInformation","Win32_Graphics_Dxgi","Win32_Graphics_Imaging","Win32_UI_Shell","Win32_System_Wmi","Win32_System_Ole","Win32_Media_MediaFoundation","Win32_System_UpdateAgent"] }
+# Already built as part of `windows`, which does not pass on the name of its answers to come.
+windows-future = { version = "0.3.2", default-features = false }
+windows-sys.workspace = true
+libloading = "0.8.9"
+
+[dev-dependencies]
+# The simulated mouse and the fake transport.
+rigsapp-hid = { workspace = true, features = ["fake"] }
+
+[lints]
+workspace = true

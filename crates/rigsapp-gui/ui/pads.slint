@@ -1,0 +1,800 @@
+// The controllers page, one section at a time: what each button does, on the drawing; the sticks
+// and triggers; the paddles and touchpads of the controllers that have some; what the games
+// see; which controller.
+
+import { LineEdit } from "field.slint";
+import { LinkButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
+import { Folder, Hint, PageFoot, Rule, SectionBar, SectionTab, Sections, Selector, SettingRow, SliderLine, SwitchRow, WordSlider } from "parts.slint";
+import { Overview } from "navigation.slint";
+import { OwnPad } from "own-pad.slint";
+import { CardTile, PadHead } from "pad-head.slint";
+import { PadMap, StickLegend, StickPicture } from "pad-map.slint";
+import { DrawnModel, Drawings, ModelDrawing } from "model.slint";
+import { Theme } from "theme.slint";
+import { SetupCheck } from "readiness.slint";
+import { GenericCard, GenericPad } from "generic.slint";
+import { LogitechEditor } from "logitech.slint";
+import { DriverFolder } from "drivers.slint";
+import { Assignment, Chooser, GamepadDrawing, Label, PadEditor, PadSide, Range } from "pad-controls.slint";
+
+component Setting inherits SettingRow {
+    in property <[string]> options;
+    in property <int> value;
+    in property <string> field;
+    in property <int> side;
+
+    Selector {
+        width: 260px;
+        label: root.text;
+        options: root.options;
+        current: root.value;
+        chosen(value) => {
+            PadEditor.edit(root.field, root.side, value);
+        }
+    }
+}
+
+component Toggle inherits SwitchRow {
+    in property <string> field;
+    in property <int> side;
+
+    toggled(on) => {
+        PadEditor.edit(root.field, root.side, on ? 1 : 0);
+    }
+}
+
+// The names of the buttons, in words, and what they do now.
+global Pad {
+    pure public function name(id: int) -> string {
+        return id == 20 ? @tr("Left trigger") : id == 21 ? @tr("Right trigger") : id == 22 ? @tr("D-pad") :
+            id == 12 ? @tr("Left stick") : id == 13 ? @tr("Right stick") : id == 4 ? @tr("Top left") : id == 5 ? @tr("Top right") :
+            id == 0 ? @tr("Bottom button") : id == 1 ? @tr("Right button") : id == 2 ? @tr("Left button") : id == 3 ? @tr("Top button") : PadEditor.main-names[id];
+    }
+
+    pure public function changed-one(id: int) -> bool {
+        return root.does(id) != @tr("Original");
+    }
+
+    pure public function origin(index: int) -> int {
+        return index < 6 ? index : index < 10 ? index + 2 : index < 14 ? index + 5 : 20;
+    }
+
+    pure public function button(index: int) -> string {
+        return PadEditor.buttons[index] == root.origin(index) && !PadEditor.desktop ? @tr("Original") : PadEditor.labels[PadEditor.buttons[index]];
+    }
+
+    // Whether a button does something else than its name says.
+    pure public function changed() -> string {
+        return root.as-is(0) && root.as-is(1) && root.as-is(2) && root.as-is(3) && root.as-is(4) && root.as-is(5) && root.as-is(6) && root.as-is(7) && root.as-is(8) && root.as-is(9) && root.as-is(10) && root.as-is(11) && root.as-is(12) && root.as-is(13) && root.as-is(14) ? @tr("Original") : @tr("Changed");
+    }
+
+    pure function as-is(index: int) -> bool {
+        return PadEditor.buttons[index] == root.origin(index);
+    }
+
+    pure public function does(id: int) -> string {
+        if (id == 20 || id == 21) {
+            return PadEditor.desktop ? PadEditor.labels[PadEditor.sides[id - 20].desktop-key] :
+                PadEditor.sides[id - 20].dual ? @tr("And {}", PadEditor.labels[PadEditor.sides[id - 20].full]) : @tr("Original");
+        }
+        if (id == 22) {
+            return PadEditor.buttons[6] == 8 && PadEditor.buttons[7] == 9 && PadEditor.buttons[8] == 10 && PadEditor.buttons[9] == 11 ? (PadEditor.desktop ? @tr("Arrow keys") : @tr("Original")) : @tr("Changed");
+        }
+        if ((id == 12 || id == 13) && PadEditor.desktop) {
+            return PadEditor.sides[id - 12].desktop-mode == 0 ? @tr("Off") : PadEditor.sides[id - 12].desktop-mode == 1 ? @tr("Direction keys") : @tr("Pointer");
+        }
+        return root.button(id);
+    }
+}
+
+component GamesMap inherits PadMap {
+    // `id`: its number in `PadEditor.main-names`; 20 and 21: the triggers; 22: the directional pad.
+    spots: [
+        { id: 20, x: 72.5, y: 9, side: 0, row: 0 },
+        { id: 4, x: 57, y: 27, side: 0, row: 1 },
+        { id: 22, x: 67, y: 77, side: 0, row: 2 },
+        { id: 12, x: 108, y: 118, side: 0, row: 3 },
+        { id: 21, x: 227.5, y: 9, side: 1, row: 0 },
+        { id: 5, x: 243, y: 27, side: 1, row: 1 },
+        { id: 1, x: 254, y: 77, side: 1, row: 2 },
+        { id: 0, x: 233, y: 98, side: 1, row: 3 },
+        { id: 13, x: 192, y: 118, side: 1, row: 4 },
+        { id: 3, x: 233, y: 56, side: -1, row: 0 },
+        { id: 2, x: 212, y: 77, side: -1, row: 0 },
+        { id: 11, x: 101.5, y: 45, side: -1, row: 0 },
+        { id: 10, x: 198.5, y: 45, side: -1, row: 0 },
+        { id: 14, x: 150, y: 95, side: -1, row: 0 },
+    ];
+    shapes: [
+        "M52 20C54 4 90 2 98 14L97 19C82 15 66 16 51 23Z",
+        "M51 23C66 16 82 15 97 19L104 28C90 20 60 22 44 34Z",
+        "M60 58H74V70H86V84H74V96H60V84H48V70H60Z",
+        "M108 97H108C119.6 97 129 106.4 129 118V118C129 129.6 119.6 139 108 139H108C96.4 139 87 129.6 87 118V118C87 106.4 96.4 97 108 97Z",
+        "M248 20C246 4 210 2 202 14L203 19C218 15 234 16 249 23Z",
+        "M249 23C234 16 218 15 203 19L196 28C210 20 240 22 256 34Z",
+        "M254 68H254C259 68 263 72 263 77V77C263 82 259 86 254 86H254C249 86 245 82 245 77V77C245 72 249 68 254 68Z",
+        "M233 89H233C238 89 242 93 242 98V98C242 103 238 107 233 107H233C228 107 224 103 224 98V98C224 93 228 89 233 89Z",
+        "M192 97H192C203.6 97 213 106.4 213 118V118C213 129.6 203.6 139 192 139H192C180.4 139 171 129.6 171 118V118C171 106.4 180.4 97 192 97Z",
+        "M233 47H233C238 47 242 51 242 56V56C242 61 238 65 233 65H233C228 65 224 61 224 56V56C224 51 228 47 233 47Z",
+        "M212 68H212C217 68 221 72 221 77V77C221 82 217 86 212 86H212C207 86 203 82 203 77V77C203 72 207 68 212 68Z",
+        "M101.5 38H101.5C103.4 38 105 39.6 105 41.5V48.5C105 50.4 103.4 52 101.5 52H101.5C99.6 52 98 50.4 98 48.5V41.5C98 39.6 99.6 38 101.5 38Z",
+        "M198.5 38H198.5C200.4 38 202 39.6 202 41.5V48.5C202 50.4 200.4 52 198.5 52H198.5C196.6 52 195 50.4 195 48.5V41.5C195 39.6 196.6 38 198.5 38Z",
+        "M150 90H150C152.8 90 155 92.2 155 95V95C155 97.8 152.8 100 150 100H150C147.2 100 145 97.8 145 95V95C145 92.2 147.2 90 150 90Z",
+    ];
+    chosen: PadEditor.chosen;
+    name(id) => { return Pad.name(id); }
+    note(id) => { return Pad.changed-one(id) ? "→ " + Pad.does(id) : ""; }
+    changed-one(id) => { return Pad.changed-one(id); }
+    there(id) => { return true; }
+    // Green while it is pressed, on a controller that is on.
+    pressed(id) => { return id < 15 && PadEditor.live.pressed[id]; }
+    choose(id) => { PadEditor.chosen = id; }
+}
+
+// The button chosen on the drawing.
+component ChosenButton inherits VerticalLayout {
+    property <int> id: PadEditor.chosen;
+    property <bool> trigger: root.id == 20 || root.id == 21;
+    property <bool> stick: root.id == 12 || root.id == 13;
+    property <int> side: root.trigger ? root.id - 20 : root.stick ? root.id - 12 : 0;
+    // Of the directional pad: up, down, left, right.
+    property <int> way;
+    property <bool> moves: root.stick && PadEditor.desktop;
+    property <string> field: root.trigger ? (PadEditor.desktop ? "desktop-key" : "trigger") : "buttons";
+    property <int> index: root.trigger ? (PadEditor.desktop ? 8 + root.side : root.side) : root.id == 22 ? 6 + root.way : root.id;
+    property <int> value: root.trigger ? (PadEditor.desktop ? PadEditor.sides[root.side].desktop-key : PadEditor.sides[root.side].full) : PadEditor.buttons[root.index];
+
+    spacing: 12px;
+    alignment: start;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: Pad.name(root.id);
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        LinkButton {
+            text: @tr("Do nothing");
+            tight: true;
+            clicked => {
+                PadEditor.edit(root.field, root.index, 14);
+            }
+        }
+        LinkButton {
+            text: @tr("Reset");
+            tight: true;
+            clicked => {
+                PadEditor.origin(root.field, root.index);
+            }
+        }
+    }
+    if root.id == 22: Segments {
+        even: true;
+        label: @tr("Directional pad");
+        options: [@tr("Up"), @tr("Down"), @tr("Left"), @tr("Right")];
+        current: root.way;
+        chosen(way) => {
+            root.way = way;
+        }
+    }
+    if root.moves: Segments {
+        even: true;
+        label: Pad.name(root.id);
+        options: [@tr("Off"), @tr("Direction keys"), @tr("Pointer")];
+        current: PadEditor.sides[root.side].desktop-mode;
+        chosen(mode) => {
+            PadEditor.edit("desktop-mode", root.side, mode);
+        }
+    }
+    if root.trigger && !PadEditor.desktop: Hint {
+        text: @tr("It stays a normal trigger. What you choose here also happens once it’s fully pressed.");
+    }
+    if root.stick: Hint {
+        text: @tr("When you press the stick:");
+    }
+    Chooser {
+        name: Pad.name(root.id);
+        field: root.field;
+        index: root.index;
+        value: root.value;
+    }
+}
+
+component PadOptions inherits VerticalLayout {
+    in property <int> side;
+    property <PadSide> v: PadEditor.sides[root.side];
+
+    Setting {
+        text: @tr("Touchpad mode");
+        value: root.v.mode;
+        field: "mode";
+        side: root.side;
+        options: [@tr("Off"), @tr("Pointer"), @tr("Scroll wheel"), "DualShock 4", @tr("Directional pad"), @tr("Single button")];
+    }
+    if root.v.mode == 1 || root.v.mode == 2: Range {
+        label: @tr("Speed"); low: 10; high: 400; initial: 100; value: root.v.speed;
+        set(v) => { PadEditor.edit("speed", root.side, v); }
+    }
+    if root.v.mode == 2: Toggle { text: @tr("Reverse scrolling"); checked: root.v.inverted; field: "invert"; side: root.side; }
+    if root.v.mode == 3: Hint { text: @tr("Touch and motion are sent to the virtual DualShock 4."); }
+    if root.v.mode != 0 && root.v.mode != 3: VerticalLayout {
+        Assignment { label: @tr("Click"); index: root.side; field: "click"; value: root.v.click; }
+        Assignment { label: @tr("Touch"); index: root.side; field: "touch"; value: root.v.touch; }
+    }
+    if root.v.mode == 4: VerticalLayout {
+        Toggle { text: @tr("Four directions only"); checked: root.v.four; field: "four"; side: root.side; }
+        for dir[i] in root.v.directions: Assignment {
+            label: PadEditor.main-names[6 + i]; index: 4 * root.side + i; field: "dir"; value: dir;
+        }
+    }
+}
+
+component Analog inherits VerticalLayout {
+    in property <int> side;
+    property <PadSide> v: PadEditor.sides[root.side];
+
+    Setting {
+        text: @tr("Shape of the ignored part");
+        value: root.v.shape;
+        field: "shape";
+        side: root.side;
+        options: [@tr("Original"), @tr("Round"), @tr("shape" => "Square")];
+    }
+    if !PadEditor.follow && PadEditor.desktop && root.v.desktop-mode == 2: VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        Range {
+            label: @tr("Pointer speed"); low: 10; high: 300; value: PadEditor.pointer-speed; initial: 100;
+            set(v) => { PadEditor.edit("desktop-speed", 0, v); }
+        }
+    }
+    if !PadEditor.follow && PadEditor.desktop && root.v.desktop-mode == 1: VerticalLayout {
+        padding-top: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for name[i] in [@tr("Arrow keys"), "WASD", "ZQSD"]: SecondaryButton {
+                text: name;
+                clicked => { PadEditor.edit("desktop-layout", root.side, i); }
+            }
+        }
+        for b[i] in root.v.desktop-dirs: Assignment {
+            field: "desktop-key"; index: root.side * 4 + i; value: b; label: PadEditor.main-names[6 + i];
+        }
+    }
+    if !PadEditor.follow: Toggle {
+        text: @tr("Dual-stage trigger");
+        detail: @tr("Pressing it all the way does one more thing.");
+        checked: root.v.dual;
+        field: "dual";
+        side: root.side;
+    }
+    if root.v.dual && !PadEditor.follow: VerticalLayout {
+        padding-top: 8px;
+        spacing: 8px;
+        Range { label: @tr("Press"); low: 20; initial: 95; value: root.v.press; set(v) => { PadEditor.edit("press", root.side, v); } }
+        Range { label: @tr("Release"); low: 5; high: root.v.press - 3; initial: 80; value: root.v.release; set(v) => { PadEditor.edit("release", root.side, v); } }
+        Assignment { label: @tr("Full press"); index: root.side; field: "full"; value: root.v.full; }
+        if PadEditor.modern: Setting {
+            text: @tr("Haptic feedback"); value: root.v.haptic; field: "haptic"; side: root.side;
+            options: [@tr("Off"), @tr("On press"), @tr("Press and release")];
+        }
+    }
+}
+
+// How one stick answers.
+component StickSide inherits VerticalLayout {
+    in property <int> side;
+    property <PadSide> v: PadEditor.sides[root.side];
+    property <int> inner: root.v.shape == 0 ? 8 : root.v.inner;
+    property <int> outer: root.v.shape == 0 ? 100 : root.v.outer;
+
+    // As wide as the other one.
+    min-width: 0;
+    preferred-width: 0;
+    horizontal-stretch: 1;
+    alignment: start;
+    spacing: 10px;
+    Text {
+        text: root.side == 0 ? @tr("Left stick") : @tr("Right stick");
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        horizontal-alignment: center;
+    }
+    StickPicture {
+        inner: root.inner;
+        outer: root.outer;
+        square: root.v.shape == 2;
+        live: PadEditor.active;
+        across: PadEditor.live.levels[root.side * 2];
+        up: PadEditor.live.levels[root.side * 2 + 1];
+    }
+    SliderLine {
+        text: @tr("Ignore small movements");
+        maximum: root.outer - 5;
+        step: 1;
+        default-value: 8;
+        value: root.inner;
+        value-text: @tr("{}%", round(self.shown));
+        changed(value) => { PadEditor.edit("inner", root.side, round(value)); }
+    }
+    Rule { }
+    SliderLine {
+        text: @tr("Fully pushed from");
+        minimum: root.inner + 5;
+        maximum: 100;
+        step: 1;
+        default-value: 100;
+        value: root.outer;
+        value-text: @tr("{}%", round(self.shown));
+        changed(value) => { PadEditor.edit("outer", root.side, round(value)); }
+    }
+    Rule { }
+}
+
+component Sides inherits HorizontalLayout {
+    alignment: start;
+    Segments {
+        options: [@tr("Left"), @tr("Right")];
+        current: PadEditor.side;
+        chosen(side) => { PadEditor.side = side; }
+    }
+}
+
+component Which inherits VerticalLayout {
+    Setting {
+        text: @tr("Physical input");
+        field: "family";
+        value: PadEditor.family;
+        options: ["Steam Controller 2026", "DualSense / DualShock 4", "Xbox / Windows", @tr("Automatic detection"), @tr("Generic HID · manual"), "Steam Controller 2015 · USB"];
+    }
+    if PadEditor.family == 5: Hint {
+        text: @tr("With its USB cable or receiver, not Bluetooth. No motion or vibration in this mode. To use the right touchpad as a stick, turn it off here.");
+    }
+    if PadEditor.family == 4: GenericCard { }
+    if PadEditor.meters.length > 1: SettingRow {
+        text: @tr("Controller shown");
+        Selector {
+            width: 260px;
+            label: @tr("Controller shown");
+            options: PadEditor.meters;
+            current: PadEditor.meter;
+            chosen(v) => { PadEditor.select-meter(v); }
+        }
+    }
+    if PadEditor.active || PadEditor.live.state == "no-driver": HorizontalLayout {
+        padding-top: 14px;
+        spacing: 24px;
+        alignment: start;
+        GamepadDrawing { width: 220px; }
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px;
+            Label { text: "LT  " + @tr("{}%", PadEditor.live.levels[4]); }
+            Label { text: "RT  " + @tr("{}%", PadEditor.live.levels[5]); }
+        }
+    }
+}
+
+// What the games are shown, drawn as it is.
+component SeenTile inherits CardTile {
+    in property <DrawnModel> model;
+    in property <string> detail;
+
+    height: 172px;
+    label: root.text + ". " + root.detail;
+    in property <string> text;
+    VerticalLayout {
+        padding: 16px;
+        spacing: 4px;
+        alignment: start;
+        room := Rectangle {
+            height: 92px;
+            property <length> drawn: min(self.width, min(150px, 76px * root.model.units / max(1, root.model.tall)));
+            ModelDrawing {
+                x: 0;
+                y: (parent.height - self.height) / 2;
+                width: room.drawn;
+                model: root.model;
+            }
+        }
+        Text {
+            text: root.text;
+            font-weight: 600;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.detail;
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component Games inherits VerticalLayout {
+    property <bool> deleting;
+
+    VerticalLayout {
+        spacing: 12px;
+        padding-bottom: 14px;
+        HorizontalLayout {
+            spacing: 14px;
+            for kind[index] in [
+                { model: "wireless", name: @tr("An Xbox controller"), detail: @tr("Works with every game") },
+                { model: "dualshock4", name: @tr("A PlayStation controller"), detail: @tr("Games show × ○ □ △") },
+                { model: "apex3tkl", name: @tr("A keyboard and a mouse"), detail: @tr("For a game without controller support") },
+            ]: SeenTile {
+                model: Drawings.of(kind.model);
+                text: kind.name;
+                detail: kind.detail;
+                chosen: PadEditor.output == index;
+                clicked => { PadEditor.edit("output", 0, index); }
+            }
+        }
+    }
+    if !PadEditor.desktop && SetupCheck.checked && !SetupCheck.bus && (PadEditor.family != 4 || GenericPad.output): Text {
+        text: @tr("Choose Keyboard and mouse to use the controller without ViGEmBus.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if (PadEditor.family != 4 || GenericPad.output) && PadEditor.family != 0 && PadEditor.family != 5 && !PadEditor.desktop: VerticalLayout {
+        padding-top: 10px;
+        Hint { text: @tr("Some games see both the real and the virtual controller. Select only the virtual one in the game."); }
+    }
+    Setting {
+        text: @tr("Priority");
+        detail: PadEditor.priority == 0 ? @tr("RigsApp lets go of the controllers as soon as Steam starts, even outside a game.")
+            : PadEditor.priority == 2 ? @tr("RigsApp only lets go of the controllers while a Steam game is running.")
+            : @tr("RigsApp stays active alongside Steam. If another program already has exclusive access, it can still block the connection.");
+        field: "priority";
+        value: PadEditor.priority;
+        options: [@tr("Steam first"), @tr("Keep RigsApp active"), @tr("Steam games only")];
+    }
+    Toggle { text: @tr("Only in games with a profile"); checked: PadEditor.games-only; field: "games"; }
+    if PadEditor.profile > 0: Toggle {
+        text: @tr("Same controls as everywhere, but this game’s own sticks");
+        detail: PadEditor.profiles[PadEditor.profile];
+        checked: PadEditor.follow;
+        field: "follow";
+    }
+    VerticalLayout {
+        padding-top: 14px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 14px;
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Add game");
+                clicked => { PadEditor.adding = !PadEditor.adding; }
+            }
+            if PadEditor.profile > 0: SecondaryButton {
+                text: root.deleting ? @tr("Keep it") : @tr("Remove game");
+                clicked => { root.deleting = !root.deleting; }
+            }
+            if PadEditor.profile > 0 && root.deleting: PrimaryButton {
+                text: @tr("Remove");
+                clicked => {
+                    PadEditor.edit("remove", 0, 0);
+                    root.deleting = false;
+                }
+            }
+            LinkButton { text: @tr("Reset this profile"); clicked => { PadEditor.edit("reset", 0, 0); } }
+        }
+        if PadEditor.adding: VerticalLayout {
+            spacing: 10px;
+            Hint { text: @tr("The game starts with your current settings. Its profile switches on when you’re in the game."); }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for source[mode] in [@tr("Running"), @tr("Installed"), @tr("Browse…")]: SecondaryButton {
+                    text: source;
+                    enabled: !PadEditor.fetching;
+                    clicked => {
+                        search.text = "";
+                        PadEditor.fetch(mode);
+                    }
+                }
+            }
+            if PadEditor.fetching: Hint { text: @tr("Looking for apps on this PC…"); }
+            search := LineEdit {
+                visible: PadEditor.searched && !PadEditor.fetching;
+                height: self.visible ? 32px : 0px;
+                placeholder-text: @tr("Filter apps…");
+                edited(v) => { PadEditor.search(v); }
+            }
+            if PadEditor.searched && !PadEditor.fetching && PadEditor.choices.length == 0: Hint {
+                text: @tr("No match. Type the program name below.");
+            }
+            if PadEditor.choices.length > 0 && !PadEditor.fetching: HorizontalLayout {
+                spacing: 8px;
+                Selector {
+                    label: @tr("Game"); current: PadEditor.choice; options: PadEditor.choices;
+                    horizontal-stretch: 1; chosen(v) => { PadEditor.choice = v; }
+                }
+                PrimaryButton {
+                    text: @tr("Add game");
+                    clicked => {
+                        PadEditor.pick();
+                        PadEditor.adding = PadEditor.error == "game";
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                exe := LineEdit {
+                    placeholder-text: @tr("Or enter a name, e.g. game.exe");
+                    horizontal-stretch: 1;
+                    accepted => {
+                        PadEditor.game(self.text);
+                        PadEditor.adding = PadEditor.error == "game";
+                    }
+                }
+                SecondaryButton {
+                    text: @tr("Add manually");
+                    clicked => {
+                        PadEditor.game(exe.text);
+                        PadEditor.adding = PadEditor.error == "game";
+                    }
+                }
+            }
+        }
+    }    if PadEditor.modern: VerticalLayout {
+        padding-top: 18px;
+        spacing: 10px;
+        Text { text: "SteamlessController"; font-weight: 600; color: Theme.text; }
+        Hint {
+            text: @tr("Load the controls and games found on this PC and check them before keeping them. They replace the ones on this page. The other app isn’t touched.");
+        }
+        HorizontalLayout {
+            alignment: start;
+            SecondaryButton {
+                text: @tr("Import from SteamlessController");
+                enabled: !PadEditor.dirty && !PadEditor.pending;
+                clicked => { PadEditor.steamless(); }
+            }
+        }
+    }
+}
+
+component Extras inherits VerticalLayout {
+    if PadEditor.sony && !PadEditor.desktop: Toggle {
+        text: @tr("Send game vibrations to the PlayStation controller"); checked: PadEditor.sony-vibration; field: "sony-vibration";
+    }
+    if PadEditor.sony: Setting {
+        text: @tr("Touch surface"); field: "sony-touch"; value: PadEditor.sony-touch;
+        options: [@tr("The game’s own touchpad"), @tr("Pointer"), @tr("Scrolling"), @tr("Off")];
+    }
+    if PadEditor.sony && (PadEditor.sony-touch == 1 || PadEditor.sony-touch == 2): VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        Range {
+            label: @tr("Speed"); low: 10; high: 300; value: PadEditor.sony-speed; initial: 100;
+            set(v) => { PadEditor.edit("sony-speed", 0, v); }
+        }
+    }
+    if PadEditor.sony: Assignment { label: @tr("Touchpad click"); field: "sony-click"; value: PadEditor.sony-click; }
+    if PadEditor.sony: Assignment { label: @tr("Microphone button · DualSense"); field: "sony-mic"; value: PadEditor.sony-mic; }
+    if PadEditor.sony && PadEditor.output == 1: Toggle {
+        text: @tr("Gyroscope and accelerometer"); checked: PadEditor.sony-motion; field: "sony-motion";
+    }
+    if PadEditor.sony: VerticalLayout {
+        padding-top: 10px;
+        padding-bottom: 6px;
+        Hint { text: @tr("If the touchpad or the motion does nothing over Bluetooth, plug the controller in with its cable."); }
+    }
+    if PadEditor.family == 5: Assignment { label: "L4"; index: 0; field: "back"; value: PadEditor.back[0]; }
+    if PadEditor.family == 5: Assignment { label: "R4"; index: 2; field: "back"; value: PadEditor.back[2]; }
+    if PadEditor.family != 5: VerticalLayout {
+        for i in 4: Assignment {
+            label: PadEditor.family == 3 ? ["L4  /  P1  /  Edge L", "L5  /  P2  /  Fn L", "R4  /  P3  /  Edge R", "R5  /  P4  /  Fn R"][i]
+                : PadEditor.family == 2 ? "P" + (i + 1)
+                : PadEditor.family == 1 ? [@tr("Left paddle"), "Fn L", @tr("Right paddle"), "Fn R"][i]
+                : ["L4", "L5", "R4", "R5"][i];
+            index: i;
+            field: "back";
+            value: PadEditor.back[i];
+        }
+    }
+    if PadEditor.modern: Assignment { label: @tr("“…” button"); index: 4; field: "back"; value: PadEditor.back[4]; }
+    if PadEditor.modern: VerticalLayout {
+        padding-top: 10px;
+        Hint { text: @tr("Steam + Y turns off the wireless controller."); }
+    }
+    if PadEditor.family == 2 || PadEditor.family == 3: VerticalLayout {
+        padding-top: 6px;
+        Hint { text: @tr("P1 to P4 are available when Windows sees the Xbox paddles as separate buttons."); }
+    }
+}
+
+// How soon a stick answers and how hard the controller shakes, then each side's own settings.
+component Sticks inherits VerticalLayout {
+    in property <bool> shakes;
+    in property <bool> wide;
+    property <bool> more;
+
+    spacing: 18px;
+    if root.wide: HorizontalLayout {
+        spacing: 48px;
+        StickSide { side: 0; }
+        StickSide { side: 1; }
+    }
+    if !root.wide: VerticalLayout {
+        spacing: 28px;
+        StickSide { side: 0; }
+        StickSide { side: 1; }
+    }
+    StickLegend { }
+    if root.shakes: WordSlider {
+        text: @tr("Rumble");
+        low: @tr("rumble" => "None");
+        high: @tr("rumble" => "Strong");
+        default-value: 100;
+        value: PadEditor.rumble;
+        changed(value) => { PadEditor.edit("rumble", 0, round(value)); }
+    }
+    Folder {
+        icon: "sliders-horizontal";
+        hue: Theme.kind-pc;
+        title: @tr("Other settings");
+        state: PadEditor.follow ? @tr("Shape") : @tr("Shape, triggers");
+        open: root.more;
+        fold => { root.more = !root.more; }
+        if root.more: Sides { }
+        if root.more: Analog { side: PadEditor.side; }
+    }
+}
+
+// What Rigsapp does with a controller for the games.
+component ThroughRigsapp {
+    in property <length> page-width;
+    property <length> room: root.page-width + 16px;
+    property <bool> wide: root.room >= 780px;
+    // Nothing is wrong when it is simply off, or waiting for a game.
+    property <bool> troubled: PadEditor.warning || PadEditor.live.feedback-unavailable;
+    property <bool> shakes: (PadEditor.family != 1 || PadEditor.sony-vibration) && PadEditor.family != 4 && PadEditor.family != 5 && !PadEditor.follow && !PadEditor.desktop;
+
+    property <[SectionTab]> tabs: [
+        { id: 0, icon: "game-controller", hue: Theme.kind-click, name: @tr("Buttons"), value: PadEditor.follow ? @tr("Same as everywhere") : PadEditor.desktop ? @tr("Keyboard and mouse") : Pad.changed(), there: true },
+        { id: 1, icon: "joystick", hue: Theme.kind-key, name: @tr("Sticks"), value: PadEditor.sides[0].shape == 0 && PadEditor.sides[1].shape == 0 ? @tr("Original") : @tr("My settings"), there: true },
+        { id: 2, icon: "hand-tap", hue: Theme.kind-device, name: PadEditor.sony ? @tr("Everything else") : @tr("controller" => "Back"), value: PadEditor.sony ? @tr("Touchpad, back") : PadEditor.family == 5 ? @tr("{} buttons", 2) : @tr("{} buttons", 4), there: PadEditor.family != 4 && !PadEditor.follow },
+        { id: 3, icon: "cursor-click", hue: Theme.kind-web, name: @tr("Touchpads"), value: PadEditor.sides[0].mode == 0 && PadEditor.sides[1].mode == 0 ? @tr("Off") : @tr("On"), there: PadEditor.valve && !PadEditor.follow },
+        { id: 5, icon: "monitor", hue: Theme.kind-macro, name: @tr("My games see"), value: PadEditor.output == 0 ? @tr("An Xbox") : PadEditor.output == 1 ? @tr("A PlayStation") : @tr("A keyboard"), there: true },
+        { id: 4, icon: "sliders-horizontal", hue: Theme.kind-pc, name: @tr("Controller"), value: PadEditor.family == 3 ? @tr("Automatic") : Overview.controller, there: true },
+    ];
+    // A section this controller or this game does not have: the buttons.
+    property <int> open: (Sections.open == 2 && !root.tabs[2].there) || (Sections.open == 3 && !root.tabs[3].there) ? 0 : Sections.open;
+
+    VerticalLayout {
+        spacing: 18px;
+        alignment: start;
+        if (!PadEditor.enabled && PadEditor.ready) || root.troubled || PadEditor.live.state == "steam" || PadEditor.live.state == "waiting-game": Text {
+            color: root.troubled ? Theme.warning : Theme.text-soft;
+            wrap: word-wrap;
+            text: PadEditor.live.state == "off" && PadEditor.live.other-mapper ? @tr("Another controller app is running. Close it before enabling RigsApp.")
+                : PadEditor.live.state == "off" && PadEditor.live.steam && PadEditor.priority == 0 ? @tr("Steam is already running and will keep control.")
+                : PadEditor.live.state == "steam" && PadEditor.priority == 2 ? @tr("RigsApp takes over again when the Steam game closes.")
+                : PadEditor.live.state == "steam" ? @tr("RigsApp takes over again when Steam closes.")
+                : PadEditor.live.state == "shared" ? @tr("Steam may also send inputs. Close it to avoid doubled inputs.")
+                : PadEditor.live.state == "conflict" ? @tr("Close SteamlessController or the other controller app to continue.")
+                : PadEditor.live.state == "no-driver" ? @tr("Choose Keyboard and mouse to play without a driver, or use ViGEmBus for a virtual gamepad.")
+                : PadEditor.live.state == "blocked" ? @tr("Another program may be using the controller. RigsApp will try again.")
+                : PadEditor.live.state == "worker-error" ? @tr("Check that rigsapp-pad.exe is installed next to the service.")
+                : PadEditor.live.state == "invalid-settings" ? @tr("Check controllers.json before saving a new profile.")
+                : PadEditor.live.state == "waiting-game" ? @tr("Switch to a game that has a profile.")
+                : PadEditor.live.feedback-unavailable ? @tr("PlayStation vibration isn’t available. Try USB or reconnect the controller. The controls still work.")
+                : @tr("Turn it on so RigsApp sends your controller to your games with these settings.");
+        }
+        if PadEditor.error != "": Text {
+            color: Theme.warning;
+            wrap: word-wrap;
+            text: PadEditor.error == "invalid" && PadEditor.family == 4 ? @tr("Select a physical controller and map at least one button or axis before sending inputs to games.")
+                : PadEditor.error == "steamless" ? @tr("No compatible SteamlessController settings found. Nothing has changed.")
+                : PadEditor.error == "scan" ? @tr("The list isn’t available. You can still type the program name.")
+                : PadEditor.error == "game" ? @tr("Enter a program name that isn’t in the list yet, like game.exe. Up to 24 games.")
+                : @tr("Couldn’t save or load these settings. Check the service and try again.");
+        }
+        // Settings to look at before they are kept: they are not saved by themselves.
+        if PadEditor.imported || (PadEditor.concurrent && PadEditor.dirty): HorizontalLayout {
+            spacing: 12px;
+            Text {
+                horizontal-stretch: 1;
+                color: Theme.text;
+                wrap: word-wrap;
+                vertical-alignment: center;
+                text: PadEditor.imported ? @tr("From SteamlessController: {} games. Keeping them replaces your settings on this page.", PadEditor.profiles.length - 1)
+                    : @tr("These settings were changed elsewhere in the meantime.");
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: PadEditor.imported ? @tr("Discard them") : @tr("Use the new ones");
+                    clicked => { PadEditor.revert(); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                PrimaryButton {
+                    text: PadEditor.imported ? @tr("Keep them") : @tr("Keep mine");
+                    enabled: !PadEditor.pending;
+                    clicked => { PadEditor.save(); }
+                }
+            }
+        }
+        if PadEditor.ready: SectionBar {
+            tabs: root.tabs;
+            current: root.open;
+            chosen(id) => { Sections.open = id; }
+        }
+        if PadEditor.ready && PadEditor.follow && root.open == 0: HorizontalLayout {
+            spacing: 16px;
+            Hint {
+                text: @tr("This game uses the same settings as every game.");
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            SecondaryButton {
+                text: @tr("Give it its own");
+                clicked => { PadEditor.edit("follow", 0, 0); }
+            }
+        }
+        if PadEditor.ready && !PadEditor.follow && root.open == 0 && root.wide: HorizontalLayout {
+            spacing: 24px;
+            GamesMap { horizontal-stretch: 1; }
+            VerticalLayout {
+                width: 312px;
+                alignment: start;
+                ChosenButton { }
+            }
+        }
+        if PadEditor.ready && !PadEditor.follow && root.open == 0 && !root.wide: VerticalLayout {
+            spacing: 18px;
+            GamesMap { }
+            ChosenButton { }
+        }
+        // Lines of settings do not spread over the whole page.
+        if PadEditor.ready && root.open == 1: Sticks {
+            shakes: root.shakes;
+            wide: root.wide;
+        }
+        if PadEditor.ready && root.open > 1: HorizontalLayout {
+            alignment: start;
+            VerticalLayout {
+                width: min(root.room, root.open == 5 ? 860px : 720px);
+                if root.open == 2: Extras { }
+                if root.open == 3: Sides { }
+                if root.open == 3: PadOptions { side: PadEditor.side; }
+                if root.open == 4: Which { }
+                if root.open == 4: VerticalLayout {
+                    padding-top: 14px;
+                    spacing: 14px;
+                    DriverFolder { page: 6; subject: Overview.controller; }
+                    Hint { text: @tr("Controller engine based on SteamlessController by Dylan Deverill and ViGEmClient. MIT licenses."); }
+                }
+                if root.open == 5: Games { }
+            }
+        }
+        PageFoot {
+            folds: false;
+            ruled: false;
+            can-undo: PadEditor.can-undo;
+            undo => { PadEditor.undo(); }
+        }
+    }
+}
+
+export component PadsPage inherits VerticalLayout {
+    in property <length> page-width;
+
+    spacing: Theme.page-gap;
+    alignment: start;
+    PadHead { wide: root.page-width + 16px >= 780px; }
+    if LogitechEditor.pad >= 0: OwnPad { page-width: root.page-width; }
+    if LogitechEditor.pad < 0: ThroughRigsapp { page-width: root.page-width; }
+}

@@ -1,0 +1,97 @@
+// The look: graphite greys, violet in small touches, in one place.
+//
+// A `global` is a singleton every component reads (like a C++ namespace of constants, but
+// its properties can be bound to: change one and everything drawn with it follows).
+
+export global Theme {
+    // Grounds: a picture is behind every page (`backdrop.slint`), so what lies on it lets it through.
+    // What opens over a page does not (`panel`).
+    out property <color> ground: #0F1112;
+    // A tile is smoked glass: darker than what is behind it, told by its fine edge. Never a white wash,
+    // which is only grey.
+    out property <color> card: #0000003D;
+    out property <color> card-hover: #FFFFFF14;
+    out property <color> card-border: #FFFFFF29;
+    out property <color> card-border-hover: #FFFFFF66;
+    // Over the page, behind what asks for an answer.
+    out property <color> veil: #060709AE;
+    out property <color> panel: #1C1D21;
+    out property <color> panel-border: #FFFFFF26;
+    out property <color> control: #FFFFFF1A;
+    out property <color> control-hover: #FFFFFF2B;
+    out property <color> control-border: #FFFFFF8C;
+    // The one filled button of a page, and what is written on it
+    out property <color> solid: #EFF0F2;
+    out property <color> solid-hover: #FFFFFF;
+    out property <color> on-solid: #0F1112;
+    // The rest of a slider's track, the thin lines between rows
+    out property <color> track: #FFFFFF80;
+    out property <color> line: #FFFFFF26;
+    // The lines from a drawing to its labels
+    out property <color> leader: #FFFFFF4D;
+    // Text
+    out property <color> text: #EFF0F2;
+    out property <color> text-soft: #D6D8DC;
+    out property <color> text-secondary: #D6D8DC;
+    out property <color> text-label: #BCBEC4;
+    // Accents
+    out property <color> primary: #C3A0FF;
+    out property <color> primary-hover: #D0B4FF;
+    out property <color> primary-light: #C3A0FF;
+    out property <color> accent: #C3A0FF;
+    out property <color> nav-selected: #FFFFFF26;
+    out property <color> nav-selected-text: #EFF0F2;
+    out property <color> nav-hover: #FFFFFF12;
+    out property <color> ok: #63D18F;
+    out property <color> charging: #63D18F;
+    out property <color> charging-text: #63D18F;
+    out property <color> warning: #F7CE3E;
+    out property <color> warning-text: #0F1112;
+    out property <color> danger: #F66D67;
+    out property <color> asleep: #A0A3A8;
+    out property <color> asleep-text: #0F1112;
+    out property <color> switch-off: #FFFFFF59;
+    // What a button or a key does, by its kind: its line, its place on the drawing, its tile.
+    out property <color> kind-click: #5EB1FF;
+    out property <color> kind-key: #63D18F;
+    out property <color> kind-media: #FF7EB6;
+    out property <color> kind-device: #FF9F4D;
+    out property <color> kind-web: #45D3E0;
+    out property <color> kind-pc: #FFD257;
+    out property <color> kind-macro: #B082F7;
+    out property <color> kind-none: #A0A3A8;
+    // From slow or light to fast or strong.
+    // How far a key goes down before it answers: barely touched, then all the way.
+    out property <brush> depth: @linear-gradient(90deg, #F66D67 0%, #FF9F4D 12%, #FFD257 28%, #63D18F 52%, #5EB1FF 100%);
+    out property <brush> effort: @linear-gradient(90deg, #5EB1FF 0%, #63D18F 28%, #FFD257 55%, #FF9F4D 78%, #F66D67 100%);
+    // Level meters: quiet to good, loud, too loud.
+    out property <color> meter-low: #63D18F;
+    out property <color> meter-loud: #F7CE3E;
+    out property <color> meter-high: #F66D67;
+    // Banners: what needs the user's attention.
+    out property <color> alert-ground: #1C1D21;
+    out property <color> alert-border: #F7CE3E;
+    out property <color> error-ground: #1C1D21;
+    out property <color> error-border: #F66D67;
+    out property <color> success-ground: #1C1D21;
+    out property <color> success-border: #63D18F;
+    // Type: Windows 11's text face (Windows 10 falls back to Segoe UI).
+    out property <string> font: "Segoe UI Variable Text";
+    out property <length> text-size: 13px;
+    out property <length> small-size: 12px;
+    out property <length> title-size: 22px;
+    // A page's own title.
+    out property <length> page-title-size: 26px;
+    // A value a page is about.
+    out property <length> big-size: 34px;
+    out property <length> heading-size: 14px;
+    // Between the parts of a page, and inside a tile.
+    out property <length> page-gap: 16px;
+    out property <length> tile-padding: 14px;
+    // Every corner, and how long a hover takes.
+    out property <length> radius: 4px;
+    out property <length> card-radius: 4px;
+    out property <duration> quick: 120ms;
+    // The widest a page of settings gets.
+    out property <length> page-width: 1250px;
+}

@@ -1,0 +1,500 @@
+// How one goes from page to page: the profiles and the pages that are not a device's at the top of
+// the window, the devices at its foot.
+
+import { Backdrop } from "backdrop.slint";
+import { CaseLights } from "case.slint";
+import { LightSync } from "lights.slint";
+import { Connection, DockEntry, Gear } from "types.slint";
+import { Theme } from "theme.slint";
+import { Icon, Tip } from "widgets.slint";
+import { AppLogo } from "brands.slint";
+import { DevicePicture, Kinds } from "devices.slint";
+import { DropMenu, Frame, MenuRow } from "menu.slint";
+import { Glyph } from "glyph.slint";
+import { DrawnModel, Drawings } from "model.slint";
+import { Room } from "room.slint";
+import { MouseEditor } from "mouse.slint";
+import { KeyboardEditor } from "keymap.slint";
+import { LogitechEditor } from "logitech.slint";
+import { Decks } from "decks.slint";
+
+export global Overview {
+    in-out property <bool> mouse;
+    in-out property <bool> keyboard;
+    // The wireless headset whose settings Rigsapp can change (its name); empty: none.
+    in-out property <string> headset;
+    in-out property <int> inputs;
+    in-out property <int> outputs;
+    // A controller is plugged in, known or not: its page is in the navigation.
+    in-out property <bool> pad;
+    in-out property <string> controller;
+    in-out property <string> cooler;
+    // Something cools the PC that Rigsapp can set: the fans page is in the navigation.
+    in-out property <bool> fans;
+    in-out property <int> monitors;
+    // The first webcam's name; empty: none plugged in.
+    in-out property <string> webcam;
+}
+
+// The devices' icons, 20 x 20 lines.
+export global Icons {
+    public pure function of(kind: string) -> string {
+        return kind == "mouse" ? "M7 2.5L10 4L13 2.5C15 5 14.5 8 15 11C15.5 15 13.5 18 10 18C6.5 18 4.5 15 5 11C5.5 8 5 5 7 2.5zM10 5V8.5"
+            : kind == "keyboard" ? "M3 5.5H17A1.5 1.5 0 0 1 18.5 7V13A1.5 1.5 0 0 1 17 14.5H3A1.5 1.5 0 0 1 1.5 13V7A1.5 1.5 0 0 1 3 5.5zM4.5 8.5H5M7.5 8.5H8M10.5 8.5H11M14.5 8.5H15.5M6.5 11.5H12.5"
+            : kind == "headset" ? "M4 11C3 1.5 17 1.5 16 11M4 10.5H5A1.5 1.5 0 0 1 6.5 12V15.5A1.5 1.5 0 0 1 5 17H4A1.5 1.5 0 0 1 2.5 15.5V12A1.5 1.5 0 0 1 4 10.5zM15 10.5H16A1.5 1.5 0 0 1 17.5 12V15.5A1.5 1.5 0 0 1 16 17H15A1.5 1.5 0 0 1 13.5 15.5V12A1.5 1.5 0 0 1 15 10.5z"
+            : kind == "webcam" ? "M5.5 4H14.5A3.5 3.5 0 0 1 18 7.5V9A3.5 3.5 0 0 1 14.5 12.5H5.5A3.5 3.5 0 0 1 2 9V7.5A3.5 3.5 0 0 1 5.5 4zM7.75 8.25a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0-4.5 0zM8 12.5L6 16.5H14L12 12.5"
+            : kind == "gamepad" ? "M6 5.5H14C17 5.5 18.5 9 18.5 12.5C18.5 15.5 16 16 14.5 13.5L13.8 12.5H6.2L5.5 13.5C4 16 1.5 15.5 1.5 12.5C1.5 9 3 5.5 6 5.5zM5.5 9H8.5M7 7.5V10.5M12.5 9H12.6M14.5 9H14.6"
+            : kind == "deck" ? "M3.5 3.5H16.5A1.5 1.5 0 0 1 18 5V15A1.5 1.5 0 0 1 16.5 16.5H3.5A1.5 1.5 0 0 1 2 15V5A1.5 1.5 0 0 1 3.5 3.5zM5 6.5H7V8.5H5zM9 6.5H11V8.5H9zM13 6.5H15V8.5H13zM5 11.5H7V13.5H5zM9 11.5H11V13.5H9zM13 11.5H15V13.5H13z"
+            : "M10 2A3 3 0 0 1 13 5V9A3 3 0 0 1 7 9V5A3 3 0 0 1 10 2zM7 6H13M10 12V16.5M6.5 17H13.5";
+    }
+}
+
+// What the keyboard and the pointer do on an entry, whatever it looks like.
+component Entry {
+    in property <string> name;
+    // What screen readers say of it, and its words under the pointer.
+    in property <string> state;
+    in property <string> tip;
+    // Its words come above it: it is at the foot of the window.
+    in property <bool> above;
+    in property <bool> selected;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+    // It has the keyboard, or its page is shown: it must be in sight.
+    callback wanted();
+
+    accessible-role: tab;
+    accessible-label: root.name;
+    accessible-description: root.state;
+    accessible-item-selected: root.selected;
+    accessible-action-default => {
+        root.clicked();
+    }
+    forward-focus: focus;
+    changed selected => {
+        if (root.selected) {
+            root.wanted();
+        }
+    }
+    focus := FocusScope {
+        changed has-focus => {
+            if (self.has-focus) {
+                root.wanted();
+            }
+        }
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && root.tip != "") {
+                Tip.show(root.tip, root.absolute-position.x + root.width / 2, root.absolute-position.y + (root.above ? -30px : root.height + 4px), false);
+            } else {
+                Tip.hide(root.tip);
+            }
+        }
+        clicked => {
+            Tip.hide(root.tip);
+            root.clicked();
+        }
+    }
+    @children
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+}
+
+// The violet line under what is chosen.
+component Underline inherits Rectangle {
+    in property <bool> shown;
+    height: 2px;
+    border-radius: 1px;
+    background: root.shown ? Theme.accent : transparent;
+}
+
+component ProfileName inherits Entry {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> widest: 160px;
+
+    height: 32px;
+    name: @tr("Profile {}", root.text);
+    HorizontalLayout {
+        Text {
+            max-width: root.widest;
+            text: root.text;
+            font-size: Theme.heading-size;
+            font-weight: root.selected ? 600 : 500;
+            color: root.selected || root.hovered ? Theme.text : Theme.text-soft;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Underline {
+        y: parent.height - 4px;
+        shown: root.selected;
+    }
+}
+
+// A page that is not a device's: its icon alone, its name under the pointer.
+component PageIcon inherits Entry {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> value;
+
+    name: root.text;
+    state: root.value;
+    tip: root.value == "" ? root.text : root.text + " · " + root.value;
+    width: 36px;
+    height: 36px;
+    Glyph {
+        x: 8px;
+        y: 7px;
+        side: 20px;
+        name: root.icon;
+        hue: root.selected || root.hovered ? Theme.text : Theme.text-soft;
+    }
+    Underline {
+        x: 8px;
+        y: parent.height - 4px;
+        width: 20px;
+        shown: root.selected;
+    }
+}
+
+// Over the title bar: the profiles on the left, the pages on the right.
+export component TopNavigation {
+    in property <length> margin;
+    in property <[string]> profiles;
+    in property <string> profile;
+    // A game put it in place, while it is in front.
+    in property <bool> for-game;
+    in property <bool> applying;
+    in property <Connection> connection;
+    in property <bool> demo;
+    in-out property <int> page;
+    callback choose-profile(string);
+
+    // Only what the user should know: the service runs, or not.
+    property <string> state: root.demo ? @tr("Demo: made-up devices") : root.connection == Connection.connected ? "" :
+        root.connection == Connection.connecting ? @tr("Connecting to the service…") :
+        root.connection == Connection.starting ? @tr("Starting the service…") :
+        root.connection == Connection.outdated ? @tr("Service from another version") : @tr("Service stopped");
+    property <bool> fans: Overview.fans || root.page == 11;
+    property <bool> lights: LightSync.offered || CaseLights.offered || Room.linked > 0 || (root.page >= 13 && root.page <= 15);
+    // All the names, or the one in use and a menu.
+    property <length> room: root.width - names.x - pages.preferred-width - 24px;
+    property <bool> listed: root.profiles.length * 92px <= root.room - (root.state == "" ? 0px : 180px);
+
+    height: Frame.bar;
+    AppLogo {
+        x: root.margin;
+        y: (parent.height - self.height) / 2;
+        size: 24px;
+    }
+    Text {
+        x: root.margin + 34px;
+        y: (parent.height - self.height) / 2;
+        text: "RigsApp";
+        color: Theme.text;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+    }
+    names := HorizontalLayout {
+        x: root.margin + 126px;
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 32px;
+        spacing: 24px;
+        accessible-role: tab-list;
+        accessible-label: @tr("Active profile");
+        if root.listed: HorizontalLayout {
+            spacing: 24px;
+            for name in root.profiles: ProfileName {
+                text: name;
+                widest: clamp(root.room / max(1, root.profiles.length) - 24px, 60px, 170px);
+                selected: root.profile == name;
+                tip: self.selected && root.for-game ? @tr("On while your game runs") : "";
+                clicked => {
+                    if (!root.applying && !self.selected) {
+                        root.choose-profile(name);
+                    }
+                }
+            }
+        }
+        if !root.listed: ProfileName {
+            text: root.profile == "" ? @tr("Profiles") : root.profile;
+            widest: max(60px, min(170px, root.room - 40px));
+            selected: root.profile != "";
+            clicked => {
+                menu.show();
+            }
+            menu := DropMenu {
+                width: 100%;
+                height: 100%;
+                least: 170px;
+                count: root.profiles.length;
+                label: @tr("Active profile");
+                picked(index) => {
+                    root.choose-profile(root.profiles[index]);
+                }
+                for name[index] in root.profiles: MenuRow {
+                    place: index;
+                    title: name;
+                    checked: name == root.profile;
+                    clicked => {
+                        menu.pick(index);
+                    }
+                }
+            }
+        }
+        if root.state != "" && root.room > 260px: Text {
+            text: root.state;
+            font-size: Theme.small-size;
+            color: root.demo ? Theme.text-label : Theme.warning;
+            vertical-alignment: center;
+        }
+        if root.state != "" && root.room <= 260px: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 7px;
+                height: 7px;
+                border-radius: 4px;
+                background: root.demo ? Theme.text-label : Theme.warning;
+                accessible-role: text;
+                accessible-label: root.state;
+            }
+        }
+    }
+    pages := HorizontalLayout {
+        x: parent.width - self.width;
+        y: (parent.height - self.height) / 2;
+        width: self.preferred-width;
+        height: 36px;
+        accessible-role: tab-list;
+        PageIcon {
+            text: @tr("Home");
+            icon: "house";
+            selected: root.page == 0;
+            clicked => { root.page = 0; }
+        }
+        PageIcon {
+            text: @tr("Audio mixer");
+            icon: "faders";
+            selected: root.page == 7;
+            clicked => { root.page = 7; }
+        }
+        PageIcon {
+            text: @tr("Hardware");
+            icon: "cpu";
+            selected: root.page == 8;
+            clicked => { root.page = 8; }
+        }
+        if root.fans: PageIcon {
+            text: @tr("Fans");
+            icon: "fan";
+            selected: root.page == 11;
+            clicked => { root.page = 11; }
+        }
+        if root.lights: PageIcon {
+            text: @tr("Lights");
+            value: LightSync.on ? @tr("on") : "";
+            icon: "lightbulb";
+            selected: root.page >= 13 && root.page <= 15;
+            clicked => {
+                if (!self.selected) {
+                    root.page = LightSync.offered ? 13 : CaseLights.offered ? 14 : 15;
+                }
+            }
+        }
+        PageIcon {
+            text: @tr("Profiles");
+            icon: "user-square";
+            selected: root.page == 4;
+            clicked => { root.page = 4; }
+        }
+        PageIcon {
+            text: @tr("Settings");
+            icon: "gear";
+            selected: root.page == 5;
+            clicked => { root.page = 5; }
+        }
+    }
+}
+
+// A device: its drawing, what it is, what is left in its battery.
+component DockDevice inherits Entry {
+    in property <Gear> gear;
+    in property <bool> microphone-on;
+    in property <bool> microphone-muted;
+    in property <length> tall;
+    // Too little room for its battery beside its name: only a low one is said.
+    in property <bool> narrow;
+
+    // A microphone may have two pages: how it sounds, and its lights.
+    property <bool> voice: root.gear.page == 1;
+    property <string> kind: root.gear.kind == "microphone" && !root.voice ? @tr("Microphone lights") : Kinds.name(root.gear.kind);
+    property <bool> cut: root.voice && root.microphone-muted;
+    property <bool> live: root.voice && root.microphone-on;
+    property <color> hue: root.gear.low || root.cut ? Theme.warning : root.gear.charging && !root.gear.asleep ? Theme.ok : Theme.text-label;
+    property <DrawnModel> model: Drawings.of(root.gear.model);
+    // A microphone Rigsapp handles is there, whatever its model; without a name, it is only a page.
+    property <bool> pictured: root.model.units > 0 || root.gear.kind == "keyboard" || root.gear.page == 0 || (root.voice && root.gear.name != "");
+    // Two mice: which one is which.
+    property <string> text: root.gear.several && root.gear.name != "" ? root.gear.name : root.kind;
+
+    // Room above the drawing, whose edge the page never touches.
+    property <length> top: 8px;
+
+    above: true;
+    name: root.kind + (root.gear.name != "" ? ", " + root.gear.name : "");
+    tip: root.gear.name;
+    state: root.gear.percent >= 0 ? @tr("{}%", root.gear.percent) : root.gear.low ? @tr("low") : root.gear.asleep ? @tr("asleep") :
+        root.cut ? @tr("muted") : root.live ? @tr("on") : "";
+    if root.pictured: DevicePicture {
+        x: 8px;
+        y: root.top;
+        width: parent.width - 16px;
+        height: root.tall;
+        free: true;
+        gear: root.gear;
+        opacity: root.gear.asleep ? 0.85 : 1;
+        // Dark devices on a dark ground: their edge tells their shape.
+        around: root.selected || root.hovered ? Theme.text.with-alpha(0.95) : Theme.text.with-alpha(0.62);
+        light: !root.voice || root.live ? Theme.ok : Theme.asleep;
+    }
+    // No drawing of this very model: the sign of its kind.
+    if !root.pictured: Path {
+        width: 34px;
+        height: 34px;
+        y: root.top + root.tall - 40px;
+        viewbox-width: 20;
+        viewbox-height: 20;
+        commands: Icons.of(root.gear.kind);
+        stroke: Theme.text;
+        stroke-width: 1.4px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+    }
+    words := HorizontalLayout {
+        y: root.top + root.tall + 4px;
+        x: (parent.width - self.width) / 2;
+        width: min(self.preferred-width, parent.width - 6px);
+        height: 18px;
+        spacing: 6px;
+        Text {
+            text: root.text;
+            color: root.selected || root.hovered ? Theme.text : Theme.text-soft;
+            font-weight: root.selected ? 600 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.gear.charging && !root.gear.asleep: Glyph {
+            name: "lightning"; // icon
+            hue: root.hue;
+            side: 12px;
+            y: (parent.height - self.height) / 2;
+        }
+        if (root.gear.percent >= 0 && !(root.narrow && root.gear.several)) || root.gear.low || root.cut: Text {
+            text: root.state;
+            color: root.hue;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    Underline {
+        x: (parent.width - self.width) / 2;
+        y: root.top + root.tall + 24px;
+        width: 44px;
+        shown: root.selected;
+    }
+}
+
+// Every device plugged in, at the foot of the window: a click shows it on the home page, or opens
+// its page from another one.
+export component Dock {
+    in property <length> margin;
+    in property <[DockEntry]> devices;
+    in property <string> chosen;
+    in property <bool> microphone-on;
+    in property <bool> microphone-muted;
+    // Larger drawings, on the home page of a tall window.
+    in property <bool> large;
+    in property <int> page;
+    callback pick(DockEntry);
+
+    // The room above it, its name and its line around the drawing: `Backdrop.foot` on the pages.
+    property <length> tall: root.height - 38px;
+    property <length> room: root.width - 2 * root.margin;
+    // As far apart as they fit; past that, they scroll. In the middle of the window, or as near to
+    // it as what is on their right allows.
+    in property <length> window;
+    property <length> step: clamp(root.room / max(1, root.devices.length), 84px, root.window < 1400px ? 140px : 164px);
+    property <length> used: min(root.room, root.devices.length * root.step);
+
+    height: root.large ? 112px : Backdrop.foot;
+
+    // The device from `x` on, moved into sight.
+    function reveal(x: length) {
+        if (x + row.content-x < 0px) {
+            row.content-x = -x;
+        } else if (x + root.step + row.content-x > row.width) {
+            row.content-x = row.width - x - root.step;
+        }
+    }
+    pure function shown(entry: DockEntry) -> bool {
+        if (root.page == 0) {
+            return entry.key != "" && entry.key == root.chosen;
+        }
+        // Several controllers, or key decks, share a page.
+        if (entry.gear.page == 6 && root.page == 6) {
+            return LogitechEditor.pad-tile < 0 || LogitechEditor.pad-tile >= LogitechEditor.pad-tiles.length || LogitechEditor.pad-tiles[LogitechEditor.pad-tile].gear.name == entry.gear.name;
+        }
+        if (entry.gear.page == 12 && root.page == 12) {
+            return Decks.deck < 0 || Decks.deck >= Decks.names.length || Decks.names[Decks.deck] == entry.gear.device;
+        }
+        return entry.gear.page == root.page && (entry.gear.unit == "" || (root.page != 2 && root.page != 3)
+            || (root.page == 2 && entry.gear.unit == MouseEditor.mouse.device) || (root.page == 3 && entry.gear.unit == KeyboardEditor.keyboard.device));
+    }
+
+    row := Flickable {
+        x: clamp((root.window - root.used) / 2, root.margin, max(root.margin, root.width - root.margin - root.used));
+        width: root.used;
+        height: 100%;
+        content-width: root.devices.length * root.step;
+        content-height: self.height;
+        accessible-role: tab-list;
+        accessible-label: @tr("Your devices");
+        for entry[index] in root.devices: DockDevice {
+            x: index * root.step;
+            y: 0px;
+            width: root.step;
+            height: root.height;
+            tall: root.tall;
+            narrow: root.step < 130px;
+            gear: entry.gear;
+            microphone-on: root.microphone-on;
+            microphone-muted: root.microphone-muted;
+            selected: root.shown(entry);
+            clicked => { root.pick(entry); }
+            wanted => { root.reveal(self.x); }
+        }
+    }
+    // More of them than there is room for: where they are.
+    if row.content-width > row.width + 1px: Rectangle {
+        x: row.x + (row.width - self.width) * (-row.content-x / (row.content-width - row.width));
+        y: parent.height - 5px;
+        width: row.width * (row.width / row.content-width);
+        height: 3px;
+        border-radius: 1.5px;
+        background: Theme.control-border;
+    }
+}

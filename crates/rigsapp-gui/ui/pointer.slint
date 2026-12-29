@@ -1,0 +1,161 @@
+// Windows' own settings for every mouse and every keyboard, whatever their brand: `PointerPart`
+// for the mouse page, `RepeatPart` for the keyboard page.
+//
+// The program fills `PointerEditor` and answers `set`. Windows takes each change at once and
+// keeps it.
+
+import { Theme } from "theme.slint";
+import { Block, SliderLine, SwitchLine, Word } from "parts.slint";
+
+export struct PointerSettings {
+    read: bool,
+    // 1 to 20, 10 in the middle.
+    speed: int,
+    acceleration: bool,
+    // Lines a notch; -1: a whole page.
+    wheel-lines: int,
+    wheel-characters: int,
+    // In ms.
+    double-click: int,
+    swapped: bool,
+    // 0 to 3, from a quarter of a second to a whole one.
+    repeat-delay: int,
+    // 0 to 31, from about 2.5 to 30 a second.
+    repeat-speed: int,
+}
+
+export global PointerEditor {
+    in property <PointerSettings> windows;
+    // Why the last change was refused.
+    in property <string> refused;
+
+    // "speed", "acceleration", "wheel-lines", "wheel-characters", "double-click", "swapped",
+    // "repeat-delay", "repeat-speed", and its value (a switch: 0 or 1).
+    callback set(string, int);
+
+    public pure function a-second(speed: float) -> int {
+        return round(2.5 + speed * 27.5 / 31);
+    }
+}
+
+component Refused inherits Text {
+    text: @tr("Windows refused: {}", PointerEditor.refused);
+    color: Theme.warning;
+    wrap: word-wrap;
+}
+
+component Note inherits Text {
+    text: @tr("Windows settings: they apply to every device, even without RigsApp.");
+    color: Theme.text-label;
+    font-size: Theme.small-size;
+    wrap: word-wrap;
+}
+
+export component PointerPart inherits Block {
+    property <PointerSettings> windows: PointerEditor.windows;
+
+    title: @tr("Windows pointer and wheel");
+    SliderLine {
+        text: @tr("Pointer speed");
+        coloured: true;
+        minimum: 1;
+        maximum: 20;
+        default-value: 10;
+        value: root.windows.speed;
+        value-text: @tr("{} of 20", round(self.shown));
+        changed(value) => {
+            PointerEditor.set("speed", round(value));
+        }
+    }
+    SwitchLine {
+        text: @tr("Acceleration (off for most games)");
+        checked: root.windows.acceleration;
+        toggled(on) => {
+            PointerEditor.set("acceleration", on ? 1 : 0);
+        }
+    }
+    SwitchLine {
+        text: @tr("Scroll one page at a time");
+        checked: root.windows.wheel-lines < 0;
+        toggled(on) => {
+            PointerEditor.set("wheel-lines", on ? -1 : 3);
+        }
+    }
+    if root.windows.wheel-lines >= 0: SliderLine {
+        text: @tr("Lines per notch");
+        minimum: 0;
+        maximum: 20;
+        default-value: 3;
+        value: root.windows.wheel-lines;
+        value-text: round(self.shown);
+        changed(value) => {
+            PointerEditor.set("wheel-lines", round(value));
+        }
+    }
+    SliderLine {
+        text: @tr("Characters per sideways push");
+        minimum: 0;
+        maximum: 20;
+        default-value: 3;
+        value: root.windows.wheel-characters;
+        value-text: round(self.shown);
+        changed(value) => {
+            PointerEditor.set("wheel-characters", round(value));
+        }
+    }
+    SliderLine {
+        text: @tr("Double-click time");
+        minimum: 200;
+        maximum: 900;
+        step: 10;
+        default-value: 500;
+        value: root.windows.double-click;
+        value-text: @tr("{} ms", round(self.shown));
+        changed(value) => {
+            PointerEditor.set("double-click", round(value));
+        }
+    }
+    SwitchLine {
+        text: @tr("Swap left and right buttons");
+        checked: root.windows.swapped;
+        toggled(on) => {
+            PointerEditor.set("swapped", on ? 1 : 0);
+        }
+    }
+    if PointerEditor.refused != "": Refused { }
+    Note { }
+}
+
+export component RepeatPart inherits Block {
+    property <PointerSettings> windows: PointerEditor.windows;
+
+    title: @tr("Holding a key down");
+    Text {
+        text: @tr("Repeats after");
+        color: Theme.text;
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        alignment: start;
+        for name[index] in [@tr("0.25 s"), @tr("0.5 s"), @tr("0.75 s"), @tr("1 s")]: Word {
+            text: name;
+            chosen: root.windows.repeat-delay == index;
+            clicked => {
+                PointerEditor.set("repeat-delay", index);
+            }
+        }
+    }
+    SliderLine {
+        text: @tr("Then, repeats per second");
+        minimum: 0;
+        maximum: 31;
+        default-value: 31;
+        value: root.windows.repeat-speed;
+        value-text: @tr("about {}", PointerEditor.a-second(self.shown));
+        changed(value) => {
+            PointerEditor.set("repeat-speed", round(value));
+        }
+    }
+    if PointerEditor.refused != "": Refused { }
+    Note { }
+}

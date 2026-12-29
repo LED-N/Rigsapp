@@ -1,0 +1,14 @@
+# Corsair K70 RGB MK.2 Low Profile: the keys of the K70 RGB MK.2.
+#
+# Written from the documentation: to check on the hardware with `rigsapp-cli led test --device k70mk2lp`.
+
+id = "k70mk2lp"
+name = "Corsair K70 RGB MK.2 Low Profile"
+kind = "keyboard"
+vendor_id = 0x1B1C
+product_id = 0x1B55
+untested = true
+keys_like = "k70mk2"
+
+[protocol]
+family = "corsair-live"
