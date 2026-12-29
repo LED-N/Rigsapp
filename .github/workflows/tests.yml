@@ -1,0 +1,48 @@
+# Checks every push on Windows, the only system Rigsapp runs on: formatting, clippy, then all the
+# tests. A newer push on the same branch replaces the run of the previous one.
+name: Tests
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**", "DESIGN.md"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "DESIGN.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: Formatting
+        run: cargo fmt --all --check
+      # The setup embeds these two: built first.
+      - name: Programs
+        run: |
+          cargo build --locked -p rigsapp-camera -p rigsapp-fans
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo build --locked --workspace
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --workspace --no-fail-fast
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
