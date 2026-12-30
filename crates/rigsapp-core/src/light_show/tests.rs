@@ -392,3 +392,117 @@ fn a_clip_plays_on_every_key_and_a_missing_one_leaves_the_still_colours() {
         assert!(frame.iter().all(|&colour| colour == Colour(right)), "{ms}");
     }
 }
+
+/// A key of `stage` that changes at some moment of these twenty seconds.
+fn changing(stage: &Stage) -> bool {
+    let first = stage.frame(&at(0, &[], false));
+    (0..200).any(|step| stage.frame(&at(step * 100, &[], false)) != first)
+}
+
+#[test]
+fn every_scenery_moves_and_two_programs_show_the_same() {
+    for motion in Motion::ALL.into_iter().filter(|motion| motion.has_period()) {
+        let effect = usual(motion, None);
+        let (one, other) = (stage(&on_all(effect.clone()), BLUE), stage(&on_all(effect), BLUE));
+        assert!(one.moves(false) && changing(&one), "{motion:?}");
+        // Days later too.
+        for time in [0, 12_345, 400_000_000] {
+            assert_eq!(one.frame(&at(time, &[], false)), other.frame(&at(time, &[], false)));
+        }
+    }
+}
+
+#[test]
+fn flames_are_hotter_at_the_bottom_and_drops_fall() {
+    let heat = |colour: &Colour| u32::from(colour.0[0]) + u32::from(colour.0[1]);
+    let fire = stage(&on_all(usual(Motion::Fire, None)), Colour::BLACK);
+    let (mut top, mut bottom) = (0, 0);
+    for time in (0..10_000).step_by(100) {
+        let frame = fire.frame(&at(time, &[], false));
+        top += frame[..11].iter().map(heat).sum::<u32>();
+        bottom += frame[11..].iter().map(heat).sum::<u32>();
+    }
+    assert!(bottom > top * 5 / 4, "{bottom} {top}");
+
+    // Whenever a key of the top row is at its brightest, the one below follows.
+    let rain = stage(&on_all(usual(Motion::Rain, None)), Colour::BLACK);
+    let blue = |time: u64, key: usize| rain.frame(&at(time, &[], false))[key].0[2];
+    let falls = (0..200u64).filter(|step| {
+        let time = step * 50;
+        blue(time, 4) > 200 && blue(time + 50, 4) < blue(time, 4) && blue(time + 200, 15) > 100
+    });
+    assert!(falls.count() > 0);
+}
+
+#[test]
+fn lightning_is_rare_and_a_scanner_comes_back() {
+    let storm = stage(&on_all(usual(Motion::Storm, None)), Colour::BLACK);
+    let struck = (0..600u64)
+        .filter(|step| storm.frame(&at(step * 50, &[], false)).iter().any(|key| key.0[0] > 100))
+        .count();
+    assert!((10..150).contains(&struck), "{struck}");
+
+    let scan = stage(&on_all(two(Motion::Scanner)), Colour::BLACK);
+    let brightest = |time| {
+        let frame = scan.frame(&at(time, &[], false));
+        (0..11).max_by_key(|&key| frame[key].0[2]).unwrap()
+    };
+    assert_eq!(
+        (brightest(1), brightest(251), brightest(501), brightest(751)),
+        (0, 5, 10, 5)
+    );
+}
+
+#[test]
+fn a_glow_reaches_the_neighbours_only() {
+    let show = Show {
+        reaction: Some(Reaction {
+            echo: Echo::Glow,
+            colour: RED,
+            lasts_ms: 1_000,
+        }),
+        ..Show::default()
+    };
+    let press = [Press { key: 5, age: ms(0) }];
+    let frame = stage(&show, Colour::BLACK).frame(&at(0, &press, false));
+    assert_eq!(
+        (frame[5], frame[4], frame[3]),
+        (RED, Colour([128, 0, 0]), Colour::BLACK)
+    );
+}
+
+#[test]
+fn the_scenes_are_fit_to_play_on_any_keyboard() {
+    let keys = |groups: bool| {
+        let named = ["z", "space", "esc", "f1", "up", "7"];
+        let of = ["letters", "", "", "function", "arrows", "numbers"];
+        named
+            .into_iter()
+            .zip(of)
+            .map(move |(key, group)| (key, (groups && !group.is_empty()).then_some(group)))
+    };
+    let mut ids = std::collections::BTreeSet::new();
+    for one in SCENES {
+        assert!(ids.insert(one.id));
+        for groups in [true, false] {
+            let show = Painted::new(one).show(keys(groups), one.ground().period_ms, |colour| colour);
+            show.check(|key| keys(groups).any(|(known, _)| known == key))
+                .unwrap_or_else(|error| panic!("{}: {error}", one.id));
+            // Every key does something.
+            assert_eq!(show.layers.iter().map(|layer| layer.keys.len()).sum::<usize>(), 6);
+        }
+        let colours: usize = std::iter::once(one.ground())
+            .chain(one.accents())
+            .map(|effect| effect.stops.len())
+            .sum();
+        assert_eq!(
+            Painted::new(one).colours().len(),
+            colours,
+            "{} has too many colours",
+            one.id
+        );
+        // A pressed key is seen.
+        assert!(one.reaction().lasts_ms >= 500);
+    }
+    assert!(scene("red-night").is_some() && scene("nothing").is_none());
+}

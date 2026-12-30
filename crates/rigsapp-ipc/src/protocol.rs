@@ -130,7 +130,9 @@ use crate::logitech::{DeviceSetting, LogitechDetails, LogitechDevice, LogitechEd
 /// 53: a part of the PC whose lights nothing changes (`no-way` of `needs`, in `parts`).
 /// 54: whether the output the equalizer's sound goes through is silent (`alone` in `equalizer`).
 /// 55: why a part of the PC does not take its light (`problem` of `parts`).
-pub const PROTOCOL: u32 = 55;
+/// 56: a ready-made look on every device (`scene` of a `look`), and what it needs on a keyboard:
+///    more `effect`s, and the `glow` of a pressed key.
+pub const PROTOCOL: u32 = 56;
 
 /// The largest message either side accepts.
 pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -1656,6 +1658,10 @@ pub struct KeyboardDetails {
     /// It can show effects: the service sends it the pictures one after the other.
     #[serde(default)]
     pub effects: bool,
+    /// It plays its effects by itself, on every key at once: only those of
+    /// [`rigsapp_core::light_show::alone`] are as shown.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plays_alone: bool,
     /// What is over the keys' still colours.
     #[serde(default)]
     pub show: Show,
@@ -3148,6 +3154,7 @@ mod tests {
             untested: false,
             onboard: 0,
             effects: false,
+            plays_alone: false,
             show: Show::default(),
             matches: None,
             missing_games: Vec::new(),

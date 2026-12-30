@@ -85,6 +85,16 @@ pub const DONGLES: &[Model] = &[
         name: "HyperX Cloud Alpha Wireless",
         dialect: Dialect::CloudAlpha,
     },
+    Model {
+        product_id: 0x1743,
+        name: "HyperX Cloud Alpha Wireless",
+        dialect: Dialect::CloudAlpha,
+    },
+    Model {
+        product_id: 0x1765,
+        name: "HyperX Cloud Alpha Wireless",
+        dialect: Dialect::CloudAlpha,
+    },
 ];
 
 /// The USB interface that takes the requests.

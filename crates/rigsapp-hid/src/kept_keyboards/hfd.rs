@@ -766,6 +766,7 @@ impl<T: Transport + Send> KeptKeyboard for Hfd<T> {
             Light::Ripple { colour } => (RIPPLES, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
+            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         self.change(Block::Lights, |lights| {
             lights[EFFECT] = effect;

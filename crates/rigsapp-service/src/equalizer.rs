@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 
-use rigsapp_audio::equalizer::{BANDS, Bands, Equalizer, EqualizerEvent, detours};
+use rigsapp_audio::equalizer::{BANDS, Bands, Equalizer, EqualizerEvent, detours, plays_again_elsewhere};
 use rigsapp_audio::settings::{EqualizerChoice, MutedOutput, Settings};
 use rigsapp_audio::{DeviceInfo, Volume, list_devices, set_device_muted, set_device_volume};
 use rigsapp_ipc::{EqualizerState, SoundOutput};
@@ -103,6 +103,16 @@ impl Headphones {
             .and_then(|settings| settings.muted_output)
             .filter(|output| output.id == choice.through_id)
             .map(|output| volume_of(&output));
+        // Chosen in an older version, which offered these.
+        if plays_again_elsewhere(&choice.through_name) {
+            let error = "the sound cannot go through this output: it would be heard twice".to_owned();
+            log::line(format_args!("Equalizer: not through {}: {error}", choice.through_name));
+            if let Some(before) = left {
+                let _ = Equalizer::give_back(choice.headphones(), choice.through(), before, self.report());
+            }
+            self.said = Some(EqualizerEvent::Failed(error.clone()));
+            return Err(error);
+        }
         let started = Equalizer::start(
             choice.headphones(),
             choice.through(),
@@ -359,5 +369,22 @@ mod tests {
         headphones.choose(&[], false, "", "", &[3; BANDS]).unwrap();
         assert_eq!(headphones.state().bands, [3; BANDS]);
         assert_eq!(headphones.state().headphones.unwrap().id, "h");
+    }
+
+    #[test]
+    fn an_output_that_plays_in_the_headphones_itself_is_refused_even_when_kept() {
+        let kept = EqualizerChoice {
+            through_name: "Speakers (NVIDIA Broadcast)".to_owned(),
+            ..choice(true)
+        };
+        let mut headphones = Headphones::new(Some(kept), Arc::new(|| {}));
+        assert!(headphones.play(false).is_err());
+        assert!(headphones.running.is_none());
+        assert!(
+            headphones
+                .state()
+                .problem
+                .is_some_and(|problem| problem.contains("heard twice"))
+        );
     }
 }

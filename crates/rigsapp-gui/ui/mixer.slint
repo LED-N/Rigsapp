@@ -5,6 +5,7 @@ import { Theme } from "theme.slint";
 import { LinkButton, SecondaryButton, Slider } from "widgets.slint";
 import { Block, Drawers, PageTitle, Sections, Selector } from "parts.slint";
 import { AppIcon, DeviceVolume, EveryVolume, MuteButton, SoundRow, Volumes } from "volumes.slint";
+import { CardFacts } from "sound-card.slint";
 import { EqualizerPart, HeadsetSound, SurroundPart } from "headset-sound.slint";
 import { DevicePicture } from "devices.slint";
 import { Glyph } from "glyph.slint";
@@ -223,7 +224,13 @@ export component MixerPage inherits VerticalLayout {
     }
     if Volumes.every.length > 0: VerticalLayout {
         for device in Volumes.every: VerticalLayout {
-            if device.output && device.current: Heard { device: device; }
+            spacing: 12px;
+            if device.output && device.current && !device.fixed: Heard { device: device; }
+            if device.output && device.current && device.card.place != "": CardFacts {
+                name: device.model;
+                card: device.card;
+                fixed: device.fixed;
+            }
         }
     }
     Block {

@@ -900,7 +900,7 @@ impl<T: Transport + Send> KeptKeyboard for SiMagnetic<T> {
             Light::Ripple { colour } => (RIPPLES, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
-            Light::Cycle { .. } => return Err(cannot()),
+            Light::Cycle { .. } | Light::Painted { .. } => return Err(cannot()),
         };
         self.change_lights(|lights| {
             lights[EFFECT] = effect;

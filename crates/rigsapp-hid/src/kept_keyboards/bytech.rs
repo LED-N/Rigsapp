@@ -850,7 +850,7 @@ impl<T: Transport + Send> KeptKeyboard for Bytech<T> {
             Light::Ripple { colour } => (RIPPLES, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
-            Light::Cycle { .. } => return Err(cannot()),
+            Light::Cycle { .. } | Light::Painted { .. } => return Err(cannot()),
         };
         self.change_lights(LIGHTS, |lights| {
             lights[EFFECT] = effect;

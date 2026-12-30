@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::light_show::Colour;
+use crate::light_show::{Colour, Painted, Point};
 use crate::light_sync::{Look, PERIODS, Pattern};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -57,13 +57,18 @@ pub enum Glow {
         colour: Colour,
         period_ms: u16,
     },
+    /// Drawn by Rigsapp too: the scene every device shows together.
+    Painted {
+        scene: Painted,
+        period_ms: u16,
+    },
     /// One of the lamp's own effects ([`Lamp::effects`]), which it plays alone.
     Own(String),
 }
 
 impl Glow {
     pub fn moves(&self) -> bool {
-        matches!(self, Self::Moves { .. })
+        matches!(self, Self::Moves { .. } | Self::Painted { .. })
     }
 }
 
@@ -78,6 +83,16 @@ pub struct LampLight {
 impl LampLight {
     /// The light of all the devices, on a lamp.
     pub fn of_look(look: &Look) -> Self {
+        if let Some(scene) = look.scene {
+            return Self {
+                on: true,
+                brightness: look.brightness,
+                glow: Glow::Painted {
+                    scene,
+                    period_ms: look.period_ms,
+                },
+            };
+        }
         let (colour, share) = full(look.colour);
         let brightness = f32::from(look.brightness) * if look.pattern.has_colour() { share } else { 1.0 };
         Self {
@@ -100,7 +115,7 @@ impl LampLight {
         }
         match &self.glow {
             Glow::White { kelvin } if !KELVINS.contains(kelvin) => Err("no such white".to_owned()),
-            Glow::Moves { period_ms, .. } if !PERIODS.contains(period_ms) => {
+            Glow::Moves { period_ms, .. } | Glow::Painted { period_ms, .. } if !PERIODS.contains(period_ms) => {
                 Err(format!("one round takes {} to {} ms", PERIODS.start(), PERIODS.end()))
             }
             Glow::Moves {
@@ -158,6 +173,7 @@ impl Lamp {
                 pattern: Pattern::Cycle | Pattern::Wave,
                 ..
             }
+            | Glow::Painted { .. }
             | Glow::Colour(_)
                 if !self.colours =>
             {
@@ -260,6 +276,9 @@ impl Choice {
 pub fn moment(light: &LampLight, points: u8, place: (f32, f32), ms: u64) -> (Vec<Colour>, f32) {
     let brightness = f32::from(light.brightness);
     let points = usize::from(points.max(1));
+    if let Glow::Painted { scene, period_ms } = &light.glow {
+        return painted(scene, *period_ms, points, place, ms, brightness);
+    }
     let Glow::Moves {
         pattern,
         colour,
@@ -285,10 +304,59 @@ pub fn moment(light: &LampLight, points: u8, place: (f32, f32), ms: u64) -> (Vec
     }
 }
 
+/// How many columns and rows of a scene the lamps of a room share: as a keyboard.
+const CANVAS: (f32, f32) = (22.0, 6.0);
+/// A scene goes this much slower in a room than on keys: a whole wall that flickers tires the eyes.
+const SLOWER: u32 = 3;
+
+/// Each lamp is a slice of the scene, all its height at once.
+fn painted(
+    scene: &Painted,
+    period_ms: u16,
+    points: usize,
+    (start, room): (f32, f32),
+    ms: u64,
+    brightness: f32,
+) -> (Vec<Colour>, f32) {
+    let canvas = scene.canvas(u32::from(period_ms) * SLOWER, |colour| colour, CANVAS);
+    let colours: Vec<[f32; 3]> = (0..points)
+        .map(|point| {
+            let (from, wide) = (start + room * point as f32 / points as f32, room / points as f32);
+            let mut sum = [0.0; 3];
+            for spot in 0..SPOTS {
+                let (column, row) = (spot % 3, spot / 3);
+                let at = Point {
+                    x: (from + wide * (column as f32 + 0.5) / 3.0) * CANVAS.0,
+                    y: (row as f32 + 0.5) * CANVAS.1 / 3.0,
+                };
+                let light = (start * 1000.0) as usize * 64 + point * SPOTS + spot;
+                for (sum, part) in sum.iter_mut().zip(canvas.at(light, at, ms).0) {
+                    *sum += f32::from(part) / SPOTS as f32;
+                }
+            }
+            sum
+        })
+        .collect();
+    // The brightness belongs to the whole lamp, its colours are as bright as they go.
+    let most = colours.iter().flatten().copied().fold(0.0, f32::max);
+    if most < 1.0 {
+        return (vec![Colour([255; 3]); points], 0.0);
+    }
+    let colours = colours
+        .iter()
+        .map(|parts| Colour(parts.map(|part| (part / most * 255.0).round() as u8)))
+        .collect();
+    (colours, brightness * most / 255.0)
+}
+
+/// Of a scene, mixed in one light of a lamp.
+const SPOTS: usize = 9;
+
 fn steady(glow: &Glow) -> Colour {
     match glow {
         Glow::White { kelvin } => white(*kelvin),
         Glow::Colour(colour) | Glow::Moves { colour, .. } => *colour,
+        Glow::Painted { scene, .. } => scene.main(),
         Glow::Own(_) => white(2700),
     }
 }
@@ -475,6 +543,39 @@ mod tests {
         assert!(matches!(
             colour.nearest(&light(Glow::White { kelvin: 2700 })).glow,
             Glow::Colour(_)
+        ));
+    }
+
+    #[test]
+    fn a_scene_is_shared_between_the_lamps() {
+        let scene = Painted::new(&crate::light_show::SCENES[3]);
+        let fire = light(Glow::Painted { scene, period_ms: 3000 });
+        fire.check().unwrap();
+        assert!(fire.glow.moves());
+        assert_eq!(lamp(true, None).nearest(&fire), fire);
+        assert!(
+            !lamp(false, None).nearest(&fire).glow.moves(),
+            "no colour to paint it with"
+        );
+        let at = |start: f32, ms| moment(&fire, 3, (start, 0.5), ms);
+        let (colours, brightness) = at(0.0, 5_000);
+        assert_eq!(colours.len(), 3);
+        assert!((0.0..=80.0).contains(&brightness));
+        assert_ne!(at(0.0, 5_000), at(0.5, 5_000), "each its own part");
+        assert_ne!(at(0.0, 5_000), at(0.0, 9_000), "it moves");
+        // Flames, never blue.
+        assert!(colours.iter().all(|Colour([red, _, blue])| red >= blue));
+        let look = Look::of_scene(scene.scene(), 100);
+        let choice = Choice {
+            follow: true,
+            ..Choice::default()
+        };
+        assert!(matches!(
+            choice.drawn("a", Some(&look)),
+            Some(LampLight {
+                glow: Glow::Painted { .. },
+                ..
+            })
         ));
     }
 

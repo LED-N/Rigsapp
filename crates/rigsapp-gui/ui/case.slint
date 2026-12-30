@@ -50,6 +50,11 @@ export global CaseLights {
     in-out property <bool> all-stuck;
     in-out property <bool> can-undo;
     in-out property <string> error;
+    // What Windows says of this PC, once it was asked: the motherboard's name, perhaps empty, and
+    // the boxes whose lights can't be set.
+    in-out property <bool> looked;
+    in-out property <string> motherboard;
+    in-out property <[string]> unlit;
     in-out property <image> scene;
     in-out property <length> scene-height;
 
@@ -193,6 +198,36 @@ component HelperOffer inherits VerticalLayout {
     if !Fans.installable: Hint { text: @tr("Only the installed version of RigsApp can do it."); }
 }
 
+// Nothing to set here, or not all of it: what RigsApp sees, and what else changes a light.
+component NotLit inherits VerticalLayout {
+    spacing: 4px;
+    if !CaseLights.offered && Hardware.lamps.length == 0: Text {
+        text: @tr("RigsApp found no lights it can change in this PC");
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    if !CaseLights.offered: SettingRow {
+        icon: "cpu";
+        hue: Theme.kind-device;
+        text: CaseLights.motherboard != "" ? CaseLights.motherboard : @tr("Motherboard");
+        detail: @tr("RigsApp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it.");
+    }
+    for name in CaseLights.unlit: SettingRow {
+        icon: "fan";
+        hue: Theme.kind-web;
+        text: name;
+        detail: @tr("RigsApp sees it, but can’t change its lights yet. Its maker’s app can.");
+    }
+    if !CaseLights.offered: SettingRow {
+        icon: "lightbulb";
+        hue: Theme.kind-pc;
+        text: @tr("Fans that light up anyway");
+        detail: @tr("If they came with a button or a remote, that’s what changes their color. Some have only one color, and many have no lights at all.");
+    }
+}
+
 export component CasePage inherits VerticalLayout {
     in property <length> page-width;
     property <length> room: root.page-width + 16px;
@@ -284,6 +319,7 @@ export component CasePage inherits VerticalLayout {
         wrap: word-wrap;
         text: Hardware.result == "hex" ? @tr("Use six hexadecimal digits for each color.") : @tr("The light isn’t available. Check the Windows priority and other lighting programs.");
     }
+    if CaseLights.looked && (!CaseLights.offered || CaseLights.unlit.length > 0): NotLit { }
     if CaseLights.offered: VerticalLayout {
         spacing: 4px;
         for part in CaseLights.parts: VerticalLayout {

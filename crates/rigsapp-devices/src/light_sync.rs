@@ -25,7 +25,7 @@ fn from(pattern: Pattern) -> impl Iterator<Item = Pattern> {
 }
 
 fn follows(look: &Look, shown: Pattern) -> Follows {
-    if shown == look.pattern {
+    if shown == look.pattern && look.scene.is_none() {
         Follows::Exactly
     } else {
         Follows::Nearly(shown)
@@ -35,6 +35,16 @@ fn follows(look: &Look, shown: Pattern) -> Follows {
 /// What a device with these lights shows; `None`: not even a colour.
 pub fn light(look: &Look, lights: &Lights) -> Option<(Light, Follows)> {
     let (period_ms, brightness) = (look.period_ms, look.brightness);
+    if let Some(scene) = look.scene {
+        let light = Light::Painted {
+            scene,
+            period_ms,
+            brightness,
+        };
+        if lights.accepts(&light) {
+            return Some((light, Follows::Exactly));
+        }
+    }
     from(look.pattern).find_map(|pattern| {
         let light = match pattern {
             Pattern::Fixed => Light::Colours {
@@ -170,6 +180,8 @@ mod tests {
     use rigsapp_hid::fake::SimulatedMouse;
     use rigsapp_hid::logitech_hidpp20::LightKind;
 
+    use rigsapp_core::light_show::SCENES;
+
     use super::*;
 
     fn look(pattern: Pattern) -> Look {
@@ -178,6 +190,7 @@ mod tests {
             colour: Colour([0, 200, 100]),
             period_ms: 3000,
             brightness: 50,
+            scene: None,
         }
     }
 
@@ -209,6 +222,20 @@ mod tests {
             }
         );
         assert_eq!(light(&look(Pattern::Fixed), &lights(&[LightKind::Off])), None);
+        // A scene: painted where Rigsapp draws the lights, its main colour elsewhere.
+        for scene in SCENES {
+            let look = Look::of_scene(scene, 100);
+            assert!(matches!(
+                light(&look, &all.clone().painted()).unwrap(),
+                (Light::Painted { .. }, Follows::Exactly)
+            ));
+            let (shown, how) = light(&look, &all).unwrap();
+            assert_eq!(how, Follows::Nearly(look.pattern), "{}", scene.id);
+            let (Light::Colours { everywhere: colour, .. } | Light::Breathing { colour, .. }) = shown else {
+                panic!("{}: {shown:?}", scene.id);
+            };
+            assert_eq!(colour, rgb(look.colour), "{}", scene.id);
+        }
         // Only a colour: a controller's light bar.
         assert_eq!(
             effect(&look(Pattern::Wave), &[1]).unwrap().1,

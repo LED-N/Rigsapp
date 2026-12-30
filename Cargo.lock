@@ -4110,7 +4110,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-audio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "nnnoiseless",
  "realfft",
@@ -4123,11 +4123,11 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-backdrop"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "rigsapp-camera"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rigsapp-backdrop",
  "windows",
@@ -4136,7 +4136,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rigsapp-audio",
  "rigsapp-core",
@@ -4148,7 +4148,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-controllers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "rigsapp-core",
@@ -4160,7 +4160,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ed25519-dalek",
  "semver",
@@ -4174,7 +4174,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-devices"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm",
  "getrandom 0.4.3",
@@ -4196,7 +4196,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-fans"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libloading",
  "rigsapp-core",
@@ -4208,7 +4208,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "flate2",
  "png",
@@ -4227,7 +4227,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-hid"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -4241,7 +4241,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-ipc"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rigsapp-core",
  "serde",
@@ -4251,7 +4251,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-release"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ed25519-dalek",
  "flate2",
@@ -4275,7 +4275,7 @@ dependencies = [
 
 [[package]]
 name = "rigsapp-service"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rigsapp-audio",
  "rigsapp-core",

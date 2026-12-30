@@ -8,6 +8,7 @@ import { Icon, IconButton, Slider } from "widgets.slint";
 import { Block } from "parts.slint";
 import { Glyph } from "glyph.slint";
 import { Gear } from "types.slint";
+import { CardFacts, NamedCard, SoundCard } from "sound-card.slint";
 
 export struct DeviceVolume {
     // As the program knows it.
@@ -22,11 +23,16 @@ export struct DeviceVolume {
     // 0 to 100.
     level: int,
     muted: bool,
+    // A sound card whose volume Windows cannot set: `level` means nothing.
+    fixed: bool,
+    card: SoundCard,
 }
 
 export global Volumes {
     in property <[DeviceVolume]> headset;
     in property <[DeviceVolume]> every;
+    // The sound cards but the one heard, once each.
+    in property <[NamedCard]> cards;
     // What Windows plays on now; of no kind: speakers.
     in property <Gear> heard;
 
@@ -225,6 +231,8 @@ export component VolumeLine inherits HorizontalLayout {
     in property <string> text: root.device.name;
     // Its level is written at the end; not when the page already shows it large.
     in property <bool> counted: true;
+    // Where the slider is, ahead of Windows.
+    property <float> shown;
 
     spacing: 12px;
     VerticalLayout {
@@ -242,7 +250,14 @@ export component VolumeLine inherits HorizontalLayout {
         overflow: elide;
         vertical-alignment: center;
     }
-    VerticalLayout {
+    if root.device.fixed: Text {
+        text: @tr("Windows can’t set its volume: use the card’s own knob.");
+        color: Theme.text-label;
+        wrap: word-wrap;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    if !root.device.fixed: VerticalLayout {
         alignment: center;
         MuteButton {
             name: root.text;
@@ -253,7 +268,7 @@ export component VolumeLine inherits HorizontalLayout {
             }
         }
     }
-    VerticalLayout {
+    if !root.device.fixed: VerticalLayout {
         alignment: center;
         horizontal-stretch: 1;
         level := Slider {
@@ -267,10 +282,16 @@ export component VolumeLine inherits HorizontalLayout {
             changed(level) => {
                 Volumes.set-level(root.device.number, round(level));
             }
+            changed shown => {
+                root.shown = self.shown;
+            }
+            init => {
+                root.shown = self.shown;
+            }
         }
     }
-    if root.counted: Text {
-        text: root.device.muted ? @tr("Muted") : @tr("{}%", round(level.shown));
+    if root.counted && !root.device.fixed: Text {
+        text: root.device.muted ? @tr("Muted") : @tr("{}%", round(root.shown));
         width: 48px;
         color: Theme.text-soft;
         horizontal-alignment: right;
@@ -291,5 +312,13 @@ export component EveryVolume inherits Block {
     spacing: 6px;
     for device in Volumes.every: VolumeLine {
         device: device;
+    }
+    for named in Volumes.cards: VerticalLayout {
+        padding-top: 8px;
+        CardFacts {
+            name: named.name;
+            card: named.card;
+            fixed: named.fixed;
+        }
     }
 }

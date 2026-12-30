@@ -549,6 +549,8 @@ export struct KeyboardCard {
     unplaced: bool,
     // It is quick enough for effects (lighting.slint); otherwise still colours only.
     effects: bool,
+    // It plays its effects by itself, on every key at once.
+    plays-alone: bool,
     // What its other tabs set (setup.slint): how deep its keys act, a second action deeper,
     // Rapid Tap, what they do, and its small screen.
     has-depth: bool,

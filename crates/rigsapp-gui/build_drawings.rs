@@ -44,6 +44,12 @@ pub fn build() {
     fs::write(Path::new(&out).join("drawings.rs"), table).unwrap();
 }
 
+pub fn packed(bytes: &[u8]) -> Vec<u8> {
+    let mut packed = DeflateEncoder::new(Vec::new(), Compression::best());
+    packed.write_all(bytes).unwrap();
+    packed.finish().unwrap()
+}
+
 fn model(table: &mut String, id: &str, file: &Path) {
     let text = fs::read_to_string(file).unwrap();
     let wrong = |what: &str| -> ! { panic!("{}: {what}", file.display()) };
@@ -117,13 +123,11 @@ fn model(table: &mut String, id: &str, file: &Path) {
         )
         .unwrap();
     }
-    let mut packed = DeflateEncoder::new(Vec::new(), Compression::best());
-    packed.write_all(parts.as_bytes()).unwrap();
     writeln!(
         table,
         "Model {{ id: {id:?}, kind: {kind:?}, names: &{names:?}, title: {title:?}, width: {width:?}, height: {height:?}, \
          packed: b\"{}\", parts: OnceLock::new() }},",
-        packed.finish().unwrap().escape_ascii()
+        packed(parts.as_bytes()).escape_ascii()
     )
     .unwrap();
 }

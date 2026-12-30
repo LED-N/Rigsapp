@@ -344,6 +344,8 @@ Service (rigsapp-service.exe: Rigsapp in the background, with its tray icon):
   rigsapp-cli service lights on|off     Show it; off: each gets its own light back
   rigsapp-cli service lights fixed <RRGGBB>|breathing <RRGGBB>|cycle|wave [<seconds>]
                                         The light they show (one round: 1 to 20 seconds)
+  rigsapp-cli service lights look [<name>]
+                                        A ready-made look on all of them; without a name: which there are
   rigsapp-cli service lights brightness <1-100> | follow <n> on|off
                                         How bright; whether device n of the list follows
   rigsapp-cli service lamps             The connected lamps (Philips Hue, Nanoleaf, Govee, Elgato), and what each shows
@@ -382,7 +384,7 @@ Service (rigsapp-service.exe: Rigsapp in the background, with its tray icon):
                                         The brightness, which Rigsapp remembers (the keyboard cannot)
   rigsapp-cli service keyboard effect <keys> <effect|none> [--ram]
                                         A ready-made effect (rainbow, spectrum...) on those keys
-  rigsapp-cli service keyboard press <light|row|ripple> <RRGGBB> [<ms>] | press none
+  rigsapp-cli service keyboard press <light|glow|row|ripple> <RRGGBB> [<ms>] | press none
                                         What a key press does. The keys are read only while it is on
   rigsapp-cli service keyboard away <minutes> <effect|off> | away none
                                         The lighting when nobody touches the PC any more

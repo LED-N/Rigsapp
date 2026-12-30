@@ -9,10 +9,11 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
-use rigsapp_core::light_show::Colour;
+use rigsapp_core::light_show::{Colour, Painted, Point};
 use rigsapp_core::light_sync::Pattern;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
+use crate::scene_art;
 use crate::sprites::Unlit;
 
 /// How long between two pictures.
@@ -32,6 +33,9 @@ const LAMP: f32 = 56.0;
 /// How long a light takes to change, and one device after the other to come on.
 const EASE: f32 = 0.16;
 const APART: f32 = 0.09;
+/// The colours of a device: this many across, this many down, and what is between two of them.
+const COLUMNS: usize = 24;
+const ROWS: usize = 6;
 /// 1.0 of light.
 const ONE: f32 = 256.0;
 
@@ -47,6 +51,10 @@ pub struct Shown {
     /// Where its left is in a rainbow, and how much of it it shows: all of it for a device, a
     /// part for each of the lamps that share one.
     pub span: (f32, f32),
+    /// Instead of the pattern and the colour.
+    pub scene: Option<Painted>,
+    /// Someone types on it, in a scene.
+    pub typed: bool,
 }
 
 impl Shown {
@@ -61,6 +69,46 @@ impl Shown {
             Pattern::Wave => wheel(turn - self.span.0 - self.span.1 * across),
         }
         .map(|part| part * self.brightness)
+    }
+
+    /// Each of its colours, row by row.
+    fn colours(&self, seconds: f32) -> Vec<[f32; 3]> {
+        let Some(scene) = &self.scene else {
+            let row: Vec<_> = (0..COLUMNS)
+                .map(|column| self.at(column as f32 / (COLUMNS - 1) as f32, seconds))
+                .collect();
+            return row.repeat(ROWS);
+        };
+        let dim = |colour| Colour::BLACK.toward(colour, self.brightness);
+        let time = Duration::from_secs_f32(seconds.max(0.0));
+        let period = u32::from(self.period_ms);
+        let colours: Vec<Colour> = if self.typed {
+            scene_art::keyboard(scene, period, (COLUMNS, ROWS), time, dim)
+        } else {
+            let canvas = scene.canvas(period, dim, ((COLUMNS - 1) as f32, (ROWS - 1) as f32));
+            let ms = time.as_millis() as u64;
+            (0..COLUMNS * ROWS)
+                .map(|at| {
+                    let across = (at % COLUMNS) as f32 / (COLUMNS - 1) as f32;
+                    let point = Point {
+                        x: (self.span.0 + self.span.1 * across) * (COLUMNS - 1) as f32,
+                        y: (at / COLUMNS) as f32,
+                    };
+                    canvas.at(at, point, ms)
+                })
+                .collect()
+        };
+        colours
+            .into_iter()
+            .map(|colour| colour.0.map(|part| f32::from(part) / 255.0))
+            .collect()
+    }
+
+    fn moves(&self) -> bool {
+        match &self.scene {
+            Some(scene) => (self.typed && scene.press.is_some()) || scene.scene().ground().moves(),
+            None => self.pattern != Pattern::Fixed,
+        }
     }
 }
 
@@ -90,14 +138,15 @@ struct Lit {
     /// How bright it is now, 0 to 1, and for how long it still waits.
     level: f32,
     wait: f32,
-    /// The colour of each of its columns.
+    /// [`COLUMNS`] by [`ROWS`].
     colours: Vec<[f32; 3]>,
 }
 
-/// One light: its device, its place across it, and what it gives to each cell.
+/// One light: its device, its place on it, and what it gives to each cell.
 struct Lamp {
     device: usize,
-    column: usize,
+    /// In the colours of the device.
+    colour: usize,
     reach: Vec<f32>,
 }
 
@@ -146,14 +195,9 @@ impl Painter {
                 mask,
                 level: 0.0,
                 wait: 0.0,
-                colours: Vec::new(),
+                colours: vec![[0.0; 3]; COLUMNS * ROWS],
             };
             place.glow((3.0 * scale).round() as usize, (width, height), down);
-            place.colours = vec![[0.0; 3]; place.width];
-            // Its glow goes beyond it on the left.
-            for lamp in lamps.iter_mut().filter(|lamp| lamp.device == index) {
-                lamp.column += device.left - place.left;
-            }
             lit.push(place);
         }
         let blank = || SharedPixelBuffer::new(width as u32, height as u32);
@@ -176,10 +220,7 @@ impl Painter {
     pub fn go_on_from(&mut self, before: &Self) {
         for (device, before) in self.devices.iter_mut().zip(&before.devices) {
             (device.level, device.wait) = (before.level, before.wait);
-            let (count, had) = (device.colours.len(), before.colours.len());
-            for (at, colour) in device.colours.iter_mut().enumerate() {
-                *colour = before.colours[at * had / count];
-            }
+            device.colours.clone_from(&before.colours);
         }
     }
 
@@ -212,12 +253,13 @@ impl Painter {
             // A device that was off starts in the right colour.
             let ease = if device.level == 0.0 { 1.0 } else { ease };
             changed |= approach(&mut device.level, target, 1.0 - (-since / EASE).exp());
-            let last = device.width.saturating_sub(1).max(1) as f32;
             if device.level > 0.0 {
                 // An effect goes on, even at the moment where its colour hardly changes.
-                changed |= shown.pattern != Pattern::Fixed;
-                for (at, colour) in device.colours.iter_mut().enumerate() {
-                    for (part, target) in colour.iter_mut().zip(shown.at(at as f32 / last, seconds)) {
+                changed |= shown.moves();
+                // A flash would be over before it showed.
+                let ease = if shown.scene.is_some() { ease.max(0.7) } else { ease };
+                for (colour, target) in device.colours.iter_mut().zip(shown.colours(seconds)) {
+                    for (part, target) in colour.iter_mut().zip(target) {
                         changed |= approach(part, target, ease);
                     }
                 }
@@ -272,13 +314,29 @@ impl Painter {
             let colours: Vec<[u32; 3]> = (device.colours.iter())
                 .map(|colour| colour.map(|part| (part * device.level * ONE) as u32))
                 .collect();
+            let tall = device.mask.len() / device.width;
+            // Where a point is between two colours, in parts of 256.
+            let between = |at: usize, points: usize, count: usize| {
+                let place = at * (count - 1) * 256 / points.max(2).saturating_sub(1);
+                ((place / 256).min(count - 2), (place % 256) as u32)
+            };
+            let across: Vec<(usize, u32)> = (0..device.width).map(|x| between(x, device.width, COLUMNS)).collect();
+            let blend = |from: [u32; 3], to: [u32; 3], share: u32| -> [u32; 3] {
+                std::array::from_fn(|part| (from[part] * (256 - share) + to[part] * share) >> 8)
+            };
             for (down, mask) in device.mask.chunks_exact(device.width).enumerate() {
+                let (row, below) = between(down, tall, ROWS);
+                let line: [[u32; 3]; COLUMNS] = std::array::from_fn(|column| {
+                    let at = row * COLUMNS + column;
+                    blend(colours[at], colours[at + COLUMNS], below)
+                });
                 let start = ((device.top + down) * width + device.left) * 3;
                 let out = &mut pixels[start..start + device.width * 3];
-                for ((out, mask), colour) in out.as_chunks_mut::<3>().0.iter_mut().zip(mask).zip(&colours) {
+                for ((out, mask), &(column, right)) in out.as_chunks_mut::<3>().0.iter_mut().zip(mask).zip(&across) {
                     if *mask == 0 {
                         continue;
                     }
+                    let colour = blend(line[column], line[column + 1], right);
                     for (out, part) in out.iter_mut().zip(colour) {
                         *out = (u32::from(*out) + ((u32::from(*mask) * part) >> 8)).min(255) as u8;
                     }
@@ -303,7 +361,7 @@ impl Painter {
             if device.level == 0.0 {
                 continue;
             }
-            let colour = device.colours[lamp.column].map(|part| part * device.level * ONE);
+            let colour = device.colours[lamp.colour].map(|part| part * device.level * ONE);
             for (cell, reach) in light.iter_mut().zip(&lamp.reach) {
                 for (part, colour) in cell.iter_mut().zip(colour) {
                     *part += colour * reach;
@@ -434,6 +492,8 @@ fn lamps_of(
     let mut lamps: Vec<Lamp> = (found.into_iter())
         .filter(|lamp| lamp.2 > most * 0.04)
         .map(|(x, y, sum)| {
+            let colour = (y as usize * ROWS / height.max(1)).min(ROWS - 1) * COLUMNS
+                + (x as usize * COLUMNS / width.max(1)).min(COLUMNS - 1);
             let (x, y) = (x + device.left as f32, y + device.top as f32);
             let reach = (0..cells.0 * cells.1)
                 .map(|at| {
@@ -445,7 +505,7 @@ fn lamps_of(
                 .collect();
             Lamp {
                 device: index,
-                column: (x as usize - device.left).min(width - 1),
+                colour,
                 reach,
             }
         })
@@ -530,6 +590,8 @@ mod tests {
         period_ms: 1000,
         brightness: 1.0,
         span: (0.0, 1.0),
+        scene: None,
+        typed: false,
     };
 
     /// Two grey squares with a light in their middle.

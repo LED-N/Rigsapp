@@ -77,7 +77,9 @@ impl<T: Transport> Razer<T> {
             }
             Light::Reactive { .. } => vec![5, 0, PACE, 1],
             Light::Starlight { .. } => vec![7, 0, PACE, 1],
-            Light::Ripple { .. } => return Err(Error::Refused("no Razer device has circles".to_owned())),
+            Light::Ripple { .. } | Light::Painted { .. } => {
+                return Err(Error::Refused("no Razer device has this effect".to_owned()));
+            }
         };
         if let Light::Colours { everywhere: colour, .. }
         | Light::Breathing { colour, .. }

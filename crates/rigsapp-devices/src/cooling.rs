@@ -4,10 +4,12 @@
 
 mod board;
 mod control;
+mod inside;
 mod lights;
 
 pub use board::{look_at_helper_light, try_helper_light_pins};
 pub use control::{HelperState, Look, Machine, Pc};
+pub use inside::{Inside, inside};
 pub use lights::{Lamp, Moment, Shown};
 
 use crate::{Error, vendor};

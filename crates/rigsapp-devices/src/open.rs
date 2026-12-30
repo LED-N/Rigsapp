@@ -143,6 +143,15 @@ impl Family {
         }
     }
 
+    /// It blinks at each picture it is sent: it plays its effects by itself, as near as it can
+    /// ([`rigsapp_core::light_show::alone`]), and is only sent a picture that stays.
+    ///
+    /// Only a STREAK with firmware 2, as far as is known: with firmware 1 it is documented as
+    /// driven at 60 pictures a second.
+    pub fn plays_alone(self, firmware: &str) -> bool {
+        self == Self::Streak && !firmware.starts_with("1.")
+    }
+
     /// The most pictures a second Rigsapp may show on such a keyboard, for its lighting
     /// effects; `None`: only still colours.
     ///

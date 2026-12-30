@@ -306,6 +306,31 @@ pub(crate) fn verify_file(path: &Path, stamp: &Stamp) -> Result<()> {
     stamp.check(&trusted::read_bounded(path, MAX_MEMBER)?)
 }
 
+/// Who signed the version in a folder. This says nothing of its files.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Publisher,
+    /// None of the keys this program knows.
+    Unknown,
+    /// No version there, or without its signature.
+    Missing,
+}
+
+/// An error: the signature is there and cannot be read now, so nothing can be said.
+pub fn origin(folder: &Path) -> Result<Origin> {
+    let receipt = folder.join(RECEIPT);
+    let meta = match fs::symlink_metadata(&receipt) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Origin::Missing),
+        meta => meta?,
+    };
+    plain_dir(folder)?;
+    ensure(meta.is_file() && !link(&meta), "unexpected receipt link")?;
+    let bytes = trusted::read_bounded(&receipt, MAX_DOCUMENT)?;
+    // Whatever a later version writes in it.
+    let signed = trusted::open::<serde_json::Value>(&bytes, Purpose::Setup).is_ok();
+    Ok(if signed { Origin::Publisher } else { Origin::Unknown })
+}
+
 pub fn verify_directory(folder: &Path) -> Result<String> {
     plain_dir(folder)?;
     let receipt = folder.join(RECEIPT);

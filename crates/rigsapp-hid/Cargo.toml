@@ -11,6 +11,9 @@ publish.workspace = true
 crc32fast = "1.5"
 # The pictures of an Ulanzi deck, which takes them as PNG.
 flate2.workspace = true
+# The scenes drawn on every device at once, and the mutex the programs share, so that they do
+# not talk to a keyboard at the same time.
+rigsapp-core.workspace = true
 # Reading back onboard-memory backups (written by hand as TOML).
 serde.workspace = true
 # RAWM's mice tell their settings as JSON.
@@ -19,8 +22,6 @@ toml.workspace = true
 
 # Finding and talking to the devices (`pnp.rs` and `hid_file.rs`, the FFI modules).
 [target.'cfg(windows)'.dependencies]
-# The mutex the programs share, so that they do not talk to a keyboard at the same time.
-rigsapp-core.workspace = true
 windows-sys = { workspace = true, features = ["Win32_Devices_DeviceQuery","Win32_System_LibraryLoader"] }
 
 # Reads back the pictures `decks` writes, instead of trusting our own code.

@@ -24,6 +24,7 @@ pub fn of_this_pc() -> Senses {
     Senses {
         hear: Box::new(|| {
             let sound = SystemSound::open().map_err(|error| error.to_string())?;
+            log::line(format_args!("Lighting: an effect follows the sound of the PC."));
             Ok(Box::new(Listener {
                 sound,
                 spectrum: Spectrum::default(),

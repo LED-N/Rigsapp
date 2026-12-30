@@ -217,6 +217,13 @@ fn finds_the_control_collection_of_mice_and_receivers() {
             collection(0x402D, (1, 2), 0, "mouse"),
             collection(0x402D, (USAGE_PAGE, USAGE), 2, "receiver"),
             collection(0x503A, (USAGE_PAGE, USAGE), 2, "cable"),
+            // As a user's report lists one: only the last is the control collection.
+            collection(0x503D, (1, 2), 0, "8K mouse"),
+            collection(0x503D, (1, 6), 1, "8K keys"),
+            collection(0x503D, (0x0C, 1), 1, "8K media"),
+            collection(0x503D, (1, 0x80), 1, "8K system"),
+            collection(0x503D, (USAGE_PAGE, 1), 1, "8K events"),
+            collection(0x503D, (USAGE_PAGE, USAGE), 2, "8K receiver"),
             collection(0x4015, (USAGE_PAGE, USAGE), 2, "a keyboard"),
         ],
     };
@@ -225,7 +232,8 @@ fn finds_the_control_collection_of_mice_and_receivers() {
         found,
         [
             ("receiver".to_owned(), Link::Receiver),
-            ("cable".to_owned(), Link::Cable)
+            ("cable".to_owned(), Link::Cable),
+            ("8K receiver".to_owned(), Link::Receiver)
         ]
     );
 }

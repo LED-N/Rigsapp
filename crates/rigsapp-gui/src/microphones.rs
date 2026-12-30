@@ -9,10 +9,13 @@ use rigsapp_core::{log, storage};
 use slint::{Global, ModelRc, SharedString, VecModel};
 
 use crate::drawings::{self, Model};
+use crate::sound_cards::{self, Place};
 use crate::view::short_device_name;
 use crate::{AppWindow, MicrophoneModels, MicrophoneRow, with_controller};
 
 const KIND: &str = "microphone";
+/// What is kept for a microphone plugged into a sound card, in place of a model.
+const SOUND_CARD: &str = "sound-card";
 const FILE: &str = "microphones.json";
 const MAX_FILE: u64 = 64 * 1024;
 
@@ -77,15 +80,25 @@ impl Told {
             None => Named {
                 name: short.to_owned(),
                 model: "",
-                told: false,
+                told: self.is_card(windows),
             },
         }
     }
 
-    /// The user says which one it is; `None`: none of those known.
-    fn tell(&mut self, windows: &str, model: Option<&Model>) {
+    fn is_card(&self, windows: &str) -> bool {
+        self.0.get(&key(windows)).is_some_and(|told| told == SOUND_CARD)
+    }
+
+    /// The sound card this input or output belongs to: by its name, or as the user said of the
+    /// microphone of the same name.
+    pub fn card(&self, windows: &str) -> Option<Place> {
+        sound_cards::place(windows).or_else(|| self.is_card(windows).then_some(Place::Unsure))
+    }
+
+    /// The user says which one it is, by the id of its model; `None`: none of those known.
+    fn tell(&mut self, windows: &str, model: Option<&str>) {
         match model {
-            Some(model) => self.0.insert(key(windows), model.id.to_owned()),
+            Some(model) => self.0.insert(key(windows), model.to_owned()),
             None => self.0.remove(&key(windows)),
         };
     }
@@ -103,6 +116,7 @@ pub fn show(window: &AppWindow, told: &Told, windows: &[String]) {
             windows: windows.into(),
             model: named.model.into(),
             told: named.told,
+            card: sound_cards::shown(told.card(windows)),
         }
     };
     MicrophoneModels::get(window).set_rows(ModelRc::new(VecModel::from_iter(windows.iter().map(row))));
@@ -114,7 +128,10 @@ pub fn connect(window: &AppWindow) {
     global.set_titles(ModelRc::new(VecModel::from_iter(titles)));
     let demo = window.get_demo();
     global.on_tell(move |windows, place| {
-        let model = usize::try_from(place).ok().and_then(|at| models().get(at).copied());
+        let model = match usize::try_from(place) {
+            Ok(at) => models().get(at).map(|model| model.id),
+            Err(_) => (place == -2).then_some(SOUND_CARD),
+        };
         with_controller(|controller| {
             controller.home.told.tell(&windows, model);
             if !demo
@@ -148,7 +165,7 @@ mod tests {
     fn the_user_says_which_one_it_is_once_for_every_port() {
         let mut told = Told::default();
         let models = models();
-        let t669 = models.iter().find(|model| model.id == "t669").copied();
+        let t669 = models.iter().find(|model| model.id == "t669").map(|model| model.id);
         told.tell("Microphone (USB PnP Audio Device)", t669);
         let named = told.named("Microphone (3- USB PnP Audio Device)");
         assert_eq!(
@@ -163,6 +180,27 @@ mod tests {
             told.named("Microphone (USB PnP Audio Device)").name,
             "USB PnP Audio Device"
         );
+    }
+
+    #[test]
+    fn a_microphone_plugged_into_a_card_without_a_name_is_said_so() {
+        let mut told = Told::default();
+        let name = "Microphone (USB PnP Audio Device)";
+        assert_eq!(told.card(name), None);
+        told.tell(name, Some(SOUND_CARD));
+        assert_eq!(told.card(name), Some(Place::Unsure));
+        // Its output too.
+        assert_eq!(told.card("Speakers (2- USB PnP Audio Device)"), Some(Place::Unsure));
+        let named = told.named(name);
+        assert_eq!(
+            (named.name.as_str(), named.model, named.told),
+            ("USB PnP Audio Device", "", true)
+        );
+        told.tell(name, None);
+        assert_eq!(told, Told::default());
+        // One that names itself needs nothing said.
+        assert_eq!(told.card("Mic 1/2 (EVO4)"), Some(Place::App("EVO")));
+        assert!(!told.named("Mic 1/2 (EVO4)").told);
     }
 
     #[test]

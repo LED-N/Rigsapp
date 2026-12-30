@@ -26,6 +26,7 @@ use rigsapp_core::light_show::{
 };
 use rigsapp_core::light_sync::beat;
 use rigsapp_core::matches::{Look, Match, Painting};
+use rigsapp_core::onboard_profile::OnboardLight;
 use rigsapp_devices::keyboard::{Board, stage};
 use rigsapp_devices::open::Family;
 use rigsapp_hid::color::Rgb;
@@ -178,6 +179,8 @@ impl Drop for PlayerThread {
 enum Shown {
     Own,
     Picture(Box<KeyColours>, u8),
+    /// An effect it plays by itself.
+    Played(Box<OnboardLight>),
 }
 
 /// A sense: open while an effect needs it.
@@ -458,7 +461,8 @@ impl Player {
     /// Tells a keyboard that needs it that its picture still counts. `wait`: until something
     /// else is due; returns the shorter of the two.
     fn renew(&mut self, wait: Option<Duration>, now: Instant) -> Result<Option<Duration>, String> {
-        let (Some(every), Some(Shown::Picture(..)), Some(board)) = (self.keep_alive, &self.shown, &mut self.board)
+        let (Some(every), Some(Shown::Picture(..) | Shown::Played(_)), Some(board)) =
+            (self.keep_alive, &self.shown, &mut self.board)
         else {
             self.renew_at = None;
             return Ok(wait);
@@ -492,6 +496,9 @@ impl Player {
             _ => 0,
         };
         let (idle, look_again) = self.idle(playing.show());
+        if self.board()?.plays_alone().map_err(|error| error.to_string())? {
+            return self.leave_to_it(playing, idle, brightness, look_again, now);
+        }
         // Nobody sees it, or every key is off: one picture is enough.
         let live = self.seen && brightness > 0;
         let clock = now - self.started;
@@ -555,6 +562,53 @@ impl Player {
             let due = if pace == self.pace { self.not_before } else { now + pace };
             due.saturating_duration_since(now)
         });
+        Ok(match (next, look_again) {
+            (Some(next), Some(look_again)) => Some(next.min(look_again)),
+            (next, look_again) => next.or(look_again),
+        })
+    }
+
+    /// A keyboard that blinks at each picture: one of its own effects, or a picture that stays.
+    /// A match is shown once a second at most.
+    fn leave_to_it(
+        &mut self,
+        playing: &Stage,
+        idle: bool,
+        brightness: u8,
+        look_again: Option<Duration>,
+        now: Instant,
+    ) -> Result<Option<Duration>, String> {
+        self.sound.close();
+        self.screen.close();
+        self.forget_screen();
+        let show = playing.show();
+        // Its answer to a press leaves the other keys dark: a look every device shows would be
+        // gone from this keyboard.
+        let ground = (self.scene().is_some_and(|scene| scene.in_step) && show.reaction.is_some()).then(|| Show {
+            reaction: None,
+            ..show.clone()
+        });
+        if self.played.is_none()
+            && let Some(light) = stage::own_effect(&self.spec, ground.as_ref().unwrap_or(show), idle, brightness)
+        {
+            self.send(Shown::Played(Box::new(light)), now)?;
+            return Ok(look_again);
+        }
+        let game = self
+            .played
+            .as_ref()
+            .map(|(played, told)| Painting::new(&played.0, &played.1, now.saturating_duration_since(*told)));
+        let next = game
+            .is_some_and(|game| self.seen && game.moves())
+            .then_some(Duration::from_secs(1));
+        let frame = playing.frame(&Moment {
+            time: stage::still_moment(show),
+            idle,
+            game,
+            ..Moment::default()
+        });
+        let picture = Box::new(stage::painted(&self.spec, &frame));
+        self.send(Shown::Picture(picture, brightness), now)?;
         Ok(match (next, look_again) {
             (Some(next), Some(look_again)) => Some(next.min(look_again)),
             (next, look_again) => next.or(look_again),
@@ -644,15 +698,20 @@ impl Player {
     }
 
     /// Sends a picture, unless the keyboard shows it already.
+    fn board(&mut self) -> Result<&mut Box<dyn Board>, String> {
+        Ok(match &mut self.board {
+            Some(board) => board,
+            board => board.insert((self.open)()?),
+        })
+    }
+
     fn send(&mut self, picture: Shown, now: Instant) -> Result<(), String> {
         if self.shown.as_ref() != Some(&picture) {
-            let board = match &mut self.board {
-                Some(board) => board,
-                None => self.board.insert((self.open)()?),
-            };
+            let board = self.board()?;
             match &picture {
                 Shown::Own => board.release(),
                 Shown::Picture(colours, brightness) => board.show(colours, *brightness),
+                Shown::Played(light) => board.play(light),
             }
             .map_err(|error| error.to_string())?;
             self.shown = Some(picture);
@@ -704,7 +763,7 @@ mod tests {
     use rigsapp_core::device_db::DeviceDb;
     use rigsapp_core::light_show::clip::{About, Picture};
     use rigsapp_core::light_show::presets::clip;
-    use rigsapp_core::light_show::{BANDS, Echo, Effect, Film, Idle, Motion, Reaction, usual};
+    use rigsapp_core::light_show::{BANDS, Echo, Effect, Film, Idle, Motion, Painted, Reaction, SCENES, usual};
     use rigsapp_core::matches::Game;
     use rigsapp_devices::keyboard::{ColoursStored, KeyboardState};
     use rigsapp_devices::keys::Change;
@@ -722,6 +781,8 @@ mod tests {
         sent: Sent,
         broken: Arc<Mutex<bool>>,
         renewed: Arc<AtomicU64>,
+        effects: Arc<AtomicU64>,
+        alone: bool,
     }
 
     impl Board for Recorder {
@@ -737,6 +798,13 @@ mod tests {
         }
         fn release(&mut self) -> Result<(), rigsapp_devices::Error> {
             self.sent.lock().unwrap().push(None);
+            Ok(())
+        }
+        fn plays_alone(&mut self) -> Result<bool, rigsapp_devices::Error> {
+            Ok(self.alone)
+        }
+        fn play(&mut self, _: &OnboardLight) -> Result<(), rigsapp_devices::Error> {
+            self.effects.fetch_add(1, Ordering::Relaxed);
             Ok(())
         }
         fn keep_alive(&mut self) -> Result<(), rigsapp_devices::Error> {
@@ -786,6 +854,8 @@ mod tests {
         opened: Arc<AtomicU64>,
         /// How often the keyboard was told to keep its picture.
         renewed: Arc<AtomicU64>,
+        /// The effects it was given to play by itself.
+        effects: Arc<AtomicU64>,
         screen: Screen,
     }
 
@@ -799,11 +869,24 @@ mod tests {
             let (alone, opened) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
             let spec = DeviceDb::builtin().unwrap().find_id(device).unwrap().clone();
             let renewed = Arc::new(AtomicU64::new(0));
-            let board = (Arc::clone(&sent), Arc::clone(&broken), Arc::clone(&renewed));
+            let effects = Arc::new(AtomicU64::new(0));
+            let by_itself = device == "ministreak";
+            let board = (
+                Arc::clone(&sent),
+                Arc::clone(&broken),
+                Arc::clone(&renewed),
+                Arc::clone(&effects),
+            );
             let open: Open = Box::new(move || {
                 let (sent, broken) = (Arc::clone(&board.0), Arc::clone(&board.1));
-                let renewed = Arc::clone(&board.2);
-                Ok(Box::new(Recorder { sent, broken, renewed }))
+                let (renewed, effects) = (Arc::clone(&board.2), Arc::clone(&board.3));
+                Ok(Box::new(Recorder {
+                    sent,
+                    broken,
+                    renewed,
+                    effects,
+                    alone: by_itself,
+                }))
             });
             let (heard, seen, left) = (Arc::clone(&opened), Arc::clone(&opened), Arc::clone(&alone));
             let screen = Screen {
@@ -831,6 +914,7 @@ mod tests {
             Self {
                 screen,
                 renewed,
+                effects,
                 player: Player::new(spec, 30, open, senses, now),
                 now,
                 sent,
@@ -976,18 +1060,69 @@ mod tests {
         bench.run(Duration::from_secs(10));
         assert_eq!(bench.sent().len(), 1, "the picture itself is sent once");
         assert!((19..=20).contains(&renewed(&bench)));
-        // Under an effect too, and while nobody sees it.
-        let show = on(&bench, usual(Motion::Wave, None));
+        // Under an effect too, and while nobody sees it. It blinks at each picture: it is given an effect once, and plays it.
+        for motion in [
+            Motion::Wave,
+            Motion::Spiral,
+            Motion::Stars,
+            Motion::Spectrum,
+            Motion::Mirror,
+        ] {
+            let show = on(&bench, usual(motion, None));
+            bench.order(everyday(show));
+            assert!(bench.run(Duration::from_secs(10)) <= 25);
+            assert!((18..=20).contains(&renewed(&bench)));
+            assert!(bench.sent().is_empty());
+            assert!(bench.effects.swap(0, Ordering::Relaxed) <= 1);
+        }
+        assert_eq!(bench.opened.load(Ordering::Relaxed), 0, "nothing listened to");
+        // On some keys only: one picture. With presses to answer: left to it too.
+        let mut show = on(&bench, usual(Motion::Wave, None));
+        show.layers[0].keys.truncate(5);
+        bench.order(everyday(show.clone()));
+        bench.run(Duration::from_secs(5));
+        assert_eq!(bench.sent().len(), 1);
+        show.reaction = Some(Reaction {
+            echo: Echo::Ripple,
+            colour: Colour([0xFF; 3]),
+            lasts_ms: 600,
+        });
         bench.order(everyday(show));
-        bench.run(Duration::from_secs(10));
-        assert!((18..=20).contains(&renewed(&bench)));
-        assert!(bench.sent().len() >= 290);
+        bench.run(Duration::from_secs(5));
+        bench.order(Order::Press(3));
+        bench.run(Duration::from_secs(5));
+        assert!((28..=30).contains(&renewed(&bench)));
+        assert!(bench.sent().is_empty());
+        assert_eq!(bench.effects.swap(0, Ordering::Relaxed), 1);
         bench.order(Order::Seen(false));
         bench.run(Duration::from_secs(10));
         assert!((18..=20).contains(&renewed(&bench)));
+        // Every look of the light all devices show: one picture, or one effect of its own, and
+        // never only its answer to a press, which leaves the other keys dark.
+        for look in SCENES {
+            let keys = bench.player.spec.keys.clone();
+            let keys = keys.iter().map(|key| (key.id.as_str(), key.group.as_deref()));
+            let mut scene = scene(Painted::new(look).show(keys, look.ground().period_ms, |colour| colour));
+            scene.in_step = true;
+            let moves = scene.show.layers.len() == 1 && look.ground().moves();
+            bench.order(Order::Everyday(Box::new(scene)));
+            bench.run(Duration::from_secs(5));
+            bench.order(Order::Press(3));
+            bench.run(Duration::from_secs(5));
+            let effects = bench.effects.swap(0, Ordering::Relaxed);
+            let sent = bench.sent();
+            if moves {
+                assert!(effects <= 1 && sent.is_empty(), "{}", look.id);
+            } else {
+                assert!(effects == 0 && sent.len() <= 1, "{}", look.id);
+                let lit = sent.first().and_then(Option::as_ref);
+                assert!(lit.is_none_or(|lit| *lit != KeyColours::default()), "{}", look.id);
+            }
+        }
+        renewed(&bench);
         // Its own lighting, or unplugged: left alone.
         bench.order(Order::Everyday(Box::new(Scene::own())));
-        assert_eq!(bench.run(Duration::from_secs(10)), 0);
+        assert!(bench.run(Duration::from_secs(10)) <= 1);
         assert_eq!(renewed(&bench), 0);
         bench.order(everyday(Show::default()));
         bench.order(Order::Gone);

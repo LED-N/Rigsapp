@@ -63,6 +63,11 @@ impl Model {
         })
     }
 
+    /// Not even lights that Rigsapp cannot set.
+    pub fn has_no_light(&self) -> bool {
+        (self.family, self.product_id) == (Family::NzxtOld, 0x1711)
+    }
+
     /// What its lights can show.
     pub fn lights(&self) -> Option<Lights> {
         const KINDS: &[LightKind] = &[
@@ -71,7 +76,11 @@ impl Model {
             LightKind::Cycle,
             LightKind::Wave,
         ];
-        self.pace().map(|_| Lights::drawn(KINDS, vec![1]))
+        let lights = Lights::drawn(KINDS, vec![1]);
+        Some(match self.pace()? {
+            Pace::Drawn { .. } => lights.painted(),
+            Pace::Once => lights,
+        })
     }
 
     pub fn afterwards(&self) -> Afterwards {

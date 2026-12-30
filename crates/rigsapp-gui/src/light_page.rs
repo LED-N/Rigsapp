@@ -199,6 +199,7 @@ impl Controller {
         }
         let keys = self.light_keys();
         let effects = self.keyboard.details().is_some_and(|details| details.effects);
+        let alone = self.keyboard.details().is_some_and(|details| details.plays_alone);
         let still = keys
             .first()
             .and_then(|key| light.keys.get(key))
@@ -213,7 +214,7 @@ impl Controller {
             card.brightness = light.brightness.into();
             card.own_lighting = false;
         }
-        let presets = self.light.view.presets(&light, &keys);
+        let presets = self.light.view.presets(&light, &keys, alone);
         shown.beyond = presets.iter().skip(FIRST.len()).any(|preset| preset.chosen);
         editor.set_light(shown);
         if effects {

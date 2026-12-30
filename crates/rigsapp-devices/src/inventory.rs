@@ -387,6 +387,27 @@ mod tests {
         assert!(!rows[0].configurable());
         assert!(rows[0].capabilities.is_empty());
     }
+    /// The other mouse sold as an X3 Pro: named, never set.
+    #[test]
+    fn the_beken_x3_pro_is_named_and_not_configurable() {
+        let rows = |pid| {
+            let id = (0x1D57, pid);
+            scan(vec![
+                collection(id, "shark", (1, 2), 1),
+                collection(id, "shark", (1, 6), 0),
+                collection(id, "shark", (0xFF00, 1), 2),
+            ])
+        };
+        for (pid, kind) in [(0x211F, "mouse"), (0xFA60, "receiver"), (0xFA65, "receiver")] {
+            let rows = rows(pid);
+            assert_eq!((rows.len(), rows[0].kind.as_str()), (1, kind));
+            assert!(rows[0].name.contains("Attack Shark"));
+            assert_eq!(rows[0].support, Support::Detected);
+            assert!(rows[0].capabilities.is_empty() && !rows[0].configurable());
+        }
+        assert_eq!(rows(0x211F)[0].name, "Attack Shark X3 Pro");
+    }
+
     #[test]
     fn one_card_per_device_and_no_serial_or_path() {
         let long = mouse("private-unit");

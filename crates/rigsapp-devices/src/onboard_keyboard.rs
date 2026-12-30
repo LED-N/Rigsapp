@@ -355,7 +355,7 @@ fn key_strokes(strokes: &Strokes) -> Result<Vec<Stroke>, String> {
     Ok(out)
 }
 
-fn effect_of(light: &OnboardLight, still: KeyColours) -> Effect {
+pub(crate) fn effect_of(light: &OnboardLight, still: KeyColours) -> Effect {
     let rgb = |Colour([red, green, blue]): Colour| Rgb::new(red, green, blue);
     let (speed, on_release) = (light.speed, light.on_release);
     let style = match light.style() {

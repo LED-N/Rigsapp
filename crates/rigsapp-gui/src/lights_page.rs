@@ -8,22 +8,30 @@
 
 use std::time::Duration;
 
-use rigsapp_core::light_show::Colour;
+use rigsapp_core::device_db::DeviceDb;
+use rigsapp_core::light_show::{Colour, Echo, Painted, Reaction, SCENES};
 use rigsapp_core::light_sync::{BRIGHTNESS, Follower, Follows, Look, PERIODS, Pattern, Sync, is_offered};
+use rigsapp_devices::open::Family;
 use rigsapp_ipc::protocol::LightsState;
 use rigsapp_ipc::{ReplyBody, RequestBody};
-use slint::{Color, ComponentHandle, Model, Timer, TimerMode};
+use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
 use crate::lit_scene::{Drawn, Layout, LitScene, drawing};
+use crate::my_looks::MyLooks;
 use crate::view::stage;
-use crate::{AppWindow, Controller, LightSync, LitDevice, LitPlace};
+use crate::{AppWindow, Controller, LightSync, LitDevice, LitPlace, LookTile, scene_art};
 
 pub const PAGE: i32 = 13;
 
 /// Between two changes sent.
 pub(crate) const PACE: Duration = Duration::from_millis(150);
+
+/// What a pressed key does, in the order of the page; none comes first.
+const ECHOES: [Echo; 4] = [Echo::Fade, Echo::Glow, Echo::Line, Echo::Ripple];
+/// Of a press asked for on a scene that has none any more.
+const PRESS_LASTS: u32 = 800;
 
 /// What the page knows of the lights.
 #[derive(Default)]
@@ -40,9 +48,19 @@ pub struct LightsView {
     revision: i32,
     pace: Timer,
     scene: LitScene,
+    mine: MyLooks,
+    /// The one of `mine` the user chose, even changed since.
+    open: Option<usize>,
 }
 
 impl LightsView {
+    pub fn new(demo: bool) -> Self {
+        Self {
+            mine: MyLooks::load(demo),
+            ..Self::default()
+        }
+    }
+
     fn sync(&self) -> &Sync {
         self.ahead.as_ref().unwrap_or(&self.state.sync)
     }
@@ -119,6 +137,36 @@ impl LightsView {
                 period_ms: look.period_ms,
                 brightness: f32::from(look.brightness) / 100.0,
                 span: (0.0, 1.0),
+                scene: (look.scene)
+                    .filter(|_| matches!(device.follows, Follows::Exactly | Follows::Nearly(Pattern::Wave))),
+                typed: is_typed_on(device),
+            })
+            .collect()
+    }
+
+    /// The user's own look that is on, changed since or not.
+    fn open(&self) -> Option<usize> {
+        let look = &self.sync().look;
+        let list = self.mine.list();
+        let own = |mine: &Painted| look.scene.is_some_and(|scene| scene.scene() == mine.scene());
+        self.open
+            .filter(|&at| {
+                list.get(at)
+                    .and_then(|mine| mine.scene())
+                    .is_some_and(|mine| own(&mine))
+            })
+            .or_else(|| list.iter().position(|mine| mine.is(look)))
+    }
+
+    /// The tiles of the user's own looks.
+    fn mine(&self) -> Vec<LookTile> {
+        (self.mine.list().iter())
+            .map(|mine| LookTile {
+                id: SharedString::default(),
+                name: mine.name.as_str().into(),
+                effect: mine
+                    .scene()
+                    .map_or_else(|| "off".into(), |scene| scene_art::name(&scene).into()),
             })
             .collect()
     }
@@ -132,6 +180,9 @@ impl LightsView {
             follows: device.follows.can() && !sync.left_out.contains(&device.id),
             instead: match device.follows {
                 Follows::Exactly => "",
+                // A keyboard that shows it its own way; the others have one colour for all of it.
+                Follows::Nearly(Pattern::Wave) if sync.look.scene.is_some() => "simpler",
+                Follows::Nearly(_) if sync.look.scene.is_some() => "main",
                 Follows::Nearly(Pattern::Fixed) => "fixed",
                 Follows::Nearly(Pattern::Breathing) => "breathing",
                 Follows::Nearly(Pattern::Cycle | Pattern::Wave) => "cycle",
@@ -153,6 +204,42 @@ impl LightsView {
     }
 }
 
+/// A keyboard whose keys answer a press, in the light of all.
+fn is_typed_on(device: &Follower) -> bool {
+    let db = DeviceDb::builtin().ok();
+    let spec = db.as_ref().and_then(|db| db.find_id(&device.id));
+    device.follows == Follows::Exactly
+        && spec.is_some_and(|spec| Family::of(spec.protocol).pictures_per_second().is_some())
+}
+
+/// The scene the light has, changed. Its nearest simple light goes with it.
+fn repaint(look: &mut Look, change: impl FnOnce(&mut Painted)) {
+    if let Some(mut scene) = look.scene {
+        change(&mut scene);
+        *look = look.painted(scene);
+    }
+}
+
+/// `place`: among its colours, then the one of a pressed key.
+fn tint(look: &mut Look, place: i32, colour: Colour) {
+    repaint(look, |scene| match usize::try_from(place) {
+        Ok(place) if place < scene.colours().len() => scene.set_colour(place, colour),
+        _ => {
+            if let Some(press) = &mut scene.press {
+                press.colour = colour;
+            }
+        }
+    });
+}
+
+fn shown(Colour([red, green, blue]): Colour) -> Color {
+    Color::from_rgb_u8(red, green, blue)
+}
+
+fn chosen(colour: Color) -> Colour {
+    Colour([colour.red(), colour.green(), colour.blue()])
+}
+
 /// From 0 (one round in [`PERIODS`]'s longest) to 100: each step as visible as the others.
 pub(crate) fn speed_of(period_ms: u16) -> f32 {
     let (fast, slow) = (f32::from(*PERIODS.start()), f32::from(*PERIODS.end()));
@@ -168,6 +255,7 @@ pub(crate) fn period_of(speed: f32) -> u16 {
 impl Controller {
     pub(crate) fn open_lights_page(&mut self) {
         self.lights.error.clear();
+        self.lights.open = None;
         self.lights.opened = Some(self.lights.sync().clone());
         self.show_lights();
     }
@@ -228,6 +316,7 @@ impl Controller {
             colour: Colour([red, green, blue]),
             period_ms,
             brightness,
+            scene,
         } = *look;
         page.set_offered(*on || is_offered(&view.state.devices));
         page.set_on(*on);
@@ -235,6 +324,31 @@ impl Controller {
         page.set_colour(Color::from_rgb_u8(red, green, blue));
         page.set_speed(speed_of(period_ms));
         page.set_brightness(brightness.into());
+        let ready = scene.and_then(|scene| SCENES.iter().position(|one| one == scene.scene()));
+        let open = view.open();
+        page.set_look_id(scene.map_or("", |scene| scene.scene().id).into());
+        page.set_look_open(open.map_or(-1, |at| at as i32));
+        page.set_look_name(open.map_or("", |at| view.mine.list()[at].name.as_str()).into());
+        page.set_look_changed(match (open, ready) {
+            (Some(at), _) => !view.mine.list()[at].is(look),
+            (None, Some(at)) => {
+                let own = Look::of_scene(&SCENES[at], brightness);
+                (own.scene, own.period_ms) != (scene, period_ms)
+            }
+            (None, None) => false,
+        });
+        page.set_look_moves(scene.is_some_and(|scene| scene.scene().ground().moves()));
+        let press = scene.and_then(|scene| scene.press);
+        page.set_press(
+            press
+                .and_then(|press| ECHOES.iter().position(|&one| one == press.echo))
+                .map_or(0, |at| at as i32 + 1),
+        );
+        page.set_types(view.staged().any(is_typed_on));
+        let tints = scene.map_or_else(Vec::new, |scene| scene.colours().iter().copied().map(shown).collect());
+        update_list(page.get_tints(), tints, |list| page.set_tints(list));
+        page.set_press_colour(press.map_or(Color::default(), |press| shown(press.colour)));
+        update_list(page.get_mine(), view.mine(), |list| page.set_mine(list));
         page.set_can_undo(view.can_undo());
         page.set_error(view.error.as_str().into());
         update_list(page.get_devices(), view.rows(), |list| page.set_devices(list));
@@ -289,25 +403,133 @@ pub fn connect(window: &AppWindow) {
         crate::with_controller(|controller| controller.change_lights(change));
     }
 
+    /// To the user's own looks, then to what the page shows.
+    fn keep(keep: impl FnOnce(&mut LightsView)) {
+        crate::with_controller(|controller| {
+            keep(&mut controller.lights);
+            controller.show_lights();
+        });
+    }
+
     let page = window.global::<LightSync>();
+    let ready = SCENES.iter().map(|scene| LookTile {
+        id: scene.id.into(),
+        name: SharedString::default(),
+        effect: format!("scene:{}", scene.id).into(),
+    });
+    page.set_looks(ModelRc::new(VecModel::from_iter(ready)));
+    page.on_choose_look(|index| {
+        let Some(scene) = usize::try_from(index).ok().and_then(|index| SCENES.get(index)) else {
+            return;
+        };
+        crate::with_controller(|controller| controller.lights.open = None);
+        change(|sync| {
+            sync.look = Look::of_scene(scene, sync.look.brightness);
+            sync.on = true;
+        });
+    });
+    page.on_choose_mine(|index| {
+        crate::with_controller(|controller| {
+            let index = usize::try_from(index).unwrap_or(usize::MAX);
+            let Some(mine) = controller.lights.mine.list().get(index).cloned() else {
+                return;
+            };
+            controller.lights.open = Some(index);
+            controller.change_lights(|sync| {
+                sync.look = mine.over(&sync.look);
+                sync.on = true;
+            });
+            // Nothing changed when it was on already.
+            controller.show_lights();
+        });
+    });
+    page.on_restore_look(|| {
+        crate::with_controller(|controller| {
+            let view = &controller.lights;
+            let mine = view.open().map(|at| view.mine.list()[at].clone());
+            controller.change_lights(|sync| {
+                if let Some(mine) = mine {
+                    sync.look = mine.over(&sync.look);
+                } else if let Some(scene) = sync.look.scene {
+                    sync.look = Look::of_scene(scene.scene(), sync.look.brightness);
+                }
+            });
+        });
+    });
+    page.on_save_look(|name| {
+        keep(|view| {
+            let look = view.sync().look;
+            view.open = view.mine.add(&name, look).or(view.open);
+        });
+    });
+    page.on_keep_changes(|| {
+        keep(|view| {
+            if let Some(at) = view.open() {
+                let look = view.sync().look;
+                view.mine.replace(at, look);
+            }
+        });
+    });
+    page.on_rename_look(|name| {
+        keep(|view| {
+            if let Some(at) = view.open() {
+                view.mine.rename(at, &name);
+            }
+        });
+    });
+    page.on_delete_look(|| {
+        keep(|view| {
+            if let Some(at) = view.open() {
+                view.mine.delete(at);
+                view.open = None;
+            }
+        });
+    });
+    page.on_set_tint(|place, colour| change(|sync| tint(&mut sync.look, place, chosen(colour))));
+    page.on_type_tint(|place, text| {
+        if let Ok(colour) = text.trim().parse() {
+            change(|sync| tint(&mut sync.look, place, colour));
+        }
+    });
+    page.on_set_press(|index| {
+        let echo = usize::try_from(index - 1).ok().and_then(|index| ECHOES.get(index));
+        change(|sync| {
+            repaint(&mut sync.look, |scene| {
+                let own = scene.scene().reaction();
+                scene.press = echo.map(|&echo| Reaction {
+                    echo,
+                    ..scene.press.unwrap_or(Reaction {
+                        lasts_ms: own.lasts_ms.max(PRESS_LASTS),
+                        ..own
+                    })
+                });
+            });
+        });
+    });
     page.on_set_on(|on| change(|sync| sync.on = on));
     page.on_set_pattern(|index| {
         let pattern = usize::try_from(index).ok().and_then(|index| Pattern::ALL.get(index));
         change(|sync| {
             sync.look.pattern = pattern.copied().unwrap_or(sync.look.pattern);
+            sync.look.scene = None;
             // Choosing a light turns the lights on.
             sync.on = true;
         });
     });
     page.on_set_colour(|colour| {
-        change(|sync| sync.look.colour = Colour([colour.red(), colour.green(), colour.blue()]));
+        change(|sync| sync.look.colour = chosen(colour));
     });
     page.on_type_colour(|text| {
         if let Ok(colour) = text.trim().parse() {
             change(|sync| sync.look.colour = colour);
         }
     });
-    page.on_set_speed(|speed| change(|sync| sync.look.period_ms = period_of(speed)));
+    page.on_set_speed(|speed| {
+        change(|sync| {
+            sync.look.period_ms = period_of(speed);
+            repaint(&mut sync.look, |_| {});
+        });
+    });
     page.on_set_brightness(|percent| {
         let (least, most) = (f32::from(*BRIGHTNESS.start()), f32::from(*BRIGHTNESS.end()));
         change(|sync| sync.look.brightness = percent.round().clamp(least, most) as u8);

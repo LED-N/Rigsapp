@@ -59,9 +59,11 @@ pub struct LampsEndpoint {
     pub vendor_id: u16,
     pub product_id: u16,
     pub instance: String,
+    /// Its other collections that may be the one: this device's documentation names no page.
+    others: Vec<String>,
 }
 
-/// Those whose lights can be set, by the one vendor collection that takes them.
+/// Those whose lights can be set, by the vendor collections that may take them.
 pub fn find_endpoints(list: &HidList) -> Vec<LampsEndpoint> {
     let mut found: Vec<LampsEndpoint> = Vec::new();
     for info in &list.collections {
@@ -80,27 +82,65 @@ pub fn find_endpoints(list: &HidList) -> Vec<LampsEndpoint> {
             vendor_id: info.vendor_id,
             product_id: info.product_id,
             instance: info.instance().to_owned(),
+            others: Vec::new(),
         };
         match found.iter_mut().find(|known| known.instance == endpoint.instance) {
-            Some(known) if known.path > endpoint.path => *known = endpoint,
-            Some(_) => {}
+            Some(known) => {
+                known.others.push(endpoint.path);
+                known.others.sort();
+                if known.others[0] < known.path {
+                    std::mem::swap(&mut known.path, &mut known.others[0]);
+                }
+            }
             None => found.push(endpoint),
         }
     }
     found
 }
 
+/// The one of several collections to send the lights to, from how long the reports of each are
+/// (one more; 0: it did not open): the first that takes them whole, else the first that takes the most.
+fn best_of(lengths: &[usize]) -> Option<usize> {
+    let room = |at: &usize| lengths[*at].min(1 + REPORT_LEN);
+    (0..lengths.len()).rev().max_by_key(room)
+}
+
+impl Dialect {
+    /// It takes its pictures as feature reports, not output ones.
+    fn by_feature(self) -> bool {
+        matches!(self, Self::Marked | Self::Mouse | Self::Microphone)
+    }
+}
+
 impl LampsEndpoint {
+    /// Windows may list first a collection that takes nothing: the one opened is the one whose
+    /// reports are long enough, which it knows without asking the device.
     pub fn open(&self) -> Result<Painter<HidTransport>, TransportError> {
+        let mut opened = vec![self.open_at(&self.path)];
+        opened.extend(self.others.iter().map(|path| self.open_at(path)));
+        let lengths: Vec<usize> = opened
+            .iter()
+            .map(|one| match one.as_ref().map(HidTransport::lengths) {
+                Ok(Some((_, feature))) if self.model.dialect.by_feature() => 1 + feature,
+                Ok(Some((output, _))) => 1 + output,
+                Ok(None) => 1,
+                Err(_) => 0,
+            })
+            .collect();
+        let best = opened.swap_remove(best_of(&lengths).unwrap_or(0));
+        Ok(Painter::new(best?, self.model))
+    }
+
+    fn open_at(&self, path: &str) -> Result<HidTransport, TransportError> {
         let id = match self.model.dialect {
             Dialect::Recent { .. } => RECENT,
             _ => 0,
         };
         let spec = CollectionSpec {
-            path: &self.path,
+            path,
             output_report_ids: &[id],
         };
-        Ok(Painter::new(HidTransport::open(&[spec])?, self.model))
+        HidTransport::open(&[spec])
     }
 }
 
@@ -266,10 +306,7 @@ impl<T: Transport> Painter<T> {
 
     pub fn show(&mut self, picture: &[Rgb]) -> Result<(), Error> {
         let answers = matches!(self.model.dialect, Dialect::Recent { answers: true, .. });
-        let is_feature = matches!(
-            self.model.dialect,
-            Dialect::Marked | Dialect::Mouse | Dialect::Microphone
-        );
+        let is_feature = self.model.dialect.by_feature();
         if answers {
             while self.transport.read(Duration::ZERO)?.is_some() {}
         }

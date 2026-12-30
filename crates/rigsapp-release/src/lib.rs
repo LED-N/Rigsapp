@@ -3,6 +3,7 @@ pub mod channel;
 pub mod package;
 #[cfg(windows)]
 pub mod setup;
+pub mod versions;
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 

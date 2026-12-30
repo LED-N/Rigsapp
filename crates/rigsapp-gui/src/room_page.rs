@@ -427,6 +427,7 @@ impl RoomView {
                     self.start.colour = *colour;
                 }
             }
+            Glow::Painted { period_ms, .. } => self.start.period_ms = *period_ms,
             Glow::Own(_) => {}
         }
         let tile = |light: &LampLight| match &light.glow {
@@ -436,6 +437,8 @@ impl RoomView {
                 .iter()
                 .position(|one| one == pattern)
                 .map_or(COLOUR, |at| COLOUR + 1 + at as i32),
+            // Only while they follow the devices.
+            Glow::Painted { .. } => -1,
             Glow::Own(_) => OWN,
         };
         let one = tile(first);
@@ -516,7 +519,7 @@ impl RoomView {
                 Glow::Moves {
                     pattern: Pattern::Wave,
                     ..
-                }
+                } | Glow::Painted { .. }
             ) && self.is_on(lamp)
         };
         // In the order the lamps themselves take (`rigsapp-devices/src/lamps`).
@@ -534,6 +537,8 @@ impl RoomView {
                         colour,
                         period_ms,
                     } => (pattern, colour, period_ms),
+                    // Slower than on a desk, as the lamps play it.
+                    Glow::Painted { scene, period_ms } => (Pattern::Fixed, scene.main(), period_ms.saturating_mul(3)),
                     Glow::Own(_) => (Pattern::Fixed, white(2700), self.start.period_ms),
                 };
                 let at = rainbow.iter().position(|other| other.id == lamp.id).unwrap_or(0) as f32 * share;
@@ -548,6 +553,11 @@ impl RoomView {
                     } else {
                         (at + share / 2.0, 0.0)
                     },
+                    scene: match light.glow {
+                        Glow::Painted { scene, .. } => Some(scene),
+                        _ => None,
+                    },
+                    typed: false,
                 }
             })
             .collect()

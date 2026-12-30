@@ -162,6 +162,10 @@ impl Known {
         self.dirty || self.writes > 0
     }
 
+    fn plays_alone(&self) -> bool {
+        Family::of(self.spec.protocol).plays_alone(&self.firmware)
+    }
+
     /// The keyboard keeps its colours in its own memory.
     fn stores(&self) -> bool {
         Family::of(self.spec.protocol).stores_colours()
@@ -797,10 +801,13 @@ impl Keyboards {
         let present = self.present.iter().filter_map(|device| self.spec(device).ok());
         present
             .map(|spec| Follower {
-                follows: if plays(&spec) || !look.pattern.moves() {
-                    Follows::Exactly
-                } else {
-                    Follows::Nearly(Pattern::Fixed)
+                follows: match self.keyboards.get(&spec.id) {
+                    // A look on one that moves nothing, or only what it can by itself: simpler.
+                    known if look.scene.is_some() && (!plays(&spec) || known.is_some_and(Known::plays_alone)) => {
+                        Follows::Nearly(Pattern::Wave)
+                    }
+                    _ if plays(&spec) || !look.pattern.moves() => Follows::Exactly,
+                    _ => Follows::Nearly(Pattern::Fixed),
                 },
                 id: spec.id,
                 name: spec.name,
@@ -938,7 +945,8 @@ impl Keyboards {
 
     /// A lighting reacts to the keys now: they must be read.
     pub fn wants_presses(&self) -> bool {
-        self.lights.wants_presses()
+        self.lights
+            .wants_presses(|device| self.keyboards.get(device).is_some_and(Known::plays_alone))
     }
 
     /// The key that types HID usage `usage` was pressed on the keyboard of these USB IDs.
@@ -1376,6 +1384,7 @@ fn details(known: &Known, vendor_app: Option<&'static str>) -> KeyboardDetails {
         untested: known.spec.untested,
         onboard: Family::of(known.spec.protocol).onboard_profiles(),
         effects: plays(&known.spec),
+        plays_alone: known.plays_alone(),
         matches: shows_matches(&known.spec).then(|| known.matches.clone()),
         missing_games: known.missing_games.clone(),
         show: shown.show.clone(),
@@ -2121,6 +2130,25 @@ colours = [[\"all\", \"000040\"]]
             .map(|colour| (colour.red, colour.green, colour.blue))
             .collect();
         assert!(colours.len() > 10, "{}", colours.len());
+
+        // A ready-made look: a pressed key answers on the first, a still picture of it on the other.
+        let night = SharedLook::of_scene(rigsapp_core::light_show::scene("red-night").unwrap(), 100);
+        let apex = DeviceDb::builtin().unwrap().find_id("apex").unwrap().clone();
+        assert!(synced_scene(&apex, &night).reacts());
+        let scene = synced_scene(&k70, &night);
+        assert!(!scene.reacts() && scene.show.is_empty());
+        let lit = (k70.keys.iter()).filter_map(|key| scene.colours.get(key.led));
+        assert!(
+            lit.clone()
+                .all(|colour| colour.red > colour.blue && colour.red > colour.green)
+        );
+        sync.left_out.clear();
+        sync.look = night;
+        keyboards.set_sync(&sync);
+        assert!(keyboards.wants_presses(), "a look that answers the keys");
+        sync.on = false;
+        keyboards.set_sync(&sync);
+        assert!(!keyboards.wants_presses());
 
         // It keeps the last picture it was given: its own is given back before Rigsapp stops.
         let mut keyboards = super::tests::keyboards(&place, "synced-k70", no_vendor_app);

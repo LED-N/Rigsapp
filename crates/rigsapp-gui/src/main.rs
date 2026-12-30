@@ -17,6 +17,7 @@ mod disguise_page;
 mod drawings;
 mod drivers_page;
 mod effect_art;
+mod effect_paint;
 mod fans_page;
 #[cfg(windows)]
 mod file_dialog;
@@ -44,6 +45,7 @@ mod logitech_page;
 mod match_page;
 mod microphones;
 mod mixer_page;
+mod my_looks;
 mod onboard_page;
 mod outline;
 mod pictures;
@@ -54,12 +56,14 @@ mod preferences;
 mod preview;
 mod profiles_page;
 mod room_page;
+mod scene_art;
 mod search;
 mod service;
 mod setup_page;
 mod shapes;
 mod share_art;
 mod share_page;
+mod sound_cards;
 mod sounds_page;
 mod sprites;
 #[cfg(test)]
@@ -1012,7 +1016,7 @@ impl Controller {
             onboard: onboard_page::OnboardState::default(),
             library: library_page::LibraryState::default(),
             fans: fans_page::FansView::default(),
-            lights: lights_page::LightsView::default(),
+            lights: lights_page::LightsView::new(window.get_demo()),
             check: check_page::CheckView::default(),
             case: case_page::CaseView::new(window.get_demo()),
             room: room_page::RoomView::default(),
@@ -1053,6 +1057,7 @@ impl Controller {
         sprites::connect(window);
         pictures::connect(window);
         effect_art::connect(window);
+        scene_art::connect(window);
         plain_error::connect(window);
         key_walk::connect(window);
         search::connect(window);

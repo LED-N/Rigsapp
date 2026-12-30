@@ -126,6 +126,13 @@ impl HidTransport {
         })
     }
 
+    /// How long the reports of the first collection are, `(output, feature)`: 0, it takes none.
+    /// Windows knows it, the device is not asked. `None` in the tests.
+    pub(crate) fn lengths(&self) -> Option<(usize, usize)> {
+        let file = self.files.first()?;
+        Some((file.output_len(), file.feature_len()))
+    }
+
     /// The collection that takes `report`, by its ID.
     fn file_for(&mut self, report: &[u8]) -> Result<&mut HidFile, TransportError> {
         let &report_id = report.first().ok_or(TransportError::EmptyReport)?;

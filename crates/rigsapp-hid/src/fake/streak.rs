@@ -17,6 +17,12 @@ const PART: usize = 57;
 pub struct SimulatedStreak {
     /// What a program shows, by LED index; `None`: its active profile.
     pub shown: Option<Vec<Rgb>>,
+    /// The effect a program has it play instead.
+    pub plays: Option<Effect>,
+    /// Pictures that came while it was still taking in the one before.
+    pub overrun: usize,
+    /// It is taking a picture in, until its next answer is read.
+    busy: bool,
     /// The properties of its four profiles.
     pub profiles: Vec<BTreeMap<u8, Vec<u8>>>,
     /// The profile in use, from 1.
@@ -68,6 +74,9 @@ impl SimulatedStreak {
         }
         Self {
             shown: None,
+            plays: None,
+            overrun: 0,
+            busy: false,
             profiles: vec![profile; 4],
             active: 1,
             version,
@@ -91,6 +100,7 @@ impl SimulatedStreak {
         self.since += time;
         if self.since > PATIENCE {
             self.shown = None;
+            self.plays = None;
         }
     }
 
@@ -139,6 +149,13 @@ impl SimulatedStreak {
             [0x0F, effect @ ..] => match Effect::parse(effect, first) {
                 Some(Effect::Still(colours)) => {
                     self.shown = Some((0..106).map(|led| colours.get(led).unwrap_or(Rgb::BLACK)).collect());
+                    self.plays = None;
+                    self.since = Duration::ZERO;
+                    self.overrun += usize::from(std::mem::replace(&mut self.busy, true));
+                }
+                Some(effect) => {
+                    self.shown = None;
+                    self.plays = Some(effect);
                     self.since = Duration::ZERO;
                 }
                 _ => self.unknown.push(request.to_vec()),
@@ -146,6 +163,7 @@ impl SimulatedStreak {
             [0x04, profile @ 1..=4] => {
                 self.active = *profile;
                 self.shown = None;
+                self.plays = None;
             }
             [0x05, profile @ 1..=4, property, data @ ..] => {
                 let mut data = data.to_vec();
@@ -189,6 +207,8 @@ impl Transport for SimulatedStreak {
         if self.gone {
             return Err(TransportError::Disconnected("unplugged".to_owned()));
         }
-        Ok(self.answers.pop_front())
+        let answer = self.answers.pop_front();
+        self.busy &= answer.is_none();
+        Ok(answer)
     }
 }

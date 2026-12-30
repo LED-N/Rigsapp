@@ -978,7 +978,7 @@ impl<T: Transport + Send> KeptKeyboard for Aula<T> {
             Light::Ripple { colour } => (RIPPLES, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
-            Light::Cycle { .. } => return Err(refused("the keyboard cannot show this light")),
+            Light::Cycle { .. } | Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         let place = colour.map(|colour| self.place_of(effect, colour)).transpose()?;
         self.change_config(|model, config| {

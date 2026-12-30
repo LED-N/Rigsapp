@@ -515,6 +515,7 @@ impl<T: Transport + Send> KeptKeyboard for EVision<T> {
             Light::Ripple { colour } => (RIPPLE, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
+            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         settings[MODE] = mode;
         if let Some(colour) = colour {

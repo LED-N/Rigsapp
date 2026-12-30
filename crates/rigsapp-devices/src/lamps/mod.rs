@@ -571,7 +571,7 @@ impl Lamps {
             .iter()
             .map(|live| live.home.lamps.iter().filter(moving).cloned().collect())
             .collect();
-        // A rainbow goes from one lamp to the next, over all those that show one.
+        // A rainbow or a scene goes from one lamp to the next, over all those that show one.
         let mut wave: Vec<(&Option<String>, &str, &str)> = all
             .iter()
             .flatten()
@@ -581,7 +581,7 @@ impl Lamps {
                     Glow::Moves {
                         pattern: Pattern::Wave,
                         ..
-                    }
+                    } | Glow::Painted { .. }
                 )
             })
             .map(|lamp| (&lamp.room, lamp.name.as_str(), lamp.id.as_str()))

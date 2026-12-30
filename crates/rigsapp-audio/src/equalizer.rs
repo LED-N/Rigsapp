@@ -614,12 +614,36 @@ impl<O: Outputs, F: FnMut(EqualizerEvent)> Detour<O, F> {
 /// A volume key says it unmutes, then that it moves the level, within this.
 const SAME_KEY: Duration = Duration::from_millis(300);
 
+/// The outputs that sound programs add to Windows (Sonar, Voicemeeter, NVIDIA Broadcast...) play
+/// again in the headphones what they are given. Through one of them, everything would be heard
+/// twice, a few milliseconds apart: a robot's voice.
+pub fn plays_again_elsewhere(output: &str) -> bool {
+    let name = output.to_lowercase();
+    [
+        "virtual",
+        "sonar",
+        "voicemeeter",
+        "vb-audio",
+        "nvidia broadcast",
+        "nahimic",
+        "wave link",
+        "steam streaming",
+        "voicemod",
+        "fxsound",
+        "krisp",
+    ]
+    .iter()
+    .any(|word| name.contains(word))
+}
+
 /// The outputs the sound can go through while the user hears `headphones`, likeliest to have
 /// nothing plugged in first: a screen's, then the others.
 pub fn detours<'a>(devices: &'a [DeviceInfo], headphones: &str) -> Vec<&'a DeviceInfo> {
     let mut found: Vec<_> = devices
         .iter()
-        .filter(|device| device.direction == Direction::Render && !device.is_virtual_cable() && device.id != headphones)
+        .filter(|device| {
+            device.direction == Direction::Render && !plays_again_elsewhere(&device.name) && device.id != headphones
+        })
         .collect();
     let screen = |device: &DeviceInfo| {
         let name = device.name.to_lowercase();
@@ -1129,12 +1153,15 @@ mod tests {
     }
 
     #[test]
-    fn a_screen_is_offered_first_and_never_the_cable() {
+    fn a_screen_is_offered_first_and_never_an_output_made_by_a_program() {
         let mut devices = vec![
             output("Headset"),
             output("Speakers (Realtek)"),
             output("ZOWIE (NVIDIA High Definition Audio)"),
             output("CABLE Input (VB-Audio Virtual Cable)"),
+            output("Speakers (NVIDIA Broadcast)"),
+            output("SteelSeries Sonar - Gaming (SteelSeries Sonar Virtual Audio Device)"),
+            output("Voicemeeter Input (VB-Audio Voicemeeter VAIO)"),
         ];
         devices.push(DeviceInfo::known(Direction::Capture, "mic", "mic"));
         let names: Vec<_> = detours(&devices, "Headset")

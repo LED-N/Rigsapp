@@ -177,7 +177,7 @@ impl Link for Alone {
         match &light.glow {
             Glow::White { kelvin } => self.colour(white(*kelvin), (*kelvin).clamp(KELVINS.0, KELVINS.1)),
             Glow::Colour(colour) => self.colour(*colour, 0),
-            Glow::Moves { .. } | Glow::Own(_) => Ok(()),
+            Glow::Moves { .. } | Glow::Painted { .. } | Glow::Own(_) => Ok(()),
         }
     }
 

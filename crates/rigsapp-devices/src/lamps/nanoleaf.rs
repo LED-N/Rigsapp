@@ -127,7 +127,7 @@ impl Link for Panels {
                 })
             }
             // Each picture says how bright it is.
-            Glow::Moves { .. } => {
+            Glow::Moves { .. } | Glow::Painted { .. } => {
                 let order = json!({ "on": { "value": true }, "brightness": { "value": 100 } });
                 self.ask("PUT", "state", Some(&order))?;
                 if !self.first {

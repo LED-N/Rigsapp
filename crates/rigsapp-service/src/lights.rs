@@ -135,12 +135,12 @@ impl Lights {
         }
     }
 
-    pub fn wants_presses(&self) -> bool {
+    /// `alone`: the keyboards that answer presses by themselves.
+    pub fn wants_presses(&self, alone: impl Fn(&str) -> bool) -> bool {
         self.seen
-            && self
-                .players
-                .values()
-                .any(|playing| playing.present && playing.game_reacts.unwrap_or(playing.everyday_reacts))
+            && self.players.values().any(|playing| {
+                playing.present && playing.game_reacts.unwrap_or(playing.everyday_reacts) && !alone(&playing.spec.id)
+            })
     }
 
     pub fn pressed(&self, ids: (u16, u16), usage: u8) {
@@ -164,9 +164,10 @@ impl Lights {
 pub fn synced_scene(spec: &DeviceSpec, look: &Look) -> Scene {
     let Colour([red, green, blue]) = look.still();
     let still = KeyColours::uniform(Rgb::new(red, green, blue));
-    let show = look.show(spec.keys.iter().map(|key| key.id.clone()));
+    let show = look.show((spec.keys.iter()).map(|key| (key.id.as_str(), key.group.as_deref())));
     let (colours, show) = match look.pattern {
         _ if plays(spec) => (still, show),
+        _ if look.scene.is_some() => (stage::first_picture(spec, &still, &show), Show::default()),
         Pattern::Wave => (stage::first_picture(spec, &still, &show), Show::default()),
         _ => (still, Show::default()),
     };

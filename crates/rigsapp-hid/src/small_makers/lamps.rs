@@ -1288,6 +1288,29 @@ fn fields(model: &'static Model) -> Vec<Field> {
     fields
 }
 
+/// Whether one of the collections of a model whose documentation names no page takes none of what
+/// it is sent, from how long its `(output, feature)` reports are: another of them is the one.
+pub fn is_deaf(vendor: u16, product: u16, (output, feature): (usize, usize)) -> bool {
+    let Some(model) = model(vendor, product).filter(|model| model.page.is_none()) else {
+        return false;
+    };
+    let look = Look {
+        effect: &model.effects[0],
+        colour: Rgb::new(0, 0, 0),
+        second: Rgb::new(0, 0, 0),
+        brightness: model.brightness.0,
+        speed: 0,
+        direction: 0,
+        is_rainbow: false,
+        turns_left: false,
+    };
+    (model.send)(&look, product).iter().any(|step| match step {
+        Step::Feature(_) => feature == 0,
+        Step::Output(_) | Step::Asked(_) => output == 0,
+        Step::Wait(_) | Step::Ready => false,
+    })
+}
+
 pub fn connect(transport: impl Transport + Send + 'static, vendor: u16, product: u16) -> Result<SmallMouse, Error> {
     let model = model(vendor, product).ok_or_else(silence)?;
     let first = &model.effects[0];
@@ -1398,6 +1421,11 @@ mod tests {
         assert!(!is_known(0x0DB0, 0x0B30, (0xFF01, 1), 0));
         assert!(is_known(0x04D9, 0x0348, (0xFF1C, 0x92), 1));
         assert!(!is_known(0x04D9, 0x0348, (1, 6), 1));
+        for product in [(0x04D9, 0x0348), (0x17EF, 0x60D5)] {
+            assert!(is_deaf(product.0, product.1, (0, 0)), "nothing goes in there");
+            assert!(!is_deaf(product.0, product.1, (65, 65)));
+        }
+        assert!(!is_deaf(0x0DB0, 0x0B30, (0, 0)), "its page is known: no other to try");
         assert!(is_keyboard(0x0DB0, 0x0B30) && !is_keyboard(0x0DB0, 0x0D11));
     }
 

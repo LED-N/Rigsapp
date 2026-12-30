@@ -15,14 +15,14 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-use crate::light_show::{Colour, Effect, Layer, Motion, Show, Stop};
+use crate::light_show::{Colour, Effect, Layer, Motion, Painted, Scene, Show, Stop};
 
 /// How long one round takes, in milliseconds: what every device takes.
 pub const PERIODS: RangeInclusive<u16> = 1000..=20_000;
 /// In percent.
 pub const BRIGHTNESS: RangeInclusive<u8> = 1..=100;
-/// A device alone has nothing to be in step with.
-pub const ENOUGH: usize = 2;
+/// A light that breathes faster than this on a mouse or a fan is a nuisance.
+const CALM_MS: u16 = 4_000;
 
 /// The wheel of colours, where [`Motion::Fade`] and [`Motion::Wave`] go round it.
 const WHEEL: [(u8, [u8; 3]); 6] = [
@@ -78,6 +78,23 @@ pub struct Look {
     pub colour: Colour,
     pub period_ms: u16,
     pub brightness: u8,
+    /// Goes before the pattern and the colour, which are then the nearest to it, for the devices
+    /// that cannot paint it. One that this version does not know is as if there were none.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "known")]
+    pub scene: Option<Painted>,
+}
+
+fn known<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Painted>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Read {
+        Known(Painted),
+        Other(serde::de::IgnoredAny),
+    }
+    Ok(match Option::<Read>::deserialize(deserializer)? {
+        Some(Read::Known(painted)) => Some(painted),
+        Some(Read::Other(_)) | None => None,
+    })
 }
 
 impl Default for Look {
@@ -87,11 +104,38 @@ impl Default for Look {
             colour: Colour([0x73, 0x53, 0xF0]),
             period_ms: 6000,
             brightness: 100,
+            scene: None,
         }
     }
 }
 
 impl Look {
+    /// A ready-made scene, as it comes.
+    pub fn of_scene(scene: &'static Scene, brightness: u8) -> Self {
+        let period = scene.ground().period_ms;
+        let period = period.clamp((*PERIODS.start()).into(), (*PERIODS.end()).into());
+        Self {
+            period_ms: u16::try_from(period).unwrap_or(*PERIODS.end()),
+            brightness,
+            ..Self::default()
+        }
+        .painted(Painted::new(scene))
+    }
+
+    /// The same with this scene, or these colours of it.
+    pub fn painted(self, scene: Painted) -> Self {
+        Self {
+            pattern: if scene.scene().ground().moves() && self.period_ms >= CALM_MS {
+                Pattern::Breathing
+            } else {
+                Pattern::Fixed
+            },
+            colour: scene.main(),
+            scene: Some(scene),
+            ..self
+        }
+    }
+
     pub fn check(&self) -> Result<(), String> {
         if !PERIODS.contains(&self.period_ms) {
             return Err(format!("one round takes {} to {} ms", PERIODS.start(), PERIODS.end()));
@@ -102,7 +146,8 @@ impl Look {
         Ok(())
     }
 
-    fn dimmed(&self, colour: Colour) -> Colour {
+    /// As bright as the user wants.
+    pub fn dimmed(&self, colour: Colour) -> Colour {
         Colour::BLACK.toward(colour, f32::from(self.brightness) / 100.0)
     }
 
@@ -111,9 +156,12 @@ impl Look {
         self.dimmed(self.colour)
     }
 
-    /// The same on a keyboard whose pictures Rigsapp draws, with these keys. A still colour has
-    /// no effect: every key is [`Look::still`].
-    pub fn show(&self, keys: impl IntoIterator<Item = String>) -> Show {
+    /// The same on a keyboard whose pictures Rigsapp draws, with these keys, each with its group
+    /// in the device base. A still colour has no effect: every key is [`Look::still`].
+    pub fn show<'a>(&self, keys: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Show {
+        if let Some(scene) = &self.scene {
+            return scene.show(keys, self.period_ms.into(), |colour| self.dimmed(colour));
+        }
         let (motion, stops) = match self.pattern {
             Pattern::Fixed => return Show::default(),
             Pattern::Breathing => (
@@ -129,7 +177,7 @@ impl Look {
         };
         Show {
             layers: vec![Layer {
-                keys: keys.into_iter().collect(),
+                keys: keys.into_iter().map(|(key, _)| key.to_owned()).collect(),
                 effect: Effect {
                     motion,
                     stops,
@@ -240,7 +288,9 @@ pub enum LightProblem {
 /// A motherboard that only lights what is plugged into it, by its maker and its name. Gigabyte's
 /// A620 have sockets for lights and none of their own.
 pub fn has_no_light_of_its_own(motherboard: &str) -> bool {
-    motherboard.to_uppercase().starts_with("GIGABYTE A620")
+    const SOCKETS_ONLY: [&str; 2] = ["GIGABYTE A620", "GIGABYTE B850 GAMING WIFI6"];
+    let name = motherboard.to_uppercase();
+    SOCKETS_ONLY.iter().any(|one| name.starts_with(one))
 }
 
 /// Something with lights inside the PC.
@@ -312,9 +362,9 @@ impl Follows {
     }
 }
 
-/// Whether it is worth proposing: several devices could follow.
+/// Whether it is worth proposing: a device could follow.
 pub fn is_offered(followers: &[Follower]) -> bool {
-    followers.iter().filter(|one| one.follows.can()).count() >= ENOUGH
+    followers.iter().any(|one| one.follows.can())
 }
 
 /// When the clock of the moving lights started: the same moment for every device.
@@ -328,7 +378,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::light_show::{Moment, Point, Stage};
+    use crate::light_show::{Moment, Point, SCENES, Stage, scene};
 
     fn look(pattern: Pattern) -> Look {
         Look {
@@ -336,12 +386,13 @@ mod tests {
             colour: Colour([200, 100, 0]),
             period_ms: 4000,
             brightness: 50,
+            scene: None,
         }
     }
 
     fn at(look: &Look, ms: u64) -> Vec<Colour> {
         let keys = [("a", 0.0), ("b", 5.0), ("c", 10.0)];
-        let show = look.show(keys.iter().map(|(key, _)| (*key).to_owned()));
+        let show = look.show(keys.iter().map(|&(key, _)| (key, None)));
         show.check(|_| true).unwrap();
         let points = keys.iter().map(|&(key, x)| (key, Point { x, y: 0.0 }, look.still()));
         Stage::new(points, &show).frame(&Moment {
@@ -365,6 +416,48 @@ mod tests {
     }
 
     #[test]
+    fn a_scene_is_painted_in_the_users_colours() {
+        for scene in SCENES {
+            let look = Look::of_scene(scene, 100);
+            look.check().unwrap();
+            assert_ne!(look.colour, Colour::BLACK, "{}", scene.id);
+            assert!(at(&look, 700).iter().any(|&colour| colour != Colour::BLACK) || scene.id == "fireworks");
+        }
+        let mut painted = Painted::new(scene("red-night").unwrap());
+        for place in 0..painted.colours().len() + 3 {
+            painted.set_colour(place, Colour([0, 0, 200]));
+        }
+        let look = Look {
+            brightness: 50,
+            ..Look::of_scene(scene("red-night").unwrap(), 100)
+        }
+        .painted(painted);
+        assert_eq!((look.colour, look.pattern), (Colour([0, 0, 200]), Pattern::Fixed));
+        assert_eq!(at(&look, 700), [Colour([0, 0, 100]); 3]);
+        let slow = Look {
+            period_ms: 9000,
+            ..look
+        };
+        assert_eq!(slow.painted(painted).pattern, Pattern::Breathing);
+    }
+
+    #[test]
+    fn a_scene_travels_and_one_of_a_later_version_is_left_out() {
+        let mut look = Look::of_scene(scene("arcade").unwrap(), 80);
+        look.scene.as_mut().unwrap().press = None;
+        let text = serde_json::to_string(&look).unwrap();
+        assert_eq!(serde_json::from_str::<Look>(&text).unwrap(), look, "{text}");
+        let later = text.replace("arcade", "of-a-later-version");
+        assert_eq!(
+            serde_json::from_str::<Look>(&later).unwrap(),
+            Look { scene: None, ..look }
+        );
+        let plain = serde_json::to_string(&Look::default()).unwrap();
+        assert!(!plain.contains("scene"));
+        assert_eq!(serde_json::from_str::<Look>(&plain).unwrap(), Look::default());
+    }
+
+    #[test]
     fn only_devices_left_in_follow_while_it_is_on() {
         let mut sync = Sync::default();
         assert_eq!(sync.look_of("apex"), None);
@@ -375,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn one_device_alone_is_not_bothered() {
+    fn one_device_is_enough_if_it_can_follow() {
         let one = |follows| Follower {
             id: "a".to_owned(),
             name: "A".to_owned(),
@@ -383,15 +476,8 @@ mod tests {
             follows,
             keeps_last: false,
         };
-        assert!(!is_offered(&[
-            one(Follows::Exactly),
-            one(Follows::Not),
-            one(Follows::NeedsFans)
-        ]));
-        assert!(is_offered(&[
-            one(Follows::Exactly),
-            one(Follows::Nearly(Pattern::Fixed))
-        ]));
+        assert!(!is_offered(&[one(Follows::Not), one(Follows::NeedsFans)]));
+        assert!(is_offered(&[one(Follows::Not), one(Follows::Nearly(Pattern::Fixed))]));
     }
 
     #[test]

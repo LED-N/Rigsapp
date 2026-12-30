@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use rigsapp_core::device_db::{DeviceDb, DeviceSpec};
+use rigsapp_core::log;
 use rigsapp_core::macros::Macro;
 use rigsapp_hid::hid_transport::HidTransport;
 use rigsapp_hid::listing::{HidList, Wanted};
@@ -26,6 +27,7 @@ pub use rigsapp_hid::rongyuan_mouse::{
 };
 use rigsapp_hid::{Transport, color::Rgb};
 
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::safeguards::{BackupFile, Safeguards};
@@ -155,9 +157,34 @@ pub fn find(db: &DeviceDb) -> Result<Vec<Place>, Error> {
     let mut places = Vec::new();
     for endpoint in protocol::find_endpoints(&list) {
         let answer = endpoint.open().and_then(|mut mouse| mouse.identify());
-        places.extend(place(db, endpoint, answer));
+        let trouble = answer.as_ref().err().map(ToString::to_string);
+        let (key, product) = (unit(&endpoint), endpoint.product_id);
+        let found = place(db, endpoint, answer);
+        note(key, found.is_none().then_some((product, trouble)));
+        places.extend(found);
     }
     Ok(one_each(places))
+}
+
+/// What the log last said of each endpoint without a mouse of the base, by [`unit`].
+static MISSED: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+
+/// Says in the log why no mouse of the base is there (`None`: one is), once per reason.
+fn note(unit: String, missed: Option<(u16, Option<String>)>) -> bool {
+    let mut said = MISSED.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some((product, trouble)) = missed else {
+        said.remove(&unit);
+        return false;
+    };
+    let reason = trouble.unwrap_or_else(|| "its model has no file here".to_owned());
+    if said.get(&unit) == Some(&reason) {
+        return false;
+    }
+    log::line(format_args!(
+        "{VENDOR:04X}:{product:04X}: no mouse known here ({reason})."
+    ));
+    said.insert(unit, reason);
+    true
 }
 
 /// What is at `endpoint`, from what it answered.
@@ -243,25 +270,31 @@ pub fn batteries() -> Vec<Sample> {
         .into_iter()
         .filter(|endpoint| endpoint.link == Link::Receiver)
         .filter_map(|endpoint| {
-            let mut mouse = endpoint.open().ok()?;
-            let relay = mouse.relay().ok()?;
+            let read = || {
+                let mut mouse = endpoint.open()?;
+                let relay = mouse.relay()?;
+                Ok::<_, protocol::Error>(Some((mouse, relay)))
+            };
+            let is_silence = |error: &protocol::Error| matches!(error, protocol::Error::NoAnswer(_));
+            let answer = ask(&endpoint.path, "a mouse behind its receiver", is_silence, read)?;
             let known = seen(|_| {}).get(&unit(&endpoint)).copied();
             // Asked once: afterwards, the receiver's word is enough.
-            let id = match known {
-                Some(id) => id,
-                None if relay.online => {
+            let (id, relay) = match (known, answer) {
+                (Some(id), Answer::Told((_, relay))) => (id, Some(relay)),
+                (Some(id), Answer::Silent) => (id, None),
+                (None, Answer::Told((mut mouse, relay))) if relay.online => {
                     let answer = mouse.identify();
                     place(&db, endpoint.clone(), answer)?;
-                    *seen(|_| {}).get(&unit(&endpoint))?
+                    (*seen(|_| {}).get(&unit(&endpoint))?, Some(relay))
                 }
-                None => return None,
+                (None, _) => return None,
             };
             Some(Sample {
                 key: instance("rongyuan", &endpoint.instance),
                 name: db.find_runtime(id)?.name.clone(),
-                status: relay.battery.map(Sample::percent),
+                status: relay.and_then(|relay| relay.battery).map(Sample::percent),
                 via: Via::Rongyuan,
-                connected: relay.online,
+                connected: relay.is_some_and(|relay| relay.online),
                 product_id: None,
             })
         })

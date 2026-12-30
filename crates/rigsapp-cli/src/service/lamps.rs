@@ -214,7 +214,9 @@ fn said(lamp: &Lamp) -> String {
             colour: *colour,
             period_ms: *period_ms,
             brightness: light.brightness,
+            scene: None,
         }),
+        Glow::Painted { scene, .. } => format!("the look {}, {} %", scene.scene().id, light.brightness),
     }
 }
 

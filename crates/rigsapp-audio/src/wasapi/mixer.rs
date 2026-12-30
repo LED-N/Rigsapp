@@ -4,7 +4,10 @@
 
 use super::*;
 use crate::SAMPLE_RATE;
+use crate::program_level::ProgramLevel;
+use rigsapp_core::log;
 use rigsapp_core::process_list::{Process, embedding_program, is_embedded_browser, running_processes};
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 use windows::Win32::Media::Audio::{Endpoints::IAudioMeterInformation, ISimpleAudioVolume};
@@ -301,13 +304,14 @@ fn loudness(mean_square: f32) -> f32 {
 /// Windows' meter of a session is not what the user hears from it. A program that records an
 /// output (a clip recorder, a voice chat's echo cancellation) has a session on it too, metered
 /// with everyone else's sound; and a program's own volume (Spotify's slider) comes after the
-/// meter. So the level is measured on what the program really plays.
+/// meter. So what the program really plays is measured once, and the meter read in its light.
 ///
 /// Stays on the thread that made it (COM).
 pub struct Meters {
     live: HashMap<Key, IAudioSessionControl2>,
-    /// By process. `None`: Windows refused (before Windows 11 or build 20348).
-    own: HashMap<u32, Option<OwnSound>>,
+    /// The programs listened to right now, by process.
+    own: HashMap<u32, OwnSound>,
+    programs: HashMap<u32, ProgramLevel>,
     // Dropped last.
     _com: ComApartment,
 }
@@ -318,6 +322,7 @@ impl Meters {
             _com: ComApartment::enter()?,
             live: HashMap::new(),
             own: HashMap::new(),
+            programs: HashMap::new(),
         })
     }
 
@@ -329,36 +334,69 @@ impl Meters {
         }
         let (snapshot, live) = scanned?;
         self.live = live;
-        self.own
-            .retain(|pid, _| snapshot.channels.iter().any(|c| c.key.pid == *pid && c.active));
+        let programs = &mut self.programs;
+        self.own.retain(|pid, _| {
+            let plays = snapshot.channels.iter().any(|c| c.key.pid == *pid && c.active);
+            if !plays && let Some(program) = programs.get_mut(pid) {
+                program.interrupted();
+            }
+            plays
+        });
+        programs.retain(|pid, _| snapshot.channels.iter().any(|c| c.key.pid == *pid));
         Ok(snapshot)
     }
 
-    /// What this channel plays now, from 0 to 1.
+    /// What this channel plays now, from 0 to 1. Its program is listened to for a moment, the first
+    /// time it is heard, then left alone ([`ProgramLevel`]).
     pub fn level(&mut self, channel: &Channel) -> f32 {
         let Some(control) = self.live.get(&channel.key) else {
             return 0.0;
         };
         let metered = session_peak(control);
-        // A capture opens at the first sound only: a silent session costs nothing.
+        // A silent session costs nothing.
         if metered == 0.0 || channel.system || channel.key.pid == 0 {
             return metered;
         }
-        let pid = channel.key.pid;
-        let own = self.own.entry(pid).or_insert_with(|| OwnSound::open(pid).ok());
-        match own.as_mut().map(OwnSound::level) {
-            Some(Ok(played)) => played,
-            Some(Err(_)) => {
-                *own = None;
-                metered
-            }
-            None => metered,
+        let (pid, now) = (channel.key.pid, Instant::now());
+        let program = self.programs.entry(pid).or_default();
+        if !program.listens(now) {
+            return program.level(metered);
         }
+        if let Entry::Vacant(place) = self.own.entry(pid) {
+            // Said in the journal: should a sound go wrong, whether Rigsapp listened is known.
+            match OwnSound::open(pid) {
+                Ok(own) => {
+                    log::line(format_args!("Mixer: listening to {} for a moment.", channel.name));
+                    place.insert(own);
+                }
+                Err(error) => {
+                    log::line(format_args!("Mixer: {} cannot be listened to ({error}).", channel.name));
+                    program.refused();
+                    return program.level(metered);
+                }
+            }
+        }
+        let played = match self.own.get_mut(&pid).map(OwnSound::level) {
+            Some(Ok(own)) => program.hear(own, metered, now),
+            _ => {
+                program.refused();
+                program.level(metered)
+            }
+        };
+        if !program.listens(now) {
+            self.own.remove(&pid);
+            log::line(format_args!("Mixer: {} is left alone.", channel.name));
+        }
+        played
     }
 
     /// Nobody looks at the levels any more: no capture stays open.
     pub fn rest(&mut self) {
-        self.own.clear();
+        for (pid, _) in self.own.drain() {
+            if let Some(program) = self.programs.get_mut(&pid) {
+                program.interrupted();
+            }
+        }
     }
 }
 

@@ -73,12 +73,20 @@ fn motion_name(motion: Motion) -> &'static str {
         Motion::Spectrum => "spectrum",
         Motion::Mirror => "mirror",
         Motion::Clip => "clip",
+        Motion::Fire => "fire",
+        Motion::Smoke => "smoke",
+        Motion::Rain => "rain",
+        Motion::Storm => "storm",
+        Motion::Fireworks => "fireworks",
+        Motion::Bulbs => "bulbs",
+        Motion::Scanner => "scanner",
     }
 }
 
 fn echo_name(echo: Echo) -> &'static str {
     match echo {
         Echo::Fade => "fade",
+        Echo::Glow => "glow",
         Echo::Line => "line",
         Echo::Ripple => "ripple",
     }
@@ -293,7 +301,7 @@ impl LightView {
     }
 
     pub fn set_echo(light: &Light, echo: &str) -> KeyboardEdit {
-        let echo = [Echo::Fade, Echo::Line, Echo::Ripple]
+        let echo = [Echo::Fade, Echo::Glow, Echo::Line, Echo::Ripple]
             .into_iter()
             .find(|&known| echo_name(known) == echo);
         KeyboardEdit::Reaction {
@@ -418,13 +426,14 @@ impl LightView {
         )
     }
 
-    pub fn presets(&self, light: &Light, keys: &[String]) -> Vec<LightPreset> {
+    pub fn presets(&self, light: &Light, keys: &[String], alone: bool) -> Vec<LightPreset> {
         let (effect, mixed) = self.effect(light, keys);
         let first = |preset: &&light_show::Preset| FIRST.contains(&preset.id);
         FIRST
             .iter()
             .filter_map(|id| light_show::PRESETS.iter().find(|preset| preset.id == *id))
             .chain(light_show::PRESETS.iter().filter(|preset| !first(preset)))
+            .filter(|preset| !alone || light_show::alone::is_faithful(&preset.effect()))
             .map(|preset| {
                 let ready = preset.effect();
                 LightPreset {
@@ -666,7 +675,7 @@ mod tests {
         assert_eq!((card.motion.as_str(), card.mixed, card.has_size), ("wave", false, true));
         assert!(view.card(&light, &keys(&["a", "c"]), Color::default()).mixed);
         assert_eq!(
-            view.presets(&light, &some)
+            view.presets(&light, &some, false)
                 .iter()
                 .filter(|preset| preset.chosen)
                 .count(),

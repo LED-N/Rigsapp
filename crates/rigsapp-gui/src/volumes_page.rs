@@ -10,7 +10,11 @@ use rigsapp_audio::{Direction, device_volume, list_devices, set_device_muted, se
 use rigsapp_core::log;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
-use crate::{AppWindow, Controller, DeviceVolume, HEADSET_PAGE, MIXER_PAGE, Volumes, sync_rows, with_controller};
+use crate::microphones::Told;
+use crate::sound_cards;
+use crate::{
+    AppWindow, Controller, DeviceVolume, HEADSET_PAGE, MIXER_PAGE, NamedCard, Volumes, sync_rows, with_controller,
+};
 
 enum Ask {
     Read,
@@ -30,12 +34,15 @@ pub(crate) struct End {
     current: bool,
     level: u8,
     muted: bool,
+    /// Its volume is not Windows' to set.
+    fixed: bool,
 }
 
 pub struct VolumesState {
     ends: Vec<End>,
     headset: Rc<VecModel<DeviceVolume>>,
     every: Rc<VecModel<DeviceVolume>>,
+    cards: Rc<VecModel<NamedCard>>,
     /// `None`: the demo, which changes nothing in Windows.
     asks: Option<Sender<Ask>>,
 }
@@ -46,6 +53,7 @@ impl VolumesState {
             ends: Vec::new(),
             headset: Rc::default(),
             every: Rc::default(),
+            cards: Rc::default(),
             asks: None,
         };
         if demo {
@@ -81,8 +89,20 @@ fn example() -> Vec<End> {
         current: number == 0,
         level,
         muted: false,
+        fixed: false,
     })
     .collect()
+}
+
+/// A PC heard through a sound card, with another one whose volume Windows cannot set.
+#[cfg(test)]
+pub(crate) fn example_with_cards() -> Vec<End> {
+    let mut ends = example();
+    ends[0].name = "Main Output 1/2 (EVO4)".to_owned();
+    ends[1].name = "Out 1-2 (MOTU M Series)".to_owned();
+    ends[1].fixed = true;
+    ends[2].name = "Mic 1/2 (EVO4)".to_owned();
+    ends
 }
 
 fn answer(asked: &Receiver<Ask>) {
@@ -135,10 +155,12 @@ fn read_all(ids: &mut Vec<String>) -> Vec<End> {
     });
     let mut ends = Vec::new();
     for device in devices.iter().filter(|device| !device.is_virtual_cable()) {
-        // One whose volume is not Windows' to set (some digital outputs) is left out.
-        let Ok(volume) = device_volume(&device.id) else {
+        // One whose volume is not Windows' to set (some digital outputs) is left out, but a
+        // sound card, whose page says it.
+        let volume = device_volume(&device.id).ok();
+        if volume.is_none() && sound_cards::place(&device.name).is_none() {
             continue;
-        };
+        }
         let number = ids.iter().position(|id| *id == device.id).unwrap_or_else(|| {
             ids.push(device.id.clone());
             ids.len() - 1
@@ -149,8 +171,9 @@ fn read_all(ids: &mut Vec<String>) -> Vec<End> {
             name: device.name.clone(),
             output: device.direction == Direction::Render,
             current: device.default_console,
-            level: volume.level,
-            muted: volume.muted,
+            level: volume.as_ref().map_or(0, |volume| volume.level),
+            muted: volume.as_ref().is_some_and(|volume| volume.muted),
+            fixed: volume.is_none(),
         });
     }
     ends.sort_by(|a, b| (!a.output, &a.name).cmp(&(!b.output, &b.name)));
@@ -177,7 +200,7 @@ fn model(name: &str) -> &str {
 }
 
 /// `heard`: the output the user hears.
-fn row(end: &End, heard: Option<&End>) -> DeviceVolume {
+fn row(end: &End, heard: Option<&End>, told: &Told) -> DeviceVolume {
     DeviceVolume {
         number: i32::try_from(end.number).unwrap_or(-1),
         name: end.name.as_str().into(),
@@ -190,7 +213,27 @@ fn row(end: &End, heard: Option<&End>) -> DeviceVolume {
         model: model(&end.name).into(),
         level: end.level.into(),
         muted: end.muted,
+        fixed: end.fixed,
+        card: sound_cards::shown(told.card(&end.name)),
     }
+}
+
+/// The sound cards, once each, but the one heard: the page tells of it apart.
+fn cards(ends: &[End], heard: Option<&End>, told: &Told) -> Vec<NamedCard> {
+    let mut names: Vec<&str> = heard.map(|end| model(&end.name)).into_iter().collect();
+    let mut cards = Vec::new();
+    for end in ends {
+        let (name, place) = (model(&end.name), told.card(&end.name));
+        if place.is_some() && !names.contains(&name) {
+            names.push(name);
+            cards.push(NamedCard {
+                name: name.into(),
+                card: sound_cards::shown(place),
+                fixed: ends.iter().filter(|end| model(&end.name) == name).all(|end| end.fixed),
+            });
+        }
+    }
+    cards
 }
 
 impl Controller {
@@ -209,7 +252,7 @@ impl Controller {
         }
     }
 
-    fn volumes_read(&mut self, ends: Vec<End>) {
+    pub(crate) fn volumes_read(&mut self, ends: Vec<End>) {
         self.volumes.ends = ends;
         self.show_volumes();
     }
@@ -236,12 +279,17 @@ impl Controller {
         let current = heard
             .and_then(|heard| state.ends.iter().find(|end| end.id == heard.id))
             .or_else(|| state.ends.iter().find(|end| end.output && end.current));
+        let told = &self.home.told;
         let headset = ends_of(&state.ends, self.home.settable_headset());
         sync_rows(
             &state.headset,
-            headset.into_iter().map(|end| row(end, current)).collect(),
+            headset.into_iter().map(|end| row(end, current, told)).collect(),
         );
-        sync_rows(&state.every, state.ends.iter().map(|end| row(end, current)).collect());
+        sync_rows(
+            &state.every,
+            state.ends.iter().map(|end| row(end, current, told)).collect(),
+        );
+        sync_rows(&state.cards, cards(&state.ends, current, told));
         if let (Some(end), Some(window)) = (current, self.window.upgrade()) {
             let heard = crate::view::gear::heard(model(&end.name), window.get_navigation().iter());
             window.global::<Volumes>().set_heard(heard);
@@ -253,6 +301,7 @@ pub fn connect(window: &AppWindow, state: &VolumesState) {
     let volumes = window.global::<Volumes>();
     volumes.set_headset(ModelRc::from(state.headset.clone()));
     volumes.set_every(ModelRc::from(state.every.clone()));
+    volumes.set_cards(ModelRc::from(state.cards.clone()));
     volumes.on_set_level(|number, level| {
         let level = u8::try_from(level.clamp(0, 100)).unwrap_or(0);
         with_controller(|c| {
@@ -281,6 +330,23 @@ mod tests {
         assert_eq!(model("Speakers (HyperX Cloud Alpha Wireless)"), "Cloud Alpha Wireless");
         assert_eq!(model("ZOWIE XL LCD (NVIDIA (R) HDMI)"), "NVIDIA (R) HDMI");
         assert_eq!(model("Speakers"), "Speakers");
+    }
+
+    #[test]
+    fn a_sound_card_is_told_of_once() {
+        let ends = example_with_cards();
+        let told = Told::default();
+        let names = |heard| {
+            let cards = cards(&ends, heard, &told);
+            cards.iter().map(|card| card.name.to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(names(None), ["EVO4", "MOTU M Series"]);
+        // Its volume is only said to be set here where Windows can.
+        let fixed: Vec<bool> = cards(&ends, None, &told).iter().map(|card| card.fixed).collect();
+        assert_eq!(fixed, [false, true]);
+        assert_eq!(names(Some(&ends[0])), ["MOTU M Series"]);
+        assert!(cards(&example(), None, &told).is_empty());
+        assert_eq!(row(&ends[0], None, &told).card.maker, "EVO");
     }
 
     #[test]

@@ -24,6 +24,7 @@ use rigsapp_hid::small_makers::{self as mice, Endpoint, Image, MemoryBackup, PRO
 
 use crate::Error;
 use crate::backups;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::given;
 use crate::inventory::instance;
@@ -133,25 +134,28 @@ fn key_of(mouse: &SmallMouse, endpoint: &Endpoint) -> String {
     instance(BUS, &format!("{}|{who}", model_of(mouse)))
 }
 
+/// For the log.
+fn called(endpoint: &Endpoint) -> String {
+    let Endpoint {
+        vendor_id,
+        product_id,
+        usage_page,
+        usage,
+        usb_name,
+        ..
+    } = endpoint;
+    format!(
+        "{} ({vendor_id:04X}:{product_id:04X}, {usage_page:04X}:{usage:04X})",
+        usb_name.as_deref().unwrap_or("a device")
+    )
+}
+
 pub(crate) fn scan(scan: &mut Scan) -> Result<(), Error> {
     for endpoints in by_device(&list()?) {
         let read = connect(&endpoints).and_then(|(mut mouse, endpoint)| read_device(&mut mouse, endpoint));
         match read {
             Ok(device) => scan.devices.push(device),
-            Err(error) => {
-                let Endpoint {
-                    vendor_id,
-                    product_id,
-                    usage_page,
-                    usage,
-                    usb_name,
-                    ..
-                } = &endpoints[0];
-                scan.unread.push(format!(
-                    "{} ({vendor_id:04X}:{product_id:04X}, {usage_page:04X}:{usage:04X}): {error}",
-                    usb_name.as_deref().unwrap_or("a device")
-                ));
-            }
+            Err(error) => scan.unread.push(format!("{}: {error}", called(&endpoints[0]))),
         }
         scan.endpoints
             .extend(endpoints.into_iter().map(|endpoint| endpoint.path));
@@ -386,21 +390,24 @@ pub(crate) fn batteries() -> Vec<Sample> {
                 connected,
                 product_id: Some(endpoints[0].product_id),
             };
-            match connect(endpoints) {
-                Ok((mut mouse, _)) if mouse.has_battery() => {
-                    let name = model_of(&mouse);
-                    Some(sample(name, Some(mouse.battery().ok()??), true))
+            let read = || {
+                let (mut mouse, _) = connect(endpoints)?;
+                if !mouse.has_battery() {
+                    return Ok(None);
                 }
-                Err(error) if mice::is_silence(&error) => {
-                    let name = endpoints[0].usb_name.clone();
-                    Some(sample(
-                        name.unwrap_or_else(|| Via::unnamed(kind_of(&endpoints[0])).to_owned()),
-                        None,
-                        false,
-                    ))
-                }
-                _ => None,
-            }
+                let status = mouse.battery()?;
+                Ok(status.map(|status| (model_of(&mouse), status)))
+            };
+            Some(
+                match ask(&endpoints[0].path, &called(&endpoints[0]), mice::is_silence, read)? {
+                    Answer::Told((name, status)) => sample(name, Some(status), true),
+                    Answer::Silent => {
+                        let name = endpoints[0].usb_name.clone();
+                        let name = name.unwrap_or_else(|| Via::unnamed(kind_of(&endpoints[0])).to_owned());
+                        sample(name, None, false)
+                    }
+                },
+            )
         })
         .collect()
 }

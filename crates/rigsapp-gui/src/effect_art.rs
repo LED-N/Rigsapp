@@ -1,38 +1,25 @@
-//! What a lighting effect does, played in its tile (`EffectPicture` in `ui/parts.slint`) on a few
-//! keys, with the engine that lights a real keyboard. A still tile shows its effect at a glance;
-//! the one chosen, and the one under the mouse, move.
+//! The moving picture of each lighting effect (`EffectPicture` in `ui/parts.slint`), painted by
+//! `effect_paint.rs`: which picture, in which colours. A still tile stops at the moment that tells its
+//! effect best; the one chosen, and the one under the mouse, move.
 
 use std::time::Duration;
 
-use rigsapp_core::light_show::{
-    Colour, Echo, Effect, Moment, Motion, Point, Press, Reaction, Show, Sound, Stage, Stop, preset, usual,
-};
+use rigsapp_core::light_show::{Colour, Effect, Motion, preset, usual};
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
-use crate::view::light::{invented_screen, invented_sound};
+use crate::effect_paint::{Kind, Paint};
 use crate::{AppWindow, EffectArt};
-
-/// A key without light, still a key.
-const UNLIT: [u8; 3] = [0x25, 0x28, 0x2C];
-/// Where a still picture stops the effects that travel.
-const STILL: Duration = Duration::from_millis(1_300);
-/// A press every so often, for the effects that answer one.
-const PRESS_EVERY: Duration = Duration::from_millis(1_200);
 
 pub fn connect(window: &AppWindow) {
     window
         .global::<EffectArt>()
-        .on_picture(|effect, first, second, width, height, columns, rows, time| {
-            let grid = Grid {
-                columns: columns.clamp(1, 80).unsigned_abs() as usize,
-                rows: rows.clamp(1, 20).unsigned_abs() as usize,
-            };
+        .on_picture(|effect, first, second, width, height, time| {
             let time = u64::try_from(time).ok().map(Duration::from_millis);
-            let colours = grid.colours(&effect, [colour(first), colour(second)], time);
-            grid.picture(
-                &colours,
+            picture(
+                &paint(&effect, [colour(first), colour(second)]),
                 width.clamp(0, 2_000).unsigned_abs(),
-                height.clamp(0, 400).unsigned_abs(),
+                height.clamp(0, 600).unsigned_abs(),
+                time,
             )
         });
     window.global::<EffectArt>().on_numbered(|value| numbered(value).into());
@@ -42,261 +29,134 @@ fn colour(colour: slint::Color) -> Colour {
     Colour([colour.red(), colour.green(), colour.blue()])
 }
 
-/// What an effect does to the keys.
-enum Play {
-    Motion(Effect),
-    Echo(Echo, Colour),
-    Rain(Colour),
-    Snake(Colour),
-    Flash(Colour),
-    Still(Colour),
-}
-
-fn play(effect: &str, [first, second]: [Colour; 2]) -> Play {
-    let motion = |motion| Play::Motion(usual(motion, None));
-    let of = |motion, colours: &[(u8, Colour)]| {
-        let stops: Vec<Stop> = colours.iter().map(|&(at, colour)| Stop { at, colour }).collect();
-        usual(motion, Some(&stops))
+fn paint(effect: &str, [first, second]: [Colour; 2]) -> Paint {
+    if let Some(effect) = effect.strip_prefix("preset:").and_then(preset) {
+        return of(&effect);
+    }
+    let own = |kind, colours: &[(f32, Colour)]| Paint {
+        kind,
+        stops: colours.iter().map(|&(at, Colour(colour))| (at, colour)).collect(),
+        period: 4.0,
+        angle: 0.0,
+        reverse: false,
     };
-    if let Some(id) = effect.strip_prefix("preset:") {
-        return preset(id).map_or(Play::Still(first), Play::Motion);
-    }
+    let usual = |motion| of(&usual(motion, None));
     match effect {
-        "off" => Play::Still(Colour::BLACK),
-        "breathing" | "pulse" => Play::Motion(of(Motion::Breathing, &[(0, first)])),
-        "gradient" => Play::Motion(of(Motion::Gradient, &[(0, first), (100, second)])),
+        "off" => own(Kind::Off, &[(0.0, first)]),
+        "breathing" | "pulse" => own(Kind::Breathing, &[(0.0, first)]),
+        "gradient" => own(Kind::Gradient, &[(0.0, first), (1.0, second)]),
         // Between two colours; `cycle`: every colour.
-        "fade" => Play::Motion(of(Motion::Fade, &[(0, first), (50, second)])),
-        "cycle" => motion(Motion::Fade),
-        "wave" => motion(Motion::Wave),
-        "wave-two" => Play::Motion(of(Motion::Wave, &[(0, first), (50, second)])),
-        "wave-up" => Play::Motion(Effect {
-            angle: 270,
-            size: 40,
-            ..usual(Motion::Wave, None)
-        }),
-        "circle" => motion(Motion::Circle),
-        "circle-in" => Play::Motion(Effect {
+        "fade" => own(Kind::Fade, &[(0.0, first), (0.5, second)]),
+        "cycle" => usual(Motion::Fade),
+        "wave" => usual(Motion::Wave),
+        "wave-two" => own(Kind::Wave, &[(0.0, first), (0.5, second)]),
+        "wave-up" => Paint {
+            angle: 270.0,
+            ..usual(Motion::Wave)
+        },
+        "circle" => usual(Motion::Circle),
+        "circle-in" => Paint {
             reverse: true,
-            ..usual(Motion::Circle, None)
-        }),
-        "spiral" => motion(Motion::Spiral),
+            ..usual(Motion::Circle)
+        },
+        "spiral" => usual(Motion::Spiral),
         // Around the middle, without the arms of a spiral.
-        "wheel" => Play::Motion(Effect {
-            size: 400,
-            ..usual(Motion::Spiral, None)
-        }),
-        "comet" => Play::Motion(of(
-            Motion::Wave,
-            &[
-                (0, Colour::BLACK),
-                (55, Colour::BLACK),
-                (88, first),
-                (92, Colour::BLACK),
-            ],
-        )),
-        "starlight" => Play::Motion(of(Motion::Stars, &[(0, Colour::BLACK), (100, first)])),
-        "spectrum" => motion(Motion::Spectrum),
-        "mirror" => motion(Motion::Mirror),
-        "reactive" => Play::Echo(Echo::Fade, first),
-        "line" => Play::Echo(Echo::Line, first),
-        "ripple" => Play::Echo(Echo::Ripple, first),
-        "rain" => Play::Rain(first),
-        "snake" => Play::Snake(first),
-        "flash" => Play::Flash(first),
-        _ => Play::Still(first),
+        "wheel" => Paint {
+            kind: Kind::Wheel,
+            ..usual(Motion::Spiral)
+        },
+        "comet" => Paint {
+            period: 2.4,
+            ..own(Kind::Comet, &[(0.0, first)])
+        },
+        "starlight" => own(Kind::Stars, &[(0.0, Colour::BLACK), (1.0, first)]),
+        "spectrum" => usual(Motion::Spectrum),
+        "mirror" => usual(Motion::Mirror),
+        "fire" => usual(Motion::Fire),
+        "smoke" => usual(Motion::Smoke),
+        "storm" => usual(Motion::Storm),
+        "fireworks" => usual(Motion::Fireworks),
+        "bulbs" => usual(Motion::Bulbs),
+        "scanner" => usual(Motion::Scanner),
+        "reactive" => own(Kind::Key, &[(0.0, first)]),
+        "glow" => own(Kind::Halo, &[(0.0, first)]),
+        "line" => own(Kind::Row, &[(0.0, first)]),
+        "ripple" => own(Kind::Ripple, &[(0.0, first)]),
+        "rain" => own(Kind::Rain, &[(0.0, first)]),
+        "snake" => own(Kind::Snake, &[(0.0, first)]),
+        "flash" => own(Kind::Flash, &[(0.0, first)]),
+        _ => own(Kind::Steady, &[(0.0, first)]),
     }
 }
 
-struct Grid {
-    columns: usize,
-    rows: usize,
-}
-
-impl Grid {
-    fn len(&self) -> usize {
-        self.columns * self.rows
-    }
-
-    /// The colour of each key; `time`: since the tile moves, `None` for a still one.
-    fn colours(&self, effect: &str, colours: [Colour; 2], time: Option<Duration>) -> Vec<Colour> {
-        let seconds = time.unwrap_or(STILL).as_secs_f32();
-        match play(effect, colours) {
-            Play::Still(colour) => vec![colour; self.len()],
-            // Every key together: a still picture shows one round of it from left to right.
-            Play::Motion(effect) if time.is_none() && matches!(effect.motion, Motion::Breathing | Motion::Fade) => {
-                self.round(&effect)
-            }
-            // A tile that starts to move starts lit.
-            Play::Motion(effect) if effect.motion == Motion::Breathing => {
-                let lit = Duration::from_millis(u64::from(effect.period_ms) / 2);
-                self.motion(effect, time.unwrap_or(STILL) + lit)
-            }
-            Play::Motion(effect) => self.motion(effect, time.unwrap_or(STILL)),
-            Play::Echo(echo, colour) => self.echo(echo, colour, time),
-            Play::Rain(colour) => self.each(|column, row| {
-                // Each column has its own delay; a drop has a tail of light behind it.
-                let start = (column as f32 * 0.618).fract() * 1.7;
-                let drop = ((seconds * 0.8 + start) % 1.7) * (self.rows as f32 + 2.0);
-                let behind = drop - row as f32;
-                fade(colour, if behind < 0.0 { 0.0 } else { 1.0 - behind / 3.0 })
-            }),
-            Play::Snake(colour) => self.each(|column, row| {
-                let along = if row % 2 == 0 {
-                    column
-                } else {
-                    self.columns - 1 - column
-                };
-                let place = row * self.columns + along;
-                let head = (seconds * 22.0) as usize % self.len();
-                let behind = (head + self.len() - place) % self.len();
-                fade(colour, 1.0 - behind as f32 / 9.0)
-            }),
-            Play::Flash(colour) => {
-                let on = time.is_none() || seconds.fract() < 0.5;
-                self.each(|column, _| {
-                    let lit = if time.is_none() {
-                        (column * 6 / self.columns).is_multiple_of(2)
-                    } else {
-                        on
-                    };
-                    if lit { colour } else { Colour::BLACK }
-                })
-            }
-        }
-    }
-
-    fn each(&self, colour: impl Fn(usize, usize) -> Colour) -> Vec<Colour> {
-        (0..self.len())
-            .map(|key| colour(key % self.columns, key / self.columns))
-            .collect()
-    }
-
-    fn stage(&self, show: &Show) -> Stage {
-        let point = |key: usize| Point {
-            x: (key % self.columns) as f32,
-            y: (key / self.columns) as f32,
-        };
-        // One name for all: they all do the same.
-        Stage::new((0..self.len()).map(|key| (EVERY, point(key), Colour::BLACK)), show)
-    }
-
-    fn round(&self, effect: &Effect) -> Vec<Colour> {
-        let one = Grid { columns: 1, rows: 1 };
-        // Breathing takes a round for each colour.
-        let rounds = if effect.motion == Motion::Breathing {
-            effect.stops.len()
-        } else {
-            1
-        };
-        let whole = Duration::from_millis(u64::from(effect.period_ms)) * u32::try_from(rounds).unwrap_or(1);
-        let stage = one.stage(&every(effect.clone()));
-        let line: Vec<Colour> = (0..self.columns)
-            .map(|column| {
-                let time = whole.mul_f32((column as f32 + 0.5) / self.columns as f32);
-                stage.frame(&moment(time, &[], None))[0]
-            })
-            .collect();
-        self.each(|column, _| line[column])
-    }
-
-    fn motion(&self, effect: Effect, time: Duration) -> Vec<Colour> {
-        let screen = (effect.motion == Motion::Mirror).then(|| invented_screen(time.as_secs_f32()));
-        let sound = effect.motion == Motion::Spectrum;
-        let stage = self.stage(&every(effect));
-        stage.frame(&Moment {
-            sound: if sound {
-                invented_sound(time.as_secs_f32())
-            } else {
-                Sound::default()
-            },
-            ..moment(time, &[], screen.as_deref())
-        })
-    }
-
-    fn echo(&self, echo: Echo, colour: Colour, time: Option<Duration>) -> Vec<Colour> {
-        let lasts_ms = 1_100;
-        let stage = self.stage(&Show {
-            reaction: Some(Reaction { echo, colour, lasts_ms }),
-            ..Show::default()
-        });
-        let press = |turn: u128, age: Duration| Press {
-            key: (usize::try_from(turn).unwrap_or(0) * 37 + self.len() / 2) % self.len(),
-            age,
-        };
-        let presses = match time {
-            Some(time) => {
-                let every = PRESS_EVERY.as_millis();
-                vec![press(
-                    time.as_millis() / every,
-                    Duration::from_millis((time.as_millis() % every) as u64),
-                )]
-            }
-            // One key is one key: several of them, to be seen.
-            None if echo == Echo::Fade => (0..5)
-                .map(|turn| press(turn, Duration::from_millis(60 * turn as u64)))
-                .collect(),
-            None => vec![Press {
-                key: self.rows / 2 * self.columns + self.columns / 2,
-                age: Duration::from_millis(330),
-            }],
-        };
-        stage.frame(&moment(time.unwrap_or(STILL), &presses, None))
-    }
-
-    /// Every key, a little apart from the next, `width` by `height` pixels of the screen in all.
-    fn picture(&self, colours: &[Colour], width: u32, height: u32) -> Image {
-        if width == 0 || height == 0 {
-            return Image::default();
-        }
-        let mut picture = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
-        let gap = (height as usize / self.rows / 6).max(1);
-        // The key at a pixel, or none between two keys.
-        let at = |pixel: usize, pixels: usize, count: usize| {
-            let key = pixel * count / pixels;
-            let end = ((key + 1) * pixels).div_ceil(count);
-            (key + 1 == count || pixel + gap < end).then_some(key)
-        };
-        let columns: Vec<Option<usize>> = (0..width as usize)
-            .map(|x| at(x, width as usize, self.columns))
-            .collect();
-        for (y, line) in picture.make_mut_slice().chunks_exact_mut(width as usize).enumerate() {
-            let Some(row) = at(y, height as usize, self.rows) else {
-                continue;
-            };
-            for (pixel, column) in line.iter_mut().zip(&columns) {
-                if let Some(column) = column {
-                    let Colour(light) = colours[row * self.columns + column];
-                    let [red, green, blue] = std::array::from_fn(|part| light[part].max(UNLIT[part]));
-                    *pixel = Rgba8Pixel::new(red, green, blue, 0xFF);
-                }
-            }
-        }
-        Image::from_rgba8(picture)
+/// An effect of the engine, with its own colours and speed.
+fn of(effect: &Effect) -> Paint {
+    let kind = match effect.motion {
+        Motion::Gradient => Kind::Gradient,
+        Motion::Breathing => Kind::Breathing,
+        Motion::Fade => Kind::Fade,
+        Motion::Wave => Kind::Wave,
+        Motion::Circle => Kind::Circle,
+        Motion::Spiral => Kind::Spiral,
+        Motion::Stars => Kind::Stars,
+        Motion::Spectrum => Kind::Spectrum,
+        Motion::Mirror | Motion::Clip => Kind::Mirror,
+        Motion::Smoke => Kind::Smoke,
+        Motion::Fire => Kind::Fire,
+        Motion::Rain => Kind::Rain,
+        Motion::Storm => Kind::Storm,
+        Motion::Fireworks => Kind::Fireworks,
+        Motion::Bulbs => Kind::Bulbs,
+        Motion::Scanner => Kind::Scanner,
+    };
+    Paint {
+        kind,
+        stops: effect
+            .stops
+            .iter()
+            .map(|stop| (f32::from(stop.at) / 100.0, stop.colour.0))
+            .collect(),
+        period: effect.period_ms as f32 / 1_000.0,
+        angle: f32::from(effect.angle),
+        reverse: effect.reverse,
     }
 }
 
-const EVERY: &str = "every";
-
-fn every(effect: Effect) -> Show {
-    let mut show = Show::default();
-    show.set_effect(&[EVERY.to_owned()], Some(effect));
-    show
-}
-
-fn moment<'a>(time: Duration, presses: &'a [Press], mirrored: Option<&'a [Colour]>) -> Moment<'a> {
-    Moment {
-        time,
-        presses,
-        idle: false,
-        sound: Sound::default(),
-        mirrored,
-        game: None,
+/// Where a picture begins, and stays while it is still: its best moment.
+fn begins(paint: &Paint) -> f32 {
+    match paint.kind {
+        Kind::Breathing => paint.period / 2.0,
+        Kind::Comet => paint.period * 0.62,
+        Kind::Scanner => paint.period * 0.3,
+        Kind::Flash => 0.0,
+        Kind::Key => 0.2,
+        Kind::Halo => 0.25,
+        Kind::Row => 0.22,
+        Kind::Ripple => 0.35,
+        // Just as it strikes.
+        Kind::Storm => 1.92,
+        Kind::Fireworks => paint.period,
+        _ => 1.3,
     }
 }
 
-fn fade(colour: Colour, light: f32) -> Colour {
-    Colour::BLACK.toward(colour, light.clamp(0.0, 1.0))
+/// `width` by `height` pixels of the screen, its corners round; `time`: since it moves.
+fn picture(paint: &Paint, width: u32, height: u32, time: Option<Duration>) -> Image {
+    if width == 0 || height == 0 {
+        return Image::default();
+    }
+    let time = begins(paint) + time.unwrap_or_default().as_secs_f32();
+    let mut picture = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+    let pixels = paint.picture(width as usize, height as usize, time);
+    let radius = (height as f32 * 0.1).clamp(3.0, 9.0);
+    // How far a pixel is into a corner's square, along one side.
+    let into = |at: u32, of: u32| (radius - (at.min(of - 1 - at) as f32 + 0.5)).max(0.0);
+    for (at, (pixel, [red, green, blue])) in picture.make_mut_slice().iter_mut().zip(pixels).enumerate() {
+        let (x, y) = (at as u32 % width, at as u32 / width);
+        let inside = (radius + 0.5 - into(x, width).hypot(into(y, height))).clamp(0.0, 1.0);
+        *pixel = Rgba8Pixel::new(red, green, blue, (inside * 255.0) as u8);
+    }
+    Image::from_rgba8(picture)
 }
 
 /// The effects some makers only number (`LogitechText.effect`), as near as their names tell; empty:
@@ -383,9 +243,8 @@ fn numbered(value: i32) -> &'static str {
 mod tests {
     use super::*;
 
-    const GRID: Grid = Grid { columns: 16, rows: 4 };
     const COLOURS: [Colour; 2] = [Colour([0xB0, 0x82, 0xF7]), Colour([0x00, 0xD2, 0xFF])];
-    const ALL: [&str; 24] = [
+    const ALL: [&str; 32] = [
         "breathing",
         "gradient",
         "fade",
@@ -401,7 +260,14 @@ mod tests {
         "starlight",
         "spectrum",
         "mirror",
+        "fire",
+        "smoke",
+        "storm",
+        "fireworks",
+        "bulbs",
+        "scanner",
         "reactive",
+        "glow",
         "line",
         "ripple",
         "rain",
@@ -409,19 +275,22 @@ mod tests {
         "flash",
         "preset:drain",
         "preset:alarm",
+        "off",
         "fixed",
     ];
 
+    /// What a tile shows `ms` after it began to move.
+    fn shown(effect: &str, ms: u64) -> Vec<[u8; 3]> {
+        let paint = paint(effect, COLOURS);
+        paint.picture(75, 24, begins(&paint) + Duration::from_millis(ms).as_secs_f32())
+    }
+
     #[test]
     fn a_still_tile_tells_its_effect_from_the_others() {
-        let pictures: Vec<_> = ALL.iter().map(|effect| GRID.colours(effect, COLOURS, None)).collect();
+        let pictures: Vec<_> = ALL.iter().map(|effect| shown(effect, 0)).collect();
         for (index, picture) in pictures.iter().enumerate() {
-            assert_eq!(picture.len(), GRID.len());
-            assert!(
-                picture.iter().any(|&colour| colour != Colour::BLACK),
-                "{} is dark",
-                ALL[index]
-            );
+            let light = picture.iter().flatten().copied().max().unwrap_or(0);
+            assert!(ALL[index] == "off" || light > 0x90, "{} is dark: {light}", ALL[index]);
             assert!(
                 !pictures[..index].contains(picture),
                 "{} looks like another",
@@ -433,9 +302,28 @@ mod tests {
     #[test]
     fn a_moving_tile_moves() {
         for effect in ALL {
-            let at = |ms| GRID.colours(effect, COLOURS, Some(Duration::from_millis(ms)));
-            let moves = [400, 700, 1_000].iter().any(|&ms| at(ms) != at(100));
-            assert_eq!(moves, !matches!(effect, "fixed" | "gradient"), "{effect}");
+            let moves = [400, 700, 1_000]
+                .iter()
+                .any(|&ms| shown(effect, ms) != shown(effect, 100));
+            assert_eq!(moves, !matches!(effect, "off" | "fixed" | "gradient"), "{effect}");
+        }
+    }
+
+    #[test]
+    fn a_picture_shows_the_colours_it_is_given() {
+        let red = [Colour([0xFF, 0x00, 0x00]), Colour([0x80, 0x00, 0x00])];
+        for effect in ["breathing", "gradient", "fade", "wave-two", "fixed", "snake", "flash"] {
+            let paint = paint(effect, red);
+            let light = paint
+                .picture(75, 24, begins(&paint))
+                .iter()
+                .fold([0_u32; 3], |sum, pixel| {
+                    std::array::from_fn(|part| sum[part] + u32::from(pixel[part]))
+                });
+            assert!(
+                light[0] > light[1] * 3 / 2 && light[0] > light[2] * 3 / 2,
+                "{effect}: {light:?}"
+            );
         }
     }
 
@@ -444,26 +332,23 @@ mod tests {
         for value in 0..1_100 {
             let effect = numbered(value);
             assert!(
-                matches!(effect, "" | "off" | "fixed")
-                    || matches!(
-                        play(effect, COLOURS),
-                        Play::Motion(_) | Play::Echo(..) | Play::Rain(_) | Play::Snake(_) | Play::Flash(_)
-                    ),
+                matches!(effect, "" | "fixed") || paint(effect, COLOURS).kind != Kind::Steady,
                 "{value}: {effect}"
             );
         }
     }
 
-    /// What a moving tile costs: `cargo test --release -p rigsapp-gui tile_cost -- --ignored --nocapture`.
+    /// What moving tiles cost: `cargo test --release -p rigsapp-gui tile_cost -- --ignored --nocapture`.
     #[test]
     #[ignore = "a measure"]
     fn tile_cost() {
-        let grid = Grid { columns: 18, rows: 5 };
-        let start = std::time::Instant::now();
-        for frame in 0..1_000 {
-            let colours = grid.colours("spiral", COLOURS, Some(Duration::from_millis(frame * 80)));
-            std::hint::black_box(grid.picture(&colours, 150, 45));
+        for effect in ALL {
+            let paint = paint(effect, COLOURS);
+            let start = std::time::Instant::now();
+            for frame in 0..100 {
+                std::hint::black_box(picture(&paint, 150, 48, Some(Duration::from_millis(frame * 50))));
+            }
+            println!("{effect}: {:.2} ms a picture", start.elapsed().as_secs_f64() * 10.0);
         }
-        println!("{:.3} ms a picture", start.elapsed().as_secs_f64());
     }
 }

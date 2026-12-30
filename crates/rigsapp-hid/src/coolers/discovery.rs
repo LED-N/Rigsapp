@@ -104,7 +104,9 @@ pub const MODELS: &[Model] = &[
     model(CORSAIR, 0x0C19, "Corsair H100i Platinum SE", Family::Hydro, 2),
     model(CORSAIR, 0x0C17, "Corsair H115i Platinum", Family::Hydro, 2),
     model(CORSAIR, 0x0C29, "Corsair H60i Pro XT", Family::Hydro, 2),
+    model(CORSAIR, 0x0C30, "Corsair H60i Pro XT", Family::Hydro, 2),
     model(CORSAIR, 0x0C20, "Corsair H100i Pro XT", Family::Hydro, 2),
+    model(CORSAIR, 0x0C2D, "Corsair H100i Pro XT", Family::Hydro, 2),
     model(CORSAIR, 0x0C21, "Corsair H115i Pro XT", Family::Hydro, 2),
     model(CORSAIR, 0x0C22, "Corsair H150i Pro XT", Family::Hydro, 3),
     model(CORSAIR, 0x0C35, "Corsair iCUE H100i Elite RGB", Family::Hydro, 2),
@@ -179,7 +181,7 @@ fn among(list: &HidList) -> Vec<Found> {
                 .filter(|c| c.usage_page >= 0xFF00 && (!corsair_hub || c.interface_number <= 0))
                 .cloned()
                 .collect();
-            collections.sort_by_key(|c| (c.interface_number, c.usage));
+            collections.sort_by_key(|c| (!is_the_documented_one(c), c.interface_number, c.usage));
             Some(Found {
                 model,
                 key: first.instance().to_owned(),
@@ -191,7 +193,21 @@ fn among(list: &HidList) -> Vec<Found> {
     found
 }
 
+/// Where the documentation says the commands go, on those with several: Corsair's hubs, and the
+/// chip of Lian Li's hubs and ASUS' motherboards.
+pub(crate) fn is_the_documented_one(collection: &Collection) -> bool {
+    matches!((collection.usage_page, collection.usage), (0xFF42, 1) | (0xFF72, 0xA1))
+}
+
 impl Found {
+    /// The one opened refused the first command, or never answered: [`Self::open`] starts with the
+    /// next one. Windows may list first a collection that takes nothing.
+    pub fn try_the_next(&mut self) {
+        if !self.collections.is_empty() {
+            self.collections.rotate_left(1);
+        }
+    }
+
     /// Opens the collection that takes its commands.
     pub fn open(&self) -> Result<super::Cooler<HidTransport>, TransportError> {
         let ids = self.model.family.output_reports();
@@ -285,5 +301,20 @@ mod tests {
         };
         assert_eq!((found[0].model.family, paths(0)), (Family::Link, vec!["a"]));
         assert_eq!(paths(1), ["d"]);
+    }
+
+    #[test]
+    fn the_documented_collection_comes_first_and_the_others_after_a_refusal() {
+        let list = HidList::from_collections(vec![
+            Collection::sample((LIAN_LI, 0xA102), (0xFF00, 1), 0, "fans", "first"),
+            Collection::sample((LIAN_LI, 0xA102), (0xFF72, 0xA1), 1, "fans", "documented"),
+        ]);
+        let mut found = among(&list).remove(0);
+        let first = |found: &Found| found.collections[0].path.clone();
+        assert_eq!(first(&found), "documented");
+        found.try_the_next();
+        assert_eq!(first(&found), "first");
+        found.try_the_next();
+        assert_eq!(first(&found), "documented");
     }
 }

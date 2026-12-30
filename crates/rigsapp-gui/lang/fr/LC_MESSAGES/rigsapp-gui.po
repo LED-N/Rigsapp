@@ -3145,7 +3145,7 @@ msgid "Choose your lighting"
 msgstr "Choisis un éclairage"
 
 msgid "Show fewer"
-msgstr "En voir moins"
+msgstr "Réduire"
 
 msgid "See all {}"
 msgstr "Voir les {}"
@@ -5321,6 +5321,12 @@ msgstr "Sur les touches"
 msgid "Adjust this effect"
 msgstr "Régler cet effet"
 
+msgid "This keyboard plays its effects by itself, on every key at once. An effect on just a few keys stays still. A wave in your own colors or at a lower brightness becomes a fade."
+msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Un effet posé sur quelques touches seulement reste fixe. Une vague à tes couleurs, ou moins lumineuse, devient un fondu."
+
+msgid "The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile."
+msgstr "Le clavier le fait tout seul : RigsApp ne lit pas tes touches. Pendant ce temps, les autres touches restent éteintes."
+
 msgid "On key press"
 msgstr "Quand j’appuie"
 
@@ -6742,7 +6748,7 @@ msgid "Shuttle"
 msgstr "Navette"
 
 msgid "Heartbeat"
-msgstr "Battement de cœur"
+msgstr "Cœur battant"
 
 msgid "What I do (AIMO)"
 msgstr "Réactif (AIMO)"
@@ -7622,9 +7628,6 @@ msgstr "Chacun la sienne"
 
 msgid "Click a device to leave it out."
 msgstr "Clique sur un appareil pour le laisser de côté."
-
-msgid "Or give each one its own light, on its page."
-msgstr "Ou donne à chacun sa lumière, sur sa page."
 
 msgid "{}: turn its lights on once in “In my PC”."
 msgstr "{} : allume-le une fois dans « Dans mon PC »."
@@ -9311,3 +9314,282 @@ msgstr "Pas encore réglé"
 
 msgid "Your voice apps and games hear your processed voice through a virtual microphone. RigsApp installs it for you, just once."
 msgstr "Tes applis vocales et tes jeux entendent ta voix traitée grâce à un micro virtuel. RigsApp l’installe pour toi, une seule fois."
+
+msgid "A bar of light goes from one side to the other."
+msgstr "Une barre de lumière va d’un bord à l’autre."
+
+msgid "Arcade"
+msgstr "Arcade"
+
+msgid "Back and forth"
+msgstr "Aller-retour"
+
+msgid "Blue flame"
+msgstr "Flamme bleue"
+
+msgid "Bursts of light here and there; the first color is the background."
+msgstr "Des éclats de lumière un peu partout ; la première couleur est celle du fond."
+
+msgid "Candy"
+msgstr "Bonbon"
+
+msgid "Cherry tree"
+msgstr "Cerisier"
+
+msgid "Choose a look, or give each one its own light, on its page."
+msgstr "Choisis une ambiance, ou donne à chacun sa propre lumière, sur sa page."
+
+msgid "Choose a look."
+msgstr "Choisis une ambiance."
+
+msgid "Choose a look, change its colors, then save it: it will be here."
+msgstr "Choisis une ambiance, change ses couleurs, puis enregistre-la : elle sera ici."
+
+msgid "Clouds"
+msgstr "Nuages"
+
+msgid "Color {}"
+msgstr "Couleur {}"
+
+msgid "Deep sea"
+msgstr "Abysses"
+
+msgid "Drops fall down the keyboard; the first color is the background."
+msgstr "Des gouttes tombent le long du clavier ; la première couleur est celle du fond."
+
+msgid "Each key takes one of the colors, then the next."
+msgstr "Chaque touche prend une des couleurs, puis la suivante."
+
+msgid "Embers"
+msgstr "Braises"
+
+msgid "Fallen leaves"
+msgstr "Feuilles mortes"
+
+msgid "Fireworks"
+msgstr "Feux d’artifice"
+
+msgid "Flames rise from the bottom row."
+msgstr "Des flammes montent depuis la rangée du bas."
+
+msgid "Frost"
+msgstr "Givre"
+
+msgid "Galaxy"
+msgstr "Galaxie"
+
+msgid "Ghosts"
+msgstr "Fantômes"
+
+msgid "Gold"
+msgstr "Or"
+
+msgid "Green code"
+msgstr "Code vert"
+
+msgid "Its halo"
+msgstr "Son halo"
+
+msgid "A simpler version"
+msgstr "En plus simple"
+
+msgid "Its main color only"
+msgstr "Couleur seule"
+
+msgid "Jungle"
+msgstr "Jungle"
+
+msgid "Lava"
+msgstr "Lave"
+
+msgid "Looks"
+msgstr "Ambiances"
+
+msgid "My looks"
+msgstr "Mes ambiances"
+
+msgid "Neon night"
+msgstr "Nuit néon"
+
+msgid "Northern lights"
+msgstr "Aurore boréale"
+
+msgid "Other world"
+msgstr "Autre monde"
+
+msgid "Poison"
+msgstr "Poison"
+
+msgid "Pressed key"
+msgstr "Touche appuyée"
+
+msgid "Put it back as it was"
+msgstr "La remettre comme avant"
+
+msgid "Ready to play"
+msgstr "Prêt à jouer"
+
+msgid "Red moon"
+msgstr "Lune rouge"
+
+msgid "Red night"
+msgstr "Nuit rouge"
+
+msgid "Red scanner"
+msgstr "Scanner rouge"
+
+msgid "RigsApp only reads key presses while a look answers them, and keeps nothing."
+msgstr "RigsApp ne lit les touches appuyées que lorsqu’une ambiance y réagit, et n’en garde rien."
+
+msgid "RigsApp sets the light"
+msgstr "RigsApp règle la lumière"
+
+msgid "Save as another"
+msgstr "Enregistrer comme une autre"
+
+msgid "Save the changes"
+msgstr "Enregistrer les changements"
+
+msgid "Save to my looks"
+msgstr "Enregistrer dans mes ambiances"
+
+msgid "Simple effects"
+msgstr "Effets simples"
+
+msgid "Slow clouds, and lightning in the last color."
+msgstr "Des nuages lents, et des éclairs de la dernière couleur."
+
+msgid "Storm"
+msgstr "Orage"
+
+msgid "String lights"
+msgstr "Guirlande"
+
+msgid "String of lights"
+msgstr "Guirlande de fête"
+
+msgid "Surf"
+msgstr "Vagues"
+
+msgid "The colors drift slowly, like clouds."
+msgstr "Les couleurs dérivent lentement, comme des nuages."
+
+msgid "Thunderstorm"
+msgstr "Orage bleu"
+
+msgid "Turn it off to get back the light of its page."
+msgstr "Éteins pour retrouver la lumière réglée sur sa page."
+
+msgid "When you press a key"
+msgstr "Quand tu appuies sur une touche"
+
+msgid "Work zone"
+msgstr "Chantier"
+
+msgctxt "press"
+msgid "Nothing"
+msgstr "Rien"
+
+msgctxt "press"
+msgid "The key"
+msgstr "La touche"
+
+msgctxt "press"
+msgid "A halo"
+msgstr "Un halo"
+
+msgctxt "press"
+msgid "The row"
+msgstr "La rangée"
+
+msgctxt "press"
+msgid "A ripple"
+msgstr "Une onde"
+
+msgid "They don’t show up here until you turn this on."
+msgstr "Tu ne les verras pas ici tant que ce n’est pas activé."
+
+msgid "Windows didn’t get your permission, so nothing changed."
+msgstr "Windows n’a pas eu ton accord, donc rien n’a changé."
+
+msgid "The setup didn’t finish. Try again in a moment."
+msgstr "L’installation n’est pas allée au bout. Réessaie dans un instant."
+
+msgid "No fan is spinning on the motherboard"
+msgstr "Aucun ventilateur ne tourne sur la carte mère"
+
+msgid "Yours are probably plugged into a separate box or straight into the power supply. RigsApp can’t change their speed."
+msgstr "Les tiens sont sans doute branchés sur un boîtier à part ou directement sur l’alimentation. RigsApp ne peut pas changer leur vitesse."
+
+msgid "No graphics card fan found"
+msgstr "Aucun ventilateur de carte graphique trouvé"
+
+msgid "Only NVIDIA cards can be adjusted for now."
+msgstr "Seules les cartes NVIDIA se règlent pour l’instant."
+
+msgid "RigsApp sees it, but can’t change its speed yet."
+msgstr "RigsApp le voit, mais ne sait pas encore régler sa vitesse."
+
+msgid "Their colors"
+msgstr "Leurs couleurs"
+
+msgid "They’re on the Lights page. No need to turn anything on here first."
+msgstr "Elles sont sur la page Lumières. Rien à activer ici avant."
+
+msgid "See the lights"
+msgstr "Voir les lumières"
+
+msgid "RigsApp found no lights it can change in this PC"
+msgstr "RigsApp n’a trouvé aucune lumière à régler dans ce PC"
+
+msgid "RigsApp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it."
+msgstr "RigsApp ne sait pas encore régler les lumières de cette carte mère, ni ce qui est branché dessus."
+
+msgid "RigsApp sees it, but can’t change its lights yet. Its maker’s app can."
+msgstr "RigsApp le voit, mais ne sait pas encore régler ses lumières. L’application de sa marque, si."
+
+msgid "Fans that light up anyway"
+msgstr "Des ventilateurs qui s’allument quand même"
+
+msgid "If they came with a button or a remote, that’s what changes their color. Some have only one color, and many have no lights at all."
+msgstr "S’ils ont un bouton ou une télécommande, c’est ça qui change leur couleur. Certains n’ont qu’une couleur, et beaucoup n’ont aucune lumière."
+
+msgctxt "lights"
+msgid "None found"
+msgstr "Rien trouvé"
+
+msgid "{} is a sound card"
+msgstr "{} est une carte son"
+
+msgid "In RigsApp: its volume and mute."
+msgstr "Dans RigsApp : son volume et sa coupure."
+
+msgid "On the card or in the {} app: gain, 48 V and direct monitoring."
+msgstr "Sur la carte ou dans l’app {} : gain, 48 V et retour direct."
+
+msgid "On the card, with its knobs and buttons: gain, 48 V and direct monitoring."
+msgstr "Sur la carte, avec ses molettes et ses boutons : gain, 48 V et retour direct."
+
+msgid "In the {} app: its own effects."
+msgstr "Dans l’app {} : ses propres effets."
+
+msgid "On the card, or in its maker’s app if it has one: gain, 48 V and direct monitoring."
+msgstr "Sur la carte, ou dans l’app de sa marque si elle en a une : gain, 48 V et retour direct."
+
+msgid "It’s plugged into a sound card"
+msgstr "Il est branché sur une carte son"
+
+msgid "Not a sound card?"
+msgstr "Ce n’est pas une carte son ?"
+
+msgid "They can barely hear you. Move closer or turn up the gain of your sound card."
+msgstr "On t’entend à peine : rapproche-toi ou monte le gain de ta carte son."
+
+msgid "Your microphone is distorting. Move back a little, or lower the gain of your sound card."
+msgstr "Ton micro sature : recule un peu, ou baisse le gain de ta carte son."
+
+msgid "Your sound card may do this itself, with no delay: that’s direct monitoring. Use only one of the two."
+msgstr "Ta carte son le fait peut-être elle-même, sans délai : c’est le retour direct. N’utilise que l’un des deux."
+
+msgid "Windows can’t set its volume: use the card’s own knob."
+msgstr "Windows ne peut pas régler son volume : utilise la molette de la carte."

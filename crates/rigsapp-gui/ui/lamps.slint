@@ -93,10 +93,10 @@ component LampPanel inherits VerticalLayout {
     }
     spacing: 14px;
     Rectangle {
-        height: ceil(root.tiles.length / root.columns) * 86px - 10px;
+        height: ceil(root.tiles.length / root.columns) * 98px - 10px;
         for tile[index] in root.tiles: StripTile {
             x: mod(index, root.columns) * (parent.width + 10px) / root.columns;
-            y: floor(index / root.columns) * 86px;
+            y: floor(index / root.columns) * 98px;
             width: (parent.width + 10px) / root.columns - 10px;
             text: tile.text;
             chosen: root.effect == tile.effect && (tile.effect != 0 || root.fade == tile.fade) && (root.lamp.active || root.lamp.sdk);

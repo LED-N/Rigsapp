@@ -36,7 +36,7 @@ const fn entry(
 
 /// The names are those of the pages; the sections, those of their `SectionBar`.
 #[rustfmt::skip]
-const ENTRIES: [Entry; 66] = [
+const ENTRIES: [Entry; 67] = [
     entry(2, 0, "cursor-click", ("Mouse buttons", "assign remap click macro shortcut g-shift sniper"), ("Boutons de la souris", "assigner touche clic macro raccourci g-shift sniper")),
     entry(2, 1, "gauge", ("Mouse sensitivity", "dpi speed polling report rate hz sensor"), ("Sensibilité de la souris", "dpi vitesse fréquence hz capteur")),
     entry(2, 3, "palette", ("Mouse lighting", "color light rgb brightness"), ("Éclairage de la souris", "couleur lumière rgb luminosité")),
@@ -48,6 +48,7 @@ const ENTRIES: [Entry; 66] = [
     entry(6, 0, "heartbeat", ("Test the sticks", "drift controller problem"), ("Tester les joysticks", "drift manette bouge seul problème panne")),
     entry(3, 0, "palette", ("Keyboard lighting", "color light rgb effect brightness rainbow"), ("Éclairage du clavier", "couleur lumière rgb effet luminosité arc-en-ciel")),
     entry(3, 0, "film-strip", ("Photo, GIF or video on the keyboard", "animation film clip picture image color light"), ("Photo, GIF ou vidéo sur le clavier", "animation film image couleur lumière éclairage")),
+    entry(13, 0, "palette", ("Ready-made light looks", "theme scene profile mood rgb icue fire storm neon"), ("Ambiances lumineuses", "thème profil décor rgb icue feu orage néon couleurs toutes faites")),
     entry(3, 1, "hand-tap", ("Key response", "depth actuation rapid trigger tap"), ("Réactivité des touches", "profondeur activation rapid trigger tap")),
     entry(3, 2, "keyboard", ("Keyboard keys", "assign remap macro shortcut fn"), ("Touches du clavier", "assigner changer macro raccourci fn")),
     entry(3, 3, "monitor", ("Keyboard screen", "oled clock gif picture"), ("Écran du clavier", "oled horloge heure gif image")),
@@ -112,13 +113,8 @@ pub fn connect(window: &AppWindow) {
         let Some(window) = weak.upgrade() else { return };
         let devices: Vec<Gear> = window.get_navigation().iter().collect();
         let open = |page| match page {
-            4 | 5 | 7 | 8 | 15 => true,
-            11 => window.global::<crate::Overview>().get_fans(),
+            4 | 5 | 7 | 8 | 11 | 14 | 15 => true,
             13 => window.global::<crate::LightSync>().get_offered(),
-            14 => {
-                window.global::<crate::CaseLights>().get_offered()
-                    || window.global::<crate::Hardware>().get_lamps().row_count() > 0
-            }
             _ => false,
         };
         let hits = find(&typed, &devices, open);

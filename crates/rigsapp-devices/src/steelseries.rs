@@ -28,6 +28,7 @@ use rigsapp_hid::steelseries_mice::models::Link;
 use rigsapp_hid::steelseries_mice::{self as mice, Mouse, RivalEndpoint};
 
 use crate::Error;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::logitech::{
@@ -73,11 +74,14 @@ fn headset_key(endpoint: &ArctisEndpoint) -> String {
     instance(BUS, &format!("{}|{}", endpoint.model.name, endpoint.instance))
 }
 
+/// For the log.
+fn called(name: &str, product_id: u16) -> String {
+    format!("SteelSeries {name} ({VENDOR:04X}:{product_id:04X})")
+}
+
 pub(crate) fn scan(wanted: &AllWanted, scan: &mut Scan) -> Result<(), Error> {
     let list = list()?;
-    let unread = |name: &str, product_id: u16, error: &hidpp::Error| {
-        format!("SteelSeries {name} ({VENDOR:04X}:{product_id:04X}): {error}")
-    };
+    let unread = |name: &str, product_id: u16, error: &hidpp::Error| format!("{}: {error}", called(name, product_id));
     for endpoint in mice::find_endpoints(&list) {
         match open_mouse(&endpoint).and_then(|mut mouse| read_mouse(&mut mouse, &endpoint, wanted)) {
             Ok(device) => {
@@ -256,12 +260,11 @@ pub(crate) fn batteries() -> Vec<Sample> {
         return Vec::new();
     };
     let mut samples: Vec<Sample> = Vec::new();
-    // An error: whether it is only silence.
-    let mut add = |key: String, name: &str, kind: DeviceType, read: Result<_, bool>| {
+    let mut add = |key: String, name: &str, kind: DeviceType, read: Option<Answer<BatteryStatus>>| {
         let (status, connected) = match read {
-            Ok(Some(status)) => (Some(status), true),
-            Err(true) => (None, false),
-            _ => return,
+            Some(Answer::Told(status)) => (Some(status), true),
+            Some(Answer::Silent) => (None, false),
+            None => return,
         };
         // The same mouse by its receiver, then by its cable: the one that answers tells.
         match samples.iter_mut().find(|known| known.key == key) {
@@ -279,15 +282,15 @@ pub(crate) fn batteries() -> Vec<Sample> {
     };
     for endpoint in mice::find_endpoints(&list) {
         if endpoint.model.has_battery() {
-            let read = open_mouse(&endpoint).and_then(|mut mouse| mouse.battery());
-            let read = read.map_err(|error| is_silence(&error));
+            let who = called(endpoint.model.name, endpoint.product_id);
+            let read = ask(&endpoint.path, &who, is_silence, || open_mouse(&endpoint)?.battery());
             add(mouse_key(&endpoint), endpoint.model.name, DeviceType::Mouse, read);
         }
     }
     for endpoint in headsets::find_endpoints(&list) {
         if endpoint.model.has_battery() {
-            let read = open_headset(&endpoint).and_then(|mut headset| headset.battery());
-            let read = read.map_err(|error| is_silence(&error));
+            let who = called(endpoint.model.name, endpoint.product_id);
+            let read = ask(&endpoint.path, &who, is_silence, || open_headset(&endpoint)?.battery());
             add(headset_key(&endpoint), endpoint.model.name, DeviceType::Headset, read);
         }
     }
@@ -305,21 +308,20 @@ pub(crate) fn batteries() -> Vec<Sample> {
             let name = spec.name.trim_start_matches("SteelSeries ");
             // One keyboard, by its receiver or its cable.
             let name = name.split(" (cable)").next().unwrap_or(name);
-            let read = endpoint
-                .open()
-                .map_err(apex::Error::from)
-                .and_then(|transport| ApexDevice::of(board, transport).battery());
-            let read = match read {
-                Ok(told) => Ok(told.map(|(percent, charging)| BatteryStatus {
+            let read = || {
+                let told = ApexDevice::of(board, endpoint.open()?).battery()?;
+                Ok::<_, apex::Error>(told.map(|(percent, charging)| BatteryStatus {
                     charging: if charging {
                         Charging::Charging
                     } else {
                         Charging::Discharging
                     },
                     ..Sample::percent(percent)
-                })),
-                Err(error) => Err(matches!(error, apex::Error::Timeout(_))),
+                }))
             };
+            let is_silence = |error: &apex::Error| matches!(error, apex::Error::Timeout(_));
+            let who = called(name, spec.product_id);
+            let read = ask(&endpoint.path, &who, is_silence, read);
             add(instance(BUS, name), name, DeviceType::Keyboard, read);
         }
     }

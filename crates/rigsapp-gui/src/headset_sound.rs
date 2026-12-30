@@ -160,7 +160,10 @@ fn answer(asked: &Receiver<Ask>) {
             && let Some(output) = output_of(&devices, &which)
         {
             match set_surround(&output.id, surround) {
-                Ok(state) => refused = state.now != surround,
+                Ok(state) => {
+                    log::line(format_args!("Surround of {}: {:?}.", output.name, state.now));
+                    refused = state.now != surround;
+                }
                 Err(error) => {
                     log::line(format_args!("Surround of {}: {error}", output.name));
                     refused = true;
@@ -188,7 +191,10 @@ fn read(devices: &[DeviceInfo], which: &Which) -> Found {
         output: Some(named(output)),
         surround: surround(&output.id).ok().filter(|state| !state.offered.is_empty()),
         refused: false,
-        sidetone: sidetone(&output.id).ok().flatten(),
+        // The mixer does not show it: the sound card Windows plays on is not asked for nothing.
+        sidetone: matches!(which, Which::Named(_))
+            .then(|| sidetone(&output.id).ok().flatten())
+            .flatten(),
         ways: detours(devices, &output.id).into_iter().map(named).collect(),
     }
 }

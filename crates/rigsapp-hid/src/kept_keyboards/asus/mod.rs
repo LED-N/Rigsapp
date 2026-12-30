@@ -838,7 +838,7 @@ impl<T: Transport + Send> KeptKeyboard for Asus<T> {
             Light::Wave { .. } => (WAVE, None),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (STARS, Some(*colour)),
-            Light::Ripple { .. } => return Err(refused("the keyboard cannot show this light")),
+            Light::Ripple { .. } | Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         look.effect = effect;
         if look.brightness == 0 {

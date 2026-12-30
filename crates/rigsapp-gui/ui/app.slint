@@ -31,6 +31,7 @@ import { LibraryEditor, MacroDraft, MacroStep, PcAction, PcMacro } from "actions
 import { MouseMore, MouseMoreEditor } from "mouse-more.slint";
 import { PointerEditor, PointerSettings } from "pointer.slint";
 import { DeviceVolume, Volumes } from "volumes.slint";
+import { NamedCard, SoundCard } from "sound-card.slint";
 import { HeadsetSound, HeadsetSoundCard } from "headset-sound.slint";
 import { PresetEditor } from "preset.slint";
 import { GenericPad } from "generic.slint";
@@ -43,7 +44,7 @@ import { Check, CheckedButton, CheckedStick, CheckPage, CheckTone, StickMark } f
 import { CaseLights, CasePage, CasePart } from "case.slint";
 import { LightsHead } from "lights-head.slint";
 import { Room, RoomLamp, RoomLink, RoomPage } from "room.slint";
-import { LightLook, LightSync, LightsPage, LitDevice, LitPlace } from "lights.slint";
+import { LightLook, LightSync, LightsPage, LitDevice, LitPlace, LookTile, SceneArt } from "lights.slint";
 import { Webcam, WebcamBackground, WebcamPage, WebcamPreset, WebcamSetting } from "webcam.slint";
 import { Hardware, HardwarePage, Cooler, SmartMouse, Lamp, LightStyle } from "hardware.slint";
 import { Scenes, ProfilePart, ProfileRow, ProfilesPage } from "profiles.slint";
@@ -66,7 +67,7 @@ import { WelcomePage } from "welcome.slint";
 // What the Rust code names (src/main.rs, src/view.rs).
 export { InstallWindow, InstallStage } from "install.slint";
 export { MicrophoneModels, MicrophoneRow } from "which-microphone.slint";
-export { Backdrop, DockEntry, MatchCard, MatchEditor, MatchGame, MatchPart, Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy, CaseLights, CasePart, Room, RoomLamp, RoomLink, LightLook, Emojis, Glyphs, LightSync, LitDevice, LitPlace, Welcome, Theme, Share, ShareKey, ShareRow, ShareText, Decks, DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Fans, FanCard, FanPoint, FanRow, FanUnit, Sections, Desk, Music, Frame, Advanced, DeviceVolume, LibraryEditor, MacroDraft, MacroStep, MouseMore, MouseMoreEditor, PcAction, PcMacro, PointerEditor, PointerSettings, Volumes, Webcam, WebcamBackground, WebcamPreset, WebcamSetting, SetupCheck, GenericPad, Host, VideoAdapter, SensorValue, Overview, Delivery, Preferences, Scenes, ProfilePart, ProfileRow, VoiceText, Hardware, Cooler, SmartMouse, Lamp, LightStyle, Mixer, MixTrack, Calibration, PadEditor, PadSide, PadLive, InventoryText, Connection, DeviceCard, Gear, InventoryRow, DpiSlot, HeadsetCard, HeadsetEditor, HeadsetSettingsCard, DeviceLightCard, DeviceKeysCard, LogitechCard, LogitechEditor, DeviceControlRow, DeviceSettingRow, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyboardCard, KeyboardEditor, KeyShortcut, LightEditor, LightingZone, MeterLevel, MeterWatch, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, MouseEditor, MouseText, NoticeKind, PresetBand, PresetCard, PresetEditor, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenKind, ScreenPage, SetupCard, SetupChoice, SetupEditor, TapPair, VoiceChoice, VoiceDial, WirelessCard, ScreenFrame, DriverOffer, Drivers, MixLevel, MouseDelay, MouseTuning, OnboardCard, EffectArt, OnboardEditor, OnboardStrip, Shapes, Plain, KeyWalk, Search, SearchHit, Drawings, DrawnModel, Paint, Brand, Brands, DisguiseEditor, SoundRow, SoundsEditor, BatteryEditor, BatteryDay, BatteryMoment, BatteryStory, Check, CheckedButton, CheckedStick, CheckTone, StickMark, KeptKey, HeadsetSound, HeadsetSoundCard }
+export { Backdrop, DockEntry, MatchCard, MatchEditor, MatchGame, MatchPart, Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy, CaseLights, CasePart, Room, RoomLamp, RoomLink, LightLook, Emojis, Glyphs, LightSync, LookTile, SceneArt, LitDevice, LitPlace, Welcome, Theme, Share, ShareKey, ShareRow, ShareText, Decks, DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Fans, FanCard, FanPoint, FanRow, FanUnit, Sections, Desk, Music, Frame, Advanced, DeviceVolume, LibraryEditor, MacroDraft, MacroStep, MouseMore, MouseMoreEditor, PcAction, PcMacro, PointerEditor, PointerSettings, Volumes, Webcam, WebcamBackground, WebcamPreset, WebcamSetting, SetupCheck, GenericPad, Host, VideoAdapter, SensorValue, Overview, Delivery, Preferences, Scenes, ProfilePart, ProfileRow, VoiceText, Hardware, Cooler, SmartMouse, Lamp, LightStyle, Mixer, MixTrack, Calibration, PadEditor, PadSide, PadLive, InventoryText, Connection, DeviceCard, Gear, InventoryRow, DpiSlot, HeadsetCard, HeadsetEditor, HeadsetSettingsCard, DeviceLightCard, DeviceKeysCard, LogitechCard, LogitechEditor, DeviceControlRow, DeviceSettingRow, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyboardCard, KeyboardEditor, KeyShortcut, LightEditor, LightingZone, MeterLevel, MeterWatch, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, MouseEditor, MouseText, NoticeKind, PresetBand, PresetCard, PresetEditor, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenKind, ScreenPage, SetupCard, SetupChoice, SetupEditor, TapPair, VoiceChoice, VoiceDial, WirelessCard, ScreenFrame, DriverOffer, Drivers, MixLevel, MouseDelay, MouseTuning, OnboardCard, EffectArt, OnboardEditor, OnboardStrip, Shapes, Plain, KeyWalk, Search, SearchHit, Drawings, DrawnModel, Paint, Brand, Brands, DisguiseEditor, SoundRow, SoundsEditor, BatteryEditor, BatteryDay, BatteryMoment, BatteryStory, Check, CheckedButton, CheckedStick, CheckTone, StickMark, KeptKey, HeadsetSound, HeadsetSoundCard, NamedCard, SoundCard }
 
 export component AppWindow inherits Window {
     // The program's version.
@@ -428,10 +429,12 @@ export component AppWindow inherits Window {
                     if root.page == 8: HardwarePage {
                         page-width: root.available;
                         inventory: root.inventory;
-                        case-lights: CaseLights.offered;
                         open-page(page) => { root.page = page; }
                     }
-                    if root.page == 11 && root.connected: FansPage { page-width: root.available; }
+                    if root.page == 11 && root.connected: FansPage {
+                        page-width: root.available;
+                        open-page(page) => { root.page = page; }
+                    }
                     if root.page == 12 && root.connected: DecksPage { page-width: root.available; }
                     if root.page == 13 && root.connected: VerticalLayout {
                         spacing: 16px;

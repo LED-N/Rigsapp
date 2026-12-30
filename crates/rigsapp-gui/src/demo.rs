@@ -970,14 +970,17 @@ fn equalizer(headphones: &str, through: &str) -> EqualizerState {
 
 /// The made-up devices with lights, as the service would say that they follow.
 fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
+    let scene = sync.look.scene.is_some();
     let rainbow = sync.look.pattern == Pattern::Wave;
     // As the real ones: no rainbow on some, only a steady colour on a controller's bar.
-    let turning = if rainbow {
+    let turning = if scene {
+        Follows::Nearly(Pattern::Breathing)
+    } else if rainbow {
         Follows::Nearly(Pattern::Cycle)
     } else {
         Follows::Exactly
     };
-    let steady = if sync.look.pattern.moves() {
+    let steady = if scene || sync.look.pattern.moves() {
         Follows::Nearly(Pattern::Fixed)
     } else {
         Follows::Exactly
@@ -1033,6 +1036,11 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
     add("demo-kraken", "NZXT Kraken X63", "cooler", Follows::Exactly);
     add("demo-hub", "Corsair iCUE LINK", "cooler", Follows::NeedsFans);
     add("demo-kept", "Glorious Model O Wireless", "mouse", Follows::Not);
+    // Fewer of them, to see the page as most will: RIGSAPP_LIT=1.
+    #[cfg(test)]
+    if let Some(count) = std::env::var("RIGSAPP_LIT").ok().and_then(|count| count.parse().ok()) {
+        devices.truncate(count);
+    }
     LightsState {
         sync: sync.clone(),
         devices,

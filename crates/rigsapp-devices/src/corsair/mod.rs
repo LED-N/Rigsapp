@@ -24,6 +24,7 @@ use rigsapp_hid::logitech_hidpp20::{self as hidpp, Control, GameKeys};
 pub use driver::{DpiMove, Drivers, News, Sink};
 
 use crate::Error;
+use crate::battery::ask::{Answer, ask, say_once};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::logitech::{AllWanted, Changed, Device, Events, Maker, Place, Scan, Wanted, another, asleep};
@@ -102,7 +103,11 @@ fn look_at(endpoint: &BragiEndpoint, list: &HidList) -> Result<Vec<Found>, hidpp
         .paired(receiver.short)?
         .into_iter()
         .filter_map(|paired| {
-            let model = bragi::model(paired.product_id)?;
+            let Some(model) = bragi::model(paired.product_id) else {
+                let what = format!("{VENDOR:04X}:{:04X} behind it: not known here", paired.product_id);
+                say_once(&endpoint.path, &called(endpoint), &what);
+                return None;
+            };
             let serial = if paired.serial.is_empty() {
                 format!("{}|{}", endpoint.instance, paired.target)
             } else {
@@ -119,6 +124,11 @@ fn look_at(endpoint: &BragiEndpoint, list: &HidList) -> Result<Vec<Found>, hidpp
         .collect())
 }
 
+/// For the log.
+fn called(endpoint: &BragiEndpoint) -> String {
+    format!("Corsair ({VENDOR:04X}:{:04X})", endpoint.product_id)
+}
+
 /// The endpoints, receivers first: the same device by its cable, read last, takes its place.
 fn endpoints(list: &HidList) -> Vec<BragiEndpoint> {
     let mut endpoints = bragi::find_endpoints(list);
@@ -129,7 +139,7 @@ fn endpoints(list: &HidList) -> Vec<BragiEndpoint> {
 pub(crate) fn scan(wanted: &AllWanted, scan: &mut Scan) -> Result<(), Error> {
     let list = list()?;
     for endpoint in endpoints(&list) {
-        let who = format!("Corsair ({VENDOR:04X}:{:04X})", endpoint.product_id);
+        let who = called(&endpoint);
         match look_at(&endpoint, &list) {
             Ok(found) => {
                 for found in found {
@@ -221,7 +231,14 @@ pub(crate) fn batteries() -> Vec<Sample> {
     };
     let found = endpoints(&list)
         .into_iter()
-        .filter_map(|endpoint| look_at(&endpoint, &list).ok())
+        .filter_map(|endpoint| {
+            let place = format!("{}#devices", endpoint.path);
+            let who = called(&endpoint);
+            match ask(&place, &who, bragi::is_silence, || look_at(&endpoint, &list).map(Some))? {
+                Answer::Told(found) => Some(found),
+                Answer::Silent => None,
+            }
+        })
         .flatten();
     found
         .filter(|found| found.model.has(Feature::Battery))
@@ -234,11 +251,13 @@ pub(crate) fn batteries() -> Vec<Sample> {
                 connected,
                 product_id: None,
             };
-            match found.connect().and_then(|mut open| open.battery()) {
-                Ok(status) => status.map(|status| sample(Some(status), true)),
-                Err(error) if bragi::is_silence(&error) => Some(sample(None, false)),
-                Err(_) => None,
-            }
+            let place = format!("{}#{}", found.endpoint.path, found.target);
+            let who = format!("{} {}", called(&found.endpoint), found.model.name);
+            let read = || found.connect()?.battery();
+            Some(match ask(&place, &who, bragi::is_silence, read)? {
+                Answer::Told(status) => sample(Some(status), true),
+                Answer::Silent => sample(None, false),
+            })
         })
         .collect()
 }

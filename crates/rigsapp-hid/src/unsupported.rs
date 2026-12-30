@@ -57,6 +57,10 @@ pub mod hid_file {
             0
         }
 
+        pub fn feature_len(&self) -> usize {
+            0
+        }
+
         pub fn settings_only(_path: &str, _length: usize) -> io::Result<Self> {
             Err(io::ErrorKind::Unsupported.into())
         }

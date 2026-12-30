@@ -44,9 +44,10 @@ const INTERFACE: i32 = 2;
 pub const REPORT_LEN: usize = 64;
 pub type Block = [u8; REPORT_LEN];
 
-/// USB IDs of the receivers. Which one comes with which mouse is not known for all: 402D was
-/// seen with an X3 Pro, 5007 and 5045 with other mice of the platform.
-const RECEIVERS: [u16; 3] = [0x402D, 0x5007, 0x5045];
+/// USB IDs of the receivers. Which one comes with which mouse is not known for all: 402D
+/// and 503D were seen with an X3 Pro (503D with an R2 and a Fantech WG14P too, which is not
+/// known here), 5007 and 5045 with other mice of the platform.
+const RECEIVERS: [u16; 4] = [0x402D, 0x503D, 0x5007, 0x5045];
 /// USB IDs of the mice by their cable.
 const CABLES: [u16; 4] = [0x4026, 0x402A, 0x503A, 0x5043];
 

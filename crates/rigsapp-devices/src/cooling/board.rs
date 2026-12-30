@@ -39,6 +39,8 @@ struct Usb {
     problem: Option<LightProblem>,
     /// What the chip said of itself, in the log once.
     said: Option<String>,
+    /// It took a light once: the collection opened is the right one.
+    answers: bool,
 }
 
 /// Which program of the maker runs, looked for now and then.
@@ -73,7 +75,7 @@ pub(super) struct Boards {
 }
 
 /// "MSI Z370 GAMING PRO CARBON", from "Z370 GAMING PRO CARBON (MS-7B45)".
-fn shown_name(maker: &str, board: &str) -> String {
+pub(super) fn shown_name(maker: &str, board: &str) -> String {
     let board = board.split(" (").next().unwrap_or_default().trim();
     match board {
         "" => format!("{maker} motherboard"),
@@ -108,6 +110,11 @@ impl Boards {
             usb.lit.forget();
         }
         self.helper_lit.forget();
+    }
+
+    /// The makers of those on USB.
+    pub fn makers(&self) -> Vec<&'static str> {
+        self.usb.iter().map(|usb| usb.found.family.maker()).collect()
     }
 
     fn name(&self) -> &str {
@@ -186,6 +193,7 @@ impl Usb {
             self.said = Some(said);
         }
         if shown.is_ok() {
+            self.answers = true;
             self.problem = None;
         }
         shown
@@ -239,6 +247,7 @@ impl Pc {
                     lit: Lit::default(),
                     problem: None,
                     said: None,
+                    answers: false,
                 });
             }
         }
@@ -261,7 +270,9 @@ impl Pc {
             let next = usb.light(at, &mut self.boards.maker).unwrap_or_else(|problem| {
                 self.boards.failed(&usb.found.key, problem, shown);
                 // Opened again next time.
-                usb.board = None;
+                if usb.board.take().is_some() && !usb.answers {
+                    usb.found.try_the_next();
+                }
                 usb.problem = Some(LightProblem::Refused);
                 Some(usb.lit.rest(at.now))
             });

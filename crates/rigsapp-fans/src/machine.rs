@@ -321,11 +321,20 @@ fn started() -> u64 {
 }
 
 /// The motherboard's name, from the registry: "MAG B550 TOMAHAWK (MS-7C91)". Empty: unknown.
-#[allow(unsafe_code)]
 pub fn board_name() -> String {
+    of_board("BaseBoardProduct")
+}
+
+/// Its maker's: "Gigabyte Technology Co., Ltd.". Empty: unknown.
+pub fn board_maker() -> String {
+    of_board("BaseBoardManufacturer")
+}
+
+#[allow(unsafe_code)]
+fn of_board(value: &str) -> String {
     use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (key, value) = (wide(r"HARDWARE\DESCRIPTION\System\BIOS"), wide("BaseBoardProduct"));
+    let (key, value) = (wide(r"HARDWARE\DESCRIPTION\System\BIOS"), wide(value));
     let mut text = [0u16; 128];
     let mut size = size_of_val(&text) as u32;
     // SAFETY: NUL-terminated names; Windows writes at most `size` bytes, and gives how many.

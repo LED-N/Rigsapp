@@ -318,6 +318,7 @@ pub fn board(lighting: Option<&DeviceLighting>, names: &KeyNames, french: bool) 
         untested: false,
         onboard: 0,
         effects: false,
+        plays_alone: false,
         show: rigsapp_core::light_show::Show::default(),
         matches: None,
         missing_games: Vec::new(),

@@ -82,7 +82,7 @@ fn all_keys(details: &KeyboardDetails) -> Vec<String> {
 }
 
 fn lights(details: &KeyboardDetails) -> Vec<LightPreset> {
-    let presets = LightView::default().presets(&everyday(details), &all_keys(details));
+    let presets = LightView::default().presets(&everyday(details), &all_keys(details), details.plays_alone);
     LIGHTS
         .iter()
         .filter_map(|id| presets.iter().find(|preset| preset.preset == *id).cloned())

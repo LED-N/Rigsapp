@@ -19,6 +19,8 @@ pub mod level;
 pub mod live;
 pub mod loudness;
 pub mod preset;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod program_level;
 pub mod schema;
 pub mod settings;
 pub mod sound_file;

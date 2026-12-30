@@ -40,6 +40,7 @@ use rigsapp_hid::logitech_hidpp20::{
 };
 
 use crate::Error;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{EndpointKey, LOGITECH, Sample, Via, endpoint_key, logitech_endpoints};
 use crate::corsair;
 use crate::hyperx;
@@ -220,10 +221,17 @@ pub fn scan(wanted: &AllWanted) -> Result<Scan, Error> {
     for endpoint in logitech_endpoints(&list) {
         let key = endpoint_key(&endpoint);
         // One that cannot be opened or read now is still plugged in.
-        if let Ok(transport) = endpoint.open() {
+        let read = endpoint.open().map_err(hidpp::Error::from).and_then(|transport| {
             let mut hidpp = Hidpp20Device::new(transport, DEVICE_INDEX_CORDED);
             let base = db.find(LOGITECH, endpoint.product_id).map(|spec| spec.id.as_str());
-            let _ = read_endpoint(&mut hidpp, &key, base, &db, wanted, &mut scan.devices);
+            read_endpoint(&mut hidpp, &key, base, &db, wanted, &mut scan)
+        });
+        if let Err(error) = read {
+            scan.unread.push(format!(
+                "Logitech {} ({LOGITECH:04X}:{:04X}): {error}",
+                endpoint.product.as_deref().unwrap_or("device"),
+                endpoint.product_id
+            ));
         }
         scan.endpoints.push(key);
     }
@@ -235,11 +243,7 @@ pub fn scan(wanted: &AllWanted) -> Result<Scan, Error> {
             .and_then(|mut headset| read_headset(&mut headset, &endpoint, wanted));
         match read {
             Ok(device) => scan.devices.extend(device),
-            Err(error) => {
-                let name = usb_name(&endpoint);
-                scan.unread
-                    .push(format!("{name} ({LOGITECH:04X}:{:04X}): {error}", endpoint.product_id));
-            }
+            Err(error) => scan.unread.push(format!("{}: {error}", called(&endpoint))),
         }
         scan.endpoints.push(endpoint.path);
     }
@@ -269,14 +273,17 @@ pub(crate) fn headset_batteries() -> Vec<Sample> {
                 connected,
                 product_id: None,
             };
-            match Centurion::connect(endpoint.open().ok()?) {
-                Ok(mut headset) => {
-                    let status = headset.battery().ok()??;
-                    Some(sample(name_of(&mut headset, endpoint), Some(status), true))
-                }
-                Err(error) if centurion::is_silence(&error) => Some(sample(usb_name(endpoint), None, false)),
-                Err(_) => None,
-            }
+            let read = || {
+                let mut headset = Centurion::connect(endpoint.open()?)?;
+                let status = headset.battery()?;
+                Ok(status.map(|status| (name_of(&mut headset, endpoint), status)))
+            };
+            Some(
+                match ask(&endpoint.path, &called(endpoint), centurion::is_silence, read)? {
+                    Answer::Told((name, status)) => sample(name, Some(status), true),
+                    Answer::Silent => sample(usb_name(endpoint), None, false),
+                },
+            )
         })
         .collect()
 }
@@ -287,6 +294,11 @@ pub(crate) const HEADSET_BUS: &str = "lightspeed";
 /// The name of a headset that did not give its own.
 fn usb_name(endpoint: &CenturionEndpoint) -> String {
     endpoint.product.clone().unwrap_or_else(|| "Logitech".to_owned())
+}
+
+/// For the log.
+fn called(endpoint: &CenturionEndpoint) -> String {
+    format!("{} ({LOGITECH:04X}:{:04X})", usb_name(endpoint), endpoint.product_id)
 }
 
 fn name_of<T: Transport>(headset: &mut Centurion<T>, endpoint: &CenturionEndpoint) -> String {
@@ -574,7 +586,7 @@ fn read_endpoint<T: Transport>(
     base: Option<&str>,
     db: &DeviceDb,
     wanted: &AllWanted,
-    devices: &mut Vec<Device>,
+    scan: &mut Scan,
 ) -> Result<(), hidpp::Error> {
     let receiver = hidpp.is_receiver()?;
     let indices = if receiver {
@@ -588,8 +600,10 @@ fn read_endpoint<T: Transport>(
             device_index,
         };
         // One that stops answering half-way does not hide the others.
-        if let Ok(Some(device)) = read_place(hidpp, &place, base, db, wanted) {
-            devices.push(device);
+        match read_place(hidpp, &place, base, db, wanted) {
+            Ok(Some(device)) => scan.devices.push(device),
+            Ok(None) => {}
+            Err(error) => scan.unread.push(format!("Logitech, place {device_index}: {error}")),
         }
     }
     Ok(())
@@ -787,17 +801,17 @@ mod tests {
 
     fn read(device: SimulatedLogitech, wanted: &AllWanted) -> (Vec<Device>, SimulatedLogitech) {
         let mut hidpp = Hidpp20Device::new(device, DEVICE_INDEX_CORDED);
-        let mut devices = Vec::new();
+        let mut scan = Scan::default();
         read_endpoint(
             &mut hidpp,
             "endpoint",
             None,
             &DeviceDb::builtin().unwrap(),
             wanted,
-            &mut devices,
+            &mut scan,
         )
         .unwrap();
-        (devices, hidpp.transport().clone())
+        (scan.devices, hidpp.transport().clone())
     }
 
     fn value(device: &Device, id: &str) -> Option<i32> {
@@ -858,12 +872,12 @@ mod tests {
     #[test]
     fn a_mouse_of_the_base_leaves_its_profiles_to_its_page() {
         let mut hidpp = Hidpp20Device::new(SimulatedLogitech::mx_master_4(), DEVICE_INDEX_CORDED);
-        let mut devices = Vec::new();
+        let mut scan = Scan::default();
         let db = DeviceDb::builtin().unwrap();
-        read_endpoint(&mut hidpp, "e", Some("g502"), &db, &AllWanted::new(), &mut devices).unwrap();
-        assert_eq!(devices[0].base.as_deref(), Some("g502"));
-        assert_eq!(value(&devices[0], "dpi"), None);
-        assert!(value(&devices[0], "wheel-mode").is_some());
+        read_endpoint(&mut hidpp, "e", Some("g502"), &db, &AllWanted::new(), &mut scan).unwrap();
+        assert_eq!(scan.devices[0].base.as_deref(), Some("g502"));
+        assert_eq!(value(&scan.devices[0], "dpi"), None);
+        assert!(value(&scan.devices[0], "wheel-mode").is_some());
     }
 
     #[test]
@@ -944,10 +958,10 @@ mod tests {
         let mut gone = SimulatedLogitech::mx_keys();
         gone.gone = true;
         let mut hidpp = Hidpp20Device::new(gone, DEVICE_INDEX_CORDED);
-        let mut devices = Vec::new();
+        let mut scan = Scan::default();
         let db = DeviceDb::builtin().unwrap();
-        assert!(read_endpoint(&mut hidpp, "e", None, &db, &AllWanted::new(), &mut devices).is_err());
-        assert!(devices.is_empty());
+        assert!(read_endpoint(&mut hidpp, "e", None, &db, &AllWanted::new(), &mut scan).is_err());
+        assert!(scan.devices.is_empty());
     }
 
     #[test]

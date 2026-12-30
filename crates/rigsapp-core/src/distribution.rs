@@ -16,6 +16,10 @@ pub const PAD: &str = "rigsapp-pad.exe";
 /// address: what comes from it is trusted for its signature. `scripts/publish.ps1` reads it too.
 pub const RELEASES: &str = include_str!("releases.url");
 
+/// Where they were before: this address may be in the settings of whoever tried a version of
+/// then, and nothing is published there. When [`RELEASES`] changes, its old value joins them.
+const FORMER_RELEASES: [&str; 1] = ["https://github.com/LED-N/Rigsapp-releases/releases/latest/download"];
+
 pub fn version(name: &str) -> Result<semver::Version, String> {
     if name.len() > 32 || !name.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
         return Err("only stable versions are supported".into());
@@ -138,12 +142,18 @@ impl UpdateSettings {
     }
 
     pub fn load() -> io::Result<Self> {
-        let path = updates()?.join("source.json");
+        Self::load_from(&updates()?.join("source.json"))
+    }
+
+    fn load_from(path: &Path) -> io::Result<Self> {
         if !path.try_exists()? {
             return Ok(Self::official());
         }
-        let settings: Self = storage::load(&path, 4096)?;
+        let mut settings: Self = storage::load(path, 4096)?;
         settings.validate()?;
+        if FORMER_RELEASES.contains(&settings.server.trim_end_matches('/')) {
+            settings.server = Self::official().server;
+        }
         Ok(settings)
     }
 
@@ -186,8 +196,19 @@ impl UpdateSettings {
     }
 
     pub fn save(&self) -> io::Result<()> {
+        self.save_to(&updates()?.join("source.json"))
+    }
+
+    /// What Rigsapp does on its own is not written: a later version may know another address.
+    fn save_to(&self, path: &Path) -> io::Result<()> {
         self.validate()?;
-        storage::save(&updates()?.join("source.json"), self)
+        if *self != Self::official() {
+            return storage::save(path, self);
+        }
+        match std::fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -295,6 +316,40 @@ mod tests {
             UpdateSettings::base(&official.server).unwrap().host_str(),
             Some("github.com")
         );
+    }
+
+    #[test]
+    fn only_what_the_user_chose_is_kept_and_a_former_address_is_the_official_one() {
+        let folder = std::env::temp_dir().join(format!("rigsapp-source-{}", std::process::id()));
+        let path = folder.join("source.json");
+        let official = UpdateSettings::official();
+        let chosen = |server: &str, automatic| UpdateSettings {
+            server: server.into(),
+            automatic,
+        };
+        official.save_to(&path).unwrap();
+        assert!(!path.exists());
+        assert_eq!(UpdateSettings::load_from(&path).unwrap(), official);
+        for former in FORMER_RELEASES {
+            assert_ne!(former, official.server);
+            for (server, automatic) in [(former.to_owned(), false), (format!("{former}/"), true)] {
+                storage::save(&path, &chosen(&server, automatic)).unwrap();
+                let read = UpdateSettings::load_from(&path).unwrap();
+                assert_eq!(read, chosen(&official.server, automatic));
+            }
+        }
+        for kept in [
+            chosen(&official.server, true),
+            chosen("https://example.org/rigsapp", false),
+            chosen("", false),
+        ] {
+            kept.save_to(&path).unwrap();
+            assert_eq!(UpdateSettings::load_from(&path).unwrap(), kept);
+        }
+        // Back to what Rigsapp does on its own: the file goes.
+        official.save_to(&path).unwrap();
+        assert!(!path.exists());
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

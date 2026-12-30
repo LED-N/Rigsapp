@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use rigsapp_core::cooling::{Channel, Left, Order, Place, Reaction, Unit};
 use rigsapp_core::light_sync::{LightProblem, PartNeeds};
+use rigsapp_core::log;
 use rigsapp_fans::{Fan, Helper, Kind, Request, VERSION};
 use rigsapp_hid::coolers::discovery::{self, Found};
 use rigsapp_hid::coolers::{self, Cooler, Curve, LEFT_AT, Program};
@@ -78,6 +79,8 @@ struct Usb {
     looks: u32,
     vendor_checked: Option<Instant>,
     lit: Lit,
+    /// It took a command once: the collection opened is the right one.
+    answers: bool,
     /// Told once.
     light_problem: Option<String>,
 }
@@ -92,6 +95,8 @@ pub struct Pc {
     /// Of the motherboard's fans.
     reactions: BTreeMap<String, Reaction>,
     installed: bool,
+    /// The lines of the log told last, each once until it changes.
+    told: BTreeMap<&'static str, String>,
     #[cfg(windows)]
     graphics: Option<Option<crate::sensors::nvml::Reader>>,
 }
@@ -99,6 +104,13 @@ pub struct Pc {
 impl Pc {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    fn tell(&mut self, about: &'static str, line: String) {
+        if self.told.get(about) != Some(&line) {
+            log::line(format_args!("{line}"));
+            self.told.insert(about, line);
+        }
     }
 
     /// `None`: no helper.
@@ -146,6 +158,21 @@ impl Pc {
                 };
                 let problem = reply.problem.filter(|problem| !problem.starts_with("no-"));
                 self.fans = reply.fans;
+                let some = |kind, least| {
+                    let mut of = self.fans.iter().filter(|fan| fan.kind == kind);
+                    of.any(|fan| fan.rpm.unwrap_or(0) >= least)
+                };
+                let line = format!(
+                    "Fan helper: {:?}; motherboard fans: {}; graphics card fans: {}.",
+                    look.helper,
+                    match (some(Kind::Motherboard, 1), some(Kind::Motherboard, 0)) {
+                        (true, _) => "turning",
+                        (false, true) => "none turns on its sockets",
+                        (false, false) => "not reachable",
+                    },
+                    if some(Kind::Graphics, 0) { "found" } else { "none found" },
+                );
+                self.tell("helper", line);
                 let mut units = units(&self.fans, problem.as_deref());
                 for channel in units
                     .iter_mut()
@@ -224,6 +251,7 @@ impl Usb {
             looks: 0,
             vendor_checked: None,
             lit: Lit::default(),
+            answers: false,
             light_problem: None,
         }
     }
@@ -289,18 +317,26 @@ impl Usb {
         });
         match shown {
             Ok(next) => {
+                self.answers |= self.lit.shows();
                 self.light_problem = None;
                 next
             }
             Err(problem) => {
                 if self.driven.is_empty() {
                     // Opened again next time. Else the next look decides, for its fans.
-                    self.cooler = None;
+                    self.close();
                 }
                 self.light_problem = Some(problem);
                 let retry = self.lit.rest(at.now);
                 wanted.map(|_| retry)
             }
+        }
+    }
+
+    /// After a failure. One that never answered may have been opened at the wrong place.
+    fn close(&mut self) {
+        if self.cooler.take().is_some() && !self.answers {
+            self.found.try_the_next();
         }
     }
 
@@ -339,6 +375,7 @@ impl Usb {
             .and_then(|cooler| cooler.read().map_err(|error| error.to_string()))
         {
             Ok(reading) => {
+                self.answers = true;
                 unit.liquid_c = reading.liquid_c;
                 unit.probes = reading.probes;
                 unit.channels = channels(&reading.channels, |channel| {
@@ -346,7 +383,7 @@ impl Usb {
                 });
             }
             Err(problem) => {
-                self.cooler = None;
+                self.close();
                 unit.problem = Some(problem);
             }
         }
@@ -464,6 +501,9 @@ impl Machine for Pc {
             self.installed = self.helper.is_some();
         }
         self.scan_boards();
+        let coolers: Vec<&str> = self.usb.iter().map(|usb| usb.found.model.name).collect();
+        let line = super::inside::line(&self.boards.makers(), &coolers, self.installed);
+        self.tell("inside", line);
     }
 
     fn any(&self) -> bool {

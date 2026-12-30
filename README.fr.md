@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="286" alt="Télécharger RigsApp 0.1.0 pour Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="286" alt="Télécharger RigsApp 0.1.1 pour Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.0-6845af?labelColor=25232f" alt="Bêta 0.1.0 · Notes de version et empreinte SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.0/Rigsapp-0.1.0-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=25232f&amp;color=6845af" alt="Téléchargements de l’installateur 0.1.0"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.1-6845af?labelColor=25232f" alt="Bêta 0.1.1 · Notes de version et empreinte SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.1/Rigsapp-0.1.1-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=25232f&amp;color=6845af" alt="Téléchargements de l’installateur 0.1.1"></a>
 </p>
 
 Ta souris est venue avec son application. Ton clavier aussi, ton casque et ta webcam aussi. **RigsApp les remplace par une seule petite application Windows**, quelle que soit la marque. Pas de compte, pas de pub, et rien ne part nulle part sans toi.
@@ -123,7 +123,7 @@ L’affichage des parties n’a pas encore connu de vraie partie non plus. Chaqu
 3. Quitte les applications des marques (G HUB, iCUE, Synapse…). Deux programmes ne peuvent pas régler le même appareil.
 
 > [!NOTE]
-> C’est une bêta. Change un seul réglage d’abord sur un appareil marqué **Pas encore essayé**. Si tu avais une version d’essai, désinstalle-la avant, en gardant tes réglages.
+> C’est une bêta. Change un seul réglage d’abord sur un appareil marqué **Pas encore essayé**. Une version déjà installée est remplacée, et tes réglages sont gardés.
 
 RigsApp tourne sur Windows 10 et 11 en 64 bits, en français et en anglais. Il s’installe pour ton compte Windows seulement, et continue quand tu fermes la fenêtre : son icône reste près de l’horloge.
 
@@ -181,5 +181,5 @@ Le moteur des manettes contient du code adapté de [SteamlessController](https:/
 
 <sub>RigsApp n’est lié à aucune des marques citées. Leurs noms et leurs logos leur appartiennent.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe
-[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1

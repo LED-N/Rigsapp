@@ -15,16 +15,17 @@ use rigsapp_core::light_sync::{
     has_no_light_of_its_own,
 };
 use rigsapp_core::{log, storage};
+use rigsapp_devices::cooling::Inside;
 use rigsapp_ipc::protocol::LightsState;
 use rigsapp_ipc::{ReplyBody, RequestBody};
-use slint::{Color, ComponentHandle, SharedString, Timer, TimerMode};
+use slint::{Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
 use crate::lights_page::{PACE, period_of, speed_of};
 use crate::lit_scene::{Drawn, Layout, LitScene, drawing};
 use crate::view::gear::model_name;
-use crate::{AppWindow, CaseLights, CasePart, Controller, LightLook, LitPlace};
+use crate::{AppWindow, CaseLights, CasePart, Controller, Fans, LightLook, LitPlace};
 
 pub const PAGE: i32 = 14;
 
@@ -254,6 +255,7 @@ impl CaseView {
         let tile = |light: &Option<OwnLight>| match light {
             None => -1,
             Some(OwnLight::Dark) => DARK,
+            Some(OwnLight::Look(Look { scene: Some(_), .. })) => -1,
             Some(OwnLight::Look(look)) => place(look.pattern),
         };
         let mut tiles = lights.iter().map(tile);
@@ -324,6 +326,9 @@ impl CaseView {
                     period_ms: look.period_ms,
                     brightness: f32::from(look.brightness) / 100.0,
                     span: (0.0, 1.0),
+                    // The nearest to it: the page cannot tell which parts paint it.
+                    scene: None,
+                    typed: false,
                 }
             })
             .collect()
@@ -340,7 +345,42 @@ impl Controller {
             self.look_for_anti_cheat();
             self.studio(RequestBody::Cooling);
         }
+        self.look_inside();
         self.show_case();
+    }
+
+    /// Once per opening of this page or of the fans': what is there that no part tells of.
+    pub(crate) fn look_inside(&self) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        if window.get_demo() {
+            window.global::<CaseLights>().set_looked(true);
+            return;
+        }
+        let started = std::thread::Builder::new()
+            .name("inside the PC".to_owned())
+            .spawn(move || {
+                let inside = rigsapp_devices::cooling::inside();
+                let _ = slint::invoke_from_event_loop(move || {
+                    crate::with_controller(|controller| controller.saw_inside(&inside));
+                });
+            });
+        if let Err(error) = started {
+            log::line(format_args!("PC lights: no thread to look inside the PC ({error})."));
+        }
+    }
+
+    pub(crate) fn saw_inside(&self, inside: &Inside) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let list = |names: &[&str]| ModelRc::new(VecModel::from_iter(names.iter().map(|&name| name.into())));
+        let page = window.global::<CaseLights>();
+        page.set_motherboard(inside.motherboard.as_str().into());
+        page.set_unlit(list(&inside.unlit));
+        page.set_looked(true);
+        window.global::<Fans>().set_still(list(&inside.still));
     }
 
     pub(crate) fn case_changed(&mut self, state: &LightsState) {
@@ -522,15 +562,24 @@ pub fn connect(window: &AppWindow) {
                 controller.change_case(|view| view.with_each(|_| Some(OwnLight::Dark)));
             });
         } else if let Some(&pattern) = usize::try_from(index).ok().and_then(|index| Pattern::ALL.get(index)) {
-            change(|look| look.pattern = pattern);
+            change(|look| {
+                look.pattern = pattern;
+                look.scene = None;
+            });
         }
     });
     page.on_set_colour(|colour| {
-        change(|look| look.colour = Colour([colour.red(), colour.green(), colour.blue()]));
+        change(|look| {
+            look.colour = Colour([colour.red(), colour.green(), colour.blue()]);
+            look.scene = None;
+        });
     });
     page.on_type_colour(|text| {
         if let Ok(colour) = text.trim().parse() {
-            change(|look| look.colour = colour);
+            change(|look| {
+                look.colour = colour;
+                look.scene = None;
+            });
         }
     });
     page.on_set_speed(|speed| change(|look| look.period_ms = period_of(speed)));

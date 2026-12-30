@@ -26,6 +26,7 @@ pub mod stage;
 pub mod write;
 
 use rigsapp_core::device_db::{DeviceDb, DeviceSpec};
+use rigsapp_core::onboard_profile::OnboardLight;
 use rigsapp_hid::Transport;
 use rigsapp_hid::corsair_nxp::live::LiveKeyboard;
 use rigsapp_hid::corsair_nxp::{CorsairNxpDevice, PhysicalLayout, StoredLighting, format_version};
@@ -38,7 +39,7 @@ pub use write::{ColoursStored, RestorePlan, plan_restore, restore, store_colours
 
 use crate::Error;
 use crate::keys::Change;
-use crate::onboard_keyboard::Onboard;
+use crate::onboard_keyboard::{Onboard, effect_of};
 use crate::open::{self, Opened};
 use crate::safeguards::Safeguards;
 
@@ -99,6 +100,17 @@ pub trait Board {
         safeguards: &mut Safeguards,
         changes: &[Change],
     ) -> Result<Option<ColoursStored>, Error>;
+
+    /// It blinks at each picture ([`Family::plays_alone`](crate::open::Family::plays_alone)).
+    fn plays_alone(&mut self) -> Result<bool, Error> {
+        Ok(false)
+    }
+
+    /// The keyboard plays `light` by itself from now on; nothing is stored. Only for the lights
+    /// [`own_effect`](stage::own_effect) gives.
+    fn play(&mut self, _light: &OnboardLight) -> Result<(), Error> {
+        Err("this keyboard plays no effect by itself".to_owned().into())
+    }
 
     /// What it was shown stays a little longer: for the families with a
     /// [`Family::keep_alive`](crate::open::Family::keep_alive), that often at least.
@@ -240,6 +252,14 @@ impl<T: Transport> Board for StreakDevice<T> {
         _changes: &[Change],
     ) -> Result<Option<ColoursStored>, Error> {
         Ok(None)
+    }
+
+    fn plays_alone(&mut self) -> Result<bool, Error> {
+        Ok(self.format()? == streak::Format::V2)
+    }
+
+    fn play(&mut self, light: &OnboardLight) -> Result<(), Error> {
+        Ok(StreakDevice::play(self, &effect_of(light, KeyColours::default()))?)
     }
 
     fn keep_alive(&mut self) -> Result<(), Error> {

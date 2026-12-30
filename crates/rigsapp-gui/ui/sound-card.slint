@@ -1,0 +1,71 @@
+// A sound card: what RigsApp sets of it, and where the rest is set (`src/sound_cards.rs`).
+
+import { Theme } from "theme.slint";
+import { Glyph } from "glyph.slint";
+
+export struct SoundCard {
+    // "": not one. Where its gain is set: "app" (on it, or in the maker's app), "card" (only on
+    // it), "unsure"; "effects": it has none, but effects of its own.
+    place: string,
+    maker: string,
+}
+
+// Another device plugged in that is a card, for the list of every device.
+export struct NamedCard {
+    name: string,
+    card: SoundCard,
+    // Windows cannot set its volume.
+    fixed: bool,
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> icon;
+    in property <color> hue;
+    in property <string> text;
+
+    spacing: 10px;
+    VerticalLayout {
+        alignment: start;
+        Glyph {
+            side: 20px;
+            name: root.icon;
+            hue: root.hue;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text-soft;
+        wrap: word-wrap;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+}
+
+export component CardFacts inherits VerticalLayout {
+    in property <SoundCard> card;
+    // Where the page does not say it just above.
+    in property <string> name;
+    // Windows cannot set its volume.
+    in property <bool> fixed;
+
+    spacing: 6px;
+    if root.name != "": Text {
+        text: @tr("{} is a sound card", root.name);
+        color: Theme.text;
+        font-weight: 600;
+        overflow: elide;
+    }
+    Fact {
+        icon: "speaker-high"; // icon
+        hue: Theme.kind-web;
+        text: root.fixed ? @tr("Windows can’t set its volume: use the card’s own knob.") : @tr("In RigsApp: its volume and mute.");
+    }
+    Fact {
+        icon: "sliders-horizontal"; // icon
+        hue: Theme.kind-device;
+        text: root.card.place == "app" ? @tr("On the card or in the {} app: gain, 48 V and direct monitoring.", root.card.maker)
+            : root.card.place == "card" ? @tr("On the card, with its knobs and buttons: gain, 48 V and direct monitoring.")
+            : root.card.place == "effects" ? @tr("In the {} app: its own effects.", root.card.maker)
+            : @tr("On the card, or in its maker’s app if it has one: gain, 48 V and direct monitoring.");
+    }
+}

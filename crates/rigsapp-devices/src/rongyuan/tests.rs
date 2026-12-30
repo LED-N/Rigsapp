@@ -225,6 +225,17 @@ fn a_mouse_is_listed_once_and_asleep_only_if_seen() {
 }
 
 #[test]
+fn a_mouse_not_recognised_is_said_once_per_reason() {
+    let unit = || "noted".to_owned();
+    let asleep = || Some((0x402D, Some("asleep".to_owned())));
+    assert!(note(unit(), asleep()));
+    assert!(!note(unit(), asleep()));
+    assert!(note(unit(), Some((0x402D, None))));
+    assert!(!note(unit(), None));
+    assert!(note(unit(), asleep()));
+}
+
+#[test]
 fn a_report_reads_only() {
     let db = DeviceDb::builtin().unwrap();
     for (id, words) in [(1660, "DPI [800 #FF0000"), (3486, "not known to Rigsapp")] {

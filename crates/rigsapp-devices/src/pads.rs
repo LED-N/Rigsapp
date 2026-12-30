@@ -43,7 +43,12 @@ pub(crate) fn scan(wanted: &AllWanted, scan: &mut Scan) -> Result<(), Error> {
     for (info, model) in collections(listing::Wanted::vendor(sony::SONY))? {
         match sony::open(&info).and_then(|mut pad| read(&mut pad, &info, model, wanted)) {
             Ok(device) => scan.devices.push(device),
-            Err(error) => scan.unread.push(format!("{}: {error}", model.name())),
+            Err(error) => scan.unread.push(format!(
+                "{} ({:04X}:{:04X}): {error}",
+                model.name(),
+                info.vendor_id,
+                info.product_id
+            )),
         }
         scan.endpoints.push(info.path);
     }

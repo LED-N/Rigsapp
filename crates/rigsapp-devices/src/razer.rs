@@ -17,6 +17,7 @@ use rigsapp_hid::razer::{self, Kind, Razer, RazerEndpoint};
 pub use rigsapp_hid::razer::{KeyDepth, Remap, Special, VENDOR_ID as VENDOR};
 
 use crate::Error;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::logitech::{
@@ -144,6 +145,11 @@ pub(crate) fn scan(wanted: &AllWanted, scan: &mut Scan) -> Result<(), Error> {
 }
 
 fn unread(endpoint: &RazerEndpoint, error: &hidpp::Error) -> String {
+    format!("{}: {error}", called(endpoint))
+}
+
+/// For the log.
+fn called(endpoint: &RazerEndpoint) -> String {
     let RazerEndpoint {
         product_id,
         usage_page,
@@ -151,7 +157,7 @@ fn unread(endpoint: &RazerEndpoint, error: &hidpp::Error) -> String {
         ..
     } = endpoint;
     format!(
-        "Razer {} ({VENDOR:04X}:{product_id:04X}, {usage_page:04X}:{usage:04X}): {error}",
+        "Razer {} ({VENDOR:04X}:{product_id:04X}, {usage_page:04X}:{usage:04X})",
         endpoint.kind.name()
     )
 }
@@ -235,17 +241,15 @@ pub(crate) fn batteries() -> Vec<Sample> {
                 connected,
                 product_id: Some(endpoints[0].product_id),
             };
-            match connect(endpoints) {
-                Ok((mut open, _)) => {
-                    let status = match &mut open {
-                        Open::Device(device) => device.battery().ok()??,
-                        Open::BlackShark(headset) => headset.battery().ok()?,
-                    };
-                    Some(sample(Some(status), true))
-                }
-                Err(error) if razer::is_silence(&error) => Some(sample(None, false)),
-                Err(_) => None,
-            }
+            let who = called(&endpoints[0]);
+            let read = || match connect(endpoints)?.0 {
+                Open::Device(mut device) => device.battery(),
+                Open::BlackShark(mut headset) => headset.battery().map(Some),
+            };
+            Some(match ask(&endpoints[0].path, &who, razer::is_silence, read)? {
+                Answer::Told(status) => sample(Some(status), true),
+                Answer::Silent => sample(None, false),
+            })
         })
         .collect()
 }

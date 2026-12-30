@@ -296,7 +296,21 @@ fn a_device_asleep_stays_and_one_unplugged_goes() {
         devices: Vec::new(),
         unread: Vec::new(),
     }));
+    // One lost answer is not sleep: it is asked once more.
+    assert!(service.devices()[0].connected);
+    service.finish(Outcome::Read {
+        place: mouse().place,
+        key: None,
+        client: None,
+        result: Box::new(Err("no answer".to_owned())),
+    });
     assert!(!service.devices()[0].connected);
+    service.scanned(Ok(Scan {
+        endpoints: vec!["receiver".to_owned()],
+        devices: Vec::new(),
+        unread: Vec::new(),
+    }));
+    assert!(!service.devices()[0].connected, "asleep, it is not asked again");
     service.read_again(&mouse().place, Some(mouse()));
     assert!(service.devices()[0].connected);
     assert_eq!(service.followed().len(), 3);

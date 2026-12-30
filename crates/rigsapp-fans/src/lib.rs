@@ -34,10 +34,15 @@ pub mod server;
 pub mod super_io;
 
 #[cfg(windows)]
-pub use machine::board_name;
+pub use machine::{board_maker, board_name};
 /// Only Windows is asked.
 #[cfg(not(windows))]
 pub fn board_name() -> String {
+    String::new()
+}
+/// Only Windows is asked.
+#[cfg(not(windows))]
+pub fn board_maker() -> String {
     String::new()
 }
 

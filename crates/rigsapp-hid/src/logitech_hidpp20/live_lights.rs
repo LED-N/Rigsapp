@@ -15,6 +15,8 @@ use super::color_led_effects::SET_ZONE_EFFECT;
 use super::error::{Error, Hidpp20ErrorCode};
 use super::report::Message;
 use super::{Hidpp20Device, feature};
+use rigsapp_core::light_show::Painted;
+
 use crate::color::Rgb;
 use crate::transport::Transport;
 
@@ -77,6 +79,8 @@ pub struct Lights {
     drawn: bool,
     /// An effect has a duration and a brightness although it has no zones.
     paced: bool,
+    /// Rigsapp draws what it wants on them, a scene too.
+    painted: bool,
 }
 
 /// Which way a wave goes.
@@ -127,6 +131,12 @@ pub enum Light {
     Starlight {
         colour: Rgb,
     },
+    /// A scene that every device shows together. Never proposed for one device alone.
+    Painted {
+        scene: Painted,
+        period_ms: u16,
+        brightness: u8,
+    },
 }
 
 /// The kinds of [`Light`].
@@ -140,6 +150,7 @@ pub enum LightKind {
     Ripple,
     Reactive,
     Starlight,
+    Painted,
 }
 
 impl LightKind {
@@ -164,7 +175,7 @@ impl LightKind {
             Self::Wave => &WAVES,
             Self::Ripple => &RIPPLES,
             // Not on a Logitech device.
-            Self::Reactive | Self::Starlight => &[],
+            Self::Reactive | Self::Starlight | Self::Painted => &[],
         }
     }
 }
@@ -180,6 +191,7 @@ impl Light {
             Self::Ripple { .. } => LightKind::Ripple,
             Self::Reactive { .. } => LightKind::Reactive,
             Self::Starlight { .. } => LightKind::Starlight,
+            Self::Painted { .. } => LightKind::Painted,
         }
     }
 
@@ -207,7 +219,7 @@ impl Light {
         let mut put = |at: usize, bytes: &[u8]| params[at..at + bytes.len()].copy_from_slice(bytes);
         let newer = [CYCLES[1], WAVES[1], RIPPLES[1]].contains(&effect);
         match self {
-            Self::Off | Self::Reactive { .. } | Self::Starlight { .. } => {}
+            Self::Off | Self::Reactive { .. } | Self::Starlight { .. } | Self::Painted { .. } => {}
             Self::Colours { everywhere, .. } => {
                 put(0, &everywhere.to_bytes());
                 put(3, &[2]);
@@ -276,6 +288,7 @@ impl Lights {
             country,
             drawn: false,
             paced: false,
+            painted: false,
         }
     }
 
@@ -289,6 +302,7 @@ impl Lights {
             country: None,
             drawn: false,
             paced: false,
+            painted: false,
         }
     }
 
@@ -308,6 +322,11 @@ impl Lights {
         }
     }
 
+    /// The same, when Rigsapp can draw a scene on them too.
+    pub fn painted(self) -> Self {
+        Self { painted: true, ..self }
+    }
+
     /// What at least one zone can show.
     pub fn kinds(&self) -> &[LightKind] {
         &self.kinds
@@ -322,7 +341,7 @@ impl Lights {
     pub fn accepts(&self, light: &Light) -> bool {
         let slow = |period: u16| (1000..=20000).contains(&period);
         let bright = |brightness: u8| (1..=100).contains(&brightness);
-        self.kinds().contains(&light.kind())
+        (self.kinds().contains(&light.kind()) || (self.painted && light.kind() == LightKind::Painted))
             && match light {
                 Light::Off | Light::Ripple { .. } | Light::Reactive { .. } | Light::Starlight { .. } => true,
                 Light::Colours { keys, .. } => keys.iter().all(|(key, _)| self.keys.contains(key)),
@@ -331,6 +350,9 @@ impl Lights {
                 }
                 | Light::Cycle { period_ms, brightness }
                 | Light::Wave {
+                    period_ms, brightness, ..
+                }
+                | Light::Painted {
                     period_ms, brightness, ..
                 } => slow(*period_ms) && bright(*brightness),
             }

@@ -62,11 +62,11 @@ export global LightEditor {
     }
 
     public pure function motion-name(motion: string) -> string {
-        return motion == "still" ? @tr("Static color") : motion == "gradient" ? @tr("Gradient") : motion == "breathing" ? @tr("Breathing") : motion == "fade" ? @tr("Fade") : motion == "wave" ? @tr("Wave") : motion == "circle" ? @tr("Circle") : motion == "spiral" ? @tr("Spiral") : motion == "stars" ? @tr("Stars") : motion == "spectrum" ? @tr("PC sound") : motion == "clip" ? @tr("Photo or video") : @tr("Screen colors");
+        return motion == "still" ? @tr("Static color") : motion == "gradient" ? @tr("Gradient") : motion == "breathing" ? @tr("Breathing") : motion == "fade" ? @tr("Fade") : motion == "wave" ? @tr("Wave") : motion == "circle" ? @tr("Circle") : motion == "spiral" ? @tr("Spiral") : motion == "stars" ? @tr("Stars") : motion == "spectrum" ? @tr("PC sound") : motion == "clip" ? @tr("Photo or video") : motion == "fire" ? @tr("Fire") : motion == "smoke" ? @tr("Clouds") : motion == "rain" ? @tr("Rain") : motion == "storm" ? @tr("Storm") : motion == "fireworks" ? @tr("Fireworks") : motion == "bulbs" ? @tr("String lights") : motion == "scanner" ? @tr("Back and forth") : @tr("Screen colors");
     }
 
     public pure function motion-about(motion: string) -> string {
-        return motion == "still" ? @tr("Each key keeps its own color.") : motion == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : motion == "breathing" ? @tr("The keys fade in and out together, one color after another.") : motion == "fade" ? @tr("The keys all shift from one color to the next.") : motion == "wave" ? @tr("The colors sweep across the keyboard.") : motion == "circle" ? @tr("The colors spread out from the middle in circles.") : motion == "spiral" ? @tr("The colors spin around the middle.") : motion == "stars" ? @tr("Keys light up at random; the first color is the background.") : motion == "spectrum" ? @tr("The keys follow what your PC is playing: bass on the left, treble on the right. RigsApp only listens while this effect is on and records nothing.") : @tr("Each key takes the color of its part of the screen. RigsApp keeps no images. Some full-screen games and protected videos stay black.");
+        return motion == "still" ? @tr("Each key keeps its own color.") : motion == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : motion == "breathing" ? @tr("The keys fade in and out together, one color after another.") : motion == "fade" ? @tr("The keys all shift from one color to the next.") : motion == "wave" ? @tr("The colors sweep across the keyboard.") : motion == "circle" ? @tr("The colors spread out from the middle in circles.") : motion == "spiral" ? @tr("The colors spin around the middle.") : motion == "stars" ? @tr("Keys light up at random; the first color is the background.") : motion == "fire" ? @tr("Flames rise from the bottom row.") : motion == "smoke" ? @tr("The colors drift slowly, like clouds.") : motion == "rain" ? @tr("Drops fall down the keyboard; the first color is the background.") : motion == "storm" ? @tr("Slow clouds, and lightning in the last color.") : motion == "fireworks" ? @tr("Bursts of light here and there; the first color is the background.") : motion == "bulbs" ? @tr("Each key takes one of the colors, then the next.") : motion == "scanner" ? @tr("A bar of light goes from one side to the other.") : motion == "spectrum" ? @tr("The keys follow what your PC is playing: bass on the left, treble on the right. RigsApp only listens while this effect is on and records nothing.") : @tr("Each key takes the color of its part of the screen. RigsApp keeps no images. Some full-screen games and protected videos stay black.");
     }
 
     // What the whole keyboard shows, in a few words.
@@ -143,7 +143,7 @@ component PresetTile {
     property <string> name: LightEditor.preset-name(root.preset.preset);
 
     min-width: 104px;
-    height: self.width * 0.3 + 40px;
+    height: (self.width - 20px) * 0.38 + 48px;
     accessible-role: button;
     accessible-label: root.name;
     accessible-checkable: true;
@@ -170,7 +170,7 @@ component PresetTile {
             x: 10px;
             y: 10px;
             width: parent.width - 20px;
-            height: self.width * 0.3;
+            height: self.width * 0.38;
             border-radius: 3px;
             clip: true;
             EffectPicture {
@@ -223,7 +223,7 @@ component Presets inherits VerticalLayout {
     property <int> columns: root.room >= 760px ? 6 : root.room >= 420px ? 3 : 2;
     property <int> count: root.all ? LightEditor.presets.length : min(6, LightEditor.presets.length);
     property <int> rows: ceil(root.count / root.columns);
-    property <length> line: ((root.width + 8px) / root.columns - 8px) * 0.3 + 48px;
+    property <length> line: ((root.width + 8px) / root.columns - 28px) * 0.38 + 56px;
 
     Rectangle {
         height: root.rows * root.line - 8px;
@@ -442,7 +442,7 @@ component EffectBlock inherits Block {
     // The keys can have their own still colour (not the idle lighting).
     in property <bool> still;
     property <LightCard> light: LightEditor.light;
-    property <[string]> motions: ["still", "gradient", "breathing", "fade", "wave", "circle", "spiral", "stars", "spectrum", "mirror"];
+    property <[string]> motions: KeyboardEditor.keyboard.plays-alone ? ["still", "gradient", "breathing", "fade", "wave"] : ["still", "gradient", "breathing", "fade", "wave", "circle", "spiral", "stars", "fire", "smoke", "rain", "storm", "fireworks", "bulbs", "scanner", "spectrum", "mirror"];
     property <int> count-hidden: root.still ? 0 : 1;
     property <int> count: root.motions.length - root.count-hidden;
     property <int> columns: max(2, floor((root.width + 8px) / 124px));
@@ -450,13 +450,13 @@ component EffectBlock inherits Block {
 
     title: @tr("Effect");
     Rectangle {
-        height: ceil(root.count / root.columns) * 76px - 8px;
+        height: ceil(root.count / root.columns) * 92px - 8px;
         for motion[index] in root.motions: StripTile {
             visible: index > 0 || root.still;
             x: mod(index - root.count-hidden, root.columns) * root.cell;
-            y: floor(max(0, index - root.count-hidden) / root.columns) * 76px;
+            y: floor(max(0, index - root.count-hidden) / root.columns) * 92px;
             width: root.cell - 8px;
-            tall: 28px;
+            tall: 44px;
             text: LightEditor.motion-name(motion);
             effect: motion == "still" ? "fixed" : motion == "fade" ? "cycle" : motion == "stars" ? "starlight" : motion;
             first: root.light.has-colours && root.light.colour.to-hsv().value > 0.1 ? root.light.colour : Theme.accent;
@@ -492,7 +492,7 @@ component EffectBlock inherits Block {
         }
     }
     if root.light.has-size: Value {
-        text: root.light.motion == "stars" ? @tr("How many") : @tr("Color width");
+        text: root.light.motion == "stars" ? @tr("How many") : (root.light.motion == "fire" || root.light.motion == "smoke" || root.light.motion == "rain" || root.light.motion == "storm" || root.light.motion == "fireworks" || root.light.motion == "scanner") ? @tr("Size") : @tr("Color width");
         value: root.light.size;
         shown: @tr("{}%", round(self.held));
         minimum: 5;
@@ -643,7 +643,7 @@ component ReactionEditor inherits VerticalLayout {
     in property <bool> enabled;
     in property <bool> wide;
     property <LightCard> light: LightEditor.light;
-    property <[string]> echoes: ["none", "fade", "line", "ripple"];
+    property <[string]> echoes: KeyboardEditor.keyboard.plays-alone ? ["none", "fade", "ripple"] : ["none", "fade", "glow", "line", "ripple"];
 
     spacing: 24px;
     Block {
@@ -651,9 +651,9 @@ component ReactionEditor inherits VerticalLayout {
             alignment: start;
             spacing: 8px;
             for echo[index] in root.echoes: StripTile {
-                width: min(150px, (root.room - 24px) / 4);
-                text: index == 0 ? @tr("Nothing") : index == 1 ? @tr("It lights up") : index == 2 ? @tr("Its row") : @tr("A ripple");
-                effect: index == 0 ? "off" : index == 1 ? "reactive" : index == 2 ? "line" : "ripple";
+                width: min(150px, (root.room - 32px) / 5);
+                text: echo == "none" ? @tr("Nothing") : echo == "fade" ? @tr("It lights up") : echo == "glow" ? @tr("Its halo") : echo == "line" ? @tr("Its row") : @tr("A ripple");
+                effect: echo == "none" ? "off" : echo == "fade" ? "reactive" : echo == "glow" ? "glow" : echo == "line" ? "line" : "ripple";
                 first: root.light.echo != "none" && root.light.colour.to-hsv().value > 0.1 ? root.light.colour : Theme.accent;
                 chosen: root.light.echo == echo;
                 enabled: root.enabled;
@@ -663,7 +663,7 @@ component ReactionEditor inherits VerticalLayout {
             }
         }
         Note {
-            text: root.light.echo == "none" ? @tr("Added on top of the background. RigsApp doesn’t read your keys while this is off.") : @tr("RigsApp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off.");
+            text: KeyboardEditor.keyboard.plays-alone ? @tr("The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile.") : root.light.echo == "none" ? @tr("Added on top of the background. RigsApp doesn’t read your keys while this is off.") : @tr("RigsApp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off.");
         }
     }
     if root.light.echo != "none" && root.wide: HorizontalLayout {
@@ -1098,7 +1098,7 @@ export component LightPanel inherits VerticalLayout {
                 color: Theme.text;
                 horizontal-stretch: 1;
             }
-            if !root.light.beyond: LinkButton {
+            if !root.light.beyond && LightEditor.presets.length > 6: LinkButton {
                 text: root.all ? @tr("Show fewer") : @tr("See all {}", LightEditor.presets.length);
                 tight: true;
                 clicked => {
@@ -1110,6 +1110,9 @@ export component LightPanel inherits VerticalLayout {
             enabled: root.enabled;
             room: root.room;
             all: root.all;
+        }
+        if root.keyboard.plays-alone: Note {
+            text: @tr("This keyboard plays its effects by itself, on every key at once. An effect on just a few keys stays still. A wave in your own colors or at a lower brightness becomes a fade.");
         }
     }
     if root.background: ColourRow {
@@ -1127,7 +1130,7 @@ export component LightPanel inherits VerticalLayout {
             LightEditor.set-colour-text(text);
         }
     }
-    if root.background && root.keyboard.effects: ClipRow {
+    if root.background && root.keyboard.effects && !root.keyboard.plays-alone: ClipRow {
         enabled: root.enabled;
         wide: root.wide;
         room: root.room;
@@ -1139,7 +1142,7 @@ export component LightPanel inherits VerticalLayout {
             tabs: [
                 { icon: "keyboard", hue: Theme.kind-key, there: !root.background, name: @tr("On the keys"), value: LightEditor.whole-name() },
                 { icon: "sliders-horizontal", hue: Theme.kind-click, there: root.adjustable, name: @tr("Adjust this effect"), value: root.light.mixed ? "" : LightEditor.motion-name(root.light.motion) },
-                { icon: "hand-tap", hue: Theme.kind-device, there: root.keyboard.effects, name: @tr("On key press"), value: root.light.echo == "none" ? @tr("Nothing") : root.light.echo == "fade" ? @tr("It lights up") : root.light.echo == "line" ? @tr("Its row") : @tr("A ripple") },
+                { icon: "hand-tap", hue: Theme.kind-device, there: root.keyboard.effects, name: @tr("On key press"), value: root.light.echo == "none" ? @tr("Nothing") : root.light.echo == "fade" ? @tr("It lights up") : root.light.echo == "glow" ? @tr("Its halo") : root.light.echo == "line" ? @tr("Its row") : @tr("A ripple") },
                 { icon: "moon", hue: Theme.kind-macro, there: root.keyboard.effects, name: @tr("When I’m away"), value: root.light.idle == "never" ? @tr("Nothing changes") : root.light.idle == "off" ? @tr("Off after {}", LightEditor.while-away(root.light.after)) : @tr("Another effect after {}", LightEditor.while-away(root.light.after)) },
                 { icon: "game-controller", hue: Theme.kind-pc, there: MatchEditor.shown.there, name: @tr("My games"), value: MatchEditor.shown.playing == 0 ? @tr("Not shown") : MatchEditor.shown.playing == 1 ? @tr("One on the keys") : @tr("{} on the keys", MatchEditor.shown.playing) },
                 { icon: "arrow-counter-clockwise", hue: Theme.kind-web, there: !root.in-game, name: @tr("Just try it"), value: root.keyboard.ram ? @tr("Trying") : "" },

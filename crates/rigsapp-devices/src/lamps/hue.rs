@@ -309,7 +309,7 @@ impl Link for Bridge {
                 }
             }
             Glow::Colour(colour) => order["color"] = xy(*colour),
-            Glow::Moves { .. } | Glow::Own(_) => {}
+            Glow::Moves { .. } | Glow::Painted { .. } | Glow::Own(_) => {}
         }
         if let Some(stop) = stop {
             self.put(lamp, &stop)?;

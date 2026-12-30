@@ -317,6 +317,73 @@ fn a_streak_shows_colours_and_stores_none() {
     assert!(quiet.transport().shown.is_some());
 }
 
+/// The effects it knows are left to it; the others are sent picture by picture.
+#[test]
+fn a_streak_plays_the_effects_it_knows() {
+    use rigsapp_core::light_show::{Colour, Echo, Idle, Layer, Motion, Reaction, Show, usual};
+    use rigsapp_hid::fnatic_streak::{Direction, Effect, Style};
+
+    let db = DeviceDb::builtin().unwrap();
+    let spec = db.find_id("ministreak").unwrap();
+    let on = |spec: &DeviceSpec, effect| Show {
+        layers: vec![Layer {
+            keys: spec.keys.iter().map(|key| key.id.clone()).collect(),
+            effect,
+        }],
+        ..Show::default()
+    };
+    let own = |effect, brightness| stage::own_effect(spec, &on(spec, effect), false, brightness);
+    let mut streak = StreakDevice::new(SimulatedStreak::second());
+
+    let mut wave = usual(Motion::Wave, None);
+    wave.angle = 180;
+    wave.period_ms /= 2;
+    Board::play(&mut streak, &own(wave.clone(), 3).unwrap()).unwrap();
+    let expected = Effect::Wave {
+        style: Style::Rainbow,
+        speed: 75,
+        direction: Direction::Left,
+    };
+    assert_eq!(streak.transport().plays, Some(expected));
+
+    // Dimmed through its colours.
+    Board::play(&mut streak, &own(usual(Motion::Breathing, None), 1).unwrap()).unwrap();
+    let Some(Effect::Pulse {
+        style: Style::One(colour),
+        speed: 50,
+    }) = streak.transport().plays
+    else {
+        panic!("{:?}", streak.transport().plays);
+    };
+    assert!(colour != Rgb::BLACK && colour.blue < 0x40, "{colour:?}");
+    Board::play(&mut streak, &own(usual(Motion::Fade, None), 3).unwrap()).unwrap();
+    assert!(matches!(streak.transport().plays, Some(Effect::Fade { .. })));
+    assert!(streak.transport().unknown.is_empty() && streak.transport().stored == 0);
+
+    // Presses are answered by the keyboard. Only firmware 2 has to be left alone.
+    let mut pressed = on(spec, wave.clone());
+    pressed.reaction = Some(Reaction {
+        echo: Echo::Line,
+        colour: Colour([0xFF; 3]),
+        lasts_ms: 600,
+    });
+    Board::play(&mut streak, &stage::own_effect(spec, &pressed, false, 3).unwrap()).unwrap();
+    assert!(matches!(streak.transport().plays, Some(Effect::Ripple { .. })));
+    assert!(streak.plays_alone().unwrap());
+    assert!(!StreakDevice::new(SimulatedStreak::mini()).plays_alone().unwrap());
+
+    // On some keys only, or off: a picture.
+    assert_eq!(own(wave.clone(), 0), None);
+    let mut some_keys = on(spec, wave.clone());
+    some_keys.layers[0].keys.pop();
+    assert_eq!(stage::own_effect(spec, &some_keys, false, 3), None);
+    some_keys.idle = Some(Idle {
+        after_s: 60,
+        effect: Some(wave),
+    });
+    assert!(stage::own_effect(spec, &some_keys, true, 3).is_some());
+}
+
 #[test]
 fn every_older_corsair_keyboard_of_the_base_is_known() {
     use rigsapp_hid::corsair_nxp::live;

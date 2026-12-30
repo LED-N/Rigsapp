@@ -10,8 +10,11 @@
 //!
 //! The same types go in the user's files and through the local channel.
 
+pub mod alone;
 pub mod clip;
 pub mod presets;
+mod scenery;
+pub mod scenes;
 
 use std::collections::BTreeMap;
 use std::f32::consts::{PI, TAU};
@@ -26,13 +29,14 @@ use crate::matches::{Painting, Role, Roles};
 
 pub use clip::{Clip, Film};
 pub use presets::{PRESETS, Preset, preset, usual};
+pub use scenes::{Canvas, Painted, SCENES, Scene, scene};
 
 /// The most colours of one effect.
 pub const MAX_STOPS: usize = 8;
 /// How long one round of an effect takes, in milliseconds.
 pub const PERIODS: std::ops::RangeInclusive<u32> = 500..=60_000;
-/// How much of the keyboard's width holds every colour once, in percent; for stars, how many
-/// of the keys shine.
+/// How much of the keyboard's width holds every colour once, in percent; for stars and rain, how
+/// many keys or columns shine; for the other scenery, how large what is drawn is.
 pub const SIZES: std::ops::RangeInclusive<u16> = 5..=400;
 /// How long the reaction to a press lasts, in milliseconds.
 pub const REACTIONS: std::ops::RangeInclusive<u32> = 100..=5_000;
@@ -47,6 +51,12 @@ pub struct Colour(pub [u8; 3]);
 
 impl Colour {
     pub const BLACK: Self = Self([0; 3]);
+
+    /// 0xRRGGBB.
+    pub(crate) const fn from_number(number: u32) -> Self {
+        let [_, red, green, blue] = number.to_be_bytes();
+        Self([red, green, blue])
+    }
 
     /// From this colour (`share` 0) to `other` (1).
     pub fn toward(self, other: Self, share: f32) -> Self {
@@ -75,8 +85,7 @@ impl FromStr for Colour {
             return Err(format!("\"{text}\" is not a colour (RRGGBB)"));
         }
         let value = u32::from_str_radix(digits, 16).map_err(|error| error.to_string())?;
-        let [_, red, green, blue] = value.to_be_bytes();
-        Ok(Self([red, green, blue]))
+        Ok(Self::from_number(value))
     }
 }
 
@@ -120,6 +129,20 @@ pub enum Motion {
     /// Keys light up here and there, in one of the colours but the first, which is the
     /// background.
     Stars,
+    /// Clouds of the colours drift slowly into one another.
+    Smoke,
+    /// Flames from the bottom row: the last colour is the hottest.
+    Fire,
+    /// Drops cross the first colour, each in one of the others, with a tail.
+    Rain,
+    /// Clouds of every colour but the last, which is the lightning.
+    Storm,
+    /// Bursts here and there on the first colour, each in one of the others.
+    Fireworks,
+    /// Each key is a bulb of one of the colours; they take turns shining.
+    Bulbs,
+    /// A bar goes to the end and back: the last colour, fading to the first behind it.
+    Scanner,
     /// The sound the PC plays: a column per pitch, low ones on the left, as high as it is loud.
     Spectrum,
     /// What the PC's screen shows, each part of it on the keys below it. No colour of its own.
@@ -130,7 +153,7 @@ pub enum Motion {
 
 impl Motion {
     /// Those chosen by their kind alone: a clip starts from a file.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 16] = [
         Self::Gradient,
         Self::Breathing,
         Self::Fade,
@@ -138,13 +161,23 @@ impl Motion {
         Self::Circle,
         Self::Spiral,
         Self::Stars,
+        Self::Smoke,
+        Self::Fire,
+        Self::Rain,
+        Self::Storm,
+        Self::Fireworks,
+        Self::Bulbs,
+        Self::Scanner,
         Self::Spectrum,
         Self::Mirror,
     ];
 
     /// It has a direction in degrees (0: to the right, 90: down).
     pub fn has_angle(self) -> bool {
-        matches!(self, Self::Gradient | Self::Wave | Self::Spectrum)
+        matches!(
+            self,
+            Self::Gradient | Self::Wave | Self::Rain | Self::Scanner | Self::Spectrum
+        )
     }
 
     /// It has two ways to go (`reverse`).
@@ -153,7 +186,10 @@ impl Motion {
     }
 
     pub fn has_size(self) -> bool {
-        matches!(self, Self::Wave | Self::Circle | Self::Spiral | Self::Stars)
+        !matches!(
+            self,
+            Self::Gradient | Self::Breathing | Self::Fade | Self::Bulbs | Self::Spectrum | Self::Mirror | Self::Clip
+        )
     }
 
     /// It goes round at its own speed.
@@ -263,6 +299,8 @@ pub struct Layer {
 pub enum Echo {
     /// The key lights up, then goes out.
     Fade,
+    /// The key lights up, its neighbours a little.
+    Glow,
     /// Along its row, both ways.
     Line,
     /// A ring around it.
@@ -276,6 +314,16 @@ pub struct Reaction {
     pub echo: Echo,
     pub colour: Colour,
     pub lasts_ms: u32,
+}
+
+impl Reaction {
+    pub fn check(&self) -> Result<(), String> {
+        if REACTIONS.contains(&self.lasts_ms) {
+            Ok(())
+        } else {
+            Err("a reaction lasts 0.1 to 5 seconds".to_owned())
+        }
+    }
 }
 
 /// The lighting shown when nobody has used the PC for a while.
@@ -360,11 +408,8 @@ impl Show {
                 }
             }
         }
-        if self
-            .reaction
-            .is_some_and(|reaction| !REACTIONS.contains(&reaction.lasts_ms))
-        {
-            return Err("a reaction lasts 0.1 to 5 seconds".to_owned());
+        if let Some(reaction) = &self.reaction {
+            reaction.check()?;
         }
         if let Some(idle) = &self.idle {
             if !IDLE.contains(&idle.after_s) {
@@ -619,7 +664,11 @@ impl Stage {
     }
 
     fn effect_at(&self, effect: &Effect, key: usize, moment: &Moment<'_>) -> Colour {
-        let point = self.points[key];
+        self.effect_on(effect, key, self.points[key], moment)
+    }
+
+    /// `key` also tells the lights apart that shine each at its own time.
+    fn effect_on(&self, effect: &Effect, key: usize, point: Point, moment: &Moment<'_>) -> Colour {
         let (x, y) = (point.x - self.middle.x, point.y - self.middle.y);
         // Rounds since the start. In double precision: after days, a single one would stutter.
         let turns = moment.time.as_secs_f64() / (f64::from(effect.period_ms) / 1000.0);
@@ -640,6 +689,16 @@ impl Stage {
             Motion::Circle => effect.sample_round(x.hypot(y) / size - way * turn),
             Motion::Spiral => effect.sample_round(way * y.atan2(x) / TAU + x.hypot(y) / size - turn),
             Motion::Stars => stars(effect, key, turns),
+            Motion::Bulbs => scenery::bulbs(effect, x, y, turns),
+            Motion::Smoke | Motion::Fire | Motion::Rain | Motion::Storm | Motion::Fireworks | Motion::Scanner => {
+                scenery::Scenery {
+                    effect,
+                    turns,
+                    width: self.width,
+                    height: self.height,
+                }
+                .at(x, y)
+            }
             Motion::Spectrum => {
                 let (along, half) = self.along(effect.angle, x, y);
                 let colour = effect.sample(0.5 + along / (2.0 * half));
@@ -665,7 +724,7 @@ impl Stage {
                     Some((film, clip)) => {
                         clip.colour(film, turn, Point { x, y }, (self.width + 1.0, self.height + 1.0))
                     }
-                    None => self.still[key],
+                    None => self.still.get(key).copied().unwrap_or_default(),
                 }
             }
         }
@@ -707,6 +766,8 @@ impl Stage {
             let light = match reaction.echo {
                 Echo::Fade if press.key == key => left,
                 Echo::Fade => 0.0,
+                // Full on the key, half on those that touch it, nothing two keys away.
+                Echo::Glow => (1.0 - dx.hypot(dy) / 2.0).clamp(0.0, 1.0) * left,
                 // The front runs away from the key, three keys of light behind it.
                 Echo::Line if dy <= 0.5 => {
                     let behind = age * self.width - dx;

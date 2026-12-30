@@ -158,7 +158,6 @@ component Every inherits VerticalLayout {
 
 export component HardwarePage inherits VerticalLayout {
     // There are lights inside the PC to set, on their page.
-    in property <bool> case-lights;
     in property <[InventoryRow]> inventory;
     in property <length> page-width;
     callback open-page(int);
@@ -258,7 +257,7 @@ export component HardwarePage inherits VerticalLayout {
             clicked => { root.open-page(11); }
         }
     }
-    if Hardware.lamps.length > 0 || Hardware.sdk-present || root.case-lights: SettingRow {
+    SettingRow {
         icon: "palette";
         hue: Theme.kind-media;
         text: @tr("PC lights");

@@ -18,6 +18,7 @@ import { DisguiseEditor, DisguisePanel } from "disguise.slint";
 import { SoundsEditor, SoundsPanel } from "soundboard.slint";
 import { DriverFolder } from "drivers.slint";
 import { DevicePicture } from "devices.slint";
+import { CardFacts } from "sound-card.slint";
 import { MicrophoneModels, MicrophoneRow, WhichMicrophone } from "which-microphone.slint";
 import { EffectsPanel, PresetEditor } from "preset.slint";
 
@@ -340,6 +341,9 @@ export component MicrophonePage {
     property <bool> running: root.microphone.status == "running";
     // The one in use, or the one pointed at before.
     property <MicrophoneRow> pointed: root.microphone-index >= 0 && root.microphone-index < MicrophoneModels.rows.length ? MicrophoneModels.rows[root.microphone-index] : { windows: "" };
+    // It comes through a sound card, whose gain RigsApp does not set.
+    property <bool> carded: root.pointed.card.place != "";
+    property <bool> gained: root.carded && root.pointed.card.place != "effects";
     // Two columns, four voices on a row.
     property <bool> wide: root.page-width >= 760px;
     // Measuring the voice: opened by the voice made for the user.
@@ -416,6 +420,7 @@ export component MicrophonePage {
                             }
                         }
                         WhichMicrophone { microphone: root.pointed; }
+                        if root.pointed.card.place != "": CardFacts { card: root.pointed.card; }
                     }
                     Text {
                         text: root.microphones.length == 0 ? @tr("Plug in a microphone and check the recording devices in Windows.")
@@ -529,6 +534,8 @@ export component MicrophonePage {
             }
         }
 
+        if root.used && root.carded: CardFacts { card: root.pointed.card; }
+
         // What keeps the microphone from running.
         if root.used && !SetupCheck.cable && SetupCheck.installer: CableSetup { }
         if root.used && root.status-text != "": Problem {
@@ -581,7 +588,7 @@ export component MicrophonePage {
             }
             Text {
                 horizontal-stretch: 1;
-                text: root.heard == "muted" ? @tr("Muted: nobody can hear you.") : root.heard == "off" ? @tr("The microphone isn’t running.") : root.heard == "good" ? @tr("They can hear you well") : root.heard == "faint" ? @tr("They can barely hear you. Move closer or turn up the volume.") : root.heard == "clipping" ? @tr("Your microphone is distorting. Move back a little, or lower its gain.") : @tr("Say something to check.");
+                text: root.heard == "muted" ? @tr("Muted: nobody can hear you.") : root.heard == "off" ? @tr("The microphone isn’t running.") : root.heard == "good" ? @tr("They can hear you well") : root.heard == "faint" && root.gained ? @tr("They can barely hear you. Move closer or turn up the gain of your sound card.") : root.heard == "faint" ? @tr("They can barely hear you. Move closer or turn up the volume.") : root.heard == "clipping" && root.gained ? @tr("Your microphone is distorting. Move back a little, or lower the gain of your sound card.") : root.heard == "clipping" ? @tr("Your microphone is distorting. Move back a little, or lower its gain.") : @tr("Say something to check.");
                 color: Theme.text-soft;
                 wrap: word-wrap;
             }
@@ -753,6 +760,11 @@ export component MicrophonePage {
                     toggled(on) => {
                         root.set-own-voice(on, root.headset.own-volume);
                     }
+                }
+                if root.gained: Text {
+                    text: @tr("Your sound card may do this itself, with no delay: that’s direct monitoring. Use only one of the two.");
+                    color: Theme.text-label;
+                    wrap: word-wrap;
                 }
                 if root.headset.own-voice && root.headset.own-problem != "": Text {
                     text: root.headset.own-problem;

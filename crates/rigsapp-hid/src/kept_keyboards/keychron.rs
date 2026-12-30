@@ -798,26 +798,29 @@ impl<T: Transport + Send> Keychron<T> {
         // These have no duration nor brightness of their own here.
         let (period_ms, brightness) = (4000, 100);
         let kind = self.board.kinds.iter().find(|(number, _)| *number == effect);
-        let light = kind.map(|(_, kind)| match kind {
-            LightKind::Off => Light::Off,
-            LightKind::Colours => Light::Colours {
-                everywhere: colour,
-                keys: Vec::new(),
-            },
-            LightKind::Breathing => Light::Breathing {
-                colour,
-                period_ms,
-                brightness,
-            },
-            LightKind::Cycle => Light::Cycle { period_ms, brightness },
-            LightKind::Wave => Light::Wave {
-                period_ms,
-                brightness,
-                direction: Direction::Right,
-            },
-            LightKind::Reactive => Light::Reactive { colour },
-            LightKind::Ripple => Light::Ripple { colour },
-            LightKind::Starlight => Light::Starlight { colour },
+        let light = kind.and_then(|(_, kind)| {
+            Some(match kind {
+                LightKind::Off => Light::Off,
+                LightKind::Colours => Light::Colours {
+                    everywhere: colour,
+                    keys: Vec::new(),
+                },
+                LightKind::Breathing => Light::Breathing {
+                    colour,
+                    period_ms,
+                    brightness,
+                },
+                LightKind::Cycle => Light::Cycle { period_ms, brightness },
+                LightKind::Wave => Light::Wave {
+                    period_ms,
+                    brightness,
+                    direction: Direction::Right,
+                },
+                LightKind::Reactive => Light::Reactive { colour },
+                LightKind::Ripple => Light::Ripple { colour },
+                LightKind::Starlight => Light::Starlight { colour },
+                LightKind::Painted => return None,
+            })
         });
         Ok(Some((self.board.lights(), light)))
     }
@@ -1079,6 +1082,7 @@ impl<T: Transport + Send> KeptKeyboard for Keychron<T> {
             Light::Reactive { colour } => (LightKind::Reactive, Some(*colour)),
             Light::Ripple { colour } => (LightKind::Ripple, Some(*colour)),
             Light::Starlight { colour } => (LightKind::Starlight, Some(*colour)),
+            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         let known = self.board.kinds.iter().find(|(_, known)| *known == kind);
         let effect = known.ok_or_else(|| refused("the keyboard cannot show this light"))?.0;

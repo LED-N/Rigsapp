@@ -1,6 +1,21 @@
 {
-  "revision": 2,
+  "revision": 3,
   "models": [
+    {
+      "usb": "1D57:211F",
+      "name": "Attack Shark X3 Pro",
+      "kind": "mouse"
+    },
+    {
+      "usb": "1D57:FA60",
+      "name": "2.4 GHz receiver (Attack Shark and others)",
+      "kind": "receiver"
+    },
+    {
+      "usb": "1D57:FA65",
+      "name": "2.4 GHz receiver 8K (Attack Shark and others)",
+      "kind": "receiver"
+    },
     {
       "usb": "1038:1642",
       "name": "SteelSeries Apex Pro TKL Gen 3",

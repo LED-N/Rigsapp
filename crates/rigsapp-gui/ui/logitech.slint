@@ -786,7 +786,7 @@ component EffectTiles {
     // Black shows no colour.
     property <color> shown: root.colour.to-hsv().value > 0.1 ? root.colour : Theme.accent;
 
-    height: ceil(root.count / root.columns) * 84px - 8px;
+    height: ceil(root.count / root.columns) * 96px - 8px;
     if root.own: StripTile {
         x: 0px;
         y: 0px;
@@ -794,7 +794,7 @@ component EffectTiles {
         enabled: root.enabled;
         text: LogitechText.light-name("own");
         strip: @linear-gradient(90deg, Theme.control-border, Theme.asleep 50%, Theme.control-border);
-        tall: 36px;
+        tall: 48px;
         chosen: root.current == "own";
         clicked => {
             root.chosen("own");
@@ -802,7 +802,7 @@ component EffectTiles {
     }
     for effect[index] in root.effects: StripTile {
         x: mod(index + root.before, root.columns) * (root.cell + 8px);
-        y: floor((index + root.before) / root.columns) * 84px;
+        y: floor((index + root.before) / root.columns) * 96px;
         width: root.cell;
         enabled: root.enabled;
         text: LogitechText.light-name(effect);
@@ -935,16 +935,16 @@ component NumberedEffects inherits VerticalLayout {
 
     spacing: 10px;
     Rectangle {
-        height: ceil(root.count / root.columns) * 84px - 8px;
+        height: ceil(root.count / root.columns) * 96px - 8px;
         for value[index] in root.item.values: StripTile {
             visible: index < root.count;
             x: mod(index, root.columns) * root.cell;
-            y: index < root.count ? floor(index / root.columns) * 84px : 0px;
+            y: index < root.count ? floor(index / root.columns) * 96px : 0px;
             width: root.cell - 8px;
             enabled: root.enabled && index < root.count;
             text: LogitechText.choice(root.item, value);
             effect: EffectArt.numbered(value);
-            tall: 36px;
+            tall: 48px;
             strip: Theme.control-border;
             chosen: root.item.value == value;
             clicked => {

@@ -12,6 +12,7 @@
 //! what it learns in a [`Tracker`]; it sets a receiver's notification flags (in its RAM) for
 //! that.
 
+pub(crate) mod ask;
 pub(crate) mod dongle;
 pub mod history;
 mod tracker;
@@ -218,16 +219,19 @@ pub fn snapshot(usb: bool) -> Vec<Sample> {
         .collect();
     if usb {
         list.extend(
-            rigsapp_hid::keychron::connected()
+            rigsapp_hid::keychron::connected(|id, model, read| ask::ask(id, model.name, |_| false, read))
                 .into_iter()
-                .map(|(id, model, status)| Sample {
+                .map(|(id, model, answer)| Sample {
                     key: crate::inventory::instance("keychron", &id),
                     name: model.name.to_owned(),
-                    status: Some(status),
+                    connected: matches!(answer, ask::Answer::Told(_)),
+                    status: match answer {
+                        ask::Answer::Told(status) => Some(status),
+                        ask::Answer::Silent => None,
+                    },
                     via: Via::Keychron {
                         receiver: model.receiver,
                     },
-                    connected: true,
                     product_id: None,
                 }),
         );

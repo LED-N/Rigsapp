@@ -87,6 +87,13 @@ export global Fans {
     in-out property <bool> can-undo;
     // "absent", "graphics", "unknown", "ready", "outdated".
     in-out property <string> helper;
+    // Fans turn on the motherboard; on a graphics card.
+    in-out property <bool> board-turns;
+    in-out property <bool> card-turns;
+    // How the last setup ended when it did nothing: "refused" at Windows' prompt, or "failed".
+    in-out property <string> setup-problem;
+    // Boxes and coolers it sees without knowing how to set their fans.
+    in-out property <[string]> still;
     // Asked for: the setup and Windows' prompt are open.
     in-out property <bool> working;
     // This copy of Rigsapp has a setup beside it.
@@ -555,6 +562,7 @@ component Offer inherits VerticalLayout {
 
 // The fans that are not on USB: to turn on, once.
 component InsidePart inherits VerticalLayout {
+    callback open-lights();
     alignment: start;
     spacing: 12px;
     Text {
@@ -565,7 +573,25 @@ component InsidePart inherits VerticalLayout {
         wrap: word-wrap;
     }
     Hint {
-        text: @tr("Windows only lets an administrator control them, so RigsApp adds a small program that does just that. Windows asks you once, and you can remove it here.");
+        text: (Fans.helper == "absent" ? @tr("They don’t show up here until you turn this on.") + " " : "")
+            + @tr("Windows only lets an administrator control them, so RigsApp adds a small program that does just that. Windows asks you once, and you can remove it here.");
+    }
+    if Fans.setup-problem != "" && !Fans.working: Text {
+        text: Fans.setup-problem == "refused" ? @tr("Windows didn’t get your permission, so nothing changed.") : @tr("The setup didn’t finish. Try again in a moment.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if Fans.helper == "ready" && !Fans.board-turns: SettingRow {
+        icon: "fan";
+        hue: Theme.kind-web;
+        text: @tr("No fan is spinning on the motherboard");
+        detail: @tr("Yours are probably plugged into a separate box or straight into the power supply. RigsApp can’t change their speed.");
+    }
+    if (Fans.helper == "graphics" || Fans.helper == "unknown") && !Fans.card-turns: SettingRow {
+        icon: "graphics-card";
+        hue: Theme.kind-web;
+        text: @tr("No graphics card fan found");
+        detail: @tr("Only NVIDIA cards can be adjusted for now.");
     }
     if Fans.helper == "unknown": Text {
         text: @tr("RigsApp doesn’t know this motherboard’s fan controller yet, so its fans stay as they are. The graphics card fans can be adjusted.");
@@ -577,7 +603,8 @@ component InsidePart inherits VerticalLayout {
         color: Theme.warning;
         wrap: word-wrap;
     }
-    Rule { }
+    // A row already ends with its own line.
+    if !(Fans.helper == "ready" && !Fans.board-turns) && !(Fans.helper == "graphics" && !Fans.card-turns): Rule { }
     if Fans.helper == "absent" || Fans.helper == "outdated": Offer {
         title: @tr("Graphics card only");
         text: @tr("NVIDIA cards. No driver added.");
@@ -604,9 +631,27 @@ component InsidePart inherits VerticalLayout {
     }
     if Fans.working: Hint { text: @tr("Answer the Windows prompt, then wait a few seconds…"); }
     if !Fans.installable: Hint { text: @tr("Only the installed version of RigsApp can do it."); }
+    if Fans.helper == "absent" || Fans.working || !Fans.installable: Rule { }
+    for name in Fans.still: SettingRow {
+        icon: "fan";
+        hue: Theme.kind-none;
+        text: name;
+        detail: @tr("RigsApp sees it, but can’t change its speed yet.");
+    }
+    SettingRow {
+        icon: "palette";
+        hue: Theme.kind-media;
+        text: @tr("Their colors");
+        detail: @tr("They’re on the Lights page. No need to turn anything on here first.");
+        SecondaryButton {
+            text: @tr("See the lights");
+            clicked => { root.open-lights(); }
+        }
+    }
 }
 
 export component FansPage inherits VerticalLayout {
+    callback open-page(int);
     in property <length> page-width;
     property <length> room: root.page-width + 16px;
     property <bool> wide: root.page-width >= 720px;
@@ -701,7 +746,10 @@ export component FansPage inherits VerticalLayout {
     }
     if Fans.read && root.open == root.inside: HorizontalLayout {
         alignment: start;
-        InsidePart { width: root.wide ? min(root.room, 760px) : root.room; }
+        InsidePart {
+            width: root.wide ? min(root.room, 760px) : root.room;
+            open-lights => { root.open-page(14); }
+        }
     }
     if Fans.read && root.count > 0: PageFoot {
         folds: false;

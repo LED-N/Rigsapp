@@ -132,6 +132,11 @@ static LOGO_WHEEL_11: Leds = row(
     &[Off, Colours, Cycle, Wave],
     &[LOGO, WHEEL, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230],
 );
+static WHEEL_11: Leds = row(
+    &[EVERY_ZONE],
+    &[Off, Colours, Cycle, Wave],
+    &[WHEEL, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230],
+);
 static WHEEL_LOGO_5: Leds = row(
     &[EVERY_ZONE],
     &[Off, Colours, Cycle, Wave],
@@ -412,6 +417,25 @@ pub static MODELS: &[Model] = &[
         SIMPLE,
         &DARK,
     ),
+    // The same, in carbon fiber.
+    mouse(
+        0x00EF,
+        "DeathAdder V4 Pro",
+        ItsCable,
+        45000,
+        Extended(8000),
+        SIMPLE,
+        &DARK,
+    ),
+    mouse(
+        0x00F0,
+        "DeathAdder V4 Pro",
+        Receiver,
+        45000,
+        Extended(8000),
+        SIMPLE,
+        &DARK,
+    ),
     lifted(
         mouse(0x00C0, "Viper V3 Pro", ItsCable, 35000, Extended(1000), SIMPLE, &DARK),
         true,
@@ -496,6 +520,25 @@ pub static MODELS: &[Model] = &[
         Legacy,
         BASILISK,
         &LOGO_WHEEL_11,
+    ),
+    // The same in "Phantom Green", whose logo is not lit.
+    mouse(
+        0x00D6,
+        "Basilisk V3 Pro 35K",
+        ItsCable,
+        35000,
+        Legacy,
+        BASILISK,
+        &WHEEL_11,
+    ),
+    mouse(
+        0x00D7,
+        "Basilisk V3 Pro 35K",
+        Receiver,
+        35000,
+        Legacy,
+        BASILISK,
+        &WHEEL_11,
     ),
     mouse(
         0x00B9,

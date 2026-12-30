@@ -20,6 +20,7 @@ use rigsapp_hid::logitech_hidpp20::options::{DeviceOption, OptionValue};
 use rigsapp_hid::logitech_hidpp20::{self as hidpp, DeviceType, GameKeys};
 
 use crate::Error;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::logitech::{AllWanted, Changed, Device, Events, HYPERX_INDEX, Maker, Place, Scan, Wanted, another, asleep};
@@ -71,6 +72,16 @@ impl Endpoint {
             Self::Mouse(mouse, _) => mouse.model.name,
             Self::Lamps(lamps) => lamps.model.name,
         }
+    }
+
+    /// For the log.
+    fn called(&self) -> String {
+        let (vendor, product) = match self {
+            Self::Headset(headset) => (headset.vendor_id, headset.product_id),
+            Self::Mouse(mouse, _) => (mouse.vendor_id, mouse.product_id),
+            Self::Lamps(lamps) => (lamps.vendor_id, lamps.product_id),
+        };
+        format!("HyperX {} ({vendor:04X}:{product:04X})", self.name())
     }
 
     fn kind(&self) -> DeviceType {
@@ -166,7 +177,7 @@ pub(crate) fn scan(wanted: &AllWanted, scan: &mut Scan) -> Result<(), Error> {
                 scan.devices.retain(|known| known.key != device.key);
                 scan.devices.push(device);
             }
-            Err(error) => scan.unread.push(format!("HyperX {}: {error}", endpoint.name())),
+            Err(error) => scan.unread.push(format!("{}: {error}", endpoint.called())),
         }
         scan.endpoints.push(endpoint.path().to_owned());
     }
@@ -298,19 +309,23 @@ pub(crate) fn batteries() -> Vec<Sample> {
     };
     let mut samples: Vec<Sample> = Vec::new();
     for endpoint in endpoints(&list) {
-        let read = match &endpoint {
-            Endpoint::Headset(headset) if !headset.model.has_own_battery_reader => {
-                headset.connect().and_then(|mut headset| headset.battery())
-            }
-            Endpoint::Mouse(mouse, _) if mouse.model.has_battery => {
-                mouse.connect().and_then(|mut mouse| mouse.battery())
-            }
-            _ => continue,
+        let has_battery = match &endpoint {
+            Endpoint::Headset(headset) => !headset.model.has_own_battery_reader,
+            Endpoint::Mouse(mouse, _) => mouse.model.has_battery,
+            Endpoint::Lamps(_) => false,
         };
-        let (status, connected) = match read {
-            Ok(status) => (Some(status), true),
-            Err(error) if is_silence(&error) => (None, false),
-            Err(_) => continue,
+        if !has_battery {
+            continue;
+        }
+        let read = || match &endpoint {
+            Endpoint::Headset(headset) => headset.connect()?.battery().map(Some),
+            Endpoint::Mouse(mouse, _) => mouse.connect()?.battery().map(Some),
+            Endpoint::Lamps(_) => Ok(None),
+        };
+        let (status, connected) = match ask(endpoint.path(), &endpoint.called(), is_silence, read) {
+            Some(Answer::Told(status)) => (Some(status), true),
+            Some(Answer::Silent) => (None, false),
+            None => continue,
         };
         let key = endpoint.key();
         match samples.iter_mut().find(|known| known.key == key) {

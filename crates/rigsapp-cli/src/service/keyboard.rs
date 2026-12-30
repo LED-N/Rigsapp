@@ -19,7 +19,7 @@ const WRITE_TIME: Duration = Duration::from_secs(15);
 const NAMED_KEYS: usize = 12;
 
 /// `service keyboard [--ram] [set <keys> <RRGGBB> | brightness <n> | end-trial
-/// | effect <keys> <preset|none> | press <light|row|ripple> <RRGGBB> [<ms>] | press none
+/// | effect <keys> <preset|none> | press <light|glow|row|ripple> <RRGGBB> [<ms>] | press none
 /// | away <minutes> <preset|off> | away none | match <game> <on|off> | own-lighting | mark | undo | setup … [--game <program>]]`.
 pub fn run(args: &[&str], device: Option<&str>) -> CliResult {
     let mut ram = false;
@@ -144,6 +144,7 @@ fn reaction(echo: &str, colour: &str, rest: &[&str]) -> Result<Reaction, Box<dyn
     Ok(Reaction {
         echo: match echo {
             "light" => Echo::Fade,
+            "glow" => Echo::Glow,
             "row" => Echo::Line,
             "ripple" => Echo::Ripple,
             _ => return Err(usage_error()),
@@ -375,6 +376,7 @@ mod tests {
             untested: false,
             onboard: 0,
             effects: false,
+            plays_alone: false,
             show: Show::default(),
             matches: None,
             missing_games: Vec::new(),

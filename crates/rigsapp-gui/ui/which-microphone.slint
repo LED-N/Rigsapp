@@ -2,6 +2,7 @@
 
 import { DropMenu, MenuRow } from "menu.slint";
 import { LinkButton } from "widgets.slint";
+import { SoundCard } from "sound-card.slint";
 
 export struct MicrophoneRow {
     // Its name in Windows, whole.
@@ -10,6 +11,8 @@ export struct MicrophoneRow {
     model: string,
     // The user said which one it is.
     told: bool,
+    // It is the input of a sound card: no model of microphone to choose, unless the user said so.
+    card: SoundCard,
 }
 
 export global MicrophoneModels {
@@ -17,7 +20,7 @@ export global MicrophoneModels {
     in property <[MicrophoneRow]> rows;
     // Those the user may choose from.
     in property <[string]> titles;
-    // -1: none of these.
+    // -1: none of these; -2: it is plugged into a sound card.
     callback tell(string, int);
 }
 
@@ -26,11 +29,11 @@ export component WhichMicrophone inherits HorizontalLayout {
     in property <MicrophoneRow> microphone;
 
     alignment: start;
-    if root.microphone.windows != "" && (root.microphone.told || root.microphone.model == ""): Rectangle {
+    if root.microphone.windows != "" && (root.microphone.told || (root.microphone.model == "" && root.microphone.card.place == "")): Rectangle {
         width: link.preferred-width;
         height: link.preferred-height;
         link := LinkButton {
-            text: root.microphone.told ? @tr("Not this model?") : @tr("Which model is it?");
+            text: root.microphone.card.place != "" ? @tr("Not a sound card?") : root.microphone.told ? @tr("Not this model?") : @tr("Which model is it?");
             tight: true;
             clicked => {
                 menu.show();
@@ -39,20 +42,28 @@ export component WhichMicrophone inherits HorizontalLayout {
         menu := DropMenu {
             width: 100%;
             height: 100%;
-            count: MicrophoneModels.titles.length + (root.microphone.told ? 1 : 0);
+            count: MicrophoneModels.titles.length + (root.microphone.told ? 2 : 1);
             label: link.text;
             picked(index) => {
-                MicrophoneModels.tell(root.microphone.windows, index < MicrophoneModels.titles.length ? index : -1);
+                MicrophoneModels.tell(root.microphone.windows, index == 0 ? -2 : index <= MicrophoneModels.titles.length ? index - 1 : -1);
+            }
+            MenuRow {
+                place: 0;
+                title: @tr("It’s plugged into a sound card");
+                checked: root.microphone.card.place != "";
+                clicked => {
+                    menu.pick(0);
+                }
             }
             for title[index] in MicrophoneModels.titles: MenuRow {
-                place: index;
+                place: index + 1;
                 title: title;
                 clicked => {
-                    menu.pick(index);
+                    menu.pick(self.place);
                 }
             }
             if root.microphone.told: MenuRow {
-                place: MicrophoneModels.titles.length;
+                place: MicrophoneModels.titles.length + 1;
                 title: @tr("None of these");
                 clicked => {
                     menu.pick(self.place);

@@ -3,6 +3,7 @@
 
 use std::error::Error;
 
+use rigsapp_core::light_show::{SCENES, scene};
 use rigsapp_core::light_sync::{BRIGHTNESS, Follows, Look, PERIODS, Pattern, Sync};
 use rigsapp_ipc::{Client, ReplyBody, RequestBody};
 
@@ -39,6 +40,16 @@ pub fn run(args: &[&str]) -> CliResult {
 
 fn change(sync: &mut Sync, args: &[&str]) -> CliResult {
     match args {
+        ["look"] => {
+            let names: Vec<&str> = SCENES.iter().map(|scene| scene.id).collect();
+            return Err(format!("the looks are: {}", names.join(", ")).into());
+        }
+        ["look", name] => {
+            let scene =
+                scene(name).ok_or_else(|| format!("no look is named \"{name}\": `service lights look` lists them"))?;
+            sync.look = Look::of_scene(scene, sync.look.brightness);
+            sync.on = true;
+        }
         [value] if !matches!(*value, "cycle" | "wave") => sync.on = switch(value)?,
         _ => change_look(&mut sync.look, args)?,
     }
@@ -61,14 +72,17 @@ pub fn change_look(look: &mut Look, args: &[&str]) -> CliResult {
                 _ => Pattern::Breathing,
             };
             look.colour = colour.parse()?;
+            look.scene = None;
             set_round(look, round)?;
         }
         ["cycle", round @ ..] => {
             look.pattern = Pattern::Cycle;
+            look.scene = None;
             set_round(look, round)?;
         }
         ["wave", round @ ..] => {
             look.pattern = Pattern::Wave;
+            look.scene = None;
             set_round(look, round)?;
         }
         _ => return Err(usage_error()),
@@ -93,6 +107,14 @@ fn set_round(look: &mut Look, round: &[&str]) -> CliResult {
 
 /// A light in a few words.
 pub fn described(look: &Look) -> String {
+    if let Some(scene) = &look.scene {
+        let seconds = f32::from(look.period_ms) / 1000.0;
+        return format!(
+            "the look {}, one round in {seconds} s, {} %",
+            scene.scene().id,
+            look.brightness
+        );
+    }
     let colour = match look.pattern.has_colour() {
         true => format!(" {}", look.colour),
         false => String::new(),

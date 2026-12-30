@@ -1140,6 +1140,7 @@ impl<T: Transport + Send> KeptKeyboard for Royuan<T> {
             Light::Ripple { colour } => (RIPPLE, Some(*colour)),
             Light::Reactive { colour } => (REACTIVE, Some(*colour)),
             Light::Starlight { colour } => (RAINDROPS, Some(*colour)),
+            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
         };
         self.choose_mode(&mut lights, mode);
         if let Light::Wave { direction, .. } = light {

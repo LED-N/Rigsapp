@@ -39,6 +39,8 @@ pub struct Plugged {
     audio: Vec<Entry>,
     /// The last list.
     devices: Vec<Device>,
+    /// The others, as last written in the log.
+    others: String,
 }
 
 impl Plugged {
@@ -59,6 +61,7 @@ impl Plugged {
             hid: Vec::new(),
             audio: Vec::new(),
             devices: Vec::new(),
+            others: String::new(),
         }
     }
 
@@ -163,6 +166,13 @@ impl Plugged {
                             kind: e.kind.clone(),
                         })
                         .collect();
+                    let others = others(&listed);
+                    if others != self.others {
+                        log::line(format_args!(
+                            "Other HID devices, without settings of their own here: {others}."
+                        ));
+                        self.others = others;
+                    }
                     self.hid = listed;
                     if devices != self.devices {
                         log::line(format_args!("Devices plugged in: {}.", names(&devices)));
@@ -220,6 +230,22 @@ fn device_details(details: Details) -> DeviceDetails {
     }
 }
 
+/// "1D57:FA60 receiver, 0B05:19AF hid", or "none": what tells an unknown device from afar. Never
+/// its name: a Bluetooth one may hold its owner's. Some have a page from another module.
+fn others(listed: &[Entry]) -> String {
+    let mut others: Vec<String> = listed
+        .iter()
+        .filter(|entry| entry.support == Support::Detected)
+        .filter_map(|entry| Some(format!("{} {}", entry.usb_id.as_ref()?, entry.kind)))
+        .collect();
+    others.sort();
+    others.dedup();
+    if others.is_empty() {
+        return "none".to_owned();
+    }
+    others.join(", ")
+}
+
 /// "Logitech G502 HERO, Corsair K70 LUX RGB", or "none".
 fn names(devices: &[Device]) -> String {
     if devices.is_empty() {
@@ -267,6 +293,8 @@ mod tests {
         let mut unknown = entry.clone();
         unknown.instance = "unknown".into();
         unknown.model = None;
+        unknown.name = "Somebody's mouse".into();
+        unknown.usb_id = Some("1D57:FA60".into());
         unknown.support = Support::Detected;
         unknown.capabilities.clear();
         plugged.done.send(Finished::Listed(Ok(vec![entry, unknown]))).unwrap();
@@ -284,6 +312,8 @@ mod tests {
         plugged.take_finished();
         assert_eq!(plugged.devices().len(), 1);
         assert_eq!(plugged.inventory().len(), 2);
+        assert_eq!(plugged.others, "1D57:FA60 mouse");
+        assert_eq!(others(&[]), "none");
 
         let client = ClientId(3);
         plugged

@@ -396,6 +396,7 @@ fn made_up(id: &str, tuned: bool) -> KeyboardDetails {
         vendor_app: None,
         // The K70 takes too long to show a picture.
         effects: id != "k70",
+        plays_alone: id == "ministreak",
         matches: (id != "k70").then(Looks::default),
         // The Apex shows every game; the others, how the page says that one is not on this PC.
         missing_games: if id == "apex" { Vec::new() } else { vec![Game::Dota] },

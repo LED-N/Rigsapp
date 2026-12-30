@@ -168,6 +168,11 @@ impl HidFile {
         self.output_len
     }
 
+    /// The same for its feature reports.
+    pub fn feature_len(&self) -> usize {
+        self.feature_len
+    }
+
     pub(crate) fn read_only(path: &str) -> io::Result<Self> {
         Self::open_access(path, GENERIC_READ)
     }

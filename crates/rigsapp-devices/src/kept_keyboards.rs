@@ -26,6 +26,7 @@ use rigsapp_hid::small_makers::{MemoryBackup, is_silence};
 
 use crate::Error;
 use crate::backups;
+use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::given;
 use crate::inventory::instance;
@@ -95,16 +96,21 @@ fn connect(endpoint: &Endpoint) -> Result<Box<dyn KeptKeyboard>, hidpp::Error> {
     Ok(keyboard)
 }
 
+/// For the log.
+fn called(endpoint: &Endpoint) -> String {
+    format!(
+        "{} ({:04X}:{:04X})",
+        endpoint.usb_name.as_deref().unwrap_or("a keyboard"),
+        endpoint.vendor_id,
+        endpoint.product_id
+    )
+}
+
 pub(crate) fn scan(scan: &mut Scan) -> Result<(), Error> {
     for endpoint in keyboards::find_endpoints(&list()?) {
         match connect(&endpoint).and_then(|mut keyboard| read_device(&mut *keyboard, &endpoint)) {
             Ok(device) => scan.devices.push(device),
-            Err(error) => scan.unread.push(format!(
-                "{} ({:04X}:{:04X}): {error}",
-                endpoint.usb_name.as_deref().unwrap_or("a keyboard"),
-                endpoint.vendor_id,
-                endpoint.product_id
-            )),
+            Err(error) => scan.unread.push(format!("{}: {error}", called(&endpoint))),
         }
         scan.endpoints.push(endpoint.path);
     }
@@ -311,21 +317,18 @@ pub(crate) fn batteries() -> Vec<Sample> {
                 connected,
                 product_id: Some(endpoint.product_id),
             };
-            match endpoint.connect() {
-                Ok(mut keyboard) => {
-                    let status = keyboard.battery().ok()??;
-                    Some(sample(model_of(&*keyboard), Some(status), true))
-                }
-                Err(error) if is_silence(&error) => {
+            let read = || {
+                let mut keyboard = endpoint.connect()?;
+                let status = keyboard.battery()?;
+                Ok(status.map(|status| (model_of(&*keyboard), status)))
+            };
+            Some(match ask(&endpoint.path, &called(endpoint), is_silence, read)? {
+                Answer::Told((name, status)) => sample(name, Some(status), true),
+                Answer::Silent => {
                     let name = endpoint.usb_name.clone();
-                    Some(sample(
-                        name.unwrap_or_else(|| Via::unnamed(kind).to_owned()),
-                        None,
-                        false,
-                    ))
+                    sample(name.unwrap_or_else(|| Via::unnamed(kind).to_owned()), None, false)
                 }
-                Err(_) => None,
-            }
+            })
         })
         .collect()
 }

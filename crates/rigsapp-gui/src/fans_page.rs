@@ -37,6 +37,8 @@ pub struct FansView {
     error: String,
     /// Windows' prompt is open.
     working: bool,
+    /// How the last setup ended, when it did nothing: as the window has it.
+    setup_problem: &'static str,
     /// What the fan may follow, as the window has it.
     names: crate::Choices,
 }
@@ -465,6 +467,8 @@ impl Controller {
         self.studio(RequestBody::MarkCooling);
         self.studio(RequestBody::Cooling);
         self.look_for_anti_cheat();
+        self.fans.setup_problem = "";
+        self.look_inside();
         self.show_fans();
     }
 
@@ -508,6 +512,11 @@ impl Controller {
         let what = what.to_owned();
         let started = std::thread::Builder::new().name("fan setup".to_owned()).spawn(move || {
             let outcome = std::process::Command::new(program).args(["--fans", &what]).status();
+            let problem = match &outcome {
+                Ok(status) if status.success() => "",
+                Ok(status) if status.code() == Some(REFUSED) => "refused",
+                _ => "failed",
+            };
             match outcome {
                 Ok(status) if status.success() => log::line(format_args!("Fan setup: \"{what}\" done.")),
                 Ok(status) if status.code() == Some(REFUSED) => {
@@ -516,9 +525,10 @@ impl Controller {
                 Ok(status) => log::line(format_args!("Fan setup: \"{what}\" failed ({status}).")),
                 Err(error) => log::line(format_args!("Fan setup: it did not start ({error}).")),
             }
-            let _ = slint::invoke_from_event_loop(|| {
+            let _ = slint::invoke_from_event_loop(move || {
                 crate::with_controller(|controller| {
                     controller.fans.working = false;
+                    controller.fans.setup_problem = problem;
                     controller.studio(RequestBody::Cooling);
                     controller.show_fans();
                 });
@@ -579,6 +589,10 @@ impl Controller {
             }
             .into(),
         );
+        let turns = |place: Place| (details.iter()).any(|details| details.units.iter().any(|unit| unit.place == place));
+        page.set_board_turns(turns(Place::Motherboard));
+        page.set_card_turns(turns(Place::Graphics));
+        page.set_setup_problem(view.setup_problem.into());
         page.set_working(view.working);
         page.set_installable(window.get_demo() || setup().is_some());
     }

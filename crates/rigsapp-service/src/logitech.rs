@@ -311,6 +311,8 @@ fn light_shown(light: &Light) -> DeviceLight {
         Light::Starlight { colour } => DeviceLight::Starlight {
             color: colour.to_string(),
         },
+        // Only ever shown with the other devices, never a device's own light.
+        Light::Painted { .. } => DeviceLight::Unknown,
     }
 }
 
@@ -376,6 +378,8 @@ fn kind_name(kind: LightKind) -> &'static str {
         LightKind::Ripple => "ripple",
         LightKind::Reactive => "reactive",
         LightKind::Starlight => "starlight",
+        // Never proposed for one device alone.
+        LightKind::Painted => "painted",
     }
 }
 
@@ -583,6 +587,8 @@ pub struct Logitech {
     finished: Receiver<Outcome>,
     revision: u64,
     known: Vec<Known>,
+    /// Those the last scan missed, being asked once more.
+    asked_again: Vec<Place>,
     /// Actions of the user's library to do ([`Logitech::take_asked`]).
     asked: Vec<String>,
     drivers: Drivers,
@@ -632,6 +638,7 @@ impl Logitech {
             finished,
             revision: 0,
             known: Vec::new(),
+            asked_again: Vec::new(),
             asked: Vec::new(),
             drivers,
             painters,
@@ -1222,6 +1229,11 @@ impl Logitech {
                 result,
             } => {
                 let result = (*result).map(|device| self.read_again(&place, device));
+                let was_missed = self.asked_again.contains(&place);
+                self.asked_again.retain(|missed| *missed != place);
+                if was_missed && result.is_err() {
+                    self.lost(|known| *known == place);
+                }
                 if let (None, Err(error)) = (client, &result) {
                     log::line(format_args!("Logitech: a device that came back was not read: {error}."));
                 }
@@ -1310,8 +1322,11 @@ impl Logitech {
             log::line(format_args!("Not read, off perhaps: {unread}."));
         }
         let before = self.devices();
+        let mut connected_before = Vec::new();
         for known in &mut self.known {
-            known.connected = false;
+            if std::mem::take(&mut known.connected) {
+                connected_before.push(known.device.key.clone());
+            }
         }
         // The same device by its cable and behind its receiver: by the cable, read last.
         let (paired, direct): (Vec<Device>, Vec<Device>) = scan
@@ -1323,11 +1338,23 @@ impl Logitech {
             self.put(device);
             self.follow(&key);
         }
-        for known in self.known.iter_mut().filter(|known| !known.connected) {
-            let_go(&*self.hands, &std::mem::take(&mut known.held));
-        }
         self.known
             .retain(|known| known.connected || scan.endpoints.contains(&known.device.place.endpoint));
+        // Its endpoint is there and it is not: a lost answer, perhaps. Asked once more before it
+        // is said to be asleep.
+        let mut missed = Vec::new();
+        for known in self.known.iter_mut().filter(|known| !known.connected) {
+            if connected_before.contains(&known.device.key) {
+                known.connected = true;
+                missed.push(known.device.place.clone());
+            } else {
+                let_go(&*self.hands, &std::mem::take(&mut known.held));
+            }
+        }
+        for place in &missed {
+            self.read_place(place.clone(), None, None);
+        }
+        self.asked_again = missed;
         if self.devices() != before {
             self.revision += 1;
         }

@@ -4,16 +4,13 @@
 import { Theme } from "theme.slint";
 import { CaseLights } from "case.slint";
 import { Hardware } from "hardware.slint";
-import { LightSync } from "lights.slint";
+import { LightSync, Looks } from "lights.slint";
 import { PageTitle, SectionBar } from "parts.slint";
 import { Room } from "room.slint";
 import { LinkButton } from "widgets.slint";
 
 export component LightsHead inherits VerticalLayout {
     in-out property <int> page;
-    // Lights inside the PC that RigsApp knows of, whoever drives them.
-    property <bool> inside: root.page == 14 || CaseLights.offered || Hardware.lamps.length > 0;
-
     property <bool> devices: root.page == 13 || LightSync.offered;
     property <bool> room: root.page == 15 || Room.linked > 0;
 
@@ -32,10 +29,10 @@ export component LightsHead inherits VerticalLayout {
             clicked => { root.page = 15; }
         }
     }
-    if (root.devices ? 1 : 0) + (root.inside ? 1 : 0) + (root.room ? 1 : 0) > 1: SectionBar {
+    if root.devices || root.room: SectionBar {
         tabs: [
-            { id: 13, icon: "mouse", hue: Theme.kind-media, name: @tr("My devices"), value: LightSync.on ? root.name(LightSync.pattern) : @tr("Each its own"), there: root.devices },
-            { id: 14, icon: "desktop-tower", hue: Theme.kind-device, name: @tr("In my PC"), value: !CaseLights.offered ? @tr("Colors") : root.name(CaseLights.look.pattern), there: root.inside },
+            { id: 13, icon: "mouse", hue: Theme.kind-media, name: @tr("My devices"), value: LightSync.on && LightSync.look-id != "" ? (LightSync.look-open >= 0 ? LightSync.look-name : Looks.name(LightSync.look-id)) : LightSync.on ? root.name(LightSync.pattern) : @tr("Each its own"), there: root.devices },
+            { id: 14, icon: "desktop-tower", hue: Theme.kind-device, name: @tr("In my PC"), value: !CaseLights.offered ? (Hardware.lamps.length > 0 ? @tr("Colors") : @tr("lights" => "None found")) : root.name(CaseLights.look.pattern), there: true },
             { id: 15, icon: "lamp", hue: Theme.kind-pc, name: @tr("In my room"), value: Room.linked == 0 ? @tr("To link") : Room.follow ? @tr("Same as your devices") : Room.count == 0 ? "" : @tr("{n} of {} on" | "{n} of {} on" % Room.lit, Room.count), there: root.room },
         ];
         current: root.page;

@@ -133,7 +133,7 @@ pub struct Receiver {
 
 pub const RECEIVERS: &[Receiver] = &[
     Receiver {
-        product_ids: &[7132, 7039, 7078, 11008, 7013, 7041],
+        product_ids: &[7132, 7039, 7078, 11008, 7013, 7041, 7014],
         dialects: (Dialect::Older, Dialect::Older),
         short: false,
     },
@@ -358,7 +358,7 @@ pub const MODELS: &[Model] = &[
     keyboard("K70 PRO", &[7108, 7110, 7091, 7124], Layout::K70_PRO, Style::told(2, 129, &[]), 8000, lights::K70_PRO, &[]),
     keyboard("K70 MAX", &[7104], Layout::K70_PRO, Style::plain(2, 129), 8000, lights::K70_PRO, &[Tap, Depth]),
     keyboard("K70 RGB TKL", &[7097, 7027], Layout::K70_RGB_TKL, Style::plain(1, 129), 8000, lights::K70_RGB_TKL, &[]),
-    keyboard("K70 PRO MINI WIRELESS", &[7094], Layout::K70_PRO_MINI, Style::plain(2, 129), 8000, lights::K70_PRO_MINI,
+    keyboard("K70 PRO MINI WIRELESS", &[7094, 7123], Layout::K70_PRO_MINI, Style::plain(2, 129), 8000, lights::K70_PRO_MINI,
         &[Battery]),
     keyboard("K55 CORE", &[7166, 11013], Layout::K55_CORE, Style::plain(2, 125), 1000, lights::K55_CORE, &[]),
     keyboard("K55 CORE TKL", &[11040], Layout::K55_CORE_TKL, Style::plain(2, 125), 1000, lights::K55_CORE_TKL, &[]),
@@ -366,7 +366,7 @@ pub const MODELS: &[Model] = &[
     keyboard("K55 RGB PRO XT", &[7073], Layout::K55_PRO, Style::plain(1, 137), 1000, lights::PLANAR, &[]),
     keyboard("K57 RGB WIRELESS", &[7022], Layout::K55_PRO, Style::plain(1, 137), 1000, lights::PLANAR,
         &[Battery]),
-    keyboard("K60 RGB PRO", &[7072, 7085], Layout::K60, Style::plain(1, 123), 1000, lights::PLANAR, &[]),
+    keyboard("K60 RGB PRO", &[7072, 7085, 7053], Layout::K60, Style::plain(1, 123), 1000, lights::PLANAR, &[]),
     keyboard("K65 PRO MINI", &[7127], Layout::K65_PRO_MINI, Style::mini(130), 8000, lights::K65_PRO_MINI, &[]),
     keyboard("K65 RGB MINI", &[7119, 7087, 7107], Layout::K70_PRO_MINI, Style::mini(130), 8000, lights::K65_RGB_MINI, &[]),
     keyboard("K65 PLUS WIRELESS", &[11024, 11025, 11043], Layout::K65_PLUS,

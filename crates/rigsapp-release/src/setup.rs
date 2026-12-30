@@ -8,6 +8,7 @@ mod window;
 use crate::{
     Result, channel, ensure,
     package::{self, MAX_PACKAGE, Package},
+    versions::{forget, installed, is_trial, plan, replace},
 };
 use rigsapp_core::language::pick;
 use rigsapp_core::{
@@ -72,39 +73,6 @@ fn launch(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn installed(root: &Path, version: &str) -> Result<PathBuf> {
-    package::plain_dir(root)?;
-    package::plain_dir(&root.join("versions"))?;
-    let path = distribution::directory(root, version)?;
-    ensure(
-        package::verify_directory(&path)? == version,
-        "installed version is inconsistent",
-    )?;
-    Ok(path)
-}
-
-fn plan(current: Option<&Installation>, target: &str, rollback: bool) -> Result<Installation> {
-    let new = distribution::version(target)?;
-    if rollback {
-        ensure(
-            current.and_then(|c| c.previous.as_deref()) == Some(target),
-            "no previous release",
-        )?;
-    } else if let Some(old) = current {
-        ensure(
-            new >= distribution::version(&old.current)?,
-            "use rollback to return to the last release",
-        )?;
-        if old.current == target {
-            return Ok(old.clone());
-        }
-    }
-    Ok(Installation {
-        current: target.into(),
-        previous: current.map(|c| c.current.clone()),
-    })
-}
-
 /// What the user already answered in the setup's window.
 struct Answered {
     startup: bool,
@@ -121,14 +89,20 @@ fn activate(
     answered: Option<&Answered>,
 ) -> Result<()> {
     let dest = installed(root, &next.current)?;
-    let previous = state.map(|s| installed(root, &s.current)).transpose()?;
+    // One that cannot be returned to (a trial) is only where the copy in use may be.
+    let previous = state
+        .map(|s| {
+            if s.current == next.current || next.previous.as_ref() == Some(&s.current) {
+                installed(root, &s.current)
+            } else {
+                Ok(distribution::directory(root, &s.current)?)
+            }
+        })
+        .transpose()?;
     let existing = running()?;
     let registered = autostart::registered_command();
-    let replace_startup = previous
-        .as_ref()
-        .is_some_and(|old| autostart::is_enabled(&old.join(SERVICE)))
-        || existing.as_ref().is_some_and(|(_, path)| autostart::is_enabled(path));
-    let startup = replace_startup || answered.is_some_and(|answered| answered.startup);
+    // Whichever copy starts with Windows, one put there by hand included: two must not.
+    let startup = registered.is_some() || answered.is_some_and(|answered| answered.startup);
     if answered.is_none()
         && existing.is_some()
         && !os::confirm(pick(
@@ -195,27 +169,9 @@ fn activate(
         let _ = status.save();
     }
     // The new version runs. A file still in use only stays until the next update.
-    let _ = forget_versions(root, next);
+    let _ = forget(root, next);
     let _ = channel::forget_installers(&next.current);
     Ok(())
-}
-
-/// The versions neither in use nor kept to go back to. As for removal, only signed releases
-/// whose files all match, and nothing else in their folders.
-fn forget_versions(root: &Path, state: &Installation) -> Result<()> {
-    for entry in fs::read_dir(root.join("versions"))? {
-        let name = entry?.file_name();
-        let Some(name) = name.to_str() else { continue };
-        if superseded(name, state)
-            && let Ok(path) = installed(root, name)
-        {
-            package::remove_files(&path)?;
-        }
-    }
-    Ok(())
-}
-fn superseded(name: &str, state: &Installation) -> bool {
-    distribution::version(name).is_ok() && name != state.current && state.previous.as_deref() != Some(name)
 }
 
 /// The user just clicked "Install" in Rigsapp's window, which named the version. Only the warning
@@ -228,32 +184,34 @@ fn update(root: &Path, bytes: &[u8]) -> Result<()> {
     activate(root, old.as_ref(), &next, None, None)
 }
 
-/// Whether `target` can take the place of `old`: not older, and `old` signed by a publisher this
-/// setup knows (it could not come back to it otherwise). The same version is only repaired.
-fn replaceable(root: &Path, old: &Installation, target: &str) -> bool {
-    old.current == target || (plan(Some(old), target, false).is_ok() && installed(root, &old.current).is_ok())
-}
-
 /// This file was opened: its window asks everything once, then shows what is done. Nothing is
 /// written before, but the window itself in a temporary folder.
 fn install(root: PathBuf, bytes: &[u8]) -> Result<()> {
     let pkg = Package::read(bytes)?;
     let old = Installation::load(&root)?;
-    if let Some(old) = &old
-        && !replaceable(&root, old, pkg.version())
-    {
+    let next = match &old {
+        None => Some(plan(None, pkg.version(), false)?),
+        Some(old) => replace(&root, old, pkg.version()),
+    };
+    let Some(next) = next else {
         os::info(pick(
-            "Another version of RigsApp is on this PC, and this one can’t replace it (a trial version, for example).\n\nUninstall RigsApp in the installed apps of Windows, then open this file again. Choose No when asked about erasing your settings: you will find them again.",
-            "Une autre version de RigsApp est sur ce PC, et celle-ci ne peut pas la remplacer (une version d’essai, par exemple).\n\nDésinstalle RigsApp dans les applications installées de Windows, puis ouvre ce fichier de nouveau. Réponds Non quand on te propose d’effacer tes réglages : tu les retrouveras.",
+            "A newer version of RigsApp is already on this PC, so nothing was changed.\n\nTo install this one anyway, uninstall RigsApp in the installed apps of Windows, then open this file again. Choose No when asked about erasing your settings: you will find them again.",
+            "Une version plus récente de RigsApp est déjà sur ce PC : rien n’a été changé.\n\nPour installer celle-ci quand même, désinstalle RigsApp dans les applications installées de Windows, puis ouvre ce fichier de nouveau. Réponds Non quand on te propose d’effacer tes réglages : tu les retrouveras.",
         ));
         return Ok(());
-    }
-    let next = plan(old.as_ref(), pkg.version(), false)?;
+    };
     let mut window = Window::open(
         &pkg,
         Offer {
             version: pkg.version().to_owned(),
-            replaces: old.as_ref().map(|old| old.current.clone()),
+            replaces: old.as_ref().map(|old| {
+                if is_trial(&old.current) && next.previous.is_none() && next.current != old.current {
+                    // Its number would read as a later version.
+                    pick("a trial version", "version d’essai").to_owned()
+                } else {
+                    old.current.clone()
+                }
+            }),
             // Not asked again by updates: the Microphone page has its own button.
             cable: old.is_none() && cable::missing(),
             running: running()?.is_some(),
@@ -535,45 +493,5 @@ mod tests {
         assert_eq!(path(b"build1"), path(b"build1"));
         assert_ne!(path(b"build1"), path(b"build2"));
         assert_eq!(path(b"build1").parent().unwrap(), std::env::temp_dir());
-    }
-
-    #[test]
-    fn an_update_keeps_the_version_in_use_and_the_one_before() {
-        let state = Installation {
-            current: "0.4.0".into(),
-            previous: Some("0.3.0".into()),
-        };
-        assert!(superseded("0.2.0", &state));
-        for kept in ["0.4.0", "0.3.0", ".stage-0.5.0-12", "notes"] {
-            assert!(!superseded(kept, &state), "{kept}");
-        }
-    }
-
-    #[test]
-    fn a_trial_version_is_not_replaced_but_said() {
-        let old = |version: &str| Installation {
-            current: version.into(),
-            previous: None,
-        };
-        let nowhere = std::env::temp_dir().join(format!("rigsapp-trial-{}", std::process::id()));
-        // Newer, or not signed by a known publisher (here: not even there).
-        assert!(!replaceable(&nowhere, &old("0.3.0"), "0.1.0"));
-        assert!(!replaceable(&nowhere, &old("0.1.0"), "0.2.0"));
-        assert!(replaceable(&nowhere, &old("0.1.0"), "0.1.0"));
-    }
-
-    #[test]
-    fn only_a_known_rollback_can_downgrade_and_reinstall_preserves_history() {
-        let one = plan(None, "0.2.0", false).unwrap();
-        let two = plan(Some(&one), "0.3.0", false).unwrap();
-        assert_eq!(two.previous.as_deref(), Some("0.2.0"));
-        let again = plan(Some(&two), "0.3.0", false).unwrap();
-        assert_eq!(again.previous, two.previous);
-        assert!(plan(Some(&two), "0.2.0", false).is_err());
-        assert!(plan(Some(&two), "0.1.0", true).is_err());
-        assert_eq!(
-            plan(Some(&two), "0.2.0", true).unwrap().previous.as_deref(),
-            Some("0.3.0")
-        );
     }
 }

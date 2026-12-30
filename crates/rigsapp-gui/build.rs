@@ -13,6 +13,7 @@ fn main() {
     resources::system_libraries_only();
     drawings::build();
     pictures();
+    scenes();
     let config = slint_build::CompilerConfiguration::new()
         // The language's behaviour of Slint 1.19 (a new project has nothing older to keep).
         .with_edition((1, 19))
@@ -48,4 +49,27 @@ fn pictures() {
     let tables = table("EMOJIS", "emoji", "png") + &table("ICONS", "icons", "svg");
     let out = std::env::var("OUT_DIR").unwrap();
     std::fs::write(std::path::Path::new(&out).join("pictures.rs"), tables).unwrap();
+}
+
+/// The table `src/scene_art.rs` includes: the picture of each ready-made look, packed, in order.
+fn scenes() {
+    println!("cargo::rerun-if-changed=scenes");
+    let mut files: Vec<_> = std::fs::read_dir("scenes")
+        .expect("scenes/")
+        .map(|file| file.unwrap().path())
+        .filter(|file| file.extension().is_some_and(|own| own == "svg"))
+        .collect();
+    files.sort();
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let rows: String = files
+        .iter()
+        .map(|file| {
+            let name = file.file_stem().unwrap().to_str().unwrap();
+            let packed = out.join(format!("scene-{name}"));
+            std::fs::write(&packed, drawings::packed(&std::fs::read(file).unwrap())).unwrap();
+            format!("    ({name:?}, include_bytes!({packed:?})),\n")
+        })
+        .collect();
+    let table = format!("static PICTURES: [(&str, &[u8]); {}] = [\n{rows}];\n", files.len());
+    std::fs::write(out.join("scenes.rs"), table).unwrap();
 }

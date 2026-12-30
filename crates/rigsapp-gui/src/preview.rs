@@ -103,6 +103,38 @@ impl Demo {
         assert_eq!(models.get_rows().row_data(0).unwrap().model, "t669");
         self.snapshot_as(window, "1-told", 1180, 800)?;
         self.snapshot_as(window, "1-told", 760, 620)?;
+        // A sound card says itself that it is one; the user says so of one without a name.
+        const CARD: &str = "Mic 1/2 (EVO4)";
+        plugged(&[CARD, UNNAMED]);
+        window.set_microphone_index(0);
+        let card = |place: usize| models.get_rows().row_data(place).unwrap().card;
+        assert_eq!((card(0).place.as_str(), card(0).maker.as_str()), ("app", "EVO"));
+        assert_eq!(card(1).place, "");
+        self.snapshot_as(window, "1-card", 1180, 800)?;
+        self.snapshot_as(window, "1-card", 760, 620)?;
+        models.invoke_tell(UNNAMED.into(), -2);
+        self.pump(window);
+        plugged(&[CARD, UNNAMED]);
+        assert_eq!(card(1).place, "unsure");
+        window.invoke_set_microphone_used(true);
+        self.pump(window);
+        plugged(&[CARD, UNNAMED]);
+        window.set_microphone_index(0);
+        self.snapshot_as(window, "1-card-used", 1180, 800)?;
+        self.snapshot_as(window, "1-card-used", 760, 620)?;
+        window.set_page(7);
+        self.pump(window);
+        let sections = window.global::<super::Sections>();
+        super::with_controller(|c| c.volumes_read(super::volumes_page::example_with_cards()));
+        for (open, name) in [(0, "7-card"), (2, "7-card-each")] {
+            sections.set_open(open);
+            self.snapshot_as(window, name, 1180, if open == 0 { 800 } else { 1300 })?;
+            self.snapshot_as(window, name, 760, 620)?;
+        }
+        sections.set_open(0);
+        window.set_page(1);
+        window.invoke_set_microphone_used(false);
+        self.pump(window);
         // Then as it was.
         models.invoke_tell(UNNAMED.into(), -1);
         setup.set_installer(installer);
@@ -477,6 +509,18 @@ impl Demo {
             fans.set_anti_cheat("Vanguard (Valorant, League of Legends)".into());
             self.snapshot_as(window, &format!("11-{helper}"), 1180, 800)?;
         }
+        // Turned on, and nothing turns; then the setup refused at Windows' prompt.
+        fans.set_anti_cheat("".into());
+        fans.set_board_turns(false);
+        fans.set_still(slint::ModelRc::new(slint::VecModel::from_iter([
+            "Thermaltake Riing Quad".into(),
+        ])));
+        self.snapshot_as(window, "11-nothing", 1180, 800)?;
+        *crate::demo::fans::HELPER.lock().unwrap() = FanHelper::Absent;
+        fans.invoke_refresh();
+        settle();
+        fans.set_setup_problem("refused".into());
+        self.snapshot_as(window, "11-refused", 760, 1000)?;
         fans.invoke_undo();
         settle();
         Ok(())
@@ -1196,7 +1240,20 @@ impl Demo {
         let editor = window.global::<super::OnboardEditor>();
         let keys = window.global::<super::KeyboardEditor>();
         assert!(keys.get_keyboard().effects && editor.get_card().profiles == 4);
+        // It plays its effects by itself: only those it has are offered.
+        let light = window.global::<super::LightEditor>();
+        light.invoke_use_preset("rainbow".into());
+        self.pump(window);
+        let presets = light.get_presets();
+        let offered = |id: &str| presets.iter().any(|preset| preset.preset == id);
+        assert!(keys.get_keyboard().plays_alone && offered("rainbow"));
+        assert!(!offered("drain") && !offered("spectrum") && !offered("mirror"));
         shot("3-streak-colours")?;
+        light.invoke_show_layer(1);
+        light.invoke_set_echo("ripple".into());
+        shot("3-streak-press")?;
+        light.invoke_set_echo("none".into());
+        light.invoke_show_layer(0);
         window.global::<super::SetupEditor>().invoke_show_tab(4);
         self.pump(window);
         assert!(editor.get_card().read && editor.get_card().profile == 1);
@@ -2140,6 +2197,58 @@ impl Demo {
 }
 
 impl Demo {
+    /// A ready-made look chosen, changed, kept under a name, renamed, deleted.
+    fn looks(&self, window: &AppWindow, page: &LightSync, light_up: &dyn Fn()) -> Result<(), PlatformError> {
+        page.invoke_choose_look(0);
+        light_up();
+        assert!(page.get_on() && page.get_types());
+        assert_eq!(
+            (page.get_look_id().as_str(), page.get_look_changed()),
+            ("red-night", false)
+        );
+        assert_eq!((page.get_tints().row_count(), page.get_press()), (4, 1));
+        self.snapshot_as(window, "13-look", 1180, 1100)?;
+        // Every look, then those of the user.
+        let left = slint::platform::PointerEventButton::Left;
+        self.press(window, 1094.0, 244.0, left);
+        light_up();
+        self.snapshot_as(window, "13-looks", 1180, 1240)?;
+        self.press(window, 1094.0, 244.0, left);
+        for (index, name) in [(5, "aurora"), (3, "embers"), (28, "ready")] {
+            page.invoke_choose_look(index);
+            light_up();
+            self.snapshot_as(window, &format!("13-look-{name}"), 1180, 780)?;
+        }
+        let blue = slint::Color::from_rgb_u8(0, 90, 255);
+        page.invoke_choose_look(0);
+        page.invoke_set_tint(3, blue);
+        page.invoke_set_press(2);
+        page.invoke_set_tint(4, blue);
+        assert!(page.get_look_changed() && page.get_press_colour() == blue);
+        assert_eq!((page.get_tints().row_data(3), page.get_press()), (Some(blue), 2));
+        page.invoke_save_look("Ma nuit".into());
+        assert_eq!((page.get_look_open(), page.get_look_name().as_str()), (0, "Ma nuit"));
+        assert!(!page.get_look_changed());
+        self.press(window, 886.0, 244.0, left);
+        light_up();
+        self.snapshot_as(window, "13-mine", 1180, 1100)?;
+        self.press(window, 778.0, 244.0, left);
+        page.invoke_rename_look("Nuit bleue".into());
+        page.invoke_choose_look(7);
+        assert_eq!(page.get_look_open(), -1);
+        page.invoke_choose_mine(0);
+        assert_eq!((page.get_look_open(), page.get_look_name().as_str()), (0, "Nuit bleue"));
+        page.invoke_set_press(0);
+        assert!(page.get_look_changed() && page.get_look_open() == 0);
+        page.invoke_restore_look();
+        assert!(!page.get_look_changed() && page.get_press() == 2);
+        page.invoke_delete_look();
+        assert_eq!((page.get_mine().row_count(), page.get_look_open()), (0, -1));
+        assert_eq!(page.get_look_id(), "red-night", "the light stays");
+        light_up();
+        Ok(())
+    }
+
     /// One light for every device: switched on, its look changed, a device left out, then undone.
     fn lights(&self, window: &AppWindow) -> Result<(), PlatformError> {
         let page = window.global::<LightSync>();
@@ -2168,6 +2277,7 @@ impl Demo {
             light_up();
             self.snapshot_as(window, name, 1180, 800)?;
         }
+        self.looks(window, &page, &light_up)?;
         let first = page.get_devices().row_data(0).unwrap();
         assert!(first.follows);
         page.invoke_set_pattern(1);
@@ -2378,7 +2488,21 @@ impl Demo {
         crate::with_controller(|controller| controller.case_changed(&sockets(None)));
         light_up();
         assert!(page.get_all_stuck() && !page.get_settable());
-        self.snapshot_as(window, "14-unmoved", 1180, 800)
+        self.snapshot_as(window, "14-unmoved", 1180, 800)?;
+        // Nothing that can be lit.
+        window.global::<super::Hardware>().set_lamps(slint::ModelRc::default());
+        crate::with_controller(|controller| {
+            controller.case_changed(&rigsapp_ipc::protocol::LightsState::default());
+            controller.saw_inside(&rigsapp_devices::cooling::Inside {
+                motherboard: "MSI B650 GAMING PLUS WIFI".to_owned(),
+                unlit: vec!["Cooler Master ARGB Controller"],
+                still: Vec::new(),
+            });
+        });
+        light_up();
+        assert!(!page.get_offered());
+        self.snapshot_as(window, "14-none", 1180, 800)?;
+        self.snapshot_as(window, "14-none-narrow", 760, 900)
     }
 }
 
@@ -2618,6 +2742,11 @@ impl Platform for Demo {
             if page == 3 && std::env::var_os("RIGSAPP_PAGE").is_some() {
                 self.keyboard_setup(&window)?;
             }
+        }
+        // The keyboard that plays its effects by itself only: RIGSAPP_PAGE=streak.
+        if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| only == "streak") {
+            self.onboard(&window)?;
+            return window.hide();
         }
         // Nothing more is drawn of these pages below.
         if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| ["4", "5", "7", "8"].contains(&only.as_str())) {

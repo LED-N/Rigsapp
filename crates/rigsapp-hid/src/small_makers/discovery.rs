@@ -348,6 +348,13 @@ impl Endpoint {
                     .ok_or_else(|| Error::Refused("an unknown model".to_owned()))?;
                 cooler_master::connect(link)
             }
+            Family::Lamps
+                if transport
+                    .lengths()
+                    .is_some_and(|lengths| lamps::is_deaf(self.vendor_id, self.product_id, lengths)) =>
+            {
+                Err(Error::Refused("this collection does not take its lights".to_owned()))
+            }
             Family::Lamps => lamps::connect(transport, self.vendor_id, self.product_id),
             Family::CoolerMasterKeys => cooler_master_keys::connect(transport, self.product_id),
             Family::Mm712 => cooler_master_mm712::connect(cooler_master_mm712::Mm712::new(transport, self.product_id)),

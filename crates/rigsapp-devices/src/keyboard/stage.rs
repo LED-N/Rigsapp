@@ -5,7 +5,8 @@
 use std::time::Duration;
 
 use rigsapp_core::device_db::DeviceSpec;
-use rigsapp_core::light_show::{Colour, Moment, Point, Show, Stage};
+use rigsapp_core::light_show::{Colour, Moment, Point, Show, Stage, alone};
+use rigsapp_core::onboard_profile::OnboardLight;
 use rigsapp_hid::color::Rgb;
 use rigsapp_hid::key_colours::KeyColours;
 use rigsapp_hid::{corsair_nxp::live, fnatic_streak, steelseries_apex};
@@ -48,14 +49,40 @@ pub fn key_of_usage(spec: &DeviceSpec, usage: u8) -> Option<usize> {
     spec.keys.iter().position(|key| usage_of(key.led) == Some(usage))
 }
 
+/// `show` as an effect the keyboard plays by itself ([`alone`]); `idle`: its idle lighting;
+/// `None`: a still picture is what it can show of it, its own effects being for every key.
+pub fn own_effect(spec: &DeviceSpec, show: &Show, idle: bool, brightness: u8) -> Option<OnboardLight> {
+    let dimmed = |Colour([red, green, blue])| {
+        Colour(steelseries_apex::dimmed(Rgb::new(red, green, blue), brightness).to_bytes())
+    };
+    if brightness == 0 {
+        return None;
+    }
+    if let (Some(reaction), false) = (show.reaction, idle) {
+        return Some(alone::answer(reaction, dimmed));
+    }
+    let effect = match (&show.idle, show.layers.as_slice()) {
+        (Some(rest), _) if idle => rest.effect.as_ref()?,
+        (_, [layer]) if spec.keys.iter().all(|key| layer.keys.contains(&key.id)) => &layer.effect,
+        _ => return None,
+    };
+    alone::nearest(effect, brightness, dimmed)
+}
+
+/// The moment of `show` that stands for it when it cannot move: the middle of its first round.
+pub fn still_moment(show: &Show) -> Duration {
+    let first = show.layers.first().map_or(0, |layer| layer.effect.period_ms);
+    Duration::from_millis(u64::from(first) / 2)
+}
+
 /// What to show while nothing plays the effects: the picture in the middle of their first
 /// round (breathing starts in the dark).
 pub fn first_picture(spec: &DeviceSpec, still: &KeyColours, show: &Show) -> KeyColours {
-    let Some(first) = show.layers.first() else {
+    if show.layers.is_empty() {
         return still.clone();
-    };
+    }
     let moment = Moment {
-        time: Duration::from_millis(u64::from(first.effect.period_ms) / 2),
+        time: still_moment(show),
         ..Moment::default()
     };
     painted(spec, &stage(spec, still, show).frame(&moment))

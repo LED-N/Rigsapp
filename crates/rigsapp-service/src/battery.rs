@@ -555,6 +555,8 @@ impl Batteries {
                                     "corsair-",
                                     "steelseries-",
                                     "small-",
+                                    "kept-",
+                                    "hyperx-",
                                 ]
                                 .iter()
                                 .any(|bus| key.endpoint.starts_with(bus)))

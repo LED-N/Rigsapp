@@ -76,6 +76,9 @@ pub const KEEP_ALIVE: Duration = Duration::from_millis(500);
 const ISO_HASH: u8 = 76;
 const US_BACKSLASH: u8 = 81;
 
+/// How long it has to take a picture in. Going on without its answer is harmless; the pictures
+/// just come slower.
+const SETTLE: Duration = Duration::from_millis(100);
 /// How long the keyboard has to answer.
 const TIMEOUT: Duration = Duration::from_millis(1_000);
 /// No reply we know of is longer: a macro of 200 steps takes 606 bytes.
@@ -335,14 +338,49 @@ impl<T: Transport> StreakDevice<T> {
                 format => format?,
             },
         };
-        let mut request = vec![command::SHOW];
-        request.extend(Effect::Still(Box::new(shades(colours, brightness))).to_bytes(format));
-        self.tell(&request, Access::Volatile)
+        self.show_as(&Effect::Still(Box::new(shades(colours, brightness))), format)
     }
 
-    /// What was shown stays a little longer. The answer is left unread.
+    /// The keyboard plays `effect` by itself, until [`KEEP_ALIVE`] is not kept any more.
+    pub fn play(&mut self, effect: &Effect) -> Result<(), Error> {
+        let format = self.format()?;
+        self.show_as(effect, format)
+    }
+
+    /// Returns once the keyboard has taken it in. It does not answer a lighting, but does
+    /// answer the request that comes next: without that, pictures sent one after the other
+    /// could reach it while it still works on the one before.
+    fn show_as(&mut self, effect: &Effect, format: Format) -> Result<(), Error> {
+        let mut request = vec![command::SHOW];
+        request.extend(effect.to_bytes(format));
+        check(&request, Access::Volatile)?;
+        let _alone = alone()?;
+        self.send(&request)?;
+        self.settle()
+    }
+
+    /// What was shown stays a little longer.
     pub fn keep_alive(&mut self) -> Result<(), Error> {
-        self.tell(&[command::ALIVE], Access::Volatile)
+        let _alone = alone()?;
+        self.settle()
+    }
+
+    /// Says that a program is still there, and waits for the answer.
+    fn settle(&mut self) -> Result<(), Error> {
+        check(&[command::ALIVE], Access::Volatile)?;
+        // Answers to other requests: Windows gives them to every program.
+        while self.transport.read(Duration::ZERO)?.is_some() {}
+        self.send(&[command::ALIVE])?;
+        let deadline = Instant::now() + SETTLE;
+        while let Some(packet) = self
+            .transport
+            .read(deadline.saturating_duration_since(Instant::now()))?
+        {
+            if packet.first() == Some(&command::ALIVE) {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Profile `profile` (1 to 4) becomes the one the keyboard uses, as with its own keys.
@@ -481,7 +519,7 @@ mod tests {
 
     #[test]
     fn shows_colours_until_it_is_left_alone() {
-        for (keyboard, packets) in [(SimulatedStreak::mini(), 6), (SimulatedStreak::second(), 1)] {
+        for (keyboard, packets) in [(SimulatedStreak::mini(), 7), (SimulatedStreak::second(), 2)] {
             let mut streak = StreakDevice::new(keyboard);
             let mut colours = KeyColours::default();
             colours.set(10, RED);
@@ -504,6 +542,36 @@ mod tests {
 
             streak.show(&colours, 1).unwrap();
             assert_eq!(streak.transport().shown.as_ref().unwrap()[10], Rgb::new(32, 0, 0));
+            assert!(streak.transport().unknown.is_empty() && streak.transport().stored == 0);
+        }
+    }
+
+    #[test]
+    fn each_picture_waits_until_the_one_before_is_taken_in() {
+        for keyboard in [SimulatedStreak::mini(), SimulatedStreak::second()] {
+            let mut streak = StreakDevice::new(keyboard);
+            for level in 1..=30 {
+                streak.show(&KeyColours::uniform(Rgb::new(level, 0, 0)), 3).unwrap();
+            }
+            let keyboard = streak.transport();
+            assert_eq!((keyboard.renewed, keyboard.overrun), (30, 0));
+            assert_eq!(keyboard.shown.as_ref().unwrap()[5], Rgb::new(30, 0, 0));
+        }
+    }
+
+    #[test]
+    fn plays_an_effect_by_itself() {
+        let wave = Effect::Wave {
+            style: Style::Rainbow,
+            speed: 50,
+            direction: Direction::Left,
+        };
+        for keyboard in [SimulatedStreak::mini(), SimulatedStreak::second()] {
+            let mut streak = StreakDevice::new(keyboard);
+            streak.play(&wave).unwrap();
+            assert_eq!(streak.transport().plays, Some(wave.clone()));
+            streak.show(&KeyColours::uniform(RED), 3).unwrap();
+            assert_eq!(streak.transport().plays, None);
             assert!(streak.transport().unknown.is_empty() && streak.transport().stored == 0);
         }
     }

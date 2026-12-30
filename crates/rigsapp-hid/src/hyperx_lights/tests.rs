@@ -128,6 +128,7 @@ fn only_the_vendor_collection_of_the_right_interface_is_used() {
     let list = HidList {
         collections: vec![
             at(0, (1, 6), "keyboard"),
+            at(3, (0xFF91, 1), "second"),
             at(3, (0xFF90, 1), "lights"),
             at(3, (1, 2), "mouse"),
             at(1, (0xFF00, 1), "other"),
@@ -139,4 +140,13 @@ fn only_the_vendor_collection_of_the_right_interface_is_used() {
         (found[0].path.as_str(), found[0].model.name),
         ("lights", "Alloy Origins")
     );
+    assert_eq!(found[0].others, ["second"]);
+}
+
+#[test]
+fn the_collection_that_takes_the_pictures_whole_is_the_one_opened() {
+    assert_eq!(best_of(&[1, 66]), Some(1), "the first takes no such report");
+    assert_eq!(best_of(&[66, 66]), Some(0));
+    assert_eq!(best_of(&[66, 1025]), Some(0));
+    assert_eq!(best_of(&[0, 1]), Some(1), "the first did not open");
 }

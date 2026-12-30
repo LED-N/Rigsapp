@@ -82,7 +82,11 @@ fn read(transport: &mut impl Transport) -> Option<BatteryStatus> {
 }
 
 #[cfg(windows)]
-pub fn connected() -> Vec<(String, Model, BatteryStatus)> {
+/// Each mouse plugged in, and what `ask` makes of it: it is handed the name of the device and
+/// how to read it, as often as it wants.
+pub fn connected<T>(
+    ask: impl Fn(&str, &Model, &mut dyn FnMut() -> Result<Option<BatteryStatus>, crate::TransportError>) -> Option<T>,
+) -> Vec<(String, Model, T)> {
     use crate::{hid_transport::HidTransport, listing::Wanted};
     let Ok(list) = HidList::of([Wanted::vendor(VENDOR)]) else {
         return Vec::new();
@@ -96,8 +100,9 @@ pub fn connected() -> Vec<(String, Model, BatteryStatus)> {
             }
             // Verify VID, PID, usage, lengths and both report IDs on the handle
             // itself. Never fall back to another report or protocol on failure.
-            let mut io = HidTransport::vendor_pair(c, 0xb4, 0xb3, 64).ok()?;
-            Some((c.instance().to_owned(), model, read(&mut io)?))
+            let mut read = || Ok(read(&mut HidTransport::vendor_pair(c, 0xb4, 0xb3, 64)?));
+            let told = ask(c.instance(), &model, &mut read)?;
+            Some((c.instance().to_owned(), model, told))
         })
         .collect()
 }

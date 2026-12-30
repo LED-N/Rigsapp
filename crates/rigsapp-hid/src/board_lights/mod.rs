@@ -22,6 +22,7 @@ use std::time::Duration;
 
 pub use crate::coolers::{Afterwards, Error, Pace};
 
+use crate::coolers::discovery::is_the_documented_one;
 use crate::coolers::turn;
 use crate::hid_transport::{CollectionSpec, HidTransport};
 use crate::listing::{Collection, HidList, Wanted};
@@ -133,7 +134,7 @@ fn among(list: &HidList) -> Vec<Found> {
             let ids = (first.vendor_id, first.product_id);
             let &(.., family) = MODELS.iter().find(|of| (of.0, of.1) == ids)?;
             // Only what the maker keeps for itself.
-            let collections: Vec<_> = group
+            let mut collections: Vec<_> = group
                 .collections()
                 .filter(|c| match family {
                     Family::Gigabyte => gigabyte::is_its_own(c),
@@ -141,6 +142,7 @@ fn among(list: &HidList) -> Vec<Found> {
                 })
                 .cloned()
                 .collect();
+            collections.sort_by_key(|c| !is_the_documented_one(c));
             (!collections.is_empty()).then(|| Found {
                 family,
                 key: first.instance().to_owned(),
@@ -154,6 +156,12 @@ fn among(list: &HidList) -> Vec<Found> {
 }
 
 impl Found {
+    /// The one opened refused the first command, or never answered: [`Self::open`] starts with the
+    /// next one. Windows may list first a collection that takes nothing.
+    pub fn try_the_next(&mut self) {
+        self.collections.rotate_left(1);
+    }
+
     pub fn open(&self) -> Result<Board<HidTransport>, TransportError> {
         let ids = &[self.family.report_id()];
         let mut failure = TransportError::NoOutputFor(ids[0]);

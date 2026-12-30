@@ -28,7 +28,7 @@ pub enum Said {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Offer {
     pub version: String,
-    /// The version already there: an update, which asks nothing else.
+    /// The version already there, or words for it: an update, which asks nothing else.
     pub replaces: Option<String>,
     /// The virtual microphone is in this setup and not on this PC.
     pub cable: bool,

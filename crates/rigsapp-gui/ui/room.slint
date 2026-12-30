@@ -275,12 +275,12 @@ component Tiles {
     property <int> columns: root.width >= root.count * 130px ? root.count : root.count == 5 ? 3 : 2;
     property <length> step: (root.width + 10px) / root.columns;
 
-    height: ceil(root.count / root.columns) * 86px - 10px;
+    height: ceil(root.count / root.columns) * 98px - 10px;
     for one[index] in root.all: StripTile {
         x: mod(index, root.columns) * root.step;
-        y: floor(index / root.columns) * 86px;
+        y: floor(index / root.columns) * 98px;
         width: root.step - 10px;
-        tall: 36px;
+        tall: 48px;
         text: one.text;
         chosen: Room.tile == one.tile;
         strip: root.whites;

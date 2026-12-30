@@ -27,17 +27,21 @@ impl Preset {
     }
 }
 
-fn effect(motion: Motion, stops: &[(u8, u32)], period_ms: u32, angle: u16, size: u16, reverse: bool) -> Effect {
+pub(super) fn effect(
+    motion: Motion,
+    stops: &[(u8, u32)],
+    period_ms: u32,
+    angle: u16,
+    size: u16,
+    reverse: bool,
+) -> Effect {
     Effect {
         motion,
         stops: stops
             .iter()
-            .map(|&(at, colour)| {
-                let [_, red, green, blue] = colour.to_be_bytes();
-                Stop {
-                    at,
-                    colour: Colour([red, green, blue]),
-                }
+            .map(|&(at, colour)| Stop {
+                at,
+                colour: Colour::from_number(colour),
             })
             .collect(),
         period_ms,
@@ -73,7 +77,7 @@ const RAINBOW: &[(u8, u32)] = &[
     (83, 0xFF00FF),
 ];
 
-const fn one(
+pub(super) const fn one(
     id: &'static str,
     motion: Motion,
     stops: &'static [(u8, u32)],
@@ -209,8 +213,31 @@ pub fn usual(motion: Motion, stops: Option<&[Stop]>) -> Effect {
         Motion::Spectrum => (&[(0, 0x00FF50), (50, 0xFFD000), (100, 0xFF1040)], 4_000, 100),
         Motion::Mirror | Motion::Clip => (&[(0, 0x000000)], 4_000, 100),
         Motion::Stars => (&[(0, 0x000000), (50, 0xFFFFFF), (100, 0x40A0FF)], 2_000, 30),
+        Motion::Smoke => (&[(0, 0x000A28), (50, 0x7A00FF), (100, 0x00D2FF)], 6_000, 120),
+        Motion::Fire => (
+            &[(0, 0x0A0000), (45, 0xC81E00), (75, 0xFF8200), (100, 0xFFE070)],
+            1_300,
+            100,
+        ),
+        Motion::Rain => (&[(0, 0x000A1E), (50, 0x00B4FF), (100, 0xB4E6FF)], 1_800, 70),
+        Motion::Storm => (&[(0, 0x00040F), (90, 0x1E3C78), (100, 0xE6F0FF)], 3_000, 120),
+        Motion::Fireworks => (
+            &[(0, 0x000000), (33, 0xFF2828), (66, 0xFFC814), (100, 0x3C8CFF)],
+            2_100,
+            100,
+        ),
+        Motion::Bulbs => (
+            &[(0, 0xFF1414), (33, 0x14FF3C), (66, 0x1E50FF), (100, 0xFFB400)],
+            2_400,
+            100,
+        ),
+        Motion::Scanner => (&[(0, 0x0C0000), (100, 0xFF1E0A)], 2_600, 50),
     };
-    let angle = if motion == Motion::Spectrum { 270 } else { 0 };
+    let angle = match motion {
+        Motion::Spectrum => 270,
+        Motion::Rain => 90,
+        _ => 0,
+    };
     let mut effect = effect(motion, colours, period_ms, angle, size, false);
     if let Some(stops) = stops
         && !stops.is_empty()
