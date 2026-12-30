@@ -10,6 +10,13 @@
   <a href="#compiler-toi-même">Compiler</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="286" alt="Télécharger RigsApp 0.1.0 pour Windows 10 / 11 x64 (.exe)"></a>
+  <br>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.0-6845af?labelColor=25232f" alt="Bêta 0.1.0 · Notes de version et empreinte SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.0/Rigsapp-0.1.0-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=25232f&amp;color=6845af" alt="Téléchargements de l’installateur 0.1.0"></a>
+</p>
+
 Ta souris est venue avec son application. Ton clavier aussi, ton casque et ta webcam aussi. **RigsApp les remplace par une seule petite application Windows**, quelle que soit la marque. Pas de compte, pas de pub, et rien ne part nulle part sans toi.
 
 <a href="docs/apercu/fr/home.webp"><img src="docs/apercu/fr/home.webp" alt="L’accueil en mouvement : un clavier au coucher du soleil, un micro la nuit, une souris à l’aube et un casque en plein jour, chacun en très grand devant des montagnes. Les autres appareils branchés attendent en bas de la fenêtre." width="100%"></a>
@@ -111,8 +118,8 @@ L’affichage des parties n’a pas encore connu de vraie partie non plus. Chaqu
 
 ## Installer
 
-1. [Télécharge la dernière version][download]. Le fichier s’appelle `Rigsapp-<version>-windows-x64.exe`.
-2. Le fichier ne possède pas de signature Windows Authenticode. Vérifie son empreinte SHA-256 en suivant les instructions de la page de téléchargement avant de l’ouvrir.
+1. [Télécharge RigsApp pour Windows x64][download]. Seul le fichier `.exe` est nécessaire.
+2. L’installateur n’a pas de signature Windows Authenticode. Avant de l’ouvrir, [vérifie son empreinte SHA-256][release].
 3. Quitte les applications des marques (G HUB, iCUE, Synapse…). Deux programmes ne peuvent pas régler le même appareil.
 
 > [!NOTE]
@@ -174,4 +181,5 @@ Le moteur des manettes contient du code adapté de [SteamlessController](https:/
 
 <sub>RigsApp n’est lié à aucune des marques citées. Leurs noms et leurs logos leur appartiennent.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/latest
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0

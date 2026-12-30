@@ -10,6 +10,13 @@
   <a href="#build-it-yourself">Build it</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="286" alt="Download RigsApp 0.1.0 for Windows 10 / 11 x64 (.exe)"></a>
+  <br>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/badge/beta-v0.1.0-6845af?labelColor=25232f" alt="Beta 0.1.0 · Release notes and SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.0/Rigsapp-0.1.0-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=25232f&amp;color=6845af" alt="Installer downloads for 0.1.0"></a>
+</p>
+
 Your mouse came with an app. So did your keyboard, your headset and your webcam. **RigsApp replaces them with a single small Windows app**, whatever the brand. No account, no ads, and nothing sent anywhere without you.
 
 <a href="docs/apercu/en/home.webp"><img src="docs/apercu/en/home.webp" alt="The home page, moving: a keyboard at sunset, a microphone at night, a mouse at dawn and a headset by day, each very large in front of mountains. The other devices plugged in wait at the foot of the window." width="100%"></a>
@@ -111,8 +118,8 @@ The match display hasn't been through a real match yet either. Every model, with
 
 ## Install
 
-1. [Download the latest version][download]. The file is called `Rigsapp-<version>-windows-x64.exe`.
-2. The installer has no Windows Authenticode signature. Follow the instructions on the release page to verify its SHA-256 hash before opening it.
+1. [Download RigsApp for Windows x64][download]. You only need the `.exe` file.
+2. The installer has no Windows Authenticode signature. [Verify its SHA-256 hash][release] before opening it.
 3. Quit the makers' apps (G HUB, iCUE, Synapse…). Two programs can't be in charge of the same device.
 
 > [!NOTE]
@@ -174,4 +181,5 @@ The controller engine includes code adapted from [SteamlessController](https://g
 
 <sub>RigsApp isn't affiliated with any of the brands named here. Their names and logos belong to them.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/latest
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.0/Rigsapp-0.1.0-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.0

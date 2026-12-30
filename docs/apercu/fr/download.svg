@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="286" height="62" viewBox="0 0 286 62" role="img" aria-labelledby="title">
+  <title id="title">Télécharger RigsApp · Windows 10 / 11 x64 (.exe)</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="0.5">
+      <stop stop-color="#b797ff"/>
+      <stop offset="0.62" stop-color="#d7baff"/>
+      <stop offset="1" stop-color="#ffd1bc"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="285" height="61" rx="14" fill="url(#sky)" stroke="#916dc6"/>
+  <circle cx="34" cy="31" r="20" fill="#252036"/>
+  <path d="M34 20.5v14m-6-6 6 6 6-6M24 35v3a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-3"
+        fill="none" stroke="#f8f5ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle" fill="#211930">
+    <text x="164" y="28" font-size="18" font-weight="700">Télécharger RigsApp</text>
+    <text x="164" y="46" font-size="12.5" font-weight="600">Windows 10 / 11 · x64 · .exe</text>
+  </g>
+</svg>
