@@ -3,7 +3,7 @@
 import { BrandedName } from "brands.slint";
 import { Glyph } from "glyph.slint";
 import { Theme } from "theme.slint";
-import { Gear, InventoryRow } from "types.slint";
+import { Gear, InventoryRow, KeyCap } from "types.slint";
 import { LinkButton, SecondaryButton } from "widgets.slint";
 import { SettingRow } from "parts.slint";
 import { KeyboardEditor } from "keymap.slint";
@@ -81,14 +81,22 @@ export component DevicePicture {
     // What the small screen of a keyboard shows, if it has one.
     in property <string> screen-text;
 
-    property <bool> keys-known: root.gear.kind == "keyboard" && KeyboardEditor.keyboard.read && KeyboardEditor.keyboard.width > 0 && KeyboardEditor.keyboard.device == root.gear.unit;
-    property <float> key-columns: KeyboardEditor.keyboard.width + 0.8;
-    property <float> key-rows: KeyboardEditor.keyboard.height + 0.8;
+    // The colours to show on a keyboard, and the size of its layout in keys, instead of those it
+    // has now: a profile's.
+    in property <[KeyCap]> own-keys;
+    in property <float> own-columns;
+    in property <float> own-rows;
+    property <bool> given: root.own-columns > 0;
+
+    property <bool> keys-known: root.given || (root.gear.kind == "keyboard" && KeyboardEditor.keyboard.read && KeyboardEditor.keyboard.width > 0 && KeyboardEditor.keyboard.device == root.gear.unit);
+    property <[KeyCap]> keys: root.given ? root.own-keys : KeyboardEditor.keys;
+    property <float> columns: root.given ? root.own-columns : KeyboardEditor.keyboard.width;
+    property <float> rows: root.given ? root.own-rows : KeyboardEditor.keyboard.height;
 
     property <DrawnModel> model: Drawings.of(root.gear.model);
     property <bool> drawn: root.model.units > 0;
     // The width of its drawing for its height.
-    out property <float> ratio: root.keys-known ? root.key-columns / root.key-rows : root.drawn ? root.model.units / root.model.tall :
+    out property <float> ratio: root.drawn ? root.model.units / root.model.tall : root.keys-known ? (root.columns + 0.8) / (root.rows + 0.8) :
         root.gear.kind == "mouse" ? 200 / 396 : root.gear.kind == "headset" ? 200 / 204 : root.gear.kind == "microphone" ? 90 / 178 :
         root.gear.kind == "webcam" ? 140 / 68 : root.gear.kind == "gamepad" ? 300 / 212 : root.gear.kind == "keyboard" ? 381 / 141 : 96 / 72;
 
@@ -102,13 +110,19 @@ export component DevicePicture {
         return min(root.free ? root.width : widest, min(root.width, root.height * units / tall));
     }
 
-    // The drawing of this very model. A keyboard whose keys are known shows their colours instead.
-    if root.drawn && !root.keys-known: ModelDrawing {
+    // The drawing of this very model, its keys in their colours when they are known.
+    if root.drawn: ModelDrawing {
         y: parent.height - self.height;
         width: root.fitting(root.model.units, root.model.tall, root.widest-of(root.gear.kind));
         model: root.model;
         around: root.around;
         light: root.light;
+        // It plays its own lighting: its colours are not known.
+        live: root.given || (root.keys-known && !KeyboardEditor.keyboard.own-lighting);
+        keys: root.keys;
+        columns: root.columns;
+        rows: root.rows;
+        screen-text: root.screen-text;
     }
     if root.gear.kind == "mouse" && !root.drawn: MouseDrawing {
         y: parent.height - self.height;
@@ -137,14 +151,13 @@ export component DevicePicture {
         width: root.fitting(300, 212, 190px);
         outline: root.outline;
     }
-    if root.keys-known: KeysDrawing {
+    // No drawing of this model: its keys alone, as they are placed.
+    if root.keys-known && !root.drawn: KeysDrawing {
         y: parent.height - self.height;
-        width: root.fitting(root.key-columns, root.key-rows, 440px);
-        keys: KeyboardEditor.keys;
-        columns: KeyboardEditor.keyboard.width;
-        rows: KeyboardEditor.keyboard.height;
-        screen: root.gear.model == "apex";
-        screen-text: root.screen-text;
+        width: root.fitting(root.columns + 0.8, root.rows + 0.8, 440px);
+        keys: root.keys;
+        columns: root.columns;
+        rows: root.rows;
         around: root.around;
     }
     if root.gear.kind == "keyboard" && !root.keys-known && !root.drawn: KeyboardDrawing {

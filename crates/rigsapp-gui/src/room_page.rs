@@ -558,6 +558,7 @@ impl RoomView {
                         _ => None,
                     },
                     typed: false,
+                    still: false,
                 }
             })
             .collect()

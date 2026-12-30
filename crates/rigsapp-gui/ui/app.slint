@@ -7,7 +7,7 @@ import { Backdrop, BackdropPicture } from "backdrop.slint";
 import { Theme } from "theme.slint";
 import { Brand, Brands } from "brands.slint";
 import { Shapes } from "drawings.slint";
-import { Drawings, DrawnModel, Paint } from "model.slint";
+import { Drawings, DrawnModel, KeyName, Paint } from "model.slint";
 import { BatteryDay, BatteryMoment, BatteryStory, Connection, DeviceCard, DeviceControlRow, DeviceSettingRow, Gear, DeviceLightCard, DeviceKeysCard, LogitechCard, InventoryRow, DpiSlot, HeadsetCard, HeadsetSettingsCard, KeptKey, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyShortcut, KeyboardCard, LightingZone, MeterLevel, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, OwnPadName, NoticeKind, PresetBand, PresetCard, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenFrame, ScreenKind, ScreenPage, SetupCard, SetupChoice, TapPair, VoiceChoice, VoiceDial, WirelessCard, MouseDelay, MouseTuning, OnboardCard, OnboardStrip } from "types.slint";
 import { Banner, IconButton, MeterWatch, PrimaryButton, Tooltip } from "widgets.slint";
 import { Desk, DockEntry } from "desk.slint";
@@ -51,7 +51,7 @@ import { Scenes, ProfilePart, ProfileRow, ProfilesPage } from "profiles.slint";
 import { Share, ShareKey, SharePage, ShareRow, ShareText } from "share.slint";
 import { SetupCheck } from "readiness.slint";
 import { Preferences, PreferencesPage } from "preferences.slint";
-import { Delivery } from "updates.slint";
+import { Delivery, UpdateOffer } from "updates.slint";
 import { Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy } from "health.slint";
 import { DriverOffer, Drivers } from "drivers.slint";
 import { PadsPage } from "pads.slint";
@@ -59,6 +59,7 @@ import { Emojis } from "emoji.slint";
 import { Glyphs } from "glyph.slint";
 import { Advanced, EffectArt, Hint, Sections } from "parts.slint";
 import { Frame } from "menu.slint";
+import { NewsOfVersion, NewsPanel, WhatsNew } from "news.slint";
 import { Search, SearchHit, SearchPanel } from "search.slint";
 import { TitleBar } from "title-bar.slint";
 import { Welcome } from "welcome-start.slint";
@@ -67,7 +68,7 @@ import { WelcomePage } from "welcome.slint";
 // What the Rust code names (src/main.rs, src/view.rs).
 export { InstallWindow, InstallStage } from "install.slint";
 export { MicrophoneModels, MicrophoneRow } from "which-microphone.slint";
-export { Backdrop, DockEntry, MatchCard, MatchEditor, MatchGame, MatchPart, Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy, CaseLights, CasePart, Room, RoomLamp, RoomLink, LightLook, Emojis, Glyphs, LightSync, LookTile, SceneArt, LitDevice, LitPlace, Welcome, Theme, Share, ShareKey, ShareRow, ShareText, Decks, DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Fans, FanCard, FanPoint, FanRow, FanUnit, Sections, Desk, Music, Frame, Advanced, DeviceVolume, LibraryEditor, MacroDraft, MacroStep, MouseMore, MouseMoreEditor, PcAction, PcMacro, PointerEditor, PointerSettings, Volumes, Webcam, WebcamBackground, WebcamPreset, WebcamSetting, SetupCheck, GenericPad, Host, VideoAdapter, SensorValue, Overview, Delivery, Preferences, Scenes, ProfilePart, ProfileRow, VoiceText, Hardware, Cooler, SmartMouse, Lamp, LightStyle, Mixer, MixTrack, Calibration, PadEditor, PadSide, PadLive, InventoryText, Connection, DeviceCard, Gear, InventoryRow, DpiSlot, HeadsetCard, HeadsetEditor, HeadsetSettingsCard, DeviceLightCard, DeviceKeysCard, LogitechCard, LogitechEditor, DeviceControlRow, DeviceSettingRow, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyboardCard, KeyboardEditor, KeyShortcut, LightEditor, LightingZone, MeterLevel, MeterWatch, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, MouseEditor, MouseText, NoticeKind, PresetBand, PresetCard, PresetEditor, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenKind, ScreenPage, SetupCard, SetupChoice, SetupEditor, TapPair, VoiceChoice, VoiceDial, WirelessCard, ScreenFrame, DriverOffer, Drivers, MixLevel, MouseDelay, MouseTuning, OnboardCard, EffectArt, OnboardEditor, OnboardStrip, Shapes, Plain, KeyWalk, Search, SearchHit, Drawings, DrawnModel, Paint, Brand, Brands, DisguiseEditor, SoundRow, SoundsEditor, BatteryEditor, BatteryDay, BatteryMoment, BatteryStory, Check, CheckedButton, CheckedStick, CheckTone, StickMark, KeptKey, HeadsetSound, HeadsetSoundCard, NamedCard, SoundCard }
+export { Backdrop, DockEntry, MatchCard, MatchEditor, MatchGame, MatchPart, Health, HealthActive, HealthProgram, SettingsCopies, SettingsCopy, CaseLights, CasePart, Room, RoomLamp, RoomLink, LightLook, Emojis, Glyphs, LightSync, LookTile, SceneArt, LitDevice, LitPlace, Welcome, Theme, Share, ShareKey, ShareRow, ShareText, Decks, DeckCard, DeckFace, DeckIcon, DeckInput, DeckPageRow, DeckProfileRow, DeckStepRow, Fans, FanCard, FanPoint, FanRow, FanUnit, Sections, Desk, Music, Frame, Advanced, DeviceVolume, LibraryEditor, MacroDraft, MacroStep, MouseMore, MouseMoreEditor, PcAction, PcMacro, PointerEditor, PointerSettings, Volumes, Webcam, WebcamBackground, WebcamPreset, WebcamSetting, SetupCheck, GenericPad, Host, VideoAdapter, SensorValue, Overview, Delivery, NewsOfVersion, WhatsNew, Preferences, Scenes, ProfilePart, ProfileRow, VoiceText, Hardware, Cooler, SmartMouse, Lamp, LightStyle, Mixer, MixTrack, Calibration, PadEditor, PadSide, PadLive, InventoryText, Connection, DeviceCard, Gear, InventoryRow, DpiSlot, HeadsetCard, HeadsetEditor, HeadsetSettingsCard, DeviceLightCard, DeviceKeysCard, LogitechCard, LogitechEditor, DeviceControlRow, DeviceSettingRow, KeyCap, KeyCapGroup, KeyChoice, KeyGroup, KeyboardCard, KeyboardEditor, KeyShortcut, LightEditor, LightingZone, MeterLevel, MeterWatch, MicrophoneCard, MouseAction, MouseButtonRow, MouseCard, MouseEditor, MouseText, NoticeKind, PresetBand, PresetCard, PresetEditor, PresetEffect, PresetSetting, ProfileChip, RateChoice, ScreenKind, ScreenPage, SetupCard, SetupChoice, SetupEditor, TapPair, VoiceChoice, VoiceDial, WirelessCard, ScreenFrame, DriverOffer, Drivers, MixLevel, MouseDelay, MouseTuning, OnboardCard, EffectArt, OnboardEditor, OnboardStrip, Shapes, Plain, KeyWalk, Search, SearchHit, Drawings, DrawnModel, KeyName, Paint, Brand, Brands, DisguiseEditor, SoundRow, SoundsEditor, BatteryEditor, BatteryDay, BatteryMoment, BatteryStory, Check, CheckedButton, CheckedStick, CheckTone, StickMark, KeptKey, HeadsetSound, HeadsetSoundCard, NamedCard, SoundCard }
 
 export component AppWindow inherits Window {
     // The program's version.
@@ -228,7 +229,9 @@ export component AppWindow inherits Window {
         triggered => { root.late = true; }
     }
     changed connected => { root.late = false; }
-    private property <bool> bannered: root.troubled || root.notice != NoticeKind.none;
+    private property <bool> bannered: root.troubled || root.offered || root.notice != NoticeKind.none;
+    // A new version, on the home page only: nothing to install while the service is in trouble.
+    private property <bool> offered: root.page == 0 && Delivery.offered && !root.troubled;
     // The first steps, over everything but the title bar; a service in trouble comes first.
     private property <bool> guided: Welcome.open && !root.troubled;
     BackdropPicture {
@@ -289,6 +292,8 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+
+                if root.offered: UpdateOffer { }
 
                 // What became of the user's last action
                 if root.notice != NoticeKind.none: Banner {
@@ -596,6 +601,10 @@ export component AppWindow inherits Window {
                 root.page = page;
             }
         }
+    }
+    if WhatsNew.open && !root.guided: NewsPanel {
+        width: root.width;
+        height: root.height;
     }
     Tooltip { }
 }

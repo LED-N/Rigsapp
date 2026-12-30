@@ -19,6 +19,8 @@ pub fn drawing(id: &str, kind: Option<&str>, name: &str) -> &'static drawings::M
     let kind = kind_of(kind);
     let known = if KINDS.contains(&kind) { kind } else { "" };
     drawings::of(id)
+        // A keyboard and a controller may have the same id.
+        .filter(|model| known.is_empty() || model.kind == known)
         .or_else(|| drawings::named(known, name))
         .or_else(|| drawings::of(&format!("any-{kind}")))
         .or_else(|| drawings::of("any-device"))

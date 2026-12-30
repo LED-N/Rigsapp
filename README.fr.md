@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="286" alt="Télécharger RigsApp 0.1.1 pour Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="286" alt="Télécharger RigsApp 0.1.2 pour Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.1-6845af?labelColor=25232f" alt="Bêta 0.1.1 · Notes de version et empreinte SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.1/Rigsapp-0.1.1-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=25232f&amp;color=6845af" alt="Téléchargements de l’installateur 0.1.1"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.2-6845af?labelColor=25232f" alt="Bêta 0.1.2 · Notes de version et empreinte SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=25232f&amp;color=6845af" alt="Téléchargements de l’installateur 0.1.2"></a>
 </p>
 
 Ta souris est venue avec son application. Ton clavier aussi, ton casque et ta webcam aussi. **RigsApp les remplace par une seule petite application Windows**, quelle que soit la marque. Pas de compte, pas de pub, et rien ne part nulle part sans toi.
@@ -131,7 +131,7 @@ Pour envoyer ta voix aux autres programmes, choisis **CABLE Output** comme micro
 
 ## Bon à savoir
 
-- **Tes réglages restent sur ton PC.** RigsApp ne cherche des mises à jour que si tu le demandes.
+- **Tes réglages restent sur ton PC.** RigsApp cherche seulement ses propres mises à jour, ce que tu peux éteindre, et n’installe rien sans ton clic.
 - **Il ne touche jamais au micrologiciel.** Quand un appareil sait dire ses réglages, ils sont copiés sur ton PC avant le premier changement.
 - **Aucun pilote sans ton accord.** Deux fonctions en demandent un : le micro virtuel, et les ventilateurs branchés sur la carte mère. Valorant et FACEIT peuvent refuser celui des ventilateurs, et l’application le dit avant de l’ajouter.
 - **Les lumières dans le PC dépendent de la carte mère.** Certaines ne peuvent pas être commandées du tout.
@@ -181,5 +181,5 @@ Le moteur des manettes contient du code adapté de [SteamlessController](https:/
 
 <sub>RigsApp n’est lié à aucune des marques citées. Leurs noms et leurs logos leur appartiennent.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe
-[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2

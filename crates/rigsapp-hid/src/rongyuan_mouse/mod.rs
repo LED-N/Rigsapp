@@ -4,14 +4,16 @@
 //! Written from public descriptions of the protocol, none of whose code is used:
 //! OpenMouse-Project/mouse-protocol (AGPL-3.0; an X3 Pro answered every read there),
 //! lucasbrito-wdt/attack-shark-configurator (GPL-3.0; read from the maker's software) and
-//! dniminenn/sharkfin (GPL-3.0; macros of the same maker's keyboards). **Not tried on a mouse by
-//! Rigsapp yet.**
+//! dniminenn/sharkfin (GPL-3.0; macros of the same maker's keyboards). An X3 Pro (3015) said what
+//! it is to Rigsapp; **its settings were not read nor written yet.**
 //!
 //! Everything goes through one feature report of 64 bytes, without a report ID, on the vendor
 //! collection FFFF:0002 of USB interface 2: byte 0 is the command, bytes 1 to 6 its arguments,
 //! byte 7 a checksum of the seven before, the data from byte 8. A question is sent, then the
-//! same report is read back. Through its receiver, the mouse is reached by a few commands of
-//! the receiver's own (`Link::Receiver`).
+//! same report is read back. A short answer is the question with its value put in, so a value of
+//! 0 is the very question, as when it is not understood: the profile in use, 0 for most, is read
+//! in the settings block rather than by its own command. Through its receiver, the mouse is
+//! reached by a few commands of the receiver's own (`Link::Receiver`).
 //!
 //! One model has two circuits, with other commands ([`Dialect`]). The USB IDs do not tell them
 //! apart, nor one model from another: only the number the mouse gives itself does
@@ -59,6 +61,10 @@ const STORE_PAUSE: Duration = Duration::from_millis(100);
 const RELAY_PAUSE: Duration = Duration::from_millis(50);
 const RELAY_TRIES: usize = 12;
 const READ_TRIES: usize = 4;
+/// How often a question is asked again through a receiver, which loses some.
+const ASK_TRIES: usize = 3;
+/// Where the settings block of both dialects says which profile is in use.
+const OPTIONS_PROFILE: usize = 8;
 
 /// The two command sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -171,8 +177,8 @@ pub enum Error {
     Transport(TransportError),
     /// The receiver says that its mouse is asleep, switched off or out of range.
     Asleep,
-    /// Nothing usable came back for this command.
-    NoAnswer(u8),
+    /// Nothing usable came back for this command; how what came back begins, if anything did.
+    NoAnswer(u8, Option<[u8; 9]>),
     /// The mouse says it is this model, which Rigsapp does not know.
     UnknownModel(u32),
     /// Rigsapp never sends this command.
@@ -188,7 +194,13 @@ impl fmt::Display for Error {
         match self {
             Self::Transport(error) => write!(f, "{error}"),
             Self::Asleep => f.write_str("the mouse does not answer: asleep, switched off or out of range (move it)"),
-            Self::NoAnswer(command) => write!(f, "the mouse did not answer request 0x{command:02X}"),
+            Self::NoAnswer(command, None) => write!(f, "the mouse did not answer request 0x{command:02X}"),
+            Self::NoAnswer(command, Some(heard)) => {
+                write!(
+                    f,
+                    "the mouse did not answer request 0x{command:02X} (it said {heard:02X?})"
+                )
+            }
             Self::UnknownModel(id) => write!(f, "mouse model {id} is not known"),
             Self::Blocked(command) => write!(f, "request 0x{command:02X} is not one Rigsapp may send"),
             Self::Refused(why) => f.write_str(why),
@@ -219,13 +231,15 @@ mod command {
     pub const RELAY_STATE: u8 = 0xF7;
     pub const RELAY_TARGET: u8 = 0xF6;
     pub const RELAY_READ: u8 = 0xFC;
-    /// Argument of `RELAY_TARGET`.
+    /// Arguments of `RELAY_TARGET`.
     pub const MOUSE: u8 = 5;
+    pub const NOBODY: u8 = 0;
 
     pub const IDENTITY: u8 = 0x8F;
 
     pub mod block {
         pub const FIRMWARE: u8 = 0x80;
+        /// Asked of the Infinity only.
         pub const PROFILE: u8 = 0x85;
         pub const OPTIONS: u8 = 0xD3;
         pub const DPI: u8 = 0xD4;
@@ -239,7 +253,6 @@ mod command {
     }
 
     pub mod single {
-        pub const PROFILE: u8 = 0x82;
         pub const OPTIONS: u8 = 0x9F;
         pub const DPI: u8 = 0x90;
         pub const KEYS: u8 = 0x81;
@@ -263,9 +276,7 @@ pub fn access(dialect: Option<Dialect>, command: u8) -> Option<Access> {
             Some(Dialect::Block),
             block::FIRMWARE | block::PROFILE | block::OPTIONS | block::DPI | block::KEYS | block::MACRO,
         )
-        | (Some(Dialect::Single), single::PROFILE | single::OPTIONS | single::DPI | single::KEYS | single::MACRO) => {
-            Some(Access::Read)
-        }
+        | (Some(Dialect::Single), single::OPTIONS | single::DPI | single::KEYS | single::MACRO) => Some(Access::Read),
         (
             Some(Dialect::Block),
             block::SET_PROFILE | block::SET_OPTIONS | block::SET_DPI | block::SET_KEY | block::SET_MACRO,
@@ -388,42 +399,76 @@ impl<T: Transport> BlockMouse<T> {
             }
             (self.pause)(RELAY_PAUSE);
         }
-        Err(Error::NoAnswer(command))
+        Err(Error::NoAnswer(command, None))
+    }
+
+    /// Whom the receiver passes the next commands to.
+    fn target(&mut self, who: u8) -> Result<(), Error> {
+        let mut target = [0; REPORT_LEN];
+        target[..2].copy_from_slice(&[command::RELAY_TARGET, who]);
+        self.send(&target, Access::Read)
     }
 
     /// Sends a command to the mouse, by its receiver if it is behind one.
     fn deliver(&mut self, report: &Block, expected: Access) -> Result<(), Error> {
         if self.link == Link::Receiver {
             self.wait_relay(report[0], |state| state.can_send)?;
-            let mut target = [0; REPORT_LEN];
-            target[..2].copy_from_slice(&[command::RELAY_TARGET, command::MOUSE]);
-            self.send(&target, Access::Read)?;
+            self.target(command::MOUSE)?;
             (self.pause)(READ_PAUSE);
         }
         self.send(report, expected)
     }
 
     /// Asks the mouse, and returns its answer. Every answer starts with its command, but for
-    /// the block dialect's buttons (`echo` false).
+    /// the buttons and the macros (`echo` false).
     fn ask(&mut self, arguments: &[u8], echo: bool) -> Result<Block, Error> {
+        let mut tries = 0;
+        loop {
+            tries += 1;
+            match self.ask_once(arguments, echo) {
+                // Nothing at all: the receiver lost it. Its relay is let go, then asked again.
+                Err(Error::NoAnswer(_, None)) if echo && self.link == Link::Receiver && tries < ASK_TRIES => {
+                    self.target(command::NOBODY)?;
+                    (self.pause)(RELAY_PAUSE);
+                }
+                answer => return answer,
+            }
+        }
+    }
+
+    fn ask_once(&mut self, arguments: &[u8], echo: bool) -> Result<Block, Error> {
         let question = request(arguments, &[]);
+        let mut heard = None;
         self.deliver(&question, Access::Read)?;
         for _ in 0..READ_TRIES {
             (self.pause)(READ_PAUSE);
             if self.link == Link::Receiver {
-                self.wait_relay(question[0], |state| state.can_read)?;
+                match self.wait_relay(question[0], |state| state.can_read) {
+                    // Nothing more comes: what came before is all there is.
+                    Err(Error::NoAnswer(..)) if heard.is_some() => break,
+                    ready => ready?,
+                }
                 let mut read = [0; REPORT_LEN];
                 read[0] = command::RELAY_READ;
                 self.send(&read, Access::Read)?;
                 (self.pause)(READ_PAUSE);
             }
             let answer = self.receive()?;
-            // The question itself comes back until the mouse has answered.
+            // By cable, the question itself comes back until the mouse has answered; later too, if
+            // it does not know it.
             if answer != question && answer != [0; REPORT_LEN] && (!echo || answer[0] == question[0]) {
                 return Ok(answer);
             }
+            if answer != [0; REPORT_LEN] {
+                let mut start = [0; 9];
+                start.copy_from_slice(&answer[..9]);
+                heard = Some(start);
+                if answer == question && self.link == Link::Receiver {
+                    break;
+                }
+            }
         }
-        Err(Error::NoAnswer(question[0]))
+        Err(Error::NoAnswer(question[0], heard))
     }
 
     /// Gives the mouse a setting, which it keeps.
@@ -478,23 +523,39 @@ impl<T: Transport> BlockMouse<T> {
         Ok(format!("{high:X}.{low:02X}"))
     }
 
+    /// The settings block.
+    fn read_options(&mut self) -> Result<Block, Error> {
+        match self.known_dialect()? {
+            Dialect::Block => self.ask(&[block::OPTIONS], true),
+            Dialect::Single => self.ask(&[single::OPTIONS], true),
+        }
+    }
+
     /// The profile in use (from 0).
     pub fn profile(&mut self) -> Result<u8, Error> {
-        let command = match self.known_dialect()? {
-            Dialect::Block => block::PROFILE,
-            Dialect::Single => single::PROFILE,
-        };
-        Ok(self.ask(&[command], true)?[1])
+        let options = self.read_options()?;
+        self.profile_in(&options)
+    }
+
+    /// The profile in use, from the settings block just read.
+    fn profile_in(&mut self, options: &Block) -> Result<u8, Error> {
+        if !self.known_model()?.infinity {
+            return Ok(options[OPTIONS_PROFILE]);
+        }
+        // Nobody saw that byte change on the Infinity, whose software asks by the command.
+        match self.ask(&[block::PROFILE], true) {
+            Ok(answer) => Ok(answer[1]),
+            // The question itself: profile 0.
+            Err(Error::NoAnswer(_, Some(heard))) if heard[..] == request(&[block::PROFILE], &[])[..9] => Ok(0),
+            Err(error) => Err(error),
+        }
     }
 
     /// Everything Rigsapp sets, of the profile in use.
     pub fn read(&mut self) -> Result<Config, Error> {
         let model = self.known_model()?;
-        let profile = self.profile()?;
-        let options = match model.dialect {
-            Dialect::Block => self.ask(&[block::OPTIONS, profile], true)?,
-            Dialect::Single => self.ask(&[single::OPTIONS], true)?,
-        };
+        let options = self.read_options()?;
+        let profile = self.profile_in(&options)?;
         let dpi = self.read_dpi(profile)?;
         let actions = self.read_actions(profile)?;
         Config::new(model, profile, options, dpi, actions).map_err(Error::Refused)
@@ -509,15 +570,20 @@ impl<T: Transport> BlockMouse<T> {
     }
 
     fn read_actions(&mut self, profile: u8) -> Result<[Action; SLOTS], Error> {
-        let mut bytes = [0; SLOTS * 4];
-        match self.known_dialect()? {
-            Dialect::Block => bytes.copy_from_slice(&self.ask(&[block::KEYS, profile], false)?),
-            Dialect::Single => {
-                let first = self.ask(&[single::KEYS, profile, 0], true)?;
-                bytes[..56].copy_from_slice(&first[8..]);
-                let second = self.ask(&[single::KEYS, profile, 1], true)?;
-                bytes[56..].copy_from_slice(&second[8..16]);
-            }
+        // The 16 places in one answer, without the command before them.
+        let question: &[u8] = match self.known_dialect()? {
+            Dialect::Block => &[block::KEYS, profile],
+            Dialect::Single => &[single::KEYS, profile, 1],
+        };
+        let mut bytes = self.ask(question, false)?;
+        // No action begins so high: this answers an earlier question.
+        if bytes[0] >= 0x80 {
+            bytes = self.ask(question, false)?;
+        }
+        if bytes[0] >= 0x80 {
+            let mut start = [0; 9];
+            start.copy_from_slice(&bytes[..9]);
+            return Err(Error::NoAnswer(question[0], Some(start)));
         }
         let mut actions = [Action::default(); SLOTS];
         for (action, bytes) in actions.iter_mut().zip(bytes.chunks_exact(4)) {
@@ -537,7 +603,7 @@ impl<T: Transport> BlockMouse<T> {
             let answer = match self.ask(&[command, index, page], false) {
                 Ok(answer) => answer,
                 // A page of zeros looks like no answer.
-                Err(Error::NoAnswer(_)) => [0; REPORT_LEN],
+                Err(Error::NoAnswer(..)) => [0; REPORT_LEN],
                 Err(error) => return Err(error),
             };
             // Some answer with the page alone, others after the command.
@@ -561,7 +627,7 @@ impl<T: Transport> BlockMouse<T> {
             match self.read_actions(profile) {
                 Ok(actions) => played.extend(actions.iter().filter_map(|action| action.macro_index())),
                 // This mouse has fewer profiles.
-                Err(Error::NoAnswer(_)) => {}
+                Err(Error::NoAnswer(..)) => {}
                 Err(error) => return Err(error),
             }
         }
@@ -584,7 +650,7 @@ impl<T: Transport> BlockMouse<T> {
                     played.extend(actions.iter().filter_map(|action| action.macro_index()));
                     backup.add_profile(profile, dpi, actions);
                 }
-                Err(Error::NoAnswer(_)) if profile != config.profile() => {}
+                Err(Error::NoAnswer(..)) if profile != config.profile() => {}
                 Err(error) => return Err(error),
             }
         }

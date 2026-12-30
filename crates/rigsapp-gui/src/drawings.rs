@@ -15,6 +15,7 @@ pub const ACCENT: u8 = 7;
 pub const LED: u8 = 13;
 /// From here on: a colour of the part's own.
 pub const FILLED: i32 = 28;
+pub const LINE: i32 = 29;
 
 pub struct Model {
     pub id: &'static str,
@@ -67,6 +68,12 @@ pub fn named(kind: &str, name: &str) -> Option<&'static Model> {
         .filter(|(_, known)| holds(&name, known))
         .max_by_key(|(_, known)| known.len())
         .map(|(model, _)| model)
+}
+
+/// The drawing of a device of the base: by its id, else by its name. Another kind of device may
+/// have the same id: a keyboard and a controller are both called Apex 5.
+pub fn of_device(kind: &str, id: &str, name: &str) -> Option<&'static Model> {
+    of(id).filter(|model| model.kind == kind).or_else(|| named(kind, name))
 }
 
 /// Whether `name` holds `known` as whole words: "g502" is not in "g5020".

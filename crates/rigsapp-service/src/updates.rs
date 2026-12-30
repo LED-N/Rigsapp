@@ -1,5 +1,5 @@
-//! The daily check for a new version of Rigsapp, once the user turned it on in Settings. The
-//! signed updater does it (`rigsapp-setup.exe`); the service only wakes it, and says when a
+//! The check for a new version of Rigsapp every few hours, unless the user turned it off. The
+//! updater does it (`rigsapp-setup.exe`); the service only wakes it, and says when a
 //! version is ready to install. Nothing is installed without the user.
 use crate::app::{Notice, Wake};
 use crate::words::pick;
@@ -41,7 +41,7 @@ pub fn start(wake: Wake) {
                 {
                     let _ = client.request(rigsapp_ipc::RequestBody::RefreshInventory);
                 }
-                // Said once per version: Settings keeps offering it.
+                // Said once per version: the home page keeps offering it.
                 let found = ready();
                 if found.is_some() && found != offered {
                     wake();
@@ -60,8 +60,8 @@ pub fn notice() -> Option<Notice> {
             format!("RigsApp {version} est disponible"),
         ),
         pick(
-            "Click here, then open Settings to install it.",
-            "Clique ici, puis ouvre Réglages pour l’installer.",
+            "Click here: you can install it from the home page.",
+            "Clique ici : tu pourras l’installer depuis l’accueil.",
         ),
     ))
 }

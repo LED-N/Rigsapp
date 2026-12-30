@@ -1,0 +1,41 @@
+[
+  {
+    "version": "0.1.2",
+    "new": [
+      {
+        "en": "RigsApp looks for updates by itself and offers them on the home page. This window then tells you what changed.",
+        "fr": "RigsApp cherche ses mises à jour tout seul et te les propose sur l’accueil. Cette fenêtre te dit ensuite ce qui a changé."
+      },
+      {
+        "en": "The colors of the lights in your PC look like they do on the screen, no longer pale.",
+        "fr": "Les couleurs des lumières du PC ressemblent à celles de l’écran, elles ne sont plus pâles."
+      }
+    ],
+    "fixed": [
+      {
+        "en": "Wireless headset: its page no longer reads it all the time, which could make it crackle.",
+        "fr": "Casque sans fil : sa page ne le relit plus sans arrêt, ce qui pouvait le faire grésiller."
+      },
+      {
+        "en": "Attack Shark X3 Pro: the settings of the recent models can be read.",
+        "fr": "Attack Shark X3 Pro : les réglages des modèles récents se lisent."
+      },
+      {
+        "en": "Fnatic miniSTREAK: a look keeps the color of each key, instead of a single one.",
+        "fr": "Fnatic miniSTREAK : une ambiance garde la couleur de chaque touche, au lieu d’une seule."
+      },
+      {
+        "en": "Gigabyte motherboards: the color applies at the first try.",
+        "fr": "Cartes mères Gigabyte : la couleur s’applique du premier coup."
+      },
+      {
+        "en": "The real drawing of your keyboard stays shown, with its current colors.",
+        "fr": "Le vrai dessin de ton clavier reste affiché, avec ses couleurs du moment."
+      },
+      {
+        "en": "When a device can’t be read, its page says why and lets you try again.",
+        "fr": "Quand un appareil ne se lit pas, sa page dit pourquoi et propose de réessayer."
+      }
+    ]
+  }
+]

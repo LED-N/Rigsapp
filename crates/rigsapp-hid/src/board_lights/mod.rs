@@ -1,6 +1,6 @@
 //! Motherboards whose lights are reached by USB: no driver, no administrator. One file per
 //! maker, each written from the documentation of OpenRGB (GPL: facts only, nothing copied).
-//! **Never tried on a real motherboard.**
+//! **Seen working on one real motherboard: a Gigabyte with the chip 0x5711.**
 //!
 //! - `asus`: Aura, since 2018. Pictures drawn by Rigsapp.
 //! - `gigabyte`: RGB Fusion 2, since 2018. One colour at a time, drawn by Rigsapp.
@@ -18,7 +18,7 @@ mod asrock;
 mod asus;
 mod gigabyte;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub use crate::coolers::{Afterwards, Error, Pace};
 
@@ -32,6 +32,12 @@ use crate::transport::{Transport, TransportError};
 const REPLY: Duration = Duration::from_millis(500);
 /// Reports looked at for the right one.
 const LOOKED_AT: usize = 12;
+/// Windows or another program may have set the lights since they were last told something: for a
+/// new light they are taken back whole, which may show as a blink. Not for each step of a colour
+/// being chosen.
+const OURS_FOR: Duration = Duration::from_secs(2);
+/// A light that stays is told again this often, for the same reason. Nothing shows of it.
+const AGAIN: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
@@ -71,7 +77,7 @@ impl Family {
         match self {
             Self::Asus | Self::Gigabyte => Pace::Drawn {
                 moving: Duration::from_millis(100),
-                still: None,
+                still: Some(AGAIN),
             },
             Self::Asrock => Pace::Once,
         }
@@ -191,11 +197,16 @@ pub struct Board<T> {
     said: Option<String>,
     /// Set once Rigsapp shows something, until it forgets it.
     ready: Option<Ready>,
+    /// The last light shown, and when; when the lights were last taken.
+    shown: Option<(Light, Instant)>,
+    taken: Option<Instant>,
 }
 
 enum Ready {
     Asus(asus::Layout),
-    Gigabyte,
+    Gigabyte {
+        by_windows: bool,
+    },
     /// What each zone showed.
     Asrock(Vec<asrock::Zone>),
 }
@@ -208,6 +219,8 @@ impl<T: Transport> Board<T> {
             product,
             said: None,
             ready: None,
+            shown: None,
+            taken: None,
         }
     }
 
@@ -227,21 +240,38 @@ impl<T: Transport> Board<T> {
             Some(ready) => ready,
             None => match self.family {
                 Family::Asus => Ready::Asus(asus::start(self)?),
-                Family::Gigabyte => {
-                    gigabyte::start(self)?;
-                    Ready::Gigabyte
-                }
+                Family::Gigabyte => Ready::Gigabyte {
+                    by_windows: gigabyte::start(self)?,
+                },
                 Family::Asrock => Ready::Asrock(asrock::read(self)?),
             },
         };
-        let shown = match &ready {
-            Ready::Asus(layout) => asus::light(self, layout, light, ms),
-            Ready::Gigabyte => gigabyte::light(self, light, ms),
-            Ready::Asrock(zones) => asrock::light(self, zones, light),
-        };
+        let shown = self.show(&ready, light, ms);
         // Kept even when it failed: what the zones showed before Rigsapp is only there.
         self.ready = Some(ready);
+        self.shown = shown.is_ok().then(|| (light.clone(), Instant::now()));
         shown
+    }
+
+    fn show(&mut self, ready: &Ready, light: &Light, ms: u64) -> Result<(), Error> {
+        let anew = match &self.shown {
+            Some((shown, at)) => shown != light && at.elapsed() >= OURS_FOR,
+            None => true,
+        };
+        let again = anew || self.taken.is_none_or(|taken| taken.elapsed() >= AGAIN);
+        match ready {
+            Ready::Asus(layout) if anew => asus::take(self, layout)?,
+            Ready::Gigabyte { by_windows } if again => gigabyte::take(self, *by_windows, anew)?,
+            _ => {}
+        }
+        if again {
+            self.taken = Some(Instant::now());
+        }
+        match ready {
+            Ready::Asus(layout) => asus::light(self, layout, light, ms),
+            Ready::Gigabyte { .. } => gigabyte::light(self, light, ms),
+            Ready::Asrock(zones) => asrock::light(self, zones, light),
+        }
     }
 
     /// Rigsapp no longer shows `last` ([`Family::afterwards`]).
@@ -268,6 +298,7 @@ impl<T: Transport> Board<T> {
 
     /// After the PC slept: it must be told everything again.
     pub fn forget_start(&mut self) {
+        self.shown = None;
         // ASRock's own settings are not read twice: Rigsapp's could be there.
         if !matches!(self.ready, Some(Ready::Asrock(_))) {
             self.ready = None;
@@ -420,11 +451,11 @@ mod tests {
         assert_eq!(starts[2], [0xEC, 0x35, 2, 0, 0, 0xFF, 0, 0]);
         assert_eq!(
             starts[3],
-            [0xEC, 0x40, 0x84, 0, 3, 1, 2, 3],
+            [0xEC, 0x40, 0x84, 0, 3, 0, 1, 3],
             "its own lights, shown at once"
         );
-        assert_eq!(starts[4], [0xEC, 0x40, 0x00, 0, 20, 1, 2, 3], "then a strip, in pieces");
-        assert_eq!(starts[9], [0xEC, 0x40, 0x80, 100, 20, 1, 2, 3]);
+        assert_eq!(starts[4], [0xEC, 0x40, 0x00, 0, 20, 0, 1, 3], "then a strip, in pieces");
+        assert_eq!(starts[9], [0xEC, 0x40, 0x80, 100, 20, 0, 1, 3]);
         assert_eq!(starts.len(), 3 + 2 * 13, "started once");
     }
 
@@ -446,21 +477,23 @@ mod tests {
             starts[..3],
             [[0xCC, 0x60, 0, 0], [0xCC, 0x31, 0, 0], [0xCC, 0x32, 0, 0]]
         );
-        assert_eq!(starts.len(), 3 + 3 * 9);
-        for picture in starts[3..].chunks(9) {
+        assert_eq!(starts[3], [0xCC, 0x20, 0, 0], "every group is emptied");
+        assert_eq!(starts[10..12], [[0xCC, 0x27, 0, 0], [0xCC, 0x28, 0xFF, 0]]);
+        assert_eq!(starts.len(), 12 + 3 * 9, "taken once");
+        for picture in starts[12..].chunks(9) {
             for (number, start) in picture[..8].iter().enumerate() {
                 assert_eq!(*start, [0xCC, 0x20 + number as u8, 1 << number, 0]);
             }
             assert_eq!(picture[8], [0xCC, 0x28, 0xFF, 0]);
         }
         let colour = |of: usize| {
-            let effect = &io.written[3 + of];
+            let effect = &io.written[12 + of];
             assert_eq!((effect[11], effect[12]), (1, 255));
             [effect[16], effect[15], effect[14]]
         };
-        assert_eq!((colour(0), colour(7)), ([1, 2, 3], [1, 2, 3]));
+        assert_eq!((colour(0), colour(7)), ([0, 1, 3], [0, 1, 3]));
         assert_eq!(colour(9), [0, 0, 0]);
-        assert_eq!(colour(18), [100, 50, 0], "left lit");
+        assert_eq!(colour(18), [100, 22, 0], "left lit");
     }
 
     #[test]
@@ -474,10 +507,15 @@ mod tests {
         drop(board);
         let starts: Vec<_> = io.written.iter().map(|report| report[..4].to_vec()).collect();
         assert_eq!(starts[1], [0xCC, 0x48, 0, 0]);
-        assert_eq!(starts.len(), 4 + 11 + 1);
-        assert_eq!(starts[4 + 8], [0xCC, 0x90, 0, 1]);
-        assert_eq!(starts[4 + 10], [0xCC, 0x92, 0, 4]);
-        assert_eq!(starts[15], [0xCC, 0x28, 0xFF, 7]);
+        assert_eq!(starts[4 + 8], [0xCC, 0x90, 0, 0]);
+        assert_eq!(starts[4 + 10], [0xCC, 0x92, 0, 0]);
+        let show = [0xCC, 0x28, 0xFF, 7];
+        assert_eq!(
+            (&starts[15][..], &starts[27][..], starts.len()),
+            (&show[..], &show[..], 28)
+        );
+        assert_eq!(starts[16 + 8], [0xCC, 0x90, 0, 1]);
+        assert_eq!(starts[16 + 10], [0xCC, 0x92, 0, 4]);
 
         // One that says nothing is lit all the same.
         let mut io = Simulated::default();
@@ -485,7 +523,34 @@ mod tests {
         board.light(&still(1, 2, 3), 0).unwrap();
         assert!(board.take_said().unwrap().starts_with("it says nothing"));
         drop(board);
-        assert_eq!(io.written.len(), 3 + 9);
+        assert_eq!(io.written.len(), 3 + 9 + 9);
+    }
+
+    #[test]
+    fn lights_taken_by_another_program_are_taken_back() {
+        for (family, product, start, take, light) in [
+            // Its groups are emptied for a new light only.
+            (Family::Gigabyte, 0x5711, 1, [3, 3 + 11 + 1], 11 + 1),
+            (Family::Asus, 0x19AF, 0, [0, 3], 13),
+        ] {
+            let mut io = Simulated {
+                chip: chip(3),
+                ..Simulated::default()
+            };
+            let mut board = Board::new(&mut io, family, product);
+            let mut written = Vec::new();
+            for (light, seconds) in [(1, 0), (2, 0), (2, 5), (2, 10), (3, 5)] {
+                let earlier = |at: Instant| at.checked_sub(Duration::from_secs(seconds)).unwrap();
+                board.shown = board.shown.take().map(|(light, at)| (light, earlier(at)));
+                board.taken = board.taken.map(earlier);
+                let before = board.io.written.len();
+                board.light(&still(light, 0, 0), 0).unwrap();
+                written.push(board.io.written.len() - before);
+            }
+            let [again, anew] = take;
+            let expected = [start + anew, 0, 0, again, anew].map(|taking| taking + light);
+            assert_eq!(written, expected, "{family:?}");
+        }
     }
 
     #[test]
@@ -499,10 +564,10 @@ mod tests {
         board.light(&still(1, 2, 3), 0).unwrap();
         board.light(&BREATH, 0).unwrap();
         board.forget_start();
-        assert_eq!(board.io.zones[0][1..5], [2, 50, 100, 0], "green first");
+        assert_eq!(board.io.zones[0][1..5], [2, 22, 100, 0], "green first");
         assert_eq!(
             board.io.zones[2][1..5],
-            [2, 100, 50, 0],
+            [2, 100, 22, 0],
             "but where red and green are swapped"
         );
         board.end_light(&BREATH, 0).unwrap();
@@ -521,7 +586,8 @@ mod tests {
             assert!(!asus::allowed(&start), "{start:X?}");
         }
         for command in 0..=0xFF {
-            let short = [0x31, 0x32, 0x48, 0x60].contains(&command);
+            let group = matches!(command, 0x20..=0x27 | 0x90..=0x92);
+            let short = group || [0x31, 0x32, 0x48, 0x60].contains(&command);
             assert_eq!(gigabyte::allowed(&[0xCC, command, 0]), short, "{command:X}");
             assert!(!gigabyte::allowed(&[0xCC, command, 1]), "{command:X}");
             assert!(!gigabyte::allowed(&[0xCC, command, 0, 0]), "{command:X}");

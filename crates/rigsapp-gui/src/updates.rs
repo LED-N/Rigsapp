@@ -1,4 +1,4 @@
-//! The signed installer handles the network and all activation. The main window
+//! The installer handles the network and all activation. The main window
 //! stays responsive and never starts a downloaded file by path.
 use crate::{AppWindow, Delivery, with_controller};
 use rigsapp_core::{
@@ -43,17 +43,29 @@ fn show(window: &AppWindow) {
     });
     d.set_previous(distribution::label(&previous.unwrap_or_default()).into());
     let status = UpdateStatus::load().unwrap_or_default();
+    if status.failed && !d.get_server().is_empty() {
+        d.set_issue("failed".into());
+    } else if d.get_issue() == "failed" {
+        // Another check went well since.
+        d.set_issue("".into());
+    }
+    offer(window);
+}
+
+/// The version the service found and made ready, on the home page too: one small local file.
+pub fn offer(window: &AppWindow) {
+    let d = window.global::<Delivery>();
+    if window.get_demo() || !d.get_supported() || d.get_busy() {
+        return;
+    }
+    let ready = UpdateStatus::load().unwrap_or_default().ready;
     d.set_ready(
-        status
-            .ready
+        ready
             .filter(|v| distribution::version(v).ok() > distribution::version(VERSION).ok())
             .map(|v| distribution::label(&v))
             .unwrap_or_default()
             .into(),
     );
-    if status.failed && !d.get_server().is_empty() {
-        d.set_issue("failed".into());
-    }
 }
 
 pub fn connect(window: &AppWindow) {
@@ -70,15 +82,20 @@ pub fn connect(window: &AppWindow) {
             return;
         };
         let d = window.global::<Delivery>();
-        let config = UpdateSettings {
-            server: server.trim().to_owned(),
-            automatic,
+        // From Rigsapp's own releases, or never.
+        let config = if server.is_empty() {
+            UpdateSettings::default()
+        } else {
+            UpdateSettings {
+                automatic,
+                ..UpdateSettings::official()
+            }
         };
         if config.save().is_ok() {
             d.set_issue("".into());
             show(&window);
         } else {
-            d.set_issue("url".into())
+            d.set_issue("install".into())
         }
     });
     let ui = window.as_weak();
@@ -114,6 +131,7 @@ pub fn connect(window: &AppWindow) {
                 let _ = target.upgrade_in_event_loop(move |window| {
                     let d = window.global::<Delivery>();
                     let prior = d.get_catalog();
+                    d.set_busy(false);
                     show(&window);
                     if d.get_catalog() != prior {
                         with_controller(|c| c.studio(rigsapp_ipc::RequestBody::RefreshInventory))
@@ -132,7 +150,6 @@ pub fn connect(window: &AppWindow) {
                         }
                         .into(),
                     );
-                    d.set_busy(false);
                 });
             })
             .is_err()
@@ -141,4 +158,6 @@ pub fn connect(window: &AppWindow) {
             d.set_issue("failed".into());
         }
     });
+    // The home page offers it from the start.
+    show(window);
 }

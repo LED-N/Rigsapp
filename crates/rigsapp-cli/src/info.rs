@@ -20,7 +20,7 @@ pub fn catalog(args: &[&str]) -> CliResult {
     }
     let catalog = catalog::current()?;
     println!(
-        "Catalog revision {} · {} signed or bundled definitions",
+        "Catalog revision {} · {} published or bundled definitions",
         catalog.revision,
         catalog.models.len()
     );

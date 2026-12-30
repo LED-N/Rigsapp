@@ -201,6 +201,11 @@ pub enum Error {
     Timeout(u8),
     /// It answered something else than what this command asks.
     BadReply(u8),
+    /// It says nothing of this property of a profile.
+    EmptyProperty {
+        profile: u8,
+        property: u8,
+    },
     /// A firmware of this major version: Rigsapp does not know how it keeps its lighting.
     UnknownFirmware(u8),
     /// The property read back is not the one written: the one before was put back.
@@ -219,6 +224,10 @@ impl fmt::Display for Error {
             Self::Busy(why) => write!(f, "the keyboard is busy ({why}): try again in a moment"),
             Self::Timeout(command) => write!(f, "the keyboard did not answer command {command:02X}"),
             Self::BadReply(command) => write!(f, "the keyboard's answer to command {command:02X} makes no sense"),
+            Self::EmptyProperty { profile, property } => write!(
+                f,
+                "the keyboard says nothing about property {property:02X} of its profile {profile}"
+            ),
             Self::UnknownFirmware(major) => write!(
                 f,
                 "Rigsapp does not know how firmware {major} of this keyboard keeps its settings: nothing was sent"
@@ -392,7 +401,7 @@ impl<T: Transport> StreakDevice<T> {
     fn property(&mut self, profile: u8, property: u8) -> Result<Vec<u8>, Error> {
         let data = self.ask(&[command::GET, profile, property])?;
         if data.is_empty() {
-            return Err(Error::BadReply(command::GET));
+            return Err(Error::EmptyProperty { profile, property });
         }
         Ok(data)
     }
@@ -431,6 +440,10 @@ impl<T: Transport> StreakDevice<T> {
                 continue;
             }
             let length = length_of(&header[1..4]);
+            if length == 0 {
+                // Nothing to say: up to the caller.
+                return Ok(Vec::new());
+            }
             if length > MAX_REPLY || length <= reply.len() {
                 return Err(Error::BadReply(command));
             }

@@ -7,6 +7,8 @@ import { LinkButton } from "widgets.slint";
 export global Plain {
     // What a technical message means (`src/plain_error.rs`).
     pure callback say(string) -> string;
+    // The technical message itself, for whoever helps: said in the user's language when it can be.
+    pure callback detail(string) -> string;
 }
 
 export component Problem inherits VerticalLayout {
@@ -38,7 +40,7 @@ export component Problem inherits VerticalLayout {
         }
     }
     if root.open && Plain.say(root.cause) != root.cause: Text {
-        text: root.cause;
+        text: Plain.detail(root.cause);
         color: Theme.text-label;
         font-size: Theme.small-size;
         wrap: word-wrap;

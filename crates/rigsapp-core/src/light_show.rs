@@ -247,6 +247,15 @@ impl Effect {
         self.motion.moves()
     }
 
+    /// The moment that stands for it when it cannot move, in milliseconds: the middle of its
+    /// first round (breathing starts in the dark); for a storm, its lightning.
+    pub fn still_ms(&self) -> u64 {
+        match self.motion {
+            Motion::Storm => scenery::first_strike_ms(self.period_ms),
+            _ => u64::from(self.period_ms) / 2,
+        }
+    }
+
     /// The colour at `place` of the scale: before the first colour and after the last, those.
     pub fn sample(&self, place: f32) -> Colour {
         let place = place.clamp(0.0, 1.0) * 100.0;

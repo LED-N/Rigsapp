@@ -31,6 +31,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::io;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::{Duration, Instant};
 
 use rigsapp_core::actions::{Library, Trigger};
 use rigsapp_core::light_sync::{Follower, Look, Sync};
@@ -73,6 +74,10 @@ const FILE: &str = "logitech.json";
 const MAX_FILE: u64 = 1024 * 1024;
 /// How far the mouse goes, in its own steps, before it is a gesture: a few millimetres.
 const GESTURE: i32 = 150;
+
+/// How long a reading answers whoever asks, without asking the device again: each question to a
+/// wireless headset takes room from its sound, which crackles when they never stop.
+const FRESH: Duration = Duration::from_secs(2);
 
 const GONE: &str = "this device is no longer there";
 
@@ -539,6 +544,8 @@ struct Known {
     game_keys_down: u32,
     /// Its lights are off: nobody touched it for a while.
     resting: bool,
+    /// When what is known of it was last what it said; `None`: it may be otherwise.
+    said_at: Option<Instant>,
 }
 
 impl Known {
@@ -552,7 +559,12 @@ impl Known {
             set: 1,
             game_keys_down: 0,
             resting: false,
+            said_at: Some(Instant::now()),
         }
+    }
+
+    fn is_fresh(&self) -> bool {
+        self.connected && self.said_at.is_some_and(|at| at.elapsed() < FRESH)
     }
 
     fn shown(&self) -> LogitechDevice {
@@ -714,11 +726,23 @@ impl Logitech {
         self.send(move || Outcome::Scanned(devices::scan(&wanted).map_err(|error| error.to_string())));
     }
 
-    /// Reads one device; the reply goes to `client` through [`Logitech::take_finished`].
-    pub fn read(&self, client: ClientId, id: u32, key: &str) -> Result<(), String> {
+    /// Reads one device; the reply comes at once (`Some`) when it was read just before, else
+    /// through [`Logitech::take_finished`].
+    pub fn read(&self, client: ClientId, id: u32, key: &str) -> Result<Option<ReplyBody>, String> {
         let known = self.find(key).ok_or(GONE)?;
+        if known.is_fresh() {
+            return Ok(Some(self.details(key)));
+        }
+        log::line(format_args!("{}: read again for a page.", known.device.name));
         self.read_place(known.device.place.clone(), Some(key.to_owned()), Some((client, id)));
-        Ok(())
+        Ok(None)
+    }
+
+    /// Something was asked of this device: it is read again before it is shown.
+    fn no_longer_fresh(&mut self, key: &str) {
+        if let Some(known) = self.known.iter_mut().find(|known| known.device.key == key) {
+            known.said_at = None;
+        }
     }
 
     fn read_place(&self, place: Place, key: Option<String>, client: Option<Client>) {
@@ -1246,6 +1270,7 @@ impl Logitech {
                 result,
             } => {
                 self.revision += 1;
+                self.no_longer_fresh(&key);
                 let result = result.map(|changed| self.was_set(&key, changed, value));
                 (key, client, result)
             }
@@ -1259,6 +1284,7 @@ impl Logitech {
                 result,
             } => {
                 self.revision += 1;
+                self.no_longer_fresh(&key);
                 if let Some(now) = now {
                     self.put(*now);
                 }
@@ -1272,6 +1298,7 @@ impl Logitech {
                 result,
             } => {
                 self.revision += 1;
+                self.no_longer_fresh(&key);
                 let result = result.map(|depths| self.was_deepened(&key, &asked, depths));
                 (key, client, result)
             }
@@ -1282,6 +1309,7 @@ impl Logitech {
                 result,
             } => {
                 self.revision += 1;
+                self.no_longer_fresh(&key);
                 let result = result.map(|now| self.was_lit(&key, light, now));
                 (key, client, result)
             }
@@ -1360,14 +1388,18 @@ impl Logitech {
         }
     }
 
-    /// A device answered at `place`, or none did.
+    /// A device answered at `place`, or none did. The clients that show it are told only if it is
+    /// not as they know it: they read it again when they are, without end otherwise.
     fn read_again(&mut self, place: &Place, device: Option<Device>) {
         match device {
             Some(device) => {
                 let key = device.key.clone();
+                let is_known = |known: &Known| known.connected && known.device == device;
+                if !self.find(&key).is_some_and(is_known) {
+                    self.revision += 1;
+                }
                 self.put(device);
                 self.follow(&key);
-                self.revision += 1;
             }
             None => self.lost(|known| known == place),
         }
@@ -1384,6 +1416,7 @@ impl Logitech {
             Some(known) => {
                 known.device = device;
                 known.connected = true;
+                known.said_at = Some(Instant::now());
                 // Its lights were just given back to it.
                 known.resting = false;
             }
@@ -1440,6 +1473,10 @@ impl Logitech {
         if let Some(device) = device {
             known.device = *device;
             return;
+        }
+        if known.device.kind == Some(DeviceType::Headset) {
+            // Nothing else moves with it: a volume being dragged asks its dongle nothing more.
+            known.said_at = Some(Instant::now());
         }
         let id = option.id.clone();
         let remembered = option.is_remembered() && !keeps(&known.device);

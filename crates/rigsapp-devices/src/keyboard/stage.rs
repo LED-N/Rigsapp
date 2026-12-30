@@ -50,7 +50,7 @@ pub fn key_of_usage(spec: &DeviceSpec, usage: u8) -> Option<usize> {
 }
 
 /// `show` as an effect the keyboard plays by itself ([`alone`]); `idle`: its idle lighting;
-/// `None`: a still picture is what it can show of it, its own effects being for every key.
+/// `None`: a still picture is the nearest it can show, with the colour of each key.
 pub fn own_effect(spec: &DeviceSpec, show: &Show, idle: bool, brightness: u8) -> Option<OnboardLight> {
     let dimmed = |Colour([red, green, blue])| {
         Colour(steelseries_apex::dimmed(Rgb::new(red, green, blue), brightness).to_bytes())
@@ -69,14 +69,22 @@ pub fn own_effect(spec: &DeviceSpec, show: &Show, idle: bool, brightness: u8) ->
     alone::nearest(effect, brightness, dimmed)
 }
 
-/// The moment of `show` that stands for it when it cannot move: the middle of its first round.
-pub fn still_moment(show: &Show) -> Duration {
-    let first = show.layers.first().map_or(0, |layer| layer.effect.period_ms);
-    Duration::from_millis(u64::from(first) / 2)
+/// `show` without its answer to a press, which leaves the other keys of a keyboard that plays
+/// alone dark: for a look every device shows, which would be gone from it.
+pub fn without_presses(show: &Show) -> Show {
+    Show {
+        reaction: None,
+        ..show.clone()
+    }
 }
 
-/// What to show while nothing plays the effects: the picture in the middle of their first
-/// round (breathing starts in the dark).
+/// The moment of `show` that stands for it when it cannot move: that of its first effect.
+pub fn still_moment(show: &Show) -> Duration {
+    let first = show.layers.first().map_or(0, |layer| layer.effect.still_ms());
+    Duration::from_millis(first)
+}
+
+/// What to show while nothing plays the effects: the picture that stands for them.
 pub fn first_picture(spec: &DeviceSpec, still: &KeyColours, show: &Show) -> KeyColours {
     if show.layers.is_empty() {
         return still.clone();

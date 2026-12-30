@@ -11,8 +11,8 @@ try {
     $publisher = (Resolve-Path -LiteralPath (Join-Path $BuildDirectory 'x86_64-pc-windows-msvc\release\rigsapp-publish.exe')).Path
     $public = (Resolve-Path -LiteralPath $Distribution).Path
     & $publisher verify $public
-    if ($LASTEXITCODE -ne 0) { throw 'Untrusted or incomplete distribution' }
-    $stub = Join-Path (Split-Path -Parent $publisher) 'rigsapp-setup.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'Incomplete distribution' }
+    $stub = (Resolve-Path -LiteralPath (Join-Path $BuildDirectory 'package-input\rigsapp-setup.exe')).Path
     $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($stub).ProductVersion
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
     $name = "Rigsapp-$version-windows-x64.exe"
@@ -47,10 +47,10 @@ try {
     try {
         $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $test.FullName ('Profil ' + [char]0xE9 + 'l' + [char]0xE8 + 've'))).FullName
         $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path (Join-Path $test.FullName 'Local settings')).FullName
-        $signed = Get-Content -LiteralPath (Join-Path $public 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-        $catalog = ($signed.payload | ConvertFrom-Json).content
+        $models = Get-Content -LiteralPath (Join-Path $public 'models.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $catalog = ($models.payload | ConvertFrom-Json).content
         $summary = & $cli catalog
-        if ($LASTEXITCODE -ne 0 -or $summary -notmatch "^Catalog revision $($catalog.revision) .+ $($catalog.models.Count) signed or bundled definitions$") {
+        if ($LASTEXITCODE -ne 0 -or $summary -notmatch "^Catalog revision $($catalog.revision) .+ $($catalog.models.Count) published or bundled definitions$") {
             throw 'Unexpected built-in catalog'
         }
         $presets = (& $cli audio presets) -join [Environment]::NewLine
@@ -89,9 +89,12 @@ try {
             }
         }
         if ($json -match '(?i)[a-z]:\\\\|\.exe|serial|\\users\\|@') { throw 'Unexpected identifying information in offline report' }
+        # Turned off in Settings: nothing is contacted.
+        $updates = New-Item -ItemType Directory -Path (Join-Path $env:LOCALAPPDATA 'Rigsapp\updates')
+        [IO.File]::WriteAllText((Join-Path $updates.FullName 'source.json'), '{"server":"","automatic":false}', [Text.UTF8Encoding]::new($false))
         $offline = Start-Process -FilePath (Join-Path $folder 'rigsapp-setup.exe') -ArgumentList '--check-automatic' -PassThru -WindowStyle Hidden -Wait
-        if ($offline.ExitCode -ne 0 -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Rigsapp\updates')) -or
-            (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Rigsapp\controllers.json'))) { throw 'First run should be offline and opt-in' }
+        if ($offline.ExitCode -ne 0 -or @(Get-ChildItem -LiteralPath $updates.FullName -Force).Count -ne 1 -or
+            (Test-Path -LiteralPath (Join-Path $env:APPDATA 'Rigsapp\controllers.json'))) { throw 'Updates turned off should contact nothing' }
         Write-Output "Verified empty settings, $($catalog.models.Count) models, audio defaults, controller defaults and helper, $($report.devices.Count) sanitized entries and offline updates."
     } finally {
         $env:APPDATA, $env:LOCALAPPDATA = $oldRoaming, $oldLocal
@@ -116,8 +119,8 @@ try {
     & $publisher stage $public $landing 2> (Join-Path $test.FullName 'changed-file.log')
     if ($LASTEXITCODE -eq 0 -or (Get-FileHash -LiteralPath $guide).Hash -ne $modified) { throw 'User edit was not protected' }
     $incomplete = New-Item -ItemType Directory -Path (Join-Path $test.FullName 'incomplete')
-    foreach ($file in @('latest.json','catalog.json',$name)) {
-        Copy-Item -LiteralPath (Join-Path $public $file) -Destination $incomplete.FullName
+    foreach ($file in Get-ChildItem -LiteralPath $public -File) {
+        Copy-Item -LiteralPath $file.FullName -Destination $incomplete.FullName
     }
     $stream = [IO.File]::OpenWrite((Join-Path $incomplete.FullName $name))
     try { $stream.SetLength($stream.Length - 1) } finally { $stream.Dispose() }

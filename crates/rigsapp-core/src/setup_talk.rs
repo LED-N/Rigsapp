@@ -34,6 +34,8 @@ pub struct Offer {
     pub cable: bool,
     /// Rigsapp runs: its voice stops for a moment.
     pub running: bool,
+    /// A copy already starts with Windows, perhaps one put there by hand: the choice shown first.
+    pub startup: bool,
     pub folder: PathBuf,
 }
 
@@ -94,6 +96,7 @@ mod tests {
             replaces: None,
             cable: true,
             running: false,
+            startup: true,
             folder: "C:\\Users\\Zoé\\Rigsapp".into(),
         });
         let mut line = Vec::new();

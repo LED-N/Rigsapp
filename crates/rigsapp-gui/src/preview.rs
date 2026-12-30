@@ -198,6 +198,7 @@ impl Demo {
             replaces: replaces.map(str::to_owned),
             cable: true,
             running: replaces.is_some(),
+            startup: true,
             folder: r"C:\Users\Alex\AppData\Local\Programs\Rigsapp".into(),
         };
         let scale = if std::env::var("RIGSAPP_SCALE").is_ok_and(|scale| scale == "2") {
@@ -218,6 +219,8 @@ impl Demo {
             let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
             self.other.replace(Some(adapter.clone()));
             let window = super::install::open(&offer)?;
+            // As it is now, until the user says otherwise.
+            assert!(super::install::choices(&window).startup, "{name}");
             window.window().dispatch_event(WindowEvent::ScaleFactorChanged {
                 scale_factor: scale as f32,
             });
@@ -664,6 +667,42 @@ impl Demo {
         press(Key::Escape.into());
         assert!(!search.get_open());
         window.set_page(0);
+        self.pump(window);
+        Ok(())
+    }
+    /// A new version offered on the home page, put off, then what it brings, closed with a key.
+    fn update(&self, window: &AppWindow) -> Result<(), PlatformError> {
+        let delivery = window.global::<super::Delivery>();
+        let news = window.global::<super::WhatsNew>();
+        assert!(!news.get_open(), "the demo does not start with them");
+        window.set_page(0);
+        delivery.set_supported(true);
+        delivery.set_server("https://example.org/windows".into());
+        delivery.set_ready(rigsapp_core::distribution::label("0.1.3").into());
+        self.snapshot_as(window, "0-update", 1180, 800)?;
+        self.snapshot_as(window, "0-update", 760, 520)?;
+        delivery.set_issue("install".into());
+        self.snapshot_as(window, "0-update-failed", 1180, 800)?;
+        delivery.set_issue("".into());
+        delivery.set_busy(true);
+        self.snapshot_as(window, "0-update-busy", 1180, 800)?;
+        delivery.set_busy(false);
+        delivery.set_postponed(delivery.get_ready());
+        self.snapshot_as(window, "0-update-later", 1180, 800)?;
+        delivery.set_postponed("".into());
+        delivery.set_ready("".into());
+        delivery.set_server("".into());
+        delivery.set_supported(false);
+
+        super::news::show_sample(window);
+        self.snapshot_as(window, "news", 1180, 800)?;
+        self.snapshot_as(window, "news", 760, 520)?;
+        self.key(window, slint::platform::Key::Escape);
+        self.pump(window);
+        assert!(!news.get_open());
+        news.invoke_show();
+        assert_eq!(news.get_known(), news.get_versions().row_count() == 1);
+        news.invoke_close();
         self.pump(window);
         Ok(())
     }
@@ -1402,6 +1441,41 @@ impl Demo {
 
     /// The keyboard page's tabs for a keyboard with magnetic switches and a screen: every
     /// tab is drawn, and what a change does comes back.
+    /// A mouse or a keyboard that does not answer: its page says so instead of reading for ever,
+    /// and "Try again" reads it.
+    fn unread(&self, window: &AppWindow) -> Result<(), PlatformError> {
+        let editor = window.global::<super::MouseEditor>();
+        let error = "the mouse did not answer request 0x9F".to_owned();
+        super::with_controller(|c| {
+            c.mouse.clear();
+            c.update(super::Update::MouseFailed { change: false, error });
+        });
+        assert!(!editor.get_mouse().read && editor.get_mouse().error.contains("0x9F"));
+        assert!(window.get_notice() == super::NoticeKind::None, "the page says it once");
+        self.snapshot_as(window, "2-unread", 1180, 500)?;
+        editor.invoke_retry();
+        assert_eq!(editor.get_mouse().error, "");
+        self.pump(window);
+        assert!(editor.get_mouse().read);
+
+        let editor = window.global::<super::KeyboardEditor>();
+        window.set_page(3);
+        self.pump(window);
+        let error = "the keyboard did not answer".to_owned();
+        super::with_controller(|c| {
+            c.keyboard.clear();
+            c.update(super::Update::KeyboardFailed { change: false, error });
+        });
+        assert!(!editor.get_keyboard().read && !editor.get_keyboard().error.is_empty());
+        self.snapshot_as(window, "3-unread", 1180, 500)?;
+        editor.invoke_retry();
+        self.pump(window);
+        assert!(editor.get_keyboard().read && editor.get_keyboard().error.is_empty());
+        window.set_page(2);
+        self.pump(window);
+        Ok(())
+    }
+
     /// A mouse that has settings of its own: what the page asks for, and shows.
     fn tuned_mouse(&self, window: &AppWindow) -> Result<(), PlatformError> {
         let editor = window.global::<super::MouseEditor>();
@@ -1412,6 +1486,7 @@ impl Demo {
         window.set_page(2);
         self.pump(window);
         assert!(editor.get_mouse().tuned && editor.get_mouse().device == "x3pro");
+        self.unread(window)?;
         editor.invoke_set_rate(8000);
         editor.invoke_select("forward".into());
         editor.invoke_remove_dpi_slot(5);
@@ -2557,6 +2632,12 @@ impl Platform for Demo {
             self.each_at_home(&window)?;
             return window.hide();
         }
+        // The offer of a new version, then its news, only: RIGSAPP_PAGE=update.
+        self.pump(&window);
+        self.update(&window)?;
+        if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| only == "update") {
+            return window.hide();
+        }
         self.setup()?;
         if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| only == "install") {
             return window.hide();
@@ -2691,6 +2772,7 @@ impl Platform for Demo {
                 delivery.set_issue("ok".into());
                 self.pump(&window);
                 self.snapshot_as(&window, "5-latest", 1180, 1700)?;
+                self.snapshot_as(&window, "5-latest", 760, 2000)?;
             }
             if std::env::var_os("RIGSAPP_SNAPSHOTS").is_some() {
                 self.snapshot(&window, 760, 1100)?;
