@@ -46,6 +46,7 @@ mod match_page;
 mod microphones;
 mod mixer_page;
 mod my_looks;
+mod news;
 mod onboard_page;
 mod outline;
 mod pictures;
@@ -313,9 +314,12 @@ fn run(demo: bool, first: bool, started: Instant) -> Result<(), slint::PlatformE
     } else {
         service::start(receiver, post);
     }
+    #[cfg(test)]
+    demo::UNANSWERED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let _ = commands.send(Command::Connect);
     with_controller(|controller| controller.glance());
     welcome::connect(&window, first);
+    news::connect(&window, first);
 
     connect_frame(&window);
     window.show()?;
@@ -400,6 +404,7 @@ fn connect_mouse_editor(window: &AppWindow) {
             edit(make(slot));
         }
     };
+    editor.on_retry(|| with_controller(|controller| controller.open_mouse_page()));
     editor.on_show_profile(|number| with_controller(|controller| controller.show_mouse_profile(number)));
     editor.on_activate_profile(move || edit(MouseEdit::ActivateProfile));
     editor.on_set_profile_enabled(move |enabled| edit(MouseEdit::ProfileEnabled { enabled }));
@@ -1075,6 +1080,8 @@ impl Controller {
     }
 
     fn send(&self, command: Command) {
+        #[cfg(test)]
+        demo::UNANSWERED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         // Fails only if the service thread could not start (logged then).
         let _ = self.commands.send(command);
     }
@@ -1404,6 +1411,10 @@ impl Controller {
                     _ => self.mouse_wanted = None,
                 }
                 let before = self.mouse.profile();
+                if self.mouse.has_failed() {
+                    // It could not be marked either: "Undo my changes" starts from here.
+                    self.send(Command::MarkMouse(details.device.clone()));
+                }
                 self.mouse.set(details);
                 // The mouse uses another profile (its profile button): what was tried is gone.
                 if self.mouse_ram && (before != self.mouse.profile() || !self.mouse.ram_possible()) {
@@ -1425,6 +1436,10 @@ impl Controller {
                 } else if self.levels_view.page != MOUSE_PAGE {
                     // Read for the home page only, which does without: a sleeping mouse is no error.
                     log::line(format_args!("The mouse was not read for the home page: {error}"));
+                    return;
+                } else if self.mouse.failed(&error) {
+                    // The page itself says it, with a button to try again.
+                    self.show_mouse();
                     return;
                 }
                 let kind = if change {

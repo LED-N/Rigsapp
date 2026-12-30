@@ -642,7 +642,7 @@ export component ClickableCard inherits Rectangle {
 
 // A band across the page, for what needs attention ("the service stopped").
 export component Banner inherits Rectangle {
-    // "alert" (yellow), "error" (red), "success" (green), anything else: neutral.
+    // "alert" (yellow), "error" (red), "success" (green), "news" (violet), anything else: neutral.
     in property <string> tone: "alert";
     background: Theme.card;
     border-width: 1px;
@@ -650,7 +650,7 @@ export component Banner inherits Rectangle {
     Rectangle {
         x: 0;
         width: 3px;
-        background: root.tone == "error" ? Theme.danger : root.tone == "success" ? Theme.ok : root.tone == "alert" ? Theme.warning : Theme.control-border;
+        background: root.tone == "error" ? Theme.danger : root.tone == "success" ? Theme.ok : root.tone == "alert" ? Theme.warning : root.tone == "news" ? Theme.accent : Theme.control-border;
     }
     accessible-role: banner;
     @children

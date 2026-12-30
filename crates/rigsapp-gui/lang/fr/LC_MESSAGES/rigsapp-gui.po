@@ -1049,11 +1049,8 @@ msgstr "Licences des composants tiers"
 msgid "Installed version: {}"
 msgstr "Version installée : {}"
 
-msgid "Source"
-msgstr "Source"
-
-msgid "Offline mode. Open a newer signed installer to update this PC."
-msgstr "Mode hors ligne. Ouvre un installateur signé plus récent pour mettre à jour ce PC."
+msgid "Offline mode. Open a newer installer to update this PC."
+msgstr "Mode hors ligne. Ouvre un installateur plus récent pour mettre à jour ce PC."
 
 msgid "Checking…"
 msgstr "Vérification…"
@@ -1066,9 +1063,6 @@ msgstr "Installer"
 
 msgid "RigsApp is up to date."
 msgstr "RigsApp est à jour."
-
-msgid "Use an HTTPS folder without credentials or URL parameters."
-msgstr "Utilise un dossier HTTPS sans identifiants ni paramètres d’URL."
 
 msgid "That didn’t work. The version you had is still there."
 msgstr "Le changement n’a pas abouti. La version que tu avais est toujours là."
@@ -1274,8 +1268,20 @@ msgstr "Aucun serveur OpenRGB local compatible. Vérifie le serveur SDK et son p
 msgid "Read only. A unique device and active per-LED Direct mode are required."
 msgstr "Lecture seule. L’appareil doit avoir une identité distincte et utiliser le mode Direct avec un réglage par LED."
 
-msgid "Check for updates daily"
-msgstr "Chercher les mises à jour chaque jour"
+msgid "Look for updates"
+msgstr "Chercher les mises à jour"
+
+msgid "What’s new"
+msgstr "Quoi de neuf"
+
+msgid "Added"
+msgstr "Nouveautés"
+
+msgid "Fixed"
+msgstr "Corrigé"
+
+msgid "Got it"
+msgstr "Compris"
 
 msgid "User guide"
 msgstr "Guide d’utilisation"
@@ -3866,8 +3872,11 @@ msgstr "Revenir"
 msgid "Where updates come from"
 msgstr "D’où viennent les mises à jour"
 
-msgid "The address given by the publisher. Leave empty to never use the internet."
-msgstr "L’adresse donnée par l’éditeur. Vide : jamais par internet."
+msgid "Only from RigsApp’s page on GitHub. When off, RigsApp never looks for them."
+msgstr "Seulement de la page de RigsApp sur GitHub. Éteint, RigsApp ne les cherche jamais."
+
+msgid "Look for updates on the internet"
+msgstr "Chercher les mises à jour sur internet"
 
 msgid "Color…"
 msgstr "Couleur…"
@@ -5321,8 +5330,8 @@ msgstr "Sur les touches"
 msgid "Adjust this effect"
 msgstr "Régler cet effet"
 
-msgid "This keyboard plays its effects by itself, on every key at once. An effect on just a few keys stays still. A wave in your own colors or at a lower brightness becomes a fade."
-msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Un effet posé sur quelques touches seulement reste fixe. Une vague à tes couleurs, ou moins lumineuse, devient un fondu."
+msgid "This keyboard plays its effects by itself, on every key at once. An effect on just a few keys stays still, and so does a wave in several colors of your own or at a lower brightness: each key keeps its color."
+msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Un effet posé sur quelques touches seulement reste fixe, comme une vague à plusieurs couleurs choisies par toi ou moins lumineuse : chaque touche garde sa couleur."
 
 msgid "The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile."
 msgstr "Le clavier le fait tout seul : RigsApp ne lit pas tes touches. Pendant ce temps, les autres touches restent éteintes."
@@ -7511,8 +7520,8 @@ msgstr "Rien ne changera pour l’instant. RigsApp réessaie tout seul."
 msgid "{} already controls these lights"
 msgstr "{} règle déjà ces lumières"
 
-msgid "Quit it so RigsApp can change them."
-msgstr "Quitte-le pour que RigsApp puisse les changer."
+msgid "Quit it completely, including its icon near the clock. RigsApp then takes them back by itself."
+msgstr "Quitte-le complètement, y compris son icône près de l’horloge. RigsApp les reprend ensuite tout seul."
 
 msgid "{}: has no lights of its own. RigsApp sets what’s plugged into its LED sockets."
 msgstr "{} : n’a pas de lumière à elle. RigsApp règle ce qui est branché sur ses prises LED."
@@ -9389,6 +9398,9 @@ msgstr "Code vert"
 
 msgid "Its halo"
 msgstr "Son halo"
+
+msgid "Its colors, not moving"
+msgstr "Ses couleurs, sans bouger"
 
 msgid "A simpler version"
 msgstr "En plus simple"

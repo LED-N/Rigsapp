@@ -7,7 +7,6 @@ import { MouseText } from "mouse.slint";
 import { Gear, KeyCap } from "types.slint";
 import { DevicePicture } from "devices.slint";
 import { Shades } from "drawings.slint";
-import { KeysDrawing } from "model.slint";
 
 // A key or a button that a macro presses.
 export struct ShareKey {
@@ -215,12 +214,6 @@ component ShareArt {
         height: parent.height * 1.5;
         background: @radial-gradient(circle, root.entry.glow.with-alpha(0.34) 0%, root.entry.glow.with-alpha(0) 70%);
     }
-    if root.entry.art == "keys": KeysDrawing {
-        width: min(parent.width, parent.height * (root.entry.columns + 0.8) / (root.entry.rows + 0.8));
-        keys: root.entry.caps;
-        columns: root.entry.columns;
-        rows: root.entry.rows;
-    }
     if root.entry.art == "depth": DepthDrawing { depth: root.entry.depth; }
     if root.entry.art == "screen": Rectangle {
         width: 144px;
@@ -236,11 +229,14 @@ component ShareArt {
             image-rendering: pixelated;
         }
     }
-    if root.entry.art != "keys" && root.entry.art != "depth" && root.entry.art != "screen": DevicePicture {
+    if root.entry.art != "depth" && root.entry.art != "screen": DevicePicture {
         width: parent.width;
         height: parent.height;
         free: true;
-        gear: { kind: root.entry.art, model: root.entry.drawing, page: 1 };
+        gear: { kind: root.entry.art == "keys" ? "keyboard" : root.entry.art, model: root.entry.drawing, page: 1 };
+        own-keys: root.entry.caps;
+        own-columns: root.entry.columns;
+        own-rows: root.entry.rows;
     }
 }
 

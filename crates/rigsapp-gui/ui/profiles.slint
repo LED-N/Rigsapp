@@ -6,7 +6,6 @@ import { IconButton, LinkButton, PrimaryButton, SecondaryButton } from "widgets.
 import { Advanced, Choice, Hint, PageFoot, PageTitle, Selector, SettingRow } from "parts.slint";
 import { Glyph } from "glyph.slint";
 import { DevicePicture } from "devices.slint";
-import { KeysDrawing } from "model.slint";
 import { Gear, KeyCap } from "types.slint";
 import { ColourRow } from "lighting.slint";
 import { SetupEditor } from "setup.slint";
@@ -421,17 +420,14 @@ component ChangeTile inherits Rectangle {
             name: root.icon;
             hue: root.set ? root.hue : Theme.kind-none;
         }
-        if root.icon == "" && root.columns > 0: KeysDrawing {
-            width: min(parent.width, parent.height * (root.columns + 0.8) / (root.rows + 0.8));
-            keys: root.keys;
-            columns: root.columns;
-            rows: root.rows;
-        }
-        if root.icon == "" && root.columns <= 0: DevicePicture {
+        if root.icon == "": DevicePicture {
             width: 100%;
             height: 100%;
             free: true;
             gear: root.gear;
+            own-keys: root.keys;
+            own-columns: root.columns;
+            own-rows: root.rows;
         }
     }
     VerticalLayout {

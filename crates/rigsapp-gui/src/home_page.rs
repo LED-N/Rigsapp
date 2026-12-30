@@ -84,6 +84,7 @@ impl DeskState {
             Duration::from_millis(left + 50),
             move || {
                 if let Some(window) = weak.upgrade() {
+                    crate::updates::offer(&window);
                     with_controller(|controller| controller.desk.run_clock(&window, true));
                 }
             },
@@ -93,6 +94,9 @@ impl DeskState {
     /// Someone sees the page, or no longer.
     pub fn seen(&self, window: &AppWindow, seen: bool) {
         self.run_clock(window, seen);
+        if seen {
+            crate::updates::offer(window);
+        }
         Music::get(window).invoke_watch(seen);
     }
 }

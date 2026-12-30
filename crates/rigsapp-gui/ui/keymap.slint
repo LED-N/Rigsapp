@@ -16,6 +16,8 @@ export global KeyboardEditor {
     in property <[KeyCap]> keys;
     in property <[KeyCapGroup]> groups;
 
+    // It could not be read: once more.
+    callback retry();
     // A click on the drawing, at this point in key units; `adding`: Ctrl or Shift was held.
     callback click-at(float, float, bool);
     // A rectangle dragged on the drawing, between two corners in key units.

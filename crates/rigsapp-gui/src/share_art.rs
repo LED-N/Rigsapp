@@ -159,6 +159,9 @@ fn keys_art(spec: &DeviceSpec, colours: impl Fn(&DeviceSpec) -> Vec<Colour>) -> 
         columns,
         rows,
         glow,
+        drawing: drawings::of_device("keyboard", &spec.id, &spec.name)
+            .map_or("", |drawing| drawing.id)
+            .into(),
         ..of_kind("keys")
     })
 }

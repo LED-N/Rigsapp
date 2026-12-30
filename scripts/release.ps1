@@ -1,9 +1,8 @@
-# Windows x64 publisher build. The private key never enters the repository.
+# Builds the programs of a release for Windows x64, in target\package. publish.ps1 packs them.
 [CmdletBinding()]
 param(
     [switch]$UseExistingBuild,
-    [string]$BuildDirectory = "target\package",
-    [string]$Destination = "dist"
+    [string]$BuildDirectory = "target\package"
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -26,7 +25,11 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Release build failed' }
     }
     $source = Join-Path $env:CARGO_TARGET_DIR "$triple\release"
-    $publisher = Join-Path $source 'rigsapp-publish.exe'
+    # A missing part is only a warning of the build: a release has them all.
+    $parts = @((Join-Path $source 'rigsapp_camera.dll'), (Join-Path $source 'rigsapp-fans.exe'),
+        'third_party\vb-cable\VBCABLE_Driver_Pack46.zip', 'third_party\pawnio\PawnIO_setup.exe')
+    $total = (Get-Item -LiteralPath $parts | Measure-Object -Property Length -Sum).Sum
+    if ((Get-Item -LiteralPath (Join-Path $source 'rigsapp-setup.exe')).Length -le $total) { throw 'The setup does not contain all its parts' }
     $inputDirectory = Join-Path $env:CARGO_TARGET_DIR "package-input"
     [IO.Directory]::CreateDirectory($inputDirectory) | Out-Null
     foreach ($file in @('Rigsapp.exe','rigsapp-service.exe','rigsapp-cli.exe','rigsapp-pad.exe','rigsapp-setup.exe')) {
@@ -40,10 +43,6 @@ try {
     Copy-Item -LiteralPath 'docs\guide.md' -Destination (Join-Path $inputDirectory 'Guide.md') -Force
     node 'scripts\notices.js' (Join-Path $inputDirectory 'NOTICES.txt') --check-files
     if ($LASTEXITCODE -ne 0) { throw 'Notices failed' }
-    & $publisher build $inputDirectory 'devices\universal.json' $Destination
-    if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
-    & $publisher verify $Destination
-    if ($LASTEXITCODE -ne 0) { throw 'Package validation failed' }
 } finally {
     $env:CARGO_TARGET_DIR = $oldTarget
     $env:CARGO_ENCODED_RUSTFLAGS = $oldFlags

@@ -1,0 +1,165 @@
+// What a new version brings, once after an update (`src/news.rs`), and again from the settings.
+
+import { ScrollView } from "std-widgets.slint";
+import { AppLogo } from "brands.slint";
+import { Glyph } from "glyph.slint";
+import { Theme } from "theme.slint";
+import { PrimaryButton } from "widgets.slint";
+
+export struct NewsOfVersion {
+    version: string,
+    new: [string],
+    fixed: [string],
+}
+
+export global WhatsNew {
+    in-out property <bool> open;
+    in property <[NewsOfVersion]> versions;
+    // This version has something to say.
+    in property <bool> known;
+    callback show();
+    callback close();
+}
+
+component Notes inherits VerticalLayout {
+    in property <string> title;
+    in property <string> icon;
+    in property <color> hue;
+    in property <[string]> notes;
+
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        Glyph {
+            name: root.icon;
+            hue: root.hue;
+            side: 20px;
+        }
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    // Under the title, not under its icon.
+    VerticalLayout {
+        padding-left: 28px;
+        spacing: 8px;
+        for note in root.notes: Text {
+            text: note;
+            color: Theme.text-soft;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Over the whole window while it is open. A click beside it does not close it: it shows once.
+export component NewsPanel {
+    property <length> inner: min(460px, root.width - 40px) - 48px;
+
+    init => {
+        keys.focus();
+    }
+    Rectangle {
+        background: Theme.veil;
+        TouchArea { }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape || event.text == Key.Return || event.text == " ") {
+                WhatsNew.close();
+            }
+            if (event.text == Key.DownArrow) {
+                scroll.content-y = max(min(0px, scroll.visible-height - scroll.content-height), scroll.content-y - 40px);
+            }
+            if (event.text == Key.UpArrow) {
+                scroll.content-y = min(0px, scroll.content-y + 40px);
+            }
+            // Nothing under it answers.
+            accept
+        }
+    }
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.inner + 48px;
+        height: head.preferred-height + scroll.height + foot.preferred-height;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        background: Theme.panel;
+        accessible-role: groupbox;
+        accessible-label: @tr("What’s new");
+        TouchArea { }
+        head := HorizontalLayout {
+            y: 0px;
+            height: self.preferred-height;
+            padding: 24px;
+            padding-bottom: 20px;
+            spacing: 14px;
+            AppLogo { size: 40px; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: @tr("What’s new");
+                    color: Theme.text;
+                    font-size: Theme.title-size;
+                    font-weight: 600;
+                }
+                if WhatsNew.versions.length == 1: Text {
+                    text: "RigsApp " + WhatsNew.versions[0].version;
+                    color: Theme.text-label;
+                }
+            }
+        }
+        scroll := ScrollView {
+            x: 24px;
+            y: head.preferred-height;
+            // The scroll bar in the margin.
+            width: root.inner + 16px;
+            height: min(list.preferred-height, root.height - 80px - head.preferred-height - foot.preferred-height);
+            list := VerticalLayout {
+                x: 0px;
+                width: root.inner;
+                spacing: 24px;
+                for news in WhatsNew.versions: VerticalLayout {
+                    spacing: 18px;
+                    if WhatsNew.versions.length > 1: Text {
+                        text: "RigsApp " + news.version;
+                        color: Theme.text-label;
+                        font-weight: 600;
+                    }
+                    if news.new.length > 0: Notes {
+                        title: @tr("Added");
+                        icon: "sparkle";
+                        hue: Theme.accent;
+                        notes: news.new;
+                    }
+                    if news.fixed.length > 0: Notes {
+                        title: @tr("Fixed");
+                        icon: "check-circle";
+                        hue: Theme.ok;
+                        notes: news.fixed;
+                    }
+                }
+            }
+        }
+        foot := HorizontalLayout {
+            y: parent.height - self.height;
+            height: self.preferred-height;
+            padding: 24px;
+            padding-top: 20px;
+            alignment: end;
+            PrimaryButton {
+                text: @tr("Got it");
+                clicked => {
+                    WhatsNew.close();
+                }
+            }
+        }
+    }
+}

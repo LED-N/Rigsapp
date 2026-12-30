@@ -137,7 +137,12 @@ impl<T: Transport> StreakDevice<T> {
         let mut actions = BTreeMap::new();
         for layer in [0, super::keys::FN_LAYER] {
             for key in keys.iter().map(|key| key + layer) {
-                actions.insert(key, self.property(profile, command::FIRST_KEY.saturating_add(key))?);
+                match self.property(profile, command::FIRST_KEY.saturating_add(key)) {
+                    Ok(action) => _ = actions.insert(key, action),
+                    // One key without an answer does not hide the others; it is never written.
+                    Err(Error::EmptyProperty { .. }) => {}
+                    Err(error) => return Err(error),
+                }
             }
         }
         Ok(ProfileImage {
@@ -303,6 +308,27 @@ mod tests {
         let refused = streak.write_profile(1, &image, &before, &backup);
         assert!(matches!(refused, Err(Error::UnknownFirmware(3))), "{refused:?}");
         assert_eq!(streak.read_memory(&KEYS).unwrap(), backup.memory);
+    }
+
+    #[test]
+    fn a_key_the_keyboard_says_nothing_about_does_not_hide_the_others() {
+        let mut keyboard = SimulatedStreak::second();
+        keyboard.profiles[0].insert(0x0A + 46, Vec::new());
+        let mut streak = StreakDevice::new(keyboard);
+        let read = streak.read_profile(1, &KEYS).unwrap();
+        assert_eq!((read.keys.len(), read.keys.get(&46)), (7, None));
+        streak.transport_mut().profiles[0].insert(0x02, Vec::new());
+        let refused = streak.read_profile(1, &KEYS);
+        assert!(
+            matches!(
+                refused,
+                Err(Error::EmptyProperty {
+                    profile: 1,
+                    property: 2
+                })
+            ),
+            "{refused:?}"
+        );
     }
 
     #[test]

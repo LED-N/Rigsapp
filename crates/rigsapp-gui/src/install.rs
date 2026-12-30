@@ -63,6 +63,7 @@ pub fn open(offer: &Offer) -> Result<InstallWindow, PlatformError> {
     window.set_replaces(distribution::label(offer.replaces.as_deref().unwrap_or_default()).into());
     window.set_cable_there(offer.cable);
     window.set_running(offer.running);
+    window.set_startup(offer.startup);
     window.set_folder(folder_text(&offer.folder));
     Ok(window)
 }
@@ -84,7 +85,7 @@ fn folder_text(folder: &std::path::Path) -> SharedString {
     folder.display().to_string().into()
 }
 
-fn choices(window: &InstallWindow) -> Choices {
+pub fn choices(window: &InstallWindow) -> Choices {
     Choices {
         cable: window.get_cable_there() && window.get_cable(),
         startup: window.get_startup(),

@@ -12,13 +12,9 @@ pub const GUI: &str = "Rigsapp.exe";
 pub const CLI: &str = "rigsapp-cli.exe";
 pub const PAD: &str = "rigsapp-pad.exe";
 
-/// Where Rigsapp's own releases are: the files of the latest release on GitHub. Only an
-/// address: what comes from it is trusted for its signature. `scripts/publish.ps1` reads it too.
+/// Where Rigsapp's own releases are: the files of the latest release on GitHub. Updates come from
+/// there and nowhere else, which is why they are trusted. `scripts/publish.ps1` reads it too.
 pub const RELEASES: &str = include_str!("releases.url");
-
-/// Where they were before: this address may be in the settings of whoever tried a version of
-/// then, and nothing is published there. When [`RELEASES`] changes, its old value joins them.
-const FORMER_RELEASES: [&str; 1] = ["https://github.com/LED-N/Rigsapp-releases/releases/latest/download"];
 
 pub fn version(name: &str) -> Result<semver::Version, String> {
     if name.len() > 32 || !name.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
@@ -127,17 +123,17 @@ impl Installation {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateSettings {
-    /// An HTTPS directory. Empty: offline, by the user's choice.
+    /// [`RELEASES`]. Empty: offline, by the user's choice.
     pub server: String,
     pub automatic: bool,
 }
 impl UpdateSettings {
-    /// Before the user chose anything: the address is known, and only their click (or the daily
-    /// check, once they turn it on) contacts it.
+    /// Before the user chose anything: Rigsapp looks for updates by itself, and installs none
+    /// without their click.
     pub fn official() -> Self {
         Self {
             server: RELEASES.trim().to_owned(),
-            automatic: false,
+            automatic: true,
         }
     }
 
@@ -151,8 +147,12 @@ impl UpdateSettings {
         }
         let mut settings: Self = storage::load(path, 4096)?;
         settings.validate()?;
-        if FORMER_RELEASES.contains(&settings.server.trim_end_matches('/')) {
-            settings.server = Self::official().server;
+        let official = Self::official().server;
+        let server = settings.server.trim_end_matches('/');
+        if !server.is_empty() && server != official {
+            // The address of an earlier version, or one that versions before 0.1.2 let the user
+            // give. Whoever wanted no automatic check there wants none from here.
+            settings.server = official;
         }
         Ok(settings)
     }
@@ -212,10 +212,15 @@ impl UpdateSettings {
     }
 }
 
+/// Between two automatic checks, in seconds: a small file on GitHub.
+const PERIOD: u64 = 3 * 3600;
+/// After one that failed. A little less than the hour between two looks of the service.
+const RETRY: u64 = 3000;
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateStatus {
-    /// Bind cached availability and the daily cooldown to the checked source.
+    /// Bind cached availability and the cooldown to the checked source.
     #[serde(default)]
     pub channel: String,
     pub last_check: u64,
@@ -239,8 +244,10 @@ impl UpdateStatus {
         self
     }
 
+    /// Sooner after a failure: the PC may have started before its network.
     pub fn due(&self, now: u64) -> bool {
-        self.last_check == 0 || self.last_check > now || now - self.last_check >= 24 * 3600
+        let wait = if self.failed { RETRY } else { PERIOD };
+        self.last_check == 0 || self.last_check > now || now - self.last_check >= wait
     }
 
     pub fn load() -> io::Result<Self> {
@@ -263,20 +270,23 @@ impl UpdateStatus {
 mod tests {
     use super::*;
     #[test]
-    fn check_is_due_once_per_day_and_recovers_after_a_clock_correction() {
+    fn check_is_due_every_few_hours_sooner_after_a_failure_and_recovers_after_a_clock_correction() {
         assert!(UpdateStatus::default().due(5));
         let status = UpdateStatus {
             last_check: 120,
             ..UpdateStatus::default()
         };
         assert!(!status.due(120));
-        assert!(!status.due(120 + 86_399));
-        assert!(status.due(120 + 86_400));
+        assert!(!status.due(120 + PERIOD - 1));
+        assert!(status.due(120 + PERIOD));
         assert!(status.due(0));
+        let failed = UpdateStatus { failed: true, ..status };
+        assert!(!failed.due(120 + RETRY - 1));
+        assert!(failed.due(120 + RETRY));
     }
 
     #[test]
-    fn changing_the_source_clears_the_offer_and_the_daily_cooldown() {
+    fn changing_the_source_clears_the_offer_and_the_cooldown() {
         let url = "https://example.org/stable";
         let status = UpdateStatus {
             ready: Some("1.2.3".into()),
@@ -308,10 +318,10 @@ mod tests {
     }
 
     #[test]
-    fn the_official_releases_are_a_valid_source_that_waits_for_the_user() {
+    fn the_official_releases_are_a_valid_source_looked_at_by_itself() {
         let official = UpdateSettings::official();
         assert!(official.validate().is_ok());
-        assert!(!official.automatic);
+        assert!(official.automatic);
         assert_eq!(
             UpdateSettings::base(&official.server).unwrap().host_str(),
             Some("github.com")
@@ -319,7 +329,7 @@ mod tests {
     }
 
     #[test]
-    fn only_what_the_user_chose_is_kept_and_a_former_address_is_the_official_one() {
+    fn only_what_the_user_chose_is_kept_and_another_address_is_the_official_one() {
         let folder = std::env::temp_dir().join(format!("rigsapp-source-{}", std::process::id()));
         let path = folder.join("source.json");
         let official = UpdateSettings::official();
@@ -330,21 +340,20 @@ mod tests {
         official.save_to(&path).unwrap();
         assert!(!path.exists());
         assert_eq!(UpdateSettings::load_from(&path).unwrap(), official);
-        for former in FORMER_RELEASES {
-            assert_ne!(former, official.server);
-            for (server, automatic) in [(former.to_owned(), false), (format!("{former}/"), true)] {
-                storage::save(&path, &chosen(&server, automatic)).unwrap();
+        for kept in [chosen(&official.server, false), chosen("", false)] {
+            kept.save_to(&path).unwrap();
+            assert_eq!(UpdateSettings::load_from(&path).unwrap(), kept);
+        }
+        // From nowhere else, and "off" stays off.
+        for other in [
+            "https://github.com/LED-N/Rigsapp-releases/releases/latest/download",
+            "https://example.org/rigsapp/",
+        ] {
+            for automatic in [true, false] {
+                storage::save(&path, &chosen(other, automatic)).unwrap();
                 let read = UpdateSettings::load_from(&path).unwrap();
                 assert_eq!(read, chosen(&official.server, automatic));
             }
-        }
-        for kept in [
-            chosen(&official.server, true),
-            chosen("https://example.org/rigsapp", false),
-            chosen("", false),
-        ] {
-            kept.save_to(&path).unwrap();
-            assert_eq!(UpdateSettings::load_from(&path).unwrap(), kept);
         }
         // Back to what Rigsapp does on its own: the file goes.
         official.save_to(&path).unwrap();

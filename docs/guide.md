@@ -130,7 +130,7 @@ Un profil change plusieurs appareils d’un coup : souris, clavier, voix, pointe
 
 ## Mises à jour et tes données
 
-Dans **Réglages**, **Vérifier maintenant** cherche une nouvelle version. RigsApp ne contacte aucun serveur tant que tu ne cliques pas dessus ou que tu n’allumes pas **Chercher les mises à jour chaque jour**. Si une nouvelle version ne démarre pas, l’ancienne revient toute seule, et tu peux aussi revenir à la version d’avant.
+Dans **Réglages**, **Vérifier maintenant** cherche une nouvelle version. RigsApp cherche aussi ses mises à jour tout seul, plusieurs fois par jour, et te les propose sur l’accueil : rien ne s’installe sans ton clic. Pour qu’il ne cherche plus, éteins **Chercher les mises à jour**. Après une mise à jour, une petite fenêtre te dit ce qui a changé. Si une nouvelle version ne démarre pas, l’ancienne revient toute seule, et tu peux aussi revenir à la version d’avant.
 
 **Copies** garde tes réglages chaque semaine et avant chaque mise à jour : tu peux remettre une copie si quelque chose s’est perdu. **Santé** montre ce que RigsApp utilise et ce qui est en marche.
 

@@ -1,23 +1,24 @@
-//! Developer-side packaging. This executable and the signing key are never shipped.
+//! Developer-side packaging. This executable is never shipped, nor the key that signed the releases
+//! up to 0.1.2.
 #[path = "../publisher.rs"]
 mod publisher;
 use ed25519_dalek::{Signer, SigningKey};
 use rigsapp_core::{
     catalog::Catalog,
-    distribution::VERSION,
+    distribution::{self, VERSION},
     storage,
-    trusted::{self, MAX_DOCUMENT, Purpose},
+    trusted::{self, MAX_DOCUMENT, Purpose, Sign},
 };
 use rigsapp_release::{
     Result,
-    channel::{Channel, LATEST, MODELS},
+    channel::{Channel, LATEST, MODELS, SIGNED_LATEST, SIGNED_MODELS},
     ensure,
     package::{self, MAX_PACKAGE, Package, Stamp},
 };
 use std::path::Path;
 
 fn key() -> Result<SigningKey> {
-    let key = publisher::load(false)?;
+    let key = publisher::load()?;
     ensure(
         trusted::is_publisher(&trusted::hex(key.verifying_key().as_bytes())),
         "publisher mismatch",
@@ -25,37 +26,68 @@ fn key() -> Result<SigningKey> {
     Ok(key)
 }
 
-fn publish(input: &Path, catalog: &Path, out: &Path) -> Result<()> {
-    let signing = key()?;
-    let sign = |bytes: &[u8]| signing.sign(bytes).to_bytes();
-    let source = Catalog::from_source(&trusted::read_bounded(catalog, MAX_DOCUMENT)?)?;
-    let models = trusted::seal(Purpose::Catalog, &source, sign)?;
-    let blob = package::build(input, sign)?;
+/// The manifest `latest` and the list of models `models` of a release whose setup is `blob`.
+fn describe(out: &Path, source: &Catalog, blob: &[u8], (latest, models): (&str, &str), sign: Sign<'_>) -> Result<()> {
+    let list = trusted::seal(Purpose::Catalog, source, sign)?;
     let metadata = Channel {
         version: VERSION.into(),
-        package: Stamp::from_bytes(&blob),
+        package: Stamp::from_bytes(blob),
         catalog_revision: source.revision,
-        catalog: Stamp::from_bytes(&models),
+        catalog: Stamp::from_bytes(&list),
     };
-    let latest = trusted::seal(Purpose::Channel, &metadata, sign)?;
-    let channel = Channel::parse(&latest)?;
-    channel.check_catalog(&models)?;
-    channel.check_package(&blob)?;
-    let name = package::filename(VERSION)?;
-    // Only the three explicitly public files can reach the channel.
-    storage::atomic(&out.join(&name), &blob)?;
-    storage::atomic(&out.join(MODELS), &models)?;
-    storage::atomic(&out.join(LATEST), &latest)?;
-    println!("{name}  {} bytes   SHA256 {}", blob.len(), channel.package.sha256);
+    storage::atomic(&out.join(models), &list)?;
+    storage::atomic(&out.join(latest), &trusted::seal(Purpose::Channel, &metadata, sign)?)?;
     Ok(())
 }
 
-fn inspect(base: &Path, extract: Option<&Path>) -> Result<()> {
-    let channel = Channel::parse(&trusted::read_bounded(&base.join(LATEST), MAX_DOCUMENT)?)?;
-    let models = trusted::read_bounded(&base.join(MODELS), MAX_DOCUMENT)?;
+/// `signed`: for 0.1.2 alone, which the versions before it must accept.
+fn publish(input: &Path, catalog: &Path, out: &Path, signed: bool) -> Result<()> {
+    let signing = signed.then(key).transpose()?;
+    let sign = signing
+        .as_ref()
+        .map(|signing| |bytes: &[u8]| signing.sign(bytes).to_bytes());
+    let sign: Sign<'_> = sign.as_ref().map(|sign| sign as &dyn Fn(&[u8]) -> [u8; 64]);
+    let source = Catalog::from_source(&trusted::read_bounded(catalog, MAX_DOCUMENT)?)?;
+    let blob = package::build(input, sign)?;
+    let name = package::filename(VERSION)?;
+    // Only these explicitly public files can reach the channel.
+    storage::atomic(&out.join(&name), &blob)?;
+    describe(out, &source, &blob, (LATEST, MODELS), None)?;
+    if signed {
+        describe(out, &source, &blob, (SIGNED_LATEST, SIGNED_MODELS), sign)?;
+    }
+    println!("{name}  {} bytes   SHA256 {}", blob.len(), trusted::digest(&blob));
+    Ok(())
+}
+
+/// One manifest of the folder and the files it names: its version and its setup.
+fn read(base: &Path, latest: &str, models: &str) -> Result<(Channel, Vec<u8>)> {
+    let channel = Channel::parse(&trusted::read_bounded(&base.join(latest), MAX_DOCUMENT)?)?;
+    channel.check_catalog(&trusted::read_bounded(&base.join(models), MAX_DOCUMENT)?)?;
     let bytes = trusted::read_bounded(&base.join(package::filename(&channel.version)?), MAX_PACKAGE)?;
-    channel.check_catalog(&models)?;
     channel.check_package(&bytes)?;
+    Ok((channel, bytes))
+}
+
+fn inspect(base: &Path, extract: Option<&Path>) -> Result<()> {
+    // What the versions before 0.1.2 find: something they accept, and that reads what follows.
+    let (before, bytes) = read(base, SIGNED_LATEST, SIGNED_MODELS)?;
+    let signed = [SIGNED_LATEST, SIGNED_MODELS]
+        .into_iter()
+        .map(|name| {
+            Ok(trusted::is_signed(&trusted::read_bounded(
+                &base.join(name),
+                MAX_DOCUMENT,
+            )?))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    ensure(
+        signed == [true, true]
+            && Package::read(&bytes)?.is_signed()
+            && distribution::version(&before.version)? >= distribution::version("0.1.2")?,
+        "the versions before 0.1.2 would find no update they accept",
+    )?;
+    let (channel, bytes) = read(base, LATEST, MODELS)?;
     let package = Package::read(&bytes)?;
     if let Some(dir) = extract {
         let destination = package.stage(dir)?;
@@ -69,10 +101,11 @@ fn inspect(base: &Path, extract: Option<&Path>) -> Result<()> {
         );
     }
     println!(
-        "Verified Rigsapp {} and catalog {} · {} bytes",
+        "Verified Rigsapp {} and catalog {} · {} bytes, and signed {} for the versions before 0.1.2",
         channel.version,
         channel.catalog_revision,
-        bytes.len()
+        bytes.len(),
+        before.version
     );
     Ok(())
 }
@@ -80,35 +113,11 @@ fn inspect(base: &Path, extract: Option<&Path>) -> Result<()> {
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice(){
-        ["init"]=>{
-            let key=publisher::load(true)?;
-            let public=trusted::hex(key.verifying_key().as_bytes());
-            if trusted::has_publisher() && !trusted::is_publisher(&public){
-                return Err("this project already pins a different publisher".into())
-            }
-            println!("{public}");
-        }
-        ["spare-key",file]=>{
-            let key=publisher::spare(Path::new(file))?;
-            println!("{}",trusted::hex(key.verifying_key().as_bytes()));
-            println!("Add this line to crates/rigsapp-core/src/publisher.pub, and keep the file away from this PC.");
-        }
-        ["restore-key",file]=>{
-            publisher::restore(Path::new(file))?;
-            println!("This account can publish now.");
-        }
-        ["build",input,catalog,output]=>publish(Path::new(input),Path::new(catalog),Path::new(output))?,
+        ["build",input,catalog,output]=>publish(Path::new(input),Path::new(catalog),Path::new(output),false)?,
+        ["build",input,catalog,output,"--signed"]=>publish(Path::new(input),Path::new(catalog),Path::new(output),true)?,
         ["verify",dir]=>inspect(Path::new(dir),None)?,
         ["stage",dir,root]=>inspect(Path::new(dir),Some(Path::new(root)))?,
-        ["catalog",file,out]=>{
-            let model=Catalog::from_source(&trusted::read_bounded(Path::new(file),MAX_DOCUMENT)?)?;
-            let k=key()?;
-            let bytes=trusted::seal(Purpose::Catalog,&model,|b|k.sign(b).to_bytes())?;
-            Catalog::signed(&bytes)?;
-            storage::atomic_new(Path::new(out),&bytes)?;
-            println!("Signed catalog revision {}",model.revision);
-        }
-        _=>return Err("rigsapp-publish init | spare-key <new-file> | restore-key <file> | build <input> <catalog> <output> | verify <output> | stage <output> <empty-root> | catalog <file> <output-file>".into())
+        _=>return Err("rigsapp-publish build <input> <catalog> <output> [--signed] | verify <output> | stage <output> <empty-root>".into())
     }
     Ok(())
 }

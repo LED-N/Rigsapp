@@ -319,3 +319,76 @@ fn the_infinity_keeps_some_settings_its_own_way() {
     device.use_profile(1).unwrap();
     assert!(device.use_profile(2).is_err());
 }
+
+/// What another mouse of the "single" dialect (Xinmeng M3) really answered, by its receiver:
+/// its first profile, eight stages of which one is in use, its buttons without a header.
+#[test]
+fn reads_what_a_real_mouse_of_the_newer_circuit_answered() {
+    fn block(hex: &str) -> [u8; REPORT_LEN] {
+        let mut bytes = [0; REPORT_LEN];
+        for (byte, digits) in bytes.iter_mut().zip(hex.as_bytes().chunks(2)) {
+            *byte = u8::from_str_radix(std::str::from_utf8(digits).unwrap(), 16).unwrap();
+        }
+        bytes
+    }
+    for link in [Link::Cable, Link::Receiver] {
+        let mut mouse = SimulatedX3Pro::newer();
+        if link == Link::Receiver {
+            mouse = mouse.behind_receiver();
+        }
+        {
+            let mut state = mouse.state();
+            state.options = block("9f000000000000600006031e001e000100000001010101010101010100");
+            state.dpi[0] = block(
+                "900000080000006f20030000000000000000000000000000200300000000000000000000\
+                 00000000ff000000ff000000ffffff0000ffffff00ffff80ffffffff",
+            );
+            state.keys[0] = block(
+                "0100f0000100f1000100f2000100f4000100f300140000000a0500000000000000000000\
+                 0000000000000000000000000100f9010100f9ff0100f5010100f5ff",
+            );
+        }
+        let mut device = open(&mouse, link);
+        assert_eq!(device.profile().unwrap(), 0);
+        let backup = device.back_up().unwrap();
+        let before = device.read().unwrap();
+        assert_eq!((before.rate(), before.debounce()), (Some(1000), 6));
+        assert_eq!(before.delay(Delay::Radio), Some(30));
+        assert_eq!(before.stages(), [Stage::new(800, Rgb::new(255, 0, 0))]);
+        assert_eq!(before.actions()[0].mouse_button(), Some(0));
+        assert_eq!(before.actions()[3].mouse_button(), Some(4));
+        assert_eq!(before.actions()[14], Action([1, 0, 0xF5, 1]));
+
+        let mut after = before.clone();
+        let colour = Rgb::new(1, 2, 3);
+        after
+            .set_stages(&[Stage::new(800, colour), Stage::new(1600, colour)], 1)
+            .unwrap();
+        assert_eq!(device.write(&before, &after, &backup).unwrap().stages().len(), 2);
+        assert_eq!(mouse.state().dpi[0][3], 8, "their number stays");
+        assert!(mouse.state().unknown.is_empty());
+    }
+}
+
+#[test]
+fn a_question_the_receiver_loses_is_asked_again() {
+    let mouse = SimulatedX3Pro::newer().behind_receiver();
+    let mut device = open(&mouse, Link::Receiver);
+    mouse.state().loses = 2;
+    assert_eq!(device.identify().unwrap().id, 3015);
+    mouse.state().loses = usize::MAX;
+    let error = device.read().unwrap_err();
+    assert!(matches!(error, Error::NoAnswer(0x9F, None)), "{error}");
+}
+
+/// By its own command, the first profile in use is answered by the very question.
+#[test]
+fn another_profile_in_use_is_read_too() {
+    for (mouse, link) in every() {
+        let mut device = open(&mouse, link);
+        assert_eq!(device.profile().unwrap(), 0);
+        mouse.state().profile = 3;
+        assert_eq!(device.profile().unwrap(), 3);
+        assert_eq!(device.read().unwrap().profile(), 3);
+    }
+}

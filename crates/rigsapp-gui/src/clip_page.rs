@@ -52,6 +52,12 @@ impl ClipState {
         };
     }
 
+    /// Whether a file is being read, for another part of it too.
+    #[cfg(test)]
+    pub fn is_reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
     /// The clip of this id; read once.
     fn get(&mut self, id: &str) -> Option<&Arc<Clip>> {
         if !self.clips.contains_key(id) {

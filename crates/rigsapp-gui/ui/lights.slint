@@ -27,7 +27,8 @@ export struct LitDevice {
     kind: string,
     follows: bool,
     // What it shows, when it is not the light chosen: "fixed", "breathing" or "cycle"; "main": the
-    // main colour of the look; "simpler": the look, as far as it can; "never":
+    // main colour of the look; "simpler": the look, as far as it can; "picture": the
+    // colours of its keys, which do not move; "never":
     // it would keep each change in its memory; "fans": RigsApp would have to set its fans; "helper":
     // the page of the lights inside the PC adds what it needs.
     instead: string,
@@ -162,6 +163,7 @@ component StagedDevice {
     property <LitPlace> place: root.device.place;
     property <string> state: !LightSync.on ? Kinds.name(root.device.kind) :
         !root.device.follows ? @tr("Keeps its own light") :
+        root.device.instead == "picture" ? @tr("Its colors, not moving") :
         root.device.instead == "simpler" ? @tr("A simpler version") :
         root.device.instead == "main" ? @tr("Its main color only") :
         root.device.instead == "fixed" ? @tr("Stays static") :

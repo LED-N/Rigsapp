@@ -15,6 +15,7 @@
 //! sound and the screen are only read while an effect that follows them is showing, and never
 //! kept: sixteen levels, or a few colours, until the next picture.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
@@ -582,15 +583,11 @@ impl Player {
         self.screen.close();
         self.forget_screen();
         let show = playing.show();
-        // Its answer to a press leaves the other keys dark: a look every device shows would be
-        // gone from this keyboard.
-        let ground = (self.scene().is_some_and(|scene| scene.in_step) && show.reaction.is_some()).then(|| Show {
-            reaction: None,
-            ..show.clone()
-        });
+        let ground = (self.scene().is_some_and(|scene| scene.in_step)).then(|| stage::without_presses(show));
         if self.played.is_none()
             && let Some(light) = stage::own_effect(&self.spec, ground.as_ref().unwrap_or(show), idle, brightness)
         {
+            self.say_alone(&Shown::Played(Box::new(light.clone())));
             self.send(Shown::Played(Box::new(light)), now)?;
             return Ok(look_again);
         }
@@ -607,12 +604,42 @@ impl Player {
             game,
             ..Moment::default()
         });
-        let picture = Box::new(stage::painted(&self.spec, &frame));
-        self.send(Shown::Picture(picture, brightness), now)?;
+        let picture = Shown::Picture(Box::new(stage::painted(&self.spec, &frame)), brightness);
+        // Not each second of a match.
+        if self.played.is_none() {
+            self.say_alone(&picture);
+        }
+        self.send(picture, now)?;
         Ok(match (next, look_again) {
             (Some(next), Some(look_again)) => Some(next.min(look_again)),
             (next, look_again) => next.or(look_again),
         })
+    }
+
+    /// Says in the log what is asked of a keyboard that plays alone, when that changes.
+    fn say_alone(&self, next: &Shown) {
+        if self.shown.as_ref() == Some(next) {
+            return;
+        }
+        let id = &self.spec.id;
+        match next {
+            Shown::Own => {}
+            Shown::Played(light) => log::line(format_args!(
+                "Keyboard {id}: plays {:?} by itself, {:?} colours ({} given), speed {}.",
+                light.effect,
+                light.style,
+                light.stops.len(),
+                light.speed
+            )),
+            Shown::Picture(colours, brightness) => {
+                let shown = self.spec.keys.iter().filter_map(|key| colours.get(key.led));
+                let different: BTreeSet<_> = shown.map(|colour| colour.to_bytes()).collect();
+                log::line(format_args!(
+                    "Keyboard {id}: a still picture of {} colours, brightness {brightness}.",
+                    different.len()
+                ));
+            }
+        }
     }
 
     /// Whether the PC is left alone, and when to look at that again.
@@ -1104,19 +1131,24 @@ mod tests {
             let keys = keys.iter().map(|key| (key.id.as_str(), key.group.as_deref()));
             let mut scene = scene(Painted::new(look).show(keys, look.ground().period_ms, |colour| colour));
             scene.in_step = true;
-            let moves = scene.show.layers.len() == 1 && look.ground().moves();
+            let ground = stage::without_presses(&scene.show);
+            let own = stage::own_effect(&bench.player.spec, &ground, false, 3).is_some();
             bench.order(Order::Everyday(Box::new(scene)));
             bench.run(Duration::from_secs(5));
             bench.order(Order::Press(3));
             bench.run(Duration::from_secs(5));
             let effects = bench.effects.swap(0, Ordering::Relaxed);
             let sent = bench.sent();
-            if moves {
+            if own {
                 assert!(effects <= 1 && sent.is_empty(), "{}", look.id);
             } else {
                 assert!(effects == 0 && sent.len() <= 1, "{}", look.id);
                 let lit = sent.first().and_then(Option::as_ref);
-                assert!(lit.is_none_or(|lit| *lit != KeyColours::default()), "{}", look.id);
+                if let Some(lit) = lit {
+                    let keys = bench.player.spec.keys.iter();
+                    let colours: BTreeSet<_> = keys.map(|key| lit.get(key.led).unwrap().to_bytes()).collect();
+                    assert!(colours.len() > 2, "{}: {} colours", look.id, colours.len());
+                }
             }
         }
         renewed(&bench);

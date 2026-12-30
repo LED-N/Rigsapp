@@ -141,6 +141,18 @@ impl<T: Transport> Cooler<T> {
     }
 }
 
+/// What makes a light-emitting diode look like `colour` does on a screen: its light grows as fast
+/// as the number it is told, a screen's much more slowly, so that a colour comes out pale: a red
+/// with a little of the others looked pink on real fans. As bright as before; white, and plain
+/// red, green, blue or yellow, stay as they are.
+pub(crate) fn as_on_a_screen(colour: Rgb) -> Rgb {
+    const SCREEN: f32 = 2.2;
+    let parts = colour.to_bytes();
+    let most = f32::from(parts.into_iter().max().unwrap_or(0).max(1));
+    let [r, g, b] = parts.map(|part| ((f32::from(part) / most).powf(SCREEN) * most).round() as u8);
+    Rgb::new(r, g, b)
+}
+
 /// The one colour of a device that shows no other at the same moment.
 pub fn single(light: &Light, ms: u64) -> Rgb {
     picture(&[1], light, ms).first().copied().unwrap_or(Rgb::new(0, 0, 0))
@@ -156,7 +168,7 @@ pub(crate) fn picture(counts: &[usize], light: &Light, ms: u64) -> Vec<Rgb> {
                 x: place as f32 / count as f32 * SPREAD,
                 y: 0.0,
             };
-            colour_of(&lamp, light, ms)
+            as_on_a_screen(colour_of(&lamp, light, ms))
         })
     };
     counts.iter().flat_map(ring).collect()
@@ -246,6 +258,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_colour_looks_as_on_a_screen() {
+        let shown = |r, g, b| as_on_a_screen(Rgb::new(r, g, b)).to_bytes();
+        for [r, g, b] in [[0, 0, 0], [0, 90, 0], [255, 255, 0], [70, 70, 70], [255; 3]] {
+            assert_eq!(shown(r, g, b), [r, g, b]);
+        }
+        // Those of the interface: a red that looked pink, a blue that looked like the sky.
+        assert_eq!(shown(255, 30, 30), [255, 2, 2]);
+        assert_eq!(shown(30, 91, 255), [2, 26, 255]);
+        assert_eq!(shown(115, 83, 240), [48, 23, 240]);
+    }
+
+    #[test]
     fn the_models_without_a_documented_light_have_none() {
         let without: Vec<_> = MODELS
             .iter()
@@ -265,7 +289,7 @@ mod tests {
             period_ms: 6000,
             brightness: 50,
         });
-        assert_eq!(breath.effect, Effect::Breathing(Rgb::new(100, 50, 0)));
+        assert_eq!(breath.effect, Effect::Breathing(Rgb::new(100, 22, 0)));
         assert_eq!(breath.speed, 2);
         let cycle = Played::of(&Light::Cycle {
             period_ms: 20_000,

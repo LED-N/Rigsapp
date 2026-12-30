@@ -40,7 +40,7 @@ const USAGE: &str = "\
 Rigsapp development tool
 
 Usage:
-  rigsapp-cli catalog [import <file>]  Show or upgrade the signed device catalog
+  rigsapp-cli catalog [import <file>]  Show or upgrade the device catalog
   rigsapp-cli diagnostic [file.json]    Local report without names, paths, instance IDs or serials
   rigsapp-cli lights                    List Windows LampArray lighting devices
   rigsapp-cli lights openrgb            Read the optional local SDK on port 6742

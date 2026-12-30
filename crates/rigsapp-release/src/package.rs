@@ -1,11 +1,11 @@
-//! Single Windows executable: setup stub + zlib members + signed JSON + length + marker.
+//! Single Windows executable: setup stub + zlib members + JSON manifest + length + marker.
 //! No archive filenames, paths, scripts or executable arguments come from the network.
 use crate::{Result, ensure};
 use flate2::{Compression, read::ZlibDecoder, write::ZlibEncoder};
 use rigsapp_core::{
     distribution::{self, CLI, GUI, MAINTENANCE, PAD, SERVICE, VERSION},
     storage,
-    trusted::{self, MAX_DOCUMENT, Purpose},
+    trusted::{self, MAX_DOCUMENT, Purpose, Sign},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -98,7 +98,7 @@ impl Recipe {
 }
 
 /// Used only by the publisher. A clean input directory supplies precisely the listed files.
-pub fn build(input: &Path, sign: impl FnOnce(&[u8]) -> [u8; 64]) -> Result<Vec<u8>> {
+pub fn build(input: &Path, sign: Sign<'_>) -> Result<Vec<u8>> {
     let mut blob = trusted::read_bounded(&input.join(MAINTENANCE), MAX_MEMBER)?;
     ensure(
         blob.starts_with(b"MZ") && !blob.ends_with(MARKER),
@@ -150,7 +150,7 @@ fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
     let length = u32::from_le_bytes(bytes[len_at..len_at + 4].try_into()?) as usize;
     ensure(
         length > 0 && length <= MAX_DOCUMENT && length < len_at,
-        "invalid signed footer",
+        "invalid footer",
     )?;
     Ok(bytes[..len_at].split_at(len_at - length))
 }
@@ -169,6 +169,11 @@ impl<'a> Package<'a> {
         }
         ensure(offset == blob.len(), "trailing package data")?;
         Ok(Self { blob, receipt, recipe })
+    }
+
+    /// Whether the versions before 0.1.2 accept it.
+    pub fn is_signed(&self) -> bool {
+        trusted::is_signed(self.receipt)
     }
 
     pub fn version(&self) -> &str {
@@ -234,7 +239,7 @@ impl<'a> Package<'a> {
         plain_dir(parent)?;
         if final_dir.try_exists()? {
             // A re-run can complete an interrupted removal or recover a missing
-            // file. The receipt must be the one signed for this exact package.
+            // file. The receipt must be the one of this exact package.
             // A changed file, a junction or an unknown directory blocks repair.
             plain_dir(&final_dir)?;
             verify_file(&final_dir.join(RECEIPT), &Stamp::from_bytes(self.receipt))?;
@@ -306,17 +311,18 @@ pub(crate) fn verify_file(path: &Path, stamp: &Stamp) -> Result<()> {
     stamp.check(&trusted::read_bounded(path, MAX_MEMBER)?)
 }
 
-/// Who signed the version in a folder. This says nothing of its files.
+/// Who made the version in a folder. This says nothing of its files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Origin {
+    /// A release: signed by a known key up to 0.1.2, not signed since.
     Publisher,
-    /// None of the keys this program knows.
+    /// Signed by none of the keys this program knows.
     Unknown,
-    /// No version there, or without its signature.
+    /// No version there, or without its receipt.
     Missing,
 }
 
-/// An error: the signature is there and cannot be read now, so nothing can be said.
+/// An error: the receipt is there and cannot be read now, so nothing can be said.
 pub fn origin(folder: &Path) -> Result<Origin> {
     let receipt = folder.join(RECEIPT);
     let meta = match fs::symlink_metadata(&receipt) {
@@ -327,8 +333,8 @@ pub fn origin(folder: &Path) -> Result<Origin> {
     ensure(meta.is_file() && !link(&meta), "unexpected receipt link")?;
     let bytes = trusted::read_bounded(&receipt, MAX_DOCUMENT)?;
     // Whatever a later version writes in it.
-    let signed = trusted::open::<serde_json::Value>(&bytes, Purpose::Setup).is_ok();
-    Ok(if signed { Origin::Publisher } else { Origin::Unknown })
+    let known = trusted::open::<serde_json::Value>(&bytes, Purpose::Setup).is_ok();
+    Ok(if known { Origin::Publisher } else { Origin::Unknown })
 }
 
 pub fn verify_directory(folder: &Path) -> Result<String> {

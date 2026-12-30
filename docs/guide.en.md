@@ -130,7 +130,7 @@ A profile changes several devices at once: mouse, keyboard, voice, Windows point
 
 ## Updates and your data
 
-In **Settings**, **Check now** looks for a new version. RigsApp contacts no server unless you click it or turn on **Check for updates daily**. If a new version doesn't start, the old one comes back by itself, and you can also go back to the previous version.
+In **Settings**, **Check now** looks for a new version. RigsApp also looks for updates by itself, a few times a day, and offers them on the home page: nothing is installed until you click. To stop it from looking, turn off **Look for updates**. After an update, a small window tells you what changed. If a new version doesn't start, the old one comes back by itself, and you can also go back to the previous version.
 
 **Copies** keeps your settings every week and before each update: you can put a copy back if something got lost. **Health** shows what RigsApp uses and what's running.
 

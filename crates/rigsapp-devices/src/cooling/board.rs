@@ -1,7 +1,7 @@
 //! The motherboard's lights: by USB (`rigsapp_hid::board_lights`), or through Rigsapp's helper
 //! (`rigsapp_fans`, older MSI motherboards).
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rigsapp_core::light_sync::{LightProblem, PartNeeds};
 use rigsapp_core::log;
@@ -18,6 +18,8 @@ use super::lights::{Lamp, Lantern, Lit, MOTHERBOARD, Moment, Shown};
 /// Its name in the program.
 pub(super) const HELPER_LIGHT: &str = "board-lights";
 const MSI: &str = "MSI";
+/// While the maker's program holds the lights: they come back soon after it is quit.
+const HELD_REST: Duration = Duration::from_secs(5);
 
 /// What the helper says of the motherboard's lights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -39,6 +41,8 @@ struct Usb {
     problem: Option<LightProblem>,
     /// What the chip said of itself, in the log once.
     said: Option<String>,
+    /// The kind of light it took last, in the log when it changes: not for each colour tried.
+    told: Option<LightKind>,
     /// It took a light once: the collection opened is the right one.
     answers: bool,
 }
@@ -53,7 +57,8 @@ struct Maker {
 impl Maker {
     /// Two programs that light one motherboard undo each other's work: it is theirs.
     fn runs(&mut self, maker: &str, now: Instant) -> Option<LightProblem> {
-        if self.checked.is_none_or(|checked| now - checked > VENDOR_REST) {
+        let rest = if self.app.is_some() { HELD_REST } else { VENDOR_REST };
+        if self.checked.is_none_or(|checked| now - checked >= rest) {
             self.app = rigsapp_core::conflicts::running_board_light_app(maker).ok().flatten();
             self.checked = Some(now);
         }
@@ -179,12 +184,13 @@ impl Usb {
             self.lit.forget();
             self.board = None;
             self.problem = Some(held);
-            return Ok(wanted.map(|_| at.now + VENDOR_REST));
+            return Ok(wanted.map(|_| at.now + HELD_REST));
         }
         let board = match &mut self.board {
             Some(board) => board,
             none => none.insert(self.found.open().map_err(|error| error.to_string())?),
         };
+        let kind = wanted.as_ref().map(|light| (light.kind(), single(light, at.ms)));
         let shown = self.lit.show(board, wanted, at);
         if let Some(said) = board.take_said()
             && self.said.as_ref() != Some(&said)
@@ -195,6 +201,15 @@ impl Usb {
         if shown.is_ok() {
             self.answers = true;
             self.problem = None;
+            let before = std::mem::replace(&mut self.told, kind.map(|(kind, _)| kind));
+            if let Some((kind, colour)) = kind
+                && before != Some(kind)
+            {
+                log::line(format_args!(
+                    "Motherboard lights ({}): took {kind:?}, {colour} now.",
+                    family.maker()
+                ));
+            }
         }
         shown
     }
@@ -213,7 +228,6 @@ impl ByHelper<'_> {
 
 impl Lantern for ByHelper<'_> {
     fn pace(&self) -> Option<Pace> {
-        use std::time::Duration;
         Some(Pace::Drawn {
             moving: Duration::from_millis(100),
             // It gives the lights back after a silence.
@@ -247,6 +261,7 @@ impl Pc {
                     lit: Lit::default(),
                     problem: None,
                     said: None,
+                    told: None,
                     answers: false,
                 });
             }
@@ -312,7 +327,7 @@ impl Pc {
             self.boards.helper_problem = Some(held);
             // Its own light first, for that program to find it as it was.
             lit.show(&mut ByHelper(self), None, at)?;
-            return Ok(wanted.map(|_| at.now + VENDOR_REST));
+            return Ok(wanted.map(|_| at.now + HELD_REST));
         }
         let next = lit.show(&mut ByHelper(self), wanted, at)?;
         self.boards.helper_problem = None;

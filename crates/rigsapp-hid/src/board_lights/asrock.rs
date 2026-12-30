@@ -4,6 +4,7 @@
 
 use super::{Board, Error};
 use crate::color::Rgb;
+use crate::coolers::lights::as_on_a_screen;
 use crate::logitech_hidpp20::Light;
 use crate::transport::Transport;
 
@@ -105,7 +106,7 @@ pub(super) fn light<T: Transport>(board: &mut Board<T>, zones: &[Zone], light: &
         Light::Wave { period_ms, .. } => (RAINBOW, black, speed(*period_ms)),
         _ => (OFF, black, 0xE0),
     };
-    let [r, g, b] = colour.to_bytes();
+    let [r, g, b] = as_on_a_screen(colour).to_bytes();
     for zone in zones {
         let [first, second] = if zone.swapped { [r, g] } else { [g, r] };
         show(board, zone.number, [effect, first, second, b, speed])?;

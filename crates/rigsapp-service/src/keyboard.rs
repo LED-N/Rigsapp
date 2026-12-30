@@ -4,10 +4,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use rigsapp_core::device_db::{DeviceDb, DeviceKind, DeviceSpec};
 use rigsapp_core::game_reports;
-use rigsapp_core::light_show::{Light, Show};
+use rigsapp_core::light_show::{Light, MAX_BRIGHTNESS, Show};
 use rigsapp_core::light_sync::{Follower, Follows, Look as SharedLook, Pattern, Sync};
 use rigsapp_core::matches::{Game, Look as MatchLook, Looks, Match};
-use rigsapp_devices::keyboard::{self, Board, ColoursStored, KeyboardState, Look, Remembered};
+use rigsapp_devices::keyboard::{self, Board, ColoursStored, KeyboardState, Look, Remembered, stage};
 use rigsapp_devices::keys;
 use rigsapp_devices::open::Family;
 use rigsapp_devices::safeguards::{BackupPolicy, Safeguards, VendorCheck};
@@ -802,10 +802,17 @@ impl Keyboards {
         present
             .map(|spec| Follower {
                 follows: match self.keyboards.get(&spec.id) {
-                    // A look on one that moves nothing, or only what it can by itself: simpler.
-                    known if look.scene.is_some() && (!plays(&spec) || known.is_some_and(Known::plays_alone)) => {
-                        Follows::Nearly(Pattern::Wave)
+                    // One that only moves what it can by itself: something like it, or a still
+                    // picture with the colour of each key.
+                    Some(known) if known.plays_alone() && (look.scene.is_some() || look.pattern.moves()) => {
+                        let show = stage::without_presses(&synced_scene(&spec, look).show);
+                        match stage::own_effect(&spec, &show, false, MAX_BRIGHTNESS) {
+                            None => Follows::Nearly(Pattern::Fixed),
+                            Some(_) if look.scene.is_some() => Follows::Nearly(Pattern::Wave),
+                            Some(_) => Follows::Exactly,
+                        }
                     }
+                    _ if look.scene.is_some() && !plays(&spec) => Follows::Nearly(Pattern::Fixed),
                     _ if plays(&spec) || !look.pattern.moves() => Follows::Exactly,
                     _ => Follows::Nearly(Pattern::Fixed),
                 },
@@ -2164,6 +2171,30 @@ colours = [[\"all\", \"000040\"]]
         });
         assert!(keyboards.flush().is_some());
         assert!(keyboards.flush().is_none(), "given back once");
+    }
+
+    /// It says what it shows of each look: something like it, or a still picture.
+    #[test]
+    fn a_keyboard_that_plays_alone_says_how_it_follows() {
+        let place = Place::new("alone");
+        let mut keyboards = keyboards(&place, "alone", no_vendor_app);
+        keyboards.plugged(&[Device {
+            id: "ministreak".to_owned(),
+            ..plugged_apex()
+        }]);
+        let spec = DeviceDb::builtin().unwrap().find_id("ministreak").unwrap().clone();
+        let mut streak = rigsapp_hid::fnatic_streak::StreakDevice::new(rigsapp_hid::fake::SimulatedStreak::second());
+        let read = read_open(&mut streak, &spec, None, &place.remembered()).unwrap();
+        keyboards.keyboards.insert(spec.id.clone(), Known::new(*read));
+        let of = |id: &str| SharedLook::of_scene(rigsapp_core::light_show::scene(id).unwrap(), 100);
+        for (look, follows) in [
+            (of("embers"), Follows::Nearly(Pattern::Fixed)),
+            (of("arcade"), Follows::Nearly(Pattern::Fixed)),
+            (of("code"), Follows::Nearly(Pattern::Wave)),
+            (SharedLook::default(), Follows::Exactly),
+        ] {
+            assert_eq!(keyboards.followers(&look)[0].follows, follows, "{look:?}");
+        }
     }
 
     fn plugged_apex() -> Device {

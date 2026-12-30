@@ -1,4 +1,4 @@
-//! Signed model metadata, independent of the protocol drivers. A catalog can
+//! Model metadata, independent of the protocol drivers. A catalog can
 //! label a unit. It cannot grant capabilities, supply HID commands, select a driver,
 //! enable a virtual controller, replace a built-in adapter or run a program.
 use crate::{
@@ -91,7 +91,7 @@ impl Catalog {
             })
         })
     }
-    pub fn signed(bytes: &[u8]) -> Result<Self, String> {
+    pub fn published(bytes: &[u8]) -> Result<Self, String> {
         let catalog: Self = trusted::open(bytes, Purpose::Catalog)?;
         catalog.validate()?;
         Ok(catalog)
@@ -110,7 +110,7 @@ pub fn current() -> Result<Catalog, String> {
     let builtin = Catalog::builtin();
     match trusted::read_bounded(&path, MAX_DOCUMENT) {
         Ok(bytes) => {
-            let external = Catalog::signed(&bytes)?;
+            let external = Catalog::published(&bytes)?;
             if external.revision > builtin.revision {
                 Ok(external)
             } else {
@@ -123,7 +123,7 @@ pub fn current() -> Result<Catalog, String> {
 }
 
 pub fn install(bytes: &[u8]) -> Result<u32, String> {
-    let catalog = Catalog::signed(bytes)?;
+    let catalog = Catalog::published(bytes)?;
     #[cfg(windows)]
     let _guard = crate::single_instance::acquire(r"Local\Rigsapp.Catalog")
         .map_err(|e| e.to_string())?
@@ -172,6 +172,6 @@ mod tests {
             let json = format!(r#"{{"revision":10,"models":[{case}]}}"#);
             assert!(Catalog::from_source(json.as_bytes()).is_err());
         }
-        assert!(Catalog::signed(include_bytes!("../../../devices/universal.json")).is_err());
+        assert!(Catalog::published(include_bytes!("../../../devices/universal.json")).is_err());
     }
 }

@@ -14,16 +14,34 @@ pub type Chosen = BTreeSet<String>;
 #[derive(Debug, Default)]
 pub struct KeyboardView {
     details: Option<KeyboardDetails>,
+    /// Why it could not be read, while it has not been.
+    error: String,
 }
 
 impl KeyboardView {
     pub fn set(&mut self, details: KeyboardDetails) {
+        self.error.clear();
         self.details = Some(details);
     }
 
     /// Nothing to show (the service is gone, the keyboard unplugged).
     pub fn clear(&mut self) {
+        self.error.clear();
         self.details = None;
+    }
+
+    /// It could not be read. `false`: what was read before still shows.
+    pub fn failed(&mut self, error: &str) -> bool {
+        if self.details.is_some() {
+            return false;
+        }
+        error.clone_into(&mut self.error);
+        true
+    }
+
+    /// It could not be read so far.
+    pub fn has_failed(&self) -> bool {
+        !self.error.is_empty()
     }
 
     pub fn details(&self) -> Option<&KeyboardDetails> {
@@ -52,6 +70,7 @@ impl KeyboardView {
         let Some(details) = &self.details else {
             return KeyboardCard {
                 present,
+                error: self.error.as_str().into(),
                 ..KeyboardCard::default()
             };
         };
@@ -65,6 +84,7 @@ impl KeyboardView {
         KeyboardCard {
             present,
             read: true,
+            error: SharedString::default(),
             device: details.device.as_str().into(),
             name: details.name.as_str().into(),
             firmware: details.firmware.as_str().into(),

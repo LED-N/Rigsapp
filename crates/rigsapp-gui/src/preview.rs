@@ -155,13 +155,16 @@ impl Demo {
     }
 
     fn pump(&self, window: &AppWindow) {
-        let max = Instant::now() + Duration::from_secs(3);
+        let max = Instant::now() + Duration::from_secs(30);
         loop {
             platform::update_timers_and_animations();
             while let Ok(event) = self.rx.try_recv() {
                 event()
             }
-            let ready = window.get_connection() == Connection::Connected
+            // The demo answers on its own thread: a busy machine may take its time.
+            let answered = super::demo::UNANSWERED.load(std::sync::atomic::Ordering::SeqCst) == 0;
+            let ready = answered
+                && window.get_connection() == Connection::Connected
                 && !window.global::<super::Backdrop>().get_drawing()
                 && match window.get_page() {
                     4 => window.global::<Scenes>().get_rows().row_count() > 0,
@@ -198,6 +201,7 @@ impl Demo {
             replaces: replaces.map(str::to_owned),
             cable: true,
             running: replaces.is_some(),
+            startup: true,
             folder: r"C:\Users\Alex\AppData\Local\Programs\Rigsapp".into(),
         };
         let scale = if std::env::var("RIGSAPP_SCALE").is_ok_and(|scale| scale == "2") {
@@ -218,6 +222,8 @@ impl Demo {
             let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
             self.other.replace(Some(adapter.clone()));
             let window = super::install::open(&offer)?;
+            // As it is now, until the user says otherwise.
+            assert!(super::install::choices(&window).startup, "{name}");
             window.window().dispatch_event(WindowEvent::ScaleFactorChanged {
                 scale_factor: scale as f32,
             });
@@ -664,6 +670,42 @@ impl Demo {
         press(Key::Escape.into());
         assert!(!search.get_open());
         window.set_page(0);
+        self.pump(window);
+        Ok(())
+    }
+    /// A new version offered on the home page, put off, then what it brings, closed with a key.
+    fn update(&self, window: &AppWindow) -> Result<(), PlatformError> {
+        let delivery = window.global::<super::Delivery>();
+        let news = window.global::<super::WhatsNew>();
+        assert!(!news.get_open(), "the demo does not start with them");
+        window.set_page(0);
+        delivery.set_supported(true);
+        delivery.set_server("https://example.org/windows".into());
+        delivery.set_ready(rigsapp_core::distribution::label("0.1.3").into());
+        self.snapshot_as(window, "0-update", 1180, 800)?;
+        self.snapshot_as(window, "0-update", 760, 520)?;
+        delivery.set_issue("install".into());
+        self.snapshot_as(window, "0-update-failed", 1180, 800)?;
+        delivery.set_issue("".into());
+        delivery.set_busy(true);
+        self.snapshot_as(window, "0-update-busy", 1180, 800)?;
+        delivery.set_busy(false);
+        delivery.set_postponed(delivery.get_ready());
+        self.snapshot_as(window, "0-update-later", 1180, 800)?;
+        delivery.set_postponed("".into());
+        delivery.set_ready("".into());
+        delivery.set_server("".into());
+        delivery.set_supported(false);
+
+        super::news::show_sample(window);
+        self.snapshot_as(window, "news", 1180, 800)?;
+        self.snapshot_as(window, "news", 760, 520)?;
+        self.key(window, slint::platform::Key::Escape);
+        self.pump(window);
+        assert!(!news.get_open());
+        news.invoke_show();
+        assert_eq!(news.get_known(), news.get_versions().row_count() == 1);
+        news.invoke_close();
         self.pump(window);
         Ok(())
     }
@@ -1402,6 +1444,41 @@ impl Demo {
 
     /// The keyboard page's tabs for a keyboard with magnetic switches and a screen: every
     /// tab is drawn, and what a change does comes back.
+    /// A mouse or a keyboard that does not answer: its page says so instead of reading for ever,
+    /// and "Try again" reads it.
+    fn unread(&self, window: &AppWindow) -> Result<(), PlatformError> {
+        let editor = window.global::<super::MouseEditor>();
+        let error = "the mouse did not answer request 0x9F".to_owned();
+        super::with_controller(|c| {
+            c.mouse.clear();
+            c.update(super::Update::MouseFailed { change: false, error });
+        });
+        assert!(!editor.get_mouse().read && editor.get_mouse().error.contains("0x9F"));
+        assert!(window.get_notice() == super::NoticeKind::None, "the page says it once");
+        self.snapshot_as(window, "2-unread", 1180, 500)?;
+        editor.invoke_retry();
+        assert_eq!(editor.get_mouse().error, "");
+        self.pump(window);
+        assert!(editor.get_mouse().read);
+
+        let editor = window.global::<super::KeyboardEditor>();
+        window.set_page(3);
+        self.pump(window);
+        let error = "the keyboard did not answer".to_owned();
+        super::with_controller(|c| {
+            c.keyboard.clear();
+            c.update(super::Update::KeyboardFailed { change: false, error });
+        });
+        assert!(!editor.get_keyboard().read && !editor.get_keyboard().error.is_empty());
+        self.snapshot_as(window, "3-unread", 1180, 500)?;
+        editor.invoke_retry();
+        self.pump(window);
+        assert!(editor.get_keyboard().read && editor.get_keyboard().error.is_empty());
+        window.set_page(2);
+        self.pump(window);
+        Ok(())
+    }
+
     /// A mouse that has settings of its own: what the page asks for, and shows.
     fn tuned_mouse(&self, window: &AppWindow) -> Result<(), PlatformError> {
         let editor = window.global::<super::MouseEditor>();
@@ -1412,6 +1489,7 @@ impl Demo {
         window.set_page(2);
         self.pump(window);
         assert!(editor.get_mouse().tuned && editor.get_mouse().device == "x3pro");
+        self.unread(window)?;
         editor.invoke_set_rate(8000);
         editor.invoke_select("forward".into());
         editor.invoke_remove_dpi_slot(5);
@@ -1868,13 +1946,18 @@ impl Demo {
         // The demo's own folder, whatever was shown before.
         super::decks_page::set_demo();
         super::with_controller(|c| c.light.clip.leave());
+        // The file is read on another thread, for as long as Windows takes.
         let read = || {
-            for _ in 0..200 {
-                std::thread::sleep(Duration::from_millis(20));
+            let until = Instant::now() + Duration::from_secs(60);
+            loop {
                 self.pump(window);
-                if !light.get_clip().reading && light.get_light().motion == "clip" {
-                    break;
+                let mut busy = false;
+                super::with_controller(|c| busy = c.light.clip.is_reading());
+                if !busy {
+                    break self.pump(window);
                 }
+                assert!(Instant::now() < until, "the file is still being read");
+                std::thread::sleep(Duration::from_millis(20));
             }
         };
         keys.invoke_choose_none();
@@ -1900,7 +1983,6 @@ impl Demo {
         self.pump(window);
         assert_eq!(light.get_clip().start, 2.0, "at once, before the file is read");
         let id = |light: &super::LightEditor| light.get_clip().start;
-        std::thread::sleep(Duration::from_millis(600));
         read();
         assert_eq!(id(&light), 2.0);
         light.invoke_set_clip_speed(2.0);
@@ -1916,13 +1998,7 @@ impl Demo {
         self.pump(window);
         assert!(light.get_clip().playing);
         super::with_controller(|c| c.read_clip(file("beach.jpg")));
-        for _ in 0..200 {
-            std::thread::sleep(Duration::from_millis(20));
-            self.pump(window);
-            if !light.get_clip().reading {
-                break;
-            }
-        }
+        read();
         let clip = light.get_clip();
         assert_eq!(
             (clip.name.as_str(), clip.playing, clip.still),
@@ -1931,14 +2007,13 @@ impl Demo {
         self.snapshot_as(window, "3-photo", 1180, 1500)?;
         self.snapshot_as(window, "3-photo", 760, 2200)?;
         super::with_controller(|c| c.read_clip(file("sunset.gif")));
-        std::thread::sleep(Duration::from_millis(300));
         read();
         assert!(!light.get_clip().still);
         // Not a picture: said, and what played goes on.
         super::with_controller(|c| c.read_clip(file("../preview.rs")));
-        std::thread::sleep(Duration::from_millis(300));
-        self.pump(window);
-        assert!(!light.get_clip().problem.is_empty() && light.get_clip().playing);
+        read();
+        let clip = light.get_clip();
+        assert!(!clip.problem.is_empty() && clip.playing, "{clip:?}");
         self.snapshot_as(window, "3-clip-refused", 1180, 1500)
     }
 
@@ -2135,7 +2210,7 @@ impl Demo {
 impl Demo {
     /// Waits for the thread that shares settings, then draws what it did.
     fn shared(&self, window: &super::AppWindow, done: impl Fn(&super::Share) -> bool) {
-        for _ in 0..100 {
+        for _ in 0..1500 {
             std::thread::sleep(Duration::from_millis(20));
             self.pump(window);
             let share = window.global::<super::Share>();
@@ -2557,6 +2632,12 @@ impl Platform for Demo {
             self.each_at_home(&window)?;
             return window.hide();
         }
+        // The offer of a new version, then its news, only: RIGSAPP_PAGE=update.
+        self.pump(&window);
+        self.update(&window)?;
+        if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| only == "update") {
+            return window.hide();
+        }
         self.setup()?;
         if std::env::var("RIGSAPP_PAGE").is_ok_and(|only| only == "install") {
             return window.hide();
@@ -2691,6 +2772,7 @@ impl Platform for Demo {
                 delivery.set_issue("ok".into());
                 self.pump(&window);
                 self.snapshot_as(&window, "5-latest", 1180, 1700)?;
+                self.snapshot_as(&window, "5-latest", 760, 2000)?;
             }
             if std::env::var_os("RIGSAPP_SNAPSHOTS").is_some() {
                 self.snapshot(&window, 760, 1100)?;

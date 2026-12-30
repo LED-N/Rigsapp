@@ -102,7 +102,7 @@ fn activate(
     let existing = running()?;
     let registered = autostart::registered_command();
     // Whichever copy starts with Windows, one put there by hand included: two must not.
-    let startup = registered.is_some() || answered.is_some_and(|answered| answered.startup);
+    let startup = answered.map_or(registered.is_some(), |answered| answered.startup);
     if answered.is_none()
         && existing.is_some()
         && !os::confirm(pick(
@@ -129,6 +129,8 @@ fn activate(
         os::register(&dest, &next.current, answered.is_some_and(|answered| answered.desktop))?;
         if startup {
             autostart::enable(&dest.join(SERVICE))?
+        } else {
+            autostart::disable()?
         }
         next.save(root)?;
         launch(&dest)?;
@@ -148,7 +150,7 @@ fn activate(
             let _ = fs::remove_file(Installation::path(root));
             let _ = os::unregister();
         }
-        if startup && autostart::is_enabled(&dest.join(SERVICE)) {
+        if autostart::registered_command() != registered {
             let _ = autostart::restore_registration(registered.as_deref());
         }
         if let Some(path) = old_process {
@@ -215,6 +217,7 @@ fn install(root: PathBuf, bytes: &[u8]) -> Result<()> {
             // Not asked again by updates: the Microphone page has its own button.
             cable: old.is_none() && cable::missing(),
             running: running()?.is_some(),
+            startup: autostart::registered_command().is_some(),
             folder: root.clone(),
         },
     )?;
@@ -356,7 +359,7 @@ fn uninstall(root: &Path) -> Result<()> {
         autostart::disable()?;
     }
     os::unregister()?;
-    // Only signed releases whose manifest, version, paths and files all match.
+    // Only releases whose manifest, version, paths and files all match.
     // Unknown files and folders are always left alone.
     for entry in fs::read_dir(&versions)? {
         let entry = entry?;

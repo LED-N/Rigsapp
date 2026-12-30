@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="286" alt="Download RigsApp 0.1.1 for Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="286" alt="Download RigsApp 0.1.2 for Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/badge/beta-v0.1.1-6845af?labelColor=25232f" alt="Beta 0.1.1 · Release notes and SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.1/Rigsapp-0.1.1-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=25232f&amp;color=6845af" alt="Installer downloads for 0.1.1"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/beta-v0.1.2-6845af?labelColor=25232f" alt="Beta 0.1.2 · Release notes and SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=25232f&amp;color=6845af" alt="Installer downloads for 0.1.2"></a>
 </p>
 
 Your mouse came with an app. So did your keyboard, your headset and your webcam. **RigsApp replaces them with a single small Windows app**, whatever the brand. No account, no ads, and nothing sent anywhere without you.
@@ -131,7 +131,7 @@ To send your voice to other programs, choose **CABLE Output** as the microphone 
 
 ## Good to know
 
-- **Your settings stay on your PC.** RigsApp only looks for updates if you ask it to.
+- **Your settings stay on your PC.** RigsApp only looks for its own updates, which you can turn off, and installs nothing until you click.
 - **It never touches firmware.** When a device can report its settings, they're copied to your PC before the first change.
 - **No driver without your say-so.** Two features need one: the virtual microphone, and fans plugged into the motherboard. Valorant and FACEIT may refuse the fan driver, and the app says so before adding it.
 - **Lights inside the PC depend on the motherboard.** Some can't be controlled at all.
@@ -181,5 +181,5 @@ The controller engine includes code adapted from [SteamlessController](https://g
 
 <sub>RigsApp isn't affiliated with any of the brands named here. Their names and logos belong to them.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.1/Rigsapp-0.1.1-windows-x64.exe
-[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.1
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2

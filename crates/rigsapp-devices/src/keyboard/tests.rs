@@ -384,6 +384,40 @@ fn a_streak_plays_the_effects_it_knows() {
     assert!(stage::own_effect(spec, &some_keys, true, 3).is_some());
 }
 
+/// The keyboard has the colour of each key of a look, lit ones and dark ones.
+#[test]
+fn a_streak_shows_the_keys_of_a_look_each_in_its_colour() {
+    use rigsapp_core::light_show::{Painted, SCENES};
+
+    let db = DeviceDb::builtin().unwrap();
+    let spec = db.find_id("ministreak").unwrap();
+    for scene in SCENES {
+        let keys = spec.keys.iter().map(|key| (key.id.as_str(), key.group.as_deref()));
+        let show = Painted::new(scene).show(keys, scene.ground().period_ms, |colour| colour);
+        let show = stage::without_presses(&show);
+        if stage::own_effect(spec, &show, false, 3).is_some() {
+            continue;
+        }
+        let wanted = stage::first_picture(spec, &KeyColours::default(), &show);
+        let mut streak = StreakDevice::new(SimulatedStreak::second());
+        Board::show(&mut streak, &wanted, 3).unwrap();
+        assert!(streak.transport().unknown.is_empty() && streak.transport().plays.is_none());
+        let shown = streak.transport().shown.as_ref().unwrap();
+        let brightest = |colour: Rgb| colour.to_bytes().into_iter().max().unwrap();
+        let (mut darkest, mut lightest) = (u8::MAX, 0);
+        for key in &spec.keys {
+            let (near, exact) = (shown[usize::from(key.led)], wanted.get(key.led).unwrap());
+            let apart = near.to_bytes().into_iter().zip(exact.to_bytes());
+            let apart = apart.map(|(near, exact)| near.abs_diff(exact)).max().unwrap();
+            assert!(apart < 0x40, "{}, {}: {near:?} for {exact:?}", scene.id, key.id);
+            darkest = darkest.min(brightest(near));
+            lightest = lightest.max(brightest(near));
+        }
+        assert!(lightest > 0x60, "{}: {darkest} to {lightest}", scene.id);
+        println!("{}: {darkest} to {lightest}", scene.id);
+    }
+}
+
 #[test]
 fn every_older_corsair_keyboard_of_the_base_is_known() {
     use rigsapp_hid::corsair_nxp::live;

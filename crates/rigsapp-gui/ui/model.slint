@@ -11,6 +11,16 @@ export struct DrawnModel {
     tall: float,
 }
 
+// Where the name of a key is written: its place among the keys, and the key itself in the units of
+// the drawing.
+export struct KeyName {
+    key: int,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+}
+
 // Drawn once in a picture, then only copied (`sprites.rs`).
 export global Drawings {
     // The drawing of this id.
@@ -19,9 +29,17 @@ export global Drawings {
     pure callback picture(string, int, color) -> image;
     // The line around it, white, this many pixels thick.
     pure callback contour(string, int, float) -> image;
+    // The drawing of a keyboard, this many pixels wide with its margins, each key in the colour it
+    // has now: its id, its keys, the size of their layout; without their names' marks if they
+    // are written over it.
+    pure callback lit(string, [KeyCap], float, float, int, bool) -> image;
+    // Where to write them; none when the keys told are not those of the drawing.
+    pure callback names(string, [KeyCap], float, float) -> [KeyName];
     // A keyboard and its keys, without their letters: its layout in keys, its width, then in
     // pixels.
     pure callback keys([KeyCap], float, float, length, int) -> image;
+    // From this width of a key on, its name is written.
+    out property <length> named-from: 14px;
     // The colour of a key's name under this light: the same, pale enough to be read on its cap.
     pure callback letter(color) -> color;
 }
@@ -76,23 +94,75 @@ export global Paint {
     }
 }
 
+// The name of a key, as large as its few characters fit on it; too small to be read: a dash.
+component KeyLabel inherits Text {
+    in property <KeyCap> key;
+    // The width of a key.
+    in property <length> side;
+    property <float> size: min(root.key.label.character-count < 2 ? 0.4 : root.key.label.character-count < 4 ? 0.3 : 0.24,
+        (root.key.w - 0.2) / (max(1, root.key.label.character-count) * 0.62));
+    property <bool> written: root.side >= Drawings.named-from && root.key.label != "" && (root.key.label.character-count < 4 || root.side * root.size >= 6px);
+    text: !root.key.placed ? "" : root.written ? root.key.label : "–";
+    // A light too faint would leave the key without its letter.
+    color: root.key.colour.to-hsv().value > 0.35 ? Drawings.letter(root.key.colour) : Shades.letter;
+    font-size: root.side * (root.written ? root.size : 0.6);
+    font-weight: 600;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
 export component ModelDrawing inherits Drawing {
     in property <DrawnModel> model;
     in property <color> light: Theme.ok;
     // A line around it: when it is chosen, or under the pointer.
     in property <color> around: transparent;
     in property <length> line: 1.6px;
+    // A keyboard whose keys are known: they show the colours they have now.
+    in property <bool> live;
+    in property <[KeyCap]> keys;
+    // The size of their layout, in keys.
+    in property <float> columns;
+    in property <float> rows;
+    // What its small screen shows, on the one whose screen is known.
+    in property <string> screen-text;
     units: max(1, root.model.units);
     tall: max(1, root.model.tall);
     // As in `sprites.rs`; on whole pixels, so that they are only copied.
     property <length> margin: root.width * 0.04;
     property <int> pixels: round((root.width + 2 * root.margin) / 1phx);
+    property <length> unit: root.width / root.units;
+    // Every keyboard is drawn with keys 20 units wide.
+    property <length> side: 20 * root.unit;
+    property <[KeyName]> names: root.live && root.side >= Drawings.named-from ? Drawings.names(root.model.id, root.keys, root.columns, root.rows) : [];
+    property <bool> named: root.names.length > 0;
     Image {
         x: -root.margin;
         y: -root.margin;
-        source: Drawings.picture(root.model.id, root.pixels, root.light);
+        source: root.live ? Drawings.lit(root.model.id, root.keys, root.columns, root.rows, root.pixels, root.named) : Drawings.picture(root.model.id, root.pixels, root.light);
         width: self.source.width * 1phx;
         height: self.source.height * 1phx;
+    }
+    if root.named: Rectangle {
+        for name in root.names: KeyLabel {
+            key: root.keys[name.key];
+            side: root.side;
+            x: name.x * root.unit;
+            y: name.y * root.unit;
+            width: name.w * root.unit;
+            height: name.h * root.unit;
+        }
+    }
+    if root.named && root.screen-text != "" && root.model.id == "apex": Rectangle {
+        x: 317 * root.unit;
+        y: 21 * root.unit;
+        width: 34 * root.unit;
+        height: 16 * root.unit;
+        background: #07080A;
+        Text {
+            text: root.screen-text;
+            color: #DFE3E6;
+            font-size: 10 * root.unit;
+        }
     }
     if root.around.alpha > 0: Image {
         x: -root.margin;
@@ -111,9 +181,6 @@ export component KeysDrawing {
     // The size of its layout, in keys.
     in property <float> columns;
     in property <float> rows;
-    // It has a small screen above its arrows, and what that one shows.
-    in property <bool> screen;
-    in property <string> screen-text;
     in property <color> around: transparent;
     property <int> pixels: round(root.width / 1phx);
     property <length> key: self.width / (root.columns + 0.8);
@@ -129,36 +196,12 @@ export component KeysDrawing {
         border-width: root.around.alpha > 0 ? 2px : 1px;
         border-color: root.around.alpha > 0 ? root.around : Shades.edge;
     }
-    for key in root.keys: Text {
-        // As large as its few characters fit on it, in keys; too small to be read: a dash.
-        property <float> size: min(key.label.character-count < 2 ? 0.4 : key.label.character-count < 4 ? 0.3 : 0.24,
-            (key.w - 0.2) / (max(1, key.label.character-count) * 0.62));
-        property <bool> written: root.key >= 14px && key.label != "" && (key.label.character-count < 4 || root.key * self.size >= 6px);
+    for key in root.keys: KeyLabel {
+        key: key;
+        side: root.key;
         x: (key.x + 0.4) * root.key;
         y: (key.y + 0.4) * root.key;
         width: key.w * root.key;
         height: key.h * root.key;
-        text: !key.placed ? "" : self.written ? key.label : "–";
-        // A light too faint would leave the key without its letter.
-        color: key.lit && max(key.colour.to-hsv().value, 0) > 0.35 ? Drawings.letter(key.colour) : Shades.letter;
-        font-size: root.key * (self.written ? self.size : 0.6);
-        font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    if root.screen: Rectangle {
-        x: 15.65 * root.key;
-        y: 0.4 * root.key + max(1px, root.key * 0.05);
-        width: 1.95 * root.key;
-        height: root.key - 2 * max(1px, root.key * 0.05);
-        border-radius: 2px;
-        background: #050606;
-        border-width: 1px;
-        border-color: Shades.edge;
-        if root.screen-text != "" && root.key >= 14px: Text {
-            text: root.screen-text;
-            color: #DFE3E6;
-            font-size: root.key * 0.5;
-        }
     }
 }

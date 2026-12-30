@@ -9,6 +9,8 @@ use std::fmt::Write;
 use rigsapp_core::device_pictures::{self, Picture};
 use slint::{Brush, Color, ComponentHandle, Image, Model, ModelExt, ModelRc, Rgba8Pixel, SharedPixelBuffer};
 
+mod keyboards;
+
 use crate::view::gear::{kind_of, model_name};
 use crate::{AppWindow, Drawings, KeyCap, Paint, Theme, WirelessCard, drawings};
 
@@ -57,6 +59,19 @@ pub fn connect(window: &AppWindow) {
     });
     let weak = window.as_weak();
     drawings.on_letter(letter);
+    let lit_window = window.as_weak();
+    drawings.on_lit(move |id, keys, columns, rows, width, named| {
+        lit_window
+            .upgrade()
+            .and_then(|window| {
+                keyboards::lit(&window.global::<Paint>(), &id, width, named, |board| {
+                    board.colours(&keys, [columns, rows])
+                })
+            })
+            .map(Image::from_rgba8_premultiplied)
+            .unwrap_or_default()
+    });
+    drawings.on_names(|id, keys, columns, rows| keyboards::names(&id, &keys, [columns, rows]));
     drawings.on_keys(move |keys, columns, rows, width, pixels| {
         weak.upgrade()
             .and_then(|window| {
@@ -175,17 +190,46 @@ pub struct Unlit {
 /// A model drawn without any is lit all around.
 pub fn unlit(paint: &Paint, id: &str, width: i32) -> Option<Unlit> {
     let model = drawings::of(id).filter(|_| width > 0)?;
-    let area = [0.0, 0.0, model.width, model.height];
+    let (picture, mut lights) = apart(paint, model, width, 0.0, |_| true, is_light)?;
+    let mut lit = 0_u64;
+    for pixel in lights.as_slice() {
+        lit += u64::from(pixel.a);
+    }
+    if lit < u64::from(lights.width() * lights.height()) * 255 / 400 {
+        let around = contour(&picture, width as f32 / 90.0 + 1.0);
+        for (pixel, line) in lights.make_mut_slice().iter_mut().zip(around.as_slice()) {
+            pixel.a = pixel.a.max(line.a);
+        }
+    }
+    Some(Unlit { picture, lights })
+}
+
+/// The parts of a drawing that are `seen`, their lights off, and where they light up (`Unlit`),
+/// with `margin` around them, in the drawing's units.
+fn apart(
+    paint: &Paint,
+    model: &drawings::Model,
+    width: i32,
+    margin: f32,
+    seen: impl Fn(&drawings::Part) -> bool,
+    lights_up: impl Fn(&drawings::Part) -> bool,
+) -> Option<(SharedPixelBuffer<Rgba8Pixel>, SharedPixelBuffer<Rgba8Pixel>)> {
+    let area = [
+        -margin,
+        -margin,
+        model.width + 2.0 * margin,
+        model.height + 2.0 * margin,
+    ];
     let (mut dark, mut lights) = (Svg::new(width, area), Svg::new(width, area));
     let (white, black, none) = (
         Color::from_rgb_u8(255, 255, 255),
         Color::from_rgb_u8(0, 0, 0),
         Color::default(),
     );
-    for part in model.parts() {
+    for part in model.parts().iter().filter(|part| seen(part)) {
         let material = i32::from(part.material);
         let own = Color::from_argb_encoded(0xFF00_0000 | part.colour);
-        let light = is_light(part);
+        let light = lights_up(part);
         let own = if light { UNLIT } else { own };
         // The accent's place is a light too: painted as a colour of its own.
         let painted = if light && part.line == 0.0 {
@@ -207,18 +251,10 @@ pub fn unlit(paint: &Paint, id: &str, width: i32) -> Option<Unlit> {
     }
     let picture = from_svg(&dark.end())?;
     let mut lights = from_svg(&lights.end())?;
-    let mut lit = 0_u64;
     for pixel in lights.make_mut_slice() {
         pixel.a = pixel.r;
-        lit += u64::from(pixel.a);
     }
-    if lit < u64::from(lights.width() * lights.height()) * 255 / 400 {
-        let around = contour(&picture, width as f32 / 90.0 + 1.0);
-        for (pixel, line) in lights.make_mut_slice().iter_mut().zip(around.as_slice()) {
-            pixel.a = pixel.a.max(line.a);
-        }
-    }
-    Some(Unlit { picture, lights })
+    Some((picture, lights))
 }
 
 /// A light that is off.

@@ -45,6 +45,10 @@ const DEMO_HEADSET: &str = "HyperX Cloud Alpha Wireless";
 const DEMO_TAKE: Duration = Duration::from_secs(3);
 const NOT_USED: &str = "Rigsapp handles no microphone: turn it on in Rigsapp's window first";
 
+/// The commands the demo has not answered yet, for the test of the pages to wait as long as it takes.
+#[cfg(test)]
+pub static UNANSWERED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub fn start(commands: Receiver<Command>, post: Post) {
     let spawned = thread::Builder::new()
         .name("demo service".into())
@@ -129,7 +133,12 @@ fn run(commands: &Receiver<Command>, post: &Post) {
     state.lights = lights(&state.lights.sync, &state.logitech);
     // When the take being recorded ends.
     let mut recording_ends: Option<Instant> = None;
+    #[cfg(test)]
+    let mut answering = 0;
     loop {
+        // Back here, the last command is answered.
+        #[cfg(test)]
+        UNANSWERED.fetch_sub(std::mem::take(&mut answering), std::sync::atomic::Ordering::SeqCst);
         // Asleep but for the commands, unless levels are to be sent or a take ends.
         let mut wait = if levels_watched && state.microphone.on {
             LEVELS_PERIOD
@@ -156,6 +165,10 @@ fn run(commands: &Receiver<Command>, post: &Post) {
             }
             Err(RecvTimeoutError::Disconnected) => return,
         };
+        #[cfg(test)]
+        {
+            answering = 1;
+        }
         match command {
             Command::Studio(request) if matches!(*request, RequestBody::SetEqualizer { .. }) => {
                 if let RequestBody::SetEqualizer {

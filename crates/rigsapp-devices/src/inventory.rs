@@ -77,7 +77,7 @@ fn add_rongyuan(entries: &mut Vec<Entry>, places: &[Place]) {
             name: place.spec.name.clone(),
             kind: place.spec.kind.to_string(),
             model: Some(place.spec.id.clone()),
-            usb_id: None,
+            usb_id: Some(place.usb_id()),
             collections: 0,
             support: Support::Configurable,
             verified: false,

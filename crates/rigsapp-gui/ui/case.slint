@@ -278,7 +278,7 @@ export component CasePage inherits VerticalLayout {
         }
         if part.problem == "held": SettingRow {
             text: @tr("{} already controls these lights", part.held-by);
-            detail: @tr("Quit it so RigsApp can change them.");
+            detail: @tr("Quit it completely, including its icon near the clock. RigsApp then takes them back by itself.");
         }
     }
     if CaseLights.settable: LookTiles {
