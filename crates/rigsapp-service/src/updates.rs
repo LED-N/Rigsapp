@@ -1,5 +1,5 @@
 //! The daily check for a new version of Rigsapp, once the user turned it on in Settings. The
-//! signed updater does it (`rigsapp-setup.exe`); the service only wakes it, and says when a
+//! updater does it (`rigsapp-setup.exe`); the service only wakes it, and says when a
 //! version is ready to install. Nothing is installed without the user.
 use crate::app::{Notice, Wake};
 use crate::words::pick;

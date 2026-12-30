@@ -1,12 +1,19 @@
-# Checks every push on Windows, the only system Rigsapp runs on: formatting, clippy, then all the
-# tests. A newer push on the same branch replaces the run of the previous one.
+# Checks every push on Windows, the only system Rigsapp runs on: formatting, clippy and all the
+# tests, in three jobs side by side. A newer push on the same branch replaces the run before.
+#
+# A push to main that raises the version in Cargo.toml, with its text in docs/releases, is a
+# release: once every test has passed, this same run builds it, checks it and puts it online.
+# A branch named release-* goes as far as the check, to try, and stops there.
+# A commit that passed on a branch is not tested again when it reaches main.
 name: Tests
 
 on:
   push:
-    paths-ignore: ["**.md", "docs/**", "DESIGN.md"]
+    # Not the tags: their commit has been tested already.
+    branches: ["**"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "DESIGN.md"]
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -14,35 +21,222 @@ permissions:
 
 concurrency:
   group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # Never in the middle of a release.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  CARGO_TERM_COLOR: never
+
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      CARGO_TERM_COLOR: never
+  plan:
+    name: What is there to do?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+      tested: ${{ steps.read.outputs.tested }}
+      release: ${{ steps.read.outputs.release }}
+      complete: ${{ steps.read.outputs.complete }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-')) }}
+        run: |
+          set -euo pipefail
+          # This very commit, already pushed elsewhere, with everything green.
+          tested=false
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq .total_count)
+            if [ "$passed" -gt 0 ]; then tested=true; fi
+          fi
+          number=$(grep -oPm1 '^version = "\K\d+\.\d+\.\d+(?=")' Cargo.toml)
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name')
+          release=false
+          if [ "$RELEASES" = true ] && [ -f "docs/releases/$number.md" ] && ! grep -qxF "v$number" <<< "$tags"; then release=true; fi
+          # Every release carries the files of 0.1.2, the last signed one (scripts/publish.ps1).
+          # 0.1.2 itself stops at its programs: the PC that has the key does the rest.
+          complete=false
+          if [ "$release" = true ] && grep -qxF v0.1.2 <<< "$tags"; then complete=true; fi
+          for name in number tested release complete; do echo "$name=${!name}"; done | tee -a "$GITHUB_OUTPUT"
+
+  lint:
+    name: Formatting and clippy
+    needs: plan
+    if: needs.plan.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Rust
         run: |
           rustup toolchain install stable --profile minimal --component clippy,rustfmt
           rustup default stable
           rustc --version
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
       - name: Formatting
         run: cargo fmt --all --check
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  window:
+    name: Tests of the window
+    needs: plan
+    if: needs.plan.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Program
+        run: cargo build --locked -p rigsapp-gui
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p rigsapp-gui --no-fail-fast
+
+  rest:
+    name: Tests of everything else
+    needs: plan
+    if: needs.plan.outputs.tested != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
       # The setup embeds these two: built first.
       - name: Programs
         run: |
           cargo build --locked -p rigsapp-camera -p rigsapp-fans
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          cargo build --locked --workspace
+          cargo build --locked --workspace --exclude rigsapp-gui
       - name: Tests
         if: ${{ !cancelled() }}
-        run: cargo test --locked --workspace --no-fail-fast
-      - name: Clippy
-        if: ${{ !cancelled() }}
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        run: cargo test --locked --workspace --exclude rigsapp-gui --no-fail-fast
+
+  programs:
+    name: Programs of the release
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      # No cache here: a release is made of its commit and of the crates of Cargo.lock only.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+      - name: Build
+        run: |
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\scripts\release.ps1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: programs
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            target/package/package-input/
+            target/package/x86_64-pc-windows-msvc/release/rigsapp-publish.exe
+            devices/universal.json
+
+  check:
+    name: Check of the setup
+    needs: [plan, lint, window, rest, programs]
+    # Every test passed: in this run, or in the one of another branch for this same commit.
+    if: >-
+      !cancelled() && !failure() && needs.plan.outputs.complete == 'true' && needs.programs.result == 'success' &&
+      (needs.plan.outputs.tested == 'true' ||
+      (needs.lint.result == 'success' && needs.window.result == 'success' && needs.rest.result == 'success'))
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: programs
+      - name: Pack, install, repair, refuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\scripts\publish.ps1 -Built
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release
+          if-no-files-found: error
+          retention-days: 7
+          path: dist/
+
+  publish:
+    name: Online
+    needs: [plan, check]
+    if: ${{ !cancelled() && !failure() && needs.check.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: programs
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release
+          path: dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\scripts\publish.ps1 -Upload
+      # Only now: before, the links of the READMEs would lead nowhere.
+      - name: Links of the READMEs
+        shell: bash
+        env:
+          NUMBER: ${{ needs.plan.outputs.number }}
+        run: |
+          before=$(grep -oPm1 'releases/tag/v\K\d+\.\d+\.\d+' README.md | head -n 1)
+          sed -i "s/${before//./\\.}/$NUMBER/g" README.md README.fr.md
+          git diff --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Point the READMEs to $NUMBER" README.md README.fr.md
+          git push origin HEAD:main || echo "::warning::main moved meanwhile: update the links of the READMEs by hand"

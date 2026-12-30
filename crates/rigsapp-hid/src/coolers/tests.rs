@@ -411,7 +411,7 @@ fn a_hydro_is_lit_between_two_speeds() {
     let kinds = |from: usize, written: &[Vec<u8>]| -> Vec<u8> { written[from..].iter().map(|r| r[2] & 7).collect() };
     // How the pictures are laid out once, then 24 lights, blue first.
     assert_eq!(kinds(0, &cooler.io.written), [1, 2, 3, 4, 5]);
-    assert_eq!(cooler.io.written[3][3..9], [3, 2, 1, 3, 2, 1]);
+    assert_eq!(cooler.io.written[3][3..9], [3, 1, 0, 3, 1, 0]);
     assert_eq!(cooler.io.written[4][3 + 12..64], [0; 49]);
     cooler.set(&[(1, Program::Speed(40))]).unwrap();
     cooler.light(&WAVE, 100).unwrap();
@@ -477,7 +477,7 @@ fn nzxt_devices_play_their_own_effects() {
     let [_, _, external, ring, logo] = x3.io.written.as_slice() else {
         panic!("{:?}", x3.io.written)
     };
-    assert_eq!(external[..10], [0x2A, 4, 1, 1, 7, 0x0A, 0, 2, 1, 3]);
+    assert_eq!(external[..10], [0x2A, 4, 1, 1, 7, 0x0A, 0, 1, 0, 3]);
     assert_eq!(external[0x37..], [0, 1, 8, 40, 3, 0, 0, 0, 0]);
     assert_eq!((ring[2], ring[0x3A], logo[2], logo[0x3A]), (2, 8, 4, 1));
 
@@ -539,7 +539,7 @@ fn lian_li_groups_play_their_own_effects() {
     assert_eq!(count(0xA101, &WAVE).len(), 4 * 3);
     let infinity = count(0xA102, &breathing(Rgb::new(1, 2, 3)));
     assert_eq!(infinity.len(), 4 * 5);
-    assert_eq!(infinity[1][..5], [0xE0, 0x30, 1, 3, 2]);
+    assert_eq!(infinity[1][..5], [0xE0, 0x30, 0, 3, 1]);
     let v2 = count(0xA103, &CYCLE);
     assert_eq!(v2[3], [0xE0, 0x10, 0x60, 0x16]);
     assert_eq!(v2[5], [0xE0, 0x11, 4, 0xFE, 0, 2]);

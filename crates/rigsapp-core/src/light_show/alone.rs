@@ -2,7 +2,8 @@
 //! picture it is sent (seen on a real one: still colours are steady, effects sent
 //! picture by picture are not). Only with firmware 2: one with firmware 1, which describes a picture
 //! in another way, is documented (leddy) as driven at 60 pictures a second. It knows a few
-//! effects; the others get the nearest of those.
+//! effects. The others get one that looks like them, or a still picture: its fade gives every
+//! key the same colour at once, which is nothing like flames or a wave.
 
 use super::{Colour, Echo, Effect, MAX_BRIGHTNESS, Motion, Reaction, Stop, usual};
 use crate::onboard_profile::{MAX_COLOURS, OnboardDirection, OnboardEffect, OnboardLight, OnboardStyle};
@@ -17,8 +18,8 @@ pub fn is_faithful(effect: &Effect) -> bool {
     }
 }
 
-/// `effect` on every key as the keyboard plays it, or the nearest it has; `None`: it does not
-/// move, or only a picture can stand for it. `dimmed`: a colour at `brightness`, which the
+/// `effect` on every key as the keyboard plays it, or one of its own that looks like it; `None`:
+/// a still picture is nearer, with the colour of each key. `dimmed`: a colour at `brightness`, which the
 /// keyboard has no setting for.
 pub fn nearest(effect: &Effect, brightness: u8, dimmed: impl Fn(Colour) -> Colour) -> Option<OnboardLight> {
     let mut light = OnboardLight {
@@ -79,7 +80,7 @@ pub fn nearest(effect: &Effect, brightness: u8, dimmed: impl Fn(Colour) -> Colou
                     light.style = OnboardStyle::Random;
                     return Some(light);
                 }
-                _ => light.effect = OnboardEffect::Fade,
+                _ => return None,
             }
         }
         _ => {}
@@ -91,11 +92,28 @@ pub fn nearest(effect: &Effect, brightness: u8, dimmed: impl Fn(Colour) -> Colou
     if turns && is_rainbow(&light.stops) && brightness >= MAX_BRIGHTNESS {
         // Its rainbow has no colours to dim.
         (light.effect, light.style) = (OnboardEffect::Wave, OnboardStyle::Rainbow);
-    } else if light.stops.len() == 1 {
-        if effect.motion == Motion::Fade {
-            return None;
+        return Some(light);
+    }
+    match effect.motion {
+        // Lit keys that move among dark ones: its wave of a single colour.
+        Motion::Wave | Motion::Scanner => {
+            light.effect = OnboardEffect::Wave;
+            light.stops = vec![Stop {
+                at: 0,
+                colour: band(&effect.stops)?,
+            }];
         }
-        light.effect = OnboardEffect::Pulse;
+        // The same colour on every key, for Rigsapp too. Without the PC's sound or screen, a
+        // picture would be dark.
+        Motion::Fade | Motion::Breathing | Motion::Spectrum | Motion::Mirror => {
+            if light.stops.len() == 1 {
+                if effect.motion == Motion::Fade {
+                    return None;
+                }
+                light.effect = OnboardEffect::Pulse;
+            }
+        }
+        _ => return None,
     }
     light.stops.truncate(MAX_COLOURS);
     for stop in &mut light.stops {
@@ -126,6 +144,21 @@ pub fn answer(reaction: Reaction, dimmed: impl Fn(Colour) -> Colour) -> OnboardL
 fn speed(usual_ms: u32, ms: u32) -> u8 {
     let faster = (f64::from(usual_ms) / f64::from(ms.max(1))).log2();
     (50.0 + 25.0 * faster).clamp(1.0, 100.0) as u8
+}
+
+/// The colour of `stops` when they are only that one, more or less bright, and the dark.
+fn band(stops: &[Stop]) -> Option<Colour> {
+    const DARK: u8 = 0x20;
+    let brightest = |colour: Colour| colour.0.into_iter().max().unwrap_or(0);
+    let (dark, lit): (Vec<Colour>, Vec<Colour>) =
+        (stops.iter().map(|stop| stop.colour)).partition(|&colour| brightest(colour) < DARK);
+    let main = lit.iter().copied().max_by_key(|&colour| brightest(colour))?;
+    // Each channel, had both the same brightness.
+    let alike = |colour: &Colour| {
+        let part = |colour: Colour, at: usize| u32::from(colour.0[at]) * 255 / u32::from(brightest(colour));
+        (0..3).all(|at| part(*colour, at).abs_diff(part(main, at)) < 0x30)
+    };
+    (!dark.is_empty() && lit.iter().all(alike)).then_some(main)
 }
 
 /// Red (0), green (1) or blue (2) stands out in one of the colours.
@@ -164,30 +197,47 @@ mod tests {
                 .iter()
                 .any(|preset| ["drain", "disco", "mirror"].contains(&preset.id))
         );
-        // Everything that moves has a stand-in it takes, at every brightness.
+        // What it plays instead is what it takes, at every brightness. Its fade, one colour for
+        // every key, only stands for what gives them all the same.
         for preset in PRESETS {
             let effect = preset.effect();
             for brightness in 1..=MAX_BRIGHTNESS {
-                let light = nearest(&effect, brightness, |colour| colour);
-                assert_eq!(light.is_none(), effect.motion == Motion::Gradient, "{}", preset.id);
-                if let Some(light) = light {
+                if let Some(light) = nearest(&effect, brightness, |colour| colour) {
                     light.check().unwrap();
+                    assert!(
+                        light.effect != OnboardEffect::Fade
+                            || matches!(
+                                effect.motion,
+                                Motion::Fade | Motion::Breathing | Motion::Spectrum | Motion::Mirror
+                            ),
+                        "{}",
+                        preset.id
+                    );
                 }
             }
         }
     }
 
-    /// A look has no colour the user did not see: its own ones only, or a true mix of them.
+    /// A look keeps its lit and its dark keys: never one colour for all of them. It has no
+    /// colour the user did not see either: its own ones only, or a true mix of them.
     #[test]
-    fn every_look_has_a_light_it_can_play() {
+    fn no_look_becomes_a_single_colour() {
+        let mut plays = Vec::new();
         for scene in SCENES {
             for brightness in 1..=MAX_BRIGHTNESS {
                 let show = Painted::new(scene).show([("a", None)], 4_000, |colour| colour);
                 let effect = &show.layers[0].effect;
                 let light = nearest(effect, brightness, |colour| colour);
-                assert_eq!(light.is_none(), effect.motion == Motion::Gradient, "{}", scene.id);
                 let Some(light) = light else { continue };
                 light.check().unwrap();
+                assert!(
+                    matches!(light.effect, OnboardEffect::Rain | OnboardEffect::Wave),
+                    "{}",
+                    scene.id
+                );
+                if brightness == MAX_BRIGHTNESS {
+                    plays.push(scene.id);
+                }
                 if light.style == OnboardStyle::Chosen {
                     let own = |stop: &Stop| effect.stops.iter().any(|known| known.colour == stop.colour);
                     assert!(
@@ -201,6 +251,10 @@ mod tests {
             }
             answer(scene.reaction(), |colour| colour).check().unwrap();
         }
+        assert_eq!(
+            plays,
+            ["code", "blossom", "scan", "fireworks", "autumn", "snow", "hazard"]
+        );
     }
 
     #[test]
@@ -215,9 +269,9 @@ mod tests {
         );
         assert_eq!((light.speed, light.direction), (75, OnboardDirection::Left));
         assert_eq!(
-            nearest(&wave, 1).effect,
-            OnboardEffect::Fade,
-            "its rainbow cannot be dimmed"
+            super::nearest(&wave, 1, |colour| colour),
+            None,
+            "its rainbow cannot be dimmed: a picture"
         );
         for motion in [Motion::Circle, Motion::Spiral, Motion::Mirror] {
             let light = nearest(&usual(motion, None), MAX_BRIGHTNESS);

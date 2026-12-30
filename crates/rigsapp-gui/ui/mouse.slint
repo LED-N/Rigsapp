@@ -46,6 +46,8 @@ export global MouseEditor {
     // Waiting for a key (or a click) to give the chosen button.
     in property <bool> capturing;
 
+    // It could not be read: once more.
+    callback retry();
     // Another of the mouse's onboard profiles is shown (its number).
     callback show-profile(int);
     // The profile shown becomes the one in use; enabled or not (the profile button skips it).

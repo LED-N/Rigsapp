@@ -235,6 +235,11 @@ impl Canvas {
     pub fn moves(&self) -> bool {
         self.effect.moves()
     }
+
+    /// See [`Effect::still_ms`].
+    pub fn still_ms(&self) -> u64 {
+        self.effect.still_ms()
+    }
 }
 
 pub fn scene(id: &str) -> Option<&'static Scene> {

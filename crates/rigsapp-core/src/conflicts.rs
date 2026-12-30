@@ -166,6 +166,9 @@ pub fn match_vendor_apps(vendor_id: u16, processes: &[String]) -> Vec<RunningVen
         .collect()
 }
 
+/// Written so: `gcc.exe` is a compiler.
+const GIGABYTE_CONTROL_CENTER: &str = "GCC.exe";
+
 /// Programs that drive the lights of a motherboard, by its maker. From documentation, not seen
 /// running: a name that is wrong only means no warning.
 const BOARD_LIGHT_APPS: &[(&str, &str, &[&str])] = &[
@@ -176,20 +179,34 @@ const BOARD_LIGHT_APPS: &[(&str, &str, &[&str])] = &[
         &["Mystic_Light_Service.exe", "MysticLight.exe", "LEDKeeper2.exe"],
     ),
     ("Gigabyte", "RGB Fusion", &["RGBFusion.exe", "SelLedV2.exe"]),
+    ("Gigabyte", "Gigabyte Control Center", &[GIGABYTE_CONTROL_CENTER]),
     ("ASRock", "Polychrome Sync", &["AsrPolychromeRGB.exe"]),
 ];
 
 /// The program running that drives the lights of a motherboard of `maker`.
 pub fn running_board_light_app(maker: &str) -> std::io::Result<Option<&'static str>> {
     let processes = process_list::running_processes()?;
-    let runs = |name: &str| processes.iter().any(|process| process.name.eq_ignore_ascii_case(name));
-    if runs("OpenRGB.exe") {
-        return Ok(Some("OpenRGB"));
+    Ok(match_board_light_app(
+        maker,
+        processes.iter().map(|process| process.name.as_str()),
+    ))
+}
+
+fn match_board_light_app<'a>(maker: &str, processes: impl Iterator<Item = &'a str> + Clone) -> Option<&'static str> {
+    let runs = |name: &str| {
+        processes.clone().any(|process| match name {
+            GIGABYTE_CONTROL_CENTER => process == name,
+            _ => process.eq_ignore_ascii_case(name),
+        })
+    };
+    let any_maker = [("OpenRGB", "OpenRGB.exe"), ("SignalRGB", "SignalRgb.exe")];
+    if let Some((app, _)) = any_maker.into_iter().find(|(_, name)| runs(name)) {
+        return Some(app);
     }
-    Ok(BOARD_LIGHT_APPS
+    BOARD_LIGHT_APPS
         .iter()
         .find(|(of, _, names)| *of == maker && names.iter().any(|name| runs(name)))
-        .map(|(_, app, _)| *app))
+        .map(|(_, app, _)| *app)
 }
 
 /// Anti-cheats that may refuse a driver such as PawnIO, and what gives them away. FACEIT says so
@@ -231,6 +248,16 @@ mod tests {
         );
         assert_eq!(found(&["faceitservice.exe"]), Some("FACEIT"));
         assert_eq!(found(&["explorer.exe"]), None);
+    }
+
+    #[test]
+    fn finds_the_program_that_lights_a_motherboard() {
+        let found = |maker, process: &'static str| match_board_light_app(maker, std::iter::once(process));
+        assert_eq!(found("Gigabyte", "GCC.exe"), Some("Gigabyte Control Center"));
+        assert_eq!(found("Gigabyte", "gcc.exe"), None, "a compiler");
+        assert_eq!(found("Gigabyte", "rgbfusion.exe"), Some("RGB Fusion"));
+        assert_eq!(found("ASUS", "GCC.exe"), None);
+        assert_eq!(found("ASUS", "openrgb.exe"), Some("OpenRGB"));
     }
 
     fn names(list: &[&str]) -> Vec<String> {

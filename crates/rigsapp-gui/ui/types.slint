@@ -322,6 +322,8 @@ export struct MouseCard {
     present: bool,
     // Read from the service: until then, nothing to show.
     read: bool,
+    // Why it could not be read (the service's words); "": it was, or is being.
+    error: string,
     // Its id in the device base ("g502").
     device: string,
     name: string,
@@ -511,6 +513,8 @@ export struct KeyboardCard {
     present: bool,
     // Read from the service: until then, nothing to show.
     read: bool,
+    // Why it could not be read (the service's words); "": it was, or is being.
+    error: string,
     // Its id in the device base ("apex").
     device: string,
     name: string,

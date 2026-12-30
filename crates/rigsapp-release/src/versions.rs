@@ -1,6 +1,6 @@
 //! The versions beside each other in Rigsapp's folder (`<root>\versions\<version>`): which one
 //! may take the place of which, and which ones go. A downloaded setup replaces what it finds;
-//! only a release signed by a known publisher can be returned to.
+//! only a release can be returned to.
 use crate::{
     Result, ensure,
     package::{self, Origin},
@@ -15,12 +15,13 @@ use std::{
 /// away since. They are older than every release, whatever their number says.
 const TRIALS: [&str; 2] = ["0.2.0", "0.3.0"];
 
-/// Whether a trial had this number. A release may have it one day: its signature tells them apart.
+/// Whether a trial had this number. Their signature tells them from a release. No release takes these
+/// numbers all the same: the setup of 0.1.1 would take it for a trial.
 pub fn is_trial(version: &str) -> bool {
     TRIALS.contains(&version)
 }
 
-/// A release signed by a known publisher, all its files as signed.
+/// A release, all its files as published.
 pub fn installed(root: &Path, version: &str) -> Result<PathBuf> {
     package::plain_dir(root)?;
     package::plain_dir(&root.join("versions"))?;
@@ -144,7 +145,7 @@ mod tests {
         }
         // Older by its number, but nothing says who made it: no way back either.
         assert_eq!(replace(&there.0, &state("0.1.0"), "0.1.1").unwrap().previous, None);
-        // A higher number that is no trial may be a release signed by a key of later.
+        // A higher number that is no trial may be a release of later.
         assert!(replace(&there.0, &state("0.4.0"), "0.1.1").is_none());
         // Same folder as the one to write.
         assert!(replace(&there.0, &state("0.3.0"), "0.3.0").is_none());

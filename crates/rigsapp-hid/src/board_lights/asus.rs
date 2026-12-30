@@ -37,9 +37,12 @@ pub(super) fn allowed(start: &[u8]) -> bool {
     }
 }
 
-/// How many lights each group has, by its number for [`PICTURE`].
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Layout(Vec<(u8, usize)>);
+pub(super) struct Layout {
+    channels: Vec<u8>,
+    /// How many lights each group has, by its number for [`PICTURE`].
+    groups: Vec<(u8, usize)>,
+}
 
 pub(super) fn start<T: Transport>(board: &mut Board<T>) -> Result<Layout, Error> {
     board.send(&[REPORT, CONFIGURATION], allowed)?;
@@ -63,19 +66,24 @@ pub(super) fn start<T: Transport>(board: &mut Board<T>) -> Result<Layout, Error>
         // Then they are one after the other, its own first.
         channels = (0..headers + u8::from(own > 0)).collect();
     }
-    for channel in channels {
-        board.send(&[REPORT, EFFECT, channel, 0, 0, FROM_THE_PC], allowed)?;
-    }
     let mut groups = Vec::new();
     if own > 0 {
         groups.push((OWN, own));
     }
     groups.extend((0..headers).map(|header| (header, STRIP)));
-    Ok(Layout(groups))
+    Ok(Layout { channels, groups })
+}
+
+/// The lights show Rigsapp's pictures, whatever effect another program set.
+pub(super) fn take<T: Transport>(board: &mut Board<T>, layout: &Layout) -> Result<(), Error> {
+    layout
+        .channels
+        .iter()
+        .try_for_each(|channel| board.send(&[REPORT, EFFECT, *channel, 0, 0, FROM_THE_PC], allowed))
 }
 
 pub(super) fn light<T: Transport>(board: &mut Board<T>, layout: &Layout, light: &Light, ms: u64) -> Result<(), Error> {
-    for &(group, count) in &layout.0 {
+    for &(group, count) in &layout.groups {
         let colours = picture(&[count], light, ms);
         let pieces = colours.chunks(PIECE).enumerate();
         for (piece, colours) in pieces {

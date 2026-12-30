@@ -236,6 +236,11 @@ fn others(listed: &[Entry]) -> String {
     let mut others: Vec<String> = listed
         .iter()
         .filter(|entry| entry.support == Support::Detected)
+        // The receiver of a mouse that has settings here.
+        .filter(|entry| {
+            let same = |other: &Entry| other.configurable() && other.usb_id == entry.usb_id;
+            entry.kind != "receiver" || !listed.iter().any(same)
+        })
         .filter_map(|entry| Some(format!("{} {}", entry.usb_id.as_ref()?, entry.kind)))
         .collect();
     others.sort();
@@ -297,6 +302,13 @@ mod tests {
         unknown.usb_id = Some("1D57:FA60".into());
         unknown.support = Support::Detected;
         unknown.capabilities.clear();
+        // A receiver is told only while nothing behind it has settings here.
+        let mut receiver = unknown.clone();
+        receiver.kind = "receiver".into();
+        assert_eq!(others(&[receiver.clone()]), "1D57:FA60 receiver");
+        let mut behind = entry.clone();
+        behind.usb_id = receiver.usb_id.clone();
+        assert_eq!(others(&[receiver, behind]), "none");
         plugged.done.send(Finished::Listed(Ok(vec![entry, unknown]))).unwrap();
         assert!(plugged.take_finished().is_empty());
         assert_eq!(

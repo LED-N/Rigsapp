@@ -130,16 +130,19 @@ impl LightsView {
             .map(|device| Shown {
                 lit: *on && !left_out.contains(&device.id),
                 pattern: match device.follows {
-                    Follows::Nearly(pattern) => pattern,
+                    Follows::Nearly(pattern) if !is_pictured(device, look) => pattern,
                     _ => look.pattern,
                 },
                 colour: look.colour,
                 period_ms: look.period_ms,
                 brightness: f32::from(look.brightness) / 100.0,
                 span: (0.0, 1.0),
-                scene: (look.scene)
-                    .filter(|_| matches!(device.follows, Follows::Exactly | Follows::Nearly(Pattern::Wave))),
+                scene: (look.scene).filter(|_| {
+                    matches!(device.follows, Follows::Exactly | Follows::Nearly(Pattern::Wave))
+                        || is_pictured(device, look)
+                }),
                 typed: is_typed_on(device),
+                still: is_pictured(device, look),
             })
             .collect()
     }
@@ -180,6 +183,7 @@ impl LightsView {
             follows: device.follows.can() && !sync.left_out.contains(&device.id),
             instead: match device.follows {
                 Follows::Exactly => "",
+                Follows::Nearly(_) if is_pictured(device, &sync.look) => "picture",
                 // A keyboard that shows it its own way; the others have one colour for all of it.
                 Follows::Nearly(Pattern::Wave) if sync.look.scene.is_some() => "simpler",
                 Follows::Nearly(_) if sync.look.scene.is_some() => "main",
@@ -202,6 +206,13 @@ impl LightsView {
         }
         rows
     }
+}
+
+/// A keyboard that shows the look, or the rainbow, as a still picture: a colour for each key.
+fn is_pictured(device: &Follower, look: &Look) -> bool {
+    device.follows == Follows::Nearly(Pattern::Fixed)
+        && device.kind.as_deref() == Some("keyboard")
+        && (look.scene.is_some() || look.pattern == Pattern::Wave)
 }
 
 /// A keyboard whose keys answer a press, in the light of all.
@@ -651,6 +662,27 @@ mod tests {
                 row("mouse", false, "never")
             ]
         );
+    }
+
+    #[test]
+    fn a_keyboard_that_cannot_move_a_look_shows_its_picture() {
+        let mut view = view();
+        for device in &mut view.state.devices {
+            device.follows = Follows::Nearly(Pattern::Fixed);
+            device.kind = Some(device.id.clone());
+        }
+        let night = Look::of_scene(rigsapp_core::light_show::scene("red-night").unwrap(), 100);
+        view.change(|sync| (sync.on, sync.look) = (true, night));
+        let row = |view: &LightsView, id: &str| view.rows().into_iter().find(|row| row.id == id).unwrap().instead;
+        assert_eq!(
+            (row(&view, "keyboard").as_str(), row(&view, "mouse").as_str()),
+            ("picture", "main")
+        );
+        let shown = view.shown();
+        let at = |id: &str| view.staged().position(|device| device.id == id).unwrap();
+        let (keyboard, mouse) = (&shown[at("keyboard")], &shown[at("mouse")]);
+        assert!(keyboard.still && keyboard.scene.is_some());
+        assert!(!mouse.still && mouse.scene.is_none());
     }
 
     #[test]

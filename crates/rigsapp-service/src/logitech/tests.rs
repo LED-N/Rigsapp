@@ -318,6 +318,64 @@ fn a_device_asleep_stays_and_one_unplugged_goes() {
     assert!(service.devices().is_empty());
 }
 
+/// What a page does while it is open: it reads the device each time the revision changes.
+#[test]
+fn a_page_that_stays_open_does_not_read_its_device_without_end() {
+    let (mut service, _hands, _thread) = service();
+    let answered = |service: &mut Logitech, device: Device| {
+        service.finish(Outcome::Read {
+            place: device.place.clone(),
+            key: Some(device.key.clone()),
+            client: Some(CLIENT),
+            result: Box::new(Ok(Some(device))),
+        })
+    };
+    let before = service.revision();
+    assert!(answered(&mut service, mouse()).is_some());
+    assert_eq!(service.revision(), before, "nothing new to read");
+
+    // Set otherwise meanwhile: told once, and what was just read answers.
+    let mut other = mouse();
+    other.options = vec![DeviceOption::range("dpi", (200, 8000, 50), 1600)];
+    answered(&mut service, other.clone());
+    assert_eq!(service.revision(), before + 1);
+    let shown = service.read(CLIENT.0, 1, "logitech-1").unwrap();
+    assert!(matches!(shown, Some(ReplyBody::Logitech(_))));
+    answered(&mut service, other);
+    assert_eq!(service.revision(), before + 1);
+
+    // A while later, it is asked again.
+    service.known[0].said_at = Instant::now().checked_sub(FRESH);
+    assert_eq!(service.read(CLIENT.0, 2, "logitech-1"), Ok(None));
+}
+
+#[test]
+fn a_volume_dragged_on_a_headset_reads_nothing_and_a_refusal_does() {
+    let (mut service, _hands, _thread) = service();
+    let headset = Device {
+        kind: Some(DeviceType::Headset),
+        options: vec![DeviceOption::range("sidetone", (0, 10, 1), 0)],
+        ..mouse()
+    };
+    service.put(headset);
+    service.known[0].said_at = None;
+    let mut set = |result| {
+        service.finish(Outcome::Set {
+            key: "logitech-1".to_owned(),
+            client: Some(CLIENT),
+            value: SettingValue::Number(3),
+            result,
+        });
+        service.known[0].is_fresh()
+    };
+    assert!(set(Ok(Changed {
+        option: DeviceOption::range("sidetone", (0, 10, 1), 3),
+        all: None,
+        device: None,
+    })));
+    assert!(!set(Err("no answer".to_owned())), "the page shows what is");
+}
+
 /// The same device, with five G keys, M1 to M3 and MR.
 fn keyboard() -> (Logitech, Arc<FakeHands>, DeviceThread) {
     let (mut service, hands, thread) = service();
