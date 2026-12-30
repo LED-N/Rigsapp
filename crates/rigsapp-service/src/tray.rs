@@ -2308,7 +2308,8 @@ fn answer(window: HWND, client: ClientId, id: u32, request: RequestBody, quit: &
             }
         }
         RequestBody::Logitech { key } => match with_logitech(|logitech| logitech.read(client, id, &key)) {
-            Some(Ok(())) => return None,
+            Some(Ok(None)) => return None,
+            Some(Ok(Some(body))) => body,
             Some(Err(message)) => ReplyBody::Error { message },
             None => no_devices(),
         },

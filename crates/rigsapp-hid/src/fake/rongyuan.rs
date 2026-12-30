@@ -36,6 +36,8 @@ pub struct State {
     /// The receiver has the mouse's answer, and hands it over.
     relayed: Option<[u8; LEN]>,
     targeted: bool,
+    /// The receiver loses that many of the next questions.
+    pub loses: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -116,6 +118,7 @@ impl SimulatedX3Pro {
             answer: [0; LEN],
             relayed: None,
             targeted: false,
+            loses: 0,
         })))
     }
 
@@ -146,7 +149,7 @@ impl State {
                 state[5] = 1;
                 self.answer = state;
             }
-            0xF6 if report[1] == 5 => self.targeted = true,
+            0xF6 => self.targeted = report[1] == 5,
             0xFC => self.answer = self.relayed.take().unwrap_or([0; LEN]),
             _ => return false,
         }
@@ -166,7 +169,11 @@ impl State {
                 answer[6] = 3;
             }
             (true, 0x80) => answer[2] = 3,
-            (true, 0x85) | (false, 0x82) => answer[1] = self.profile,
+            // The question, checksum included, with its value put in.
+            (true, 0x85) | (false, 0x82) => {
+                answer.copy_from_slice(report);
+                answer[1] = self.profile;
+            }
             (true, 0xD3) | (false, 0x9F) => {
                 answer = self.options;
                 answer[8] = self.profile;
@@ -176,10 +183,7 @@ impl State {
                 answer[0] = command;
             }
             (true, 0xD0) => answer = self.keys[profile],
-            (false, 0x81) => {
-                let part = if second == 0 { 0..56 } else { 56..64 };
-                answer[8..8 + part.len()].copy_from_slice(&self.keys[profile][part]);
-            }
+            (false, 0x81) if second == 1 => answer = self.keys[profile],
             (true, 0x96) | (false, 0x83) => {
                 answer = [0; LEN];
                 let stored = self.macros.get(&first).cloned().unwrap_or_default();
@@ -191,6 +195,9 @@ impl State {
                 if !self.forgets && !self.store(report, active) {
                     self.stored.pop();
                     self.unknown.push(report.to_vec());
+                    // What it does not know comes back as it was sent.
+                    answer.copy_from_slice(report);
+                    return Some(answer);
                 }
                 return None;
             }
@@ -259,6 +266,10 @@ impl Transport for SimulatedX3Pro {
             return Ok(());
         }
         state.targeted = false;
+        if state.behind_receiver && state.loses > 0 {
+            state.loses -= 1;
+            return Ok(());
+        }
         let answer = state.obey(report);
         if state.behind_receiver {
             state.relayed = answer;

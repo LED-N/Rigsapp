@@ -31,6 +31,8 @@ const FUNCTIONS: [&str; 11] = [
 #[derive(Debug, Default)]
 pub struct MouseView {
     details: Option<MouseDetails>,
+    /// Why it could not be read, while it has not been.
+    error: String,
     /// In RAM only: the lighting tried, by zone (the mouse cannot tell it: it shows only its
     /// profile's), until RAM only is left.
     ram_lighting: Vec<(String, LightingEffect)>,
@@ -38,12 +40,14 @@ pub struct MouseView {
 
 impl MouseView {
     pub fn set(&mut self, mut details: MouseDetails) {
+        self.error.clear();
         on_its_drawing(&mut details);
         self.details = Some(details);
     }
 
     /// Nothing to show (the service is gone, the mouse unplugged).
     pub fn clear(&mut self) {
+        self.error.clear();
         self.details = None;
         self.ram_lighting.clear();
     }
@@ -51,6 +55,20 @@ impl MouseView {
     /// A mouse that keeps every change at once, and shows only its profile in use.
     pub fn keeps_all(&self) -> bool {
         self.details.as_ref().is_some_and(|details| details.tuning.is_some())
+    }
+
+    /// It could not be read. `false`: what was read before still shows.
+    pub fn failed(&mut self, error: &str) -> bool {
+        if self.details.is_some() {
+            return false;
+        }
+        error.clone_into(&mut self.error);
+        true
+    }
+
+    /// It could not be read so far.
+    pub fn has_failed(&self) -> bool {
+        !self.error.is_empty()
     }
 
     pub fn details(&self) -> Option<&MouseDetails> {
@@ -115,6 +133,7 @@ impl MouseView {
         let Some(details) = &self.details else {
             return MouseCard {
                 present,
+                error: self.error.as_str().into(),
                 ..MouseCard::default()
             };
         };
@@ -144,6 +163,7 @@ impl MouseView {
         MouseCard {
             present,
             read: true,
+            error: SharedString::default(),
             device: details.device.as_str().into(),
             name: super::gear::model_name(&details.name).into(),
             onboard: details.onboard,

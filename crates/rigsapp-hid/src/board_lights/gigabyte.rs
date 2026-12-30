@@ -1,6 +1,10 @@
-//! Gigabyte RGB Fusion 2: feature reports of 64 bytes that start with 0xCC. One still effect for
-//! each group of lights, headers included, then "show them". What stores it (0x5E, 0x47), the
-//! order of the colours (0x33) and the length of the strips (0x34) are never sent.
+//! Gigabyte RGB Fusion 2: feature reports of 64 bytes that start with 0xCC. Every group of lights
+//! is emptied, headers included; then one still effect for each, and "show them". What stores it
+//! (0x5E, 0x47), the order of the colours (0x33) and the length of the strips (0x34) are never
+//! sent.
+//!
+//! Emptying them matters: the effect the chip starts with, or one of another program, may be set
+//! for every group and hide what each is told. Gigabyte's own program and the others all do it.
 //!
 //! The chip has two collections in its page, 0xFF89. Windows lists 0x10 first, which refuses all
 //! of this: only 0xCC takes it.
@@ -57,7 +61,9 @@ fn group(number: u8) -> [u8; 3] {
 
 pub(super) fn allowed(start: &[u8]) -> bool {
     let of_a_group = |of: &[u8]| (0..11).any(|number| group(number) == *of);
+    let empties = |command| (0..11).any(|number| group(number)[0] == command);
     match start {
+        [REPORT, command, 0] if empties(*command) => true,
         [
             REPORT,
             FOLLOW_THE_SOUND | PICTURES_FROM_THE_PC | LIT_BY_WINDOWS | WHO_ARE_YOU,
@@ -121,31 +127,47 @@ impl std::fmt::Display for Said {
     }
 }
 
-pub(super) fn start<T: Transport>(board: &mut Board<T>) -> Result<(), Error> {
+/// Whether Windows can set the lights.
+pub(super) fn start<T: Transport>(board: &mut Board<T>) -> Result<bool, Error> {
     // One that says nothing of itself may still take a light.
-    match Said::read(board) {
-        Ok(said) => {
-            if said.knows_windows() {
-                send(board, &[REPORT, LIT_BY_WINDOWS, 0])?;
-            }
-            board.said = Some(said.to_string());
-        }
-        Err(error) => board.said = Some(format!("it says nothing of itself ({error})")),
+    let said = Said::read(board);
+    let by_windows = said.as_ref().is_ok_and(Said::knows_windows);
+    board.said = Some(match said {
+        Ok(said) => said.to_string(),
+        Err(error) => format!("it says nothing of itself ({error})"),
+    });
+    Ok(by_windows)
+}
+
+/// The lights are Rigsapp's: no longer those of Windows, of the sound, or of a program that
+/// draws. `anew`: nor of the effects set before.
+pub(super) fn take<T: Transport>(board: &mut Board<T>, by_windows: bool, anew: bool) -> Result<(), Error> {
+    if by_windows {
+        send(board, &[REPORT, LIT_BY_WINDOWS, 0])?;
     }
     send(board, &[REPORT, FOLLOW_THE_SOUND, 0])?;
     send(board, &[REPORT, PICTURES_FROM_THE_PC, 0])?;
+    if !anew {
+        return Ok(());
+    }
     std::thread::sleep(SETTLE);
-    Ok(())
+    for number in 0..groups(board.product) {
+        send(board, &[REPORT, group(number)[0], 0])?;
+    }
+    show(board)
+}
+
+fn show<T: Transport>(board: &mut Board<T>) -> Result<(), Error> {
+    let [low, high] = mask(groups(board.product));
+    send(board, &[REPORT, SHOW, low, high])
 }
 
 pub(super) fn light<T: Transport>(board: &mut Board<T>, light: &Light, ms: u64) -> Result<(), Error> {
     let [r, g, b] = single(light, ms).to_bytes();
-    let groups = groups(board.product);
-    for number in 0..groups {
+    for number in 0..groups(board.product) {
         let [command, low, high] = group(number);
         let effect = [REPORT, command, low, high, 0, 0, 0, 0, 0, 0, 0, STILL, 255, 0, b, g, r];
         send(board, &effect)?;
     }
-    let [low, high] = mask(groups);
-    send(board, &[REPORT, SHOW, low, high])
+    show(board)
 }

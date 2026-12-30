@@ -278,9 +278,9 @@ impl Home {
     fn device_gear(&self, device: &Device) -> Gear {
         let mut gear = gear(&device.kind, &device.name, self.battery_card(&device.name).as_ref());
         gear.unit = device.id.as_str().into();
-        if drawings::of(&device.id).is_some() {
-            gear.model = device.id.as_str().into();
-        }
+        gear.model = drawings::of_device(&device.kind, &device.id, &device.name)
+            .map_or("", |model| model.id)
+            .into();
         if let Some(details) = self.details.get(&device.id) {
             gear.dpi = details.dpi.and_then(|dpi| i32::try_from(dpi).ok()).unwrap_or(0);
             gear.unread = details.error.is_some();

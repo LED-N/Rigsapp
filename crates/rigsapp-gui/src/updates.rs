@@ -1,4 +1,4 @@
-//! The signed installer handles the network and all activation. The main window
+//! The installer handles the network and all activation. The main window
 //! stays responsive and never starts a downloaded file by path.
 use crate::{AppWindow, Delivery, with_controller};
 use rigsapp_core::{
@@ -70,15 +70,20 @@ pub fn connect(window: &AppWindow) {
             return;
         };
         let d = window.global::<Delivery>();
-        let config = UpdateSettings {
-            server: server.trim().to_owned(),
-            automatic,
+        // From Rigsapp's own releases, or never.
+        let config = if server.is_empty() {
+            UpdateSettings::default()
+        } else {
+            UpdateSettings {
+                automatic,
+                ..UpdateSettings::official()
+            }
         };
         if config.save().is_ok() {
             d.set_issue("".into());
             show(&window);
         } else {
-            d.set_issue("url".into())
+            d.set_issue("install".into())
         }
     });
     let ui = window.as_weak();

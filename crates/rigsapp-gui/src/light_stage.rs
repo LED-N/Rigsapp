@@ -55,6 +55,8 @@ pub struct Shown {
     pub scene: Option<Painted>,
     /// Someone types on it, in a scene.
     pub typed: bool,
+    /// A picture of it that does not move.
+    pub still: bool,
 }
 
 impl Shown {
@@ -73,6 +75,11 @@ impl Shown {
 
     /// Each of its colours, row by row.
     fn colours(&self, seconds: f32) -> Vec<[f32; 3]> {
+        let seconds = if self.still {
+            f32::from(self.period_ms) / 2000.0
+        } else {
+            seconds
+        };
         let Some(scene) = &self.scene else {
             let row: Vec<_> = (0..COLUMNS)
                 .map(|column| self.at(column as f32 / (COLUMNS - 1) as f32, seconds))
@@ -86,7 +93,11 @@ impl Shown {
             scene_art::keyboard(scene, period, (COLUMNS, ROWS), time, dim)
         } else {
             let canvas = scene.canvas(period, dim, ((COLUMNS - 1) as f32, (ROWS - 1) as f32));
-            let ms = time.as_millis() as u64;
+            let ms = if self.still {
+                canvas.still_ms()
+            } else {
+                time.as_millis() as u64
+            };
             (0..COLUMNS * ROWS)
                 .map(|at| {
                     let across = (at % COLUMNS) as f32 / (COLUMNS - 1) as f32;
@@ -105,6 +116,9 @@ impl Shown {
     }
 
     fn moves(&self) -> bool {
+        if self.still {
+            return false;
+        }
         match &self.scene {
             Some(scene) => (self.typed && scene.press.is_some()) || scene.scene().ground().moves(),
             None => self.pattern != Pattern::Fixed,
@@ -592,6 +606,7 @@ mod tests {
         span: (0.0, 1.0),
         scene: None,
         typed: false,
+        still: false,
     };
 
     /// Two grey squares with a light in their middle.

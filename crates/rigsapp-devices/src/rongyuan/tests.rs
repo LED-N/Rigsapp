@@ -225,14 +225,13 @@ fn a_mouse_is_listed_once_and_asleep_only_if_seen() {
 }
 
 #[test]
-fn a_mouse_not_recognised_is_said_once_per_reason() {
-    let unit = || "noted".to_owned();
-    let asleep = || Some((0x402D, Some("asleep".to_owned())));
-    assert!(note(unit(), asleep()));
-    assert!(!note(unit(), asleep()));
-    assert!(note(unit(), Some((0x402D, None))));
-    assert!(!note(unit(), None));
-    assert!(note(unit(), asleep()));
+fn what_is_at_an_endpoint_is_said_once_until_it_changes() {
+    let say = |what: &str| note("noted".to_owned(), 0x402D, what.to_owned());
+    assert!(say("no mouse known here (asleep)"));
+    assert!(!say("no mouse known here (asleep)"));
+    assert!(say("Attack Shark X3 Pro, model 3015, by its receiver"));
+    assert!(!say("Attack Shark X3 Pro, model 3015, by its receiver"));
+    assert!(say("no mouse known here (asleep)"));
 }
 
 #[test]

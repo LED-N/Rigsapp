@@ -20,6 +20,7 @@ import { DebounceLine, MouseMoreEditor, ProfileName, RestLines, SensorLines } fr
 import { Drawings } from "model.slint";
 import { LogitechEditor, SettingList } from "logitech.slint";
 import { MouseDrawing } from "drawings.slint";
+import { Plain, Problem } from "problem.slint";
 import { PointerPart } from "pointer.slint";
 
 // Something that is true of one step only: chosen here, it leaves the other.
@@ -1317,9 +1318,26 @@ export component MousePage {
                 }
             }
         }
-        if root.mouse.present && !root.mouse.read: Text {
+        if root.mouse.present && !root.mouse.read && root.mouse.error == "": Text {
             text: @tr("Reading the mouse…");
             color: Theme.text-secondary;
+        }
+        if root.mouse.present && root.mouse.error != "" && !root.mouse.read: HorizontalLayout {
+            spacing: 20px;
+            Problem {
+                text: @tr("It couldn’t be read: {}", Plain.say(root.mouse.error));
+                cause: root.mouse.error;
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: @tr("Try again");
+                    clicked => {
+                        MouseEditor.retry();
+                    }
+                }
+            }
         }
 
         if root.mouse.read: SectionBar {

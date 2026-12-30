@@ -11,8 +11,8 @@ try {
     $publisher = (Resolve-Path -LiteralPath (Join-Path $BuildDirectory 'x86_64-pc-windows-msvc\release\rigsapp-publish.exe')).Path
     $public = (Resolve-Path -LiteralPath $Distribution).Path
     & $publisher verify $public
-    if ($LASTEXITCODE -ne 0) { throw 'Untrusted or incomplete distribution' }
-    $stub = Join-Path (Split-Path -Parent $publisher) 'rigsapp-setup.exe'
+    if ($LASTEXITCODE -ne 0) { throw 'Incomplete distribution' }
+    $stub = (Resolve-Path -LiteralPath (Join-Path $BuildDirectory 'package-input\rigsapp-setup.exe')).Path
     $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($stub).ProductVersion
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
     $name = "Rigsapp-$version-windows-x64.exe"
@@ -47,10 +47,10 @@ try {
     try {
         $env:APPDATA = (New-Item -ItemType Directory -Path (Join-Path $test.FullName ('Profil ' + [char]0xE9 + 'l' + [char]0xE8 + 've'))).FullName
         $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path (Join-Path $test.FullName 'Local settings')).FullName
-        $signed = Get-Content -LiteralPath (Join-Path $public 'catalog.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-        $catalog = ($signed.payload | ConvertFrom-Json).content
+        $models = Get-Content -LiteralPath (Join-Path $public 'models.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $catalog = ($models.payload | ConvertFrom-Json).content
         $summary = & $cli catalog
-        if ($LASTEXITCODE -ne 0 -or $summary -notmatch "^Catalog revision $($catalog.revision) .+ $($catalog.models.Count) signed or bundled definitions$") {
+        if ($LASTEXITCODE -ne 0 -or $summary -notmatch "^Catalog revision $($catalog.revision) .+ $($catalog.models.Count) published or bundled definitions$") {
             throw 'Unexpected built-in catalog'
         }
         $presets = (& $cli audio presets) -join [Environment]::NewLine
@@ -116,8 +116,8 @@ try {
     & $publisher stage $public $landing 2> (Join-Path $test.FullName 'changed-file.log')
     if ($LASTEXITCODE -eq 0 -or (Get-FileHash -LiteralPath $guide).Hash -ne $modified) { throw 'User edit was not protected' }
     $incomplete = New-Item -ItemType Directory -Path (Join-Path $test.FullName 'incomplete')
-    foreach ($file in @('latest.json','catalog.json',$name)) {
-        Copy-Item -LiteralPath (Join-Path $public $file) -Destination $incomplete.FullName
+    foreach ($file in Get-ChildItem -LiteralPath $public -File) {
+        Copy-Item -LiteralPath $file.FullName -Destination $incomplete.FullName
     }
     $stream = [IO.File]::OpenWrite((Join-Path $incomplete.FullName $name))
     try { $stream.SetLength($stream.Length - 1) } finally { $stream.Dispose() }

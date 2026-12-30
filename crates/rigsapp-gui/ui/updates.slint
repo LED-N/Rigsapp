@@ -1,4 +1,3 @@
-import { LineEdit } from "field.slint";
 import { Theme } from "theme.slint";
 import { AppLogo } from "brands.slint";
 import { PrimaryButton, SecondaryButton, Switch } from "widgets.slint";
@@ -27,7 +26,6 @@ component UpdateIssue inherits Text {
     wrap: word-wrap;
     text: Delivery.issue == "ok" ? @tr("RigsApp is up to date.") :
         Delivery.issue == "none" ? @tr("No update can be downloaded for now. RigsApp works as usual: try again another day.") :
-        Delivery.issue == "url" ? @tr("Use an HTTPS folder without credentials or URL parameters.") :
         Delivery.issue == "install" ? @tr("That didn’t work. The version you had is still there.") :
         @tr("The check didn’t work. Make sure you’re connected to the internet, then try again later. Nothing has changed on this PC.");
 }
@@ -123,7 +121,7 @@ export component UpdateDetails inherits GridLayout {
         icon: "stack";
         hue: Theme.kind-click;
         title: @tr("Installed version: {}", Delivery.installed);
-        detail: Delivery.online ? @tr("It knows {} models (list #{}).", Delivery.count, Delivery.catalog) : @tr("Offline mode. Open a newer signed installer to update this PC.");
+        detail: Delivery.online ? @tr("It knows {} models (list #{}).", Delivery.count, Delivery.catalog) : @tr("Offline mode. Open a newer installer to update this PC.");
     }
     if Delivery.previous != "": SettingTile {
         row: root.wide ? 0 : 1;
@@ -149,20 +147,25 @@ export component UpdateDetails inherits GridLayout {
         icon: "globe";
         hue: Theme.kind-web;
         title: @tr("Where updates come from");
-        detail: @tr("The address given by the publisher. Leave empty to never use the internet.");
+        detail: @tr("Only from RigsApp’s page on GitHub. When off, RigsApp never looks for them.");
         HorizontalLayout {
             padding-top: 8px;
             spacing: 10px;
-            source := LineEdit {
-                text: Delivery.server;
-                placeholder-text: "https://";
-                accessible-label: @tr("Source");
-                horizontal-stretch: 1;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    label: @tr("Look for updates on the internet");
+                    checked: Delivery.server != "";
+                    enabled: !Delivery.busy;
+                    toggled(on) => { Delivery.save(on ? "official" : "", on && Delivery.automatic); }
+                }
             }
-            SecondaryButton {
-                text: @tr("Save");
-                enabled: !Delivery.busy;
-                clicked => { Delivery.save(source.text, source.text != "" && Delivery.automatic); }
+            Text {
+                text: @tr("Look for updates on the internet");
+                color: Theme.text;
+                vertical-alignment: center;
+                wrap: word-wrap;
             }
         }
     }

@@ -285,7 +285,10 @@ impl<'a> Table<'a> {
                 }
                 let number = number + if with_fn { FN_LAYER } else { 0 };
                 let Some(bytes) = image.keys.get_mut(&number) else {
-                    continue;
+                    if action == KeyAction::Own {
+                        continue;
+                    }
+                    return Err(format!("key \"{id}\": the keyboard does not say what it does now"));
                 };
                 if KeyAction::parse(bytes).as_ref() != Some(&action) {
                     *bytes = action.to_bytes();

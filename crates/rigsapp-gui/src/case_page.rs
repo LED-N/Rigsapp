@@ -329,6 +329,7 @@ impl CaseView {
                     // The nearest to it: the page cannot tell which parts paint it.
                     scene: None,
                     typed: false,
+                    still: false,
                 }
             })
             .collect()

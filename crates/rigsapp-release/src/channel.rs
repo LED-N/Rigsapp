@@ -16,8 +16,12 @@ use serde::{Deserialize, Serialize};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use url::Url;
 
-pub const LATEST: &str = "latest.json";
-pub const MODELS: &str = "catalog.json";
+pub const LATEST: &str = "update.json";
+pub const MODELS: &str = "models.json";
+/// What the versions before 0.1.2 ask for. They accept only what is signed, so every release
+/// carries the files of the last signed one, which brings them to a version that reads the others.
+pub const SIGNED_LATEST: &str = "latest.json";
+pub const SIGNED_MODELS: &str = "catalog.json";
 
 /// The source answers, but has nothing for this PC: no version is out yet, or its page is not
 /// public. Not a failure of the connection: said differently.
@@ -71,7 +75,7 @@ impl Channel {
     pub fn check_catalog(&self, bytes: &[u8]) -> Result<()> {
         self.catalog.check(bytes)?;
         ensure(
-            Catalog::signed(bytes)?.revision == self.catalog_revision,
+            Catalog::published(bytes)?.revision == self.catalog_revision,
             "catalog revision mismatch",
         )
     }
@@ -275,8 +279,25 @@ mod tests {
                 .join(LATEST)
                 .unwrap()
                 .as_str(),
-            "https://example.org/windows/latest.json"
+            "https://example.org/windows/update.json"
         );
         assert!(Channel::parse(br#"{"version":"9.9.9"}"#).is_err());
+    }
+
+    #[test]
+    fn an_update_without_signature_is_checked_against_its_hashes() {
+        let stamp = Stamp::from_bytes(b"setup");
+        let release = Channel {
+            version: "9.9.9".into(),
+            package: stamp.clone(),
+            catalog_revision: 1,
+            catalog: stamp,
+        };
+        let bytes = trusted::seal(Purpose::Channel, &release, None).unwrap();
+        let read = Channel::parse(&bytes).unwrap();
+        assert_eq!(read.version, "9.9.9");
+        assert!(read.package.check(b"setup").is_ok());
+        assert!(read.check_package(b"other").is_err());
+        assert!(read.check_catalog(b"other").is_err());
     }
 }

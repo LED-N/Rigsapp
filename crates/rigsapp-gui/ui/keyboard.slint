@@ -11,6 +11,7 @@ import { OnboardEditor, OnboardFooter, OnboardHeader, OnboardPanel } from "onboa
 import { RepeatPart } from "pointer.slint";
 import { PageFoot, PageTitle, Rule, SectionBar } from "parts.slint";
 import { DriverCard } from "drivers.slint";
+import { SecondaryButton } from "widgets.slint";
 import { MemoryCard, SetupEditor, SetupHeader, SetupPanel, SetupSelector } from "setup.slint";
 
 export { KeyboardEditor, OnboardEditor }
@@ -103,9 +104,26 @@ export component KeyboardPage {
                 }
             }
         }
-        if root.keyboard.present && !root.keyboard.read: Text {
+        if root.keyboard.present && !root.keyboard.read && root.keyboard.error == "": Text {
             text: @tr("Reading the keyboard…");
             color: Theme.text-secondary;
+        }
+        if root.keyboard.present && root.keyboard.error != "" && !root.keyboard.read: HorizontalLayout {
+            spacing: 20px;
+            Problem {
+                text: @tr("It couldn’t be read: {}", Plain.say(root.keyboard.error));
+                cause: root.keyboard.error;
+                horizontal-stretch: 1;
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: @tr("Try again");
+                    clicked => {
+                        KeyboardEditor.retry();
+                    }
+                }
+            }
         }
 
         if root.keyboard.read: SectionBar {

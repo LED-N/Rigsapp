@@ -12,12 +12,12 @@ pub const GUI: &str = "Rigsapp.exe";
 pub const CLI: &str = "rigsapp-cli.exe";
 pub const PAD: &str = "rigsapp-pad.exe";
 
-/// Where Rigsapp's own releases are: the files of the latest release on GitHub. Only an
-/// address: what comes from it is trusted for its signature. `scripts/publish.ps1` reads it too.
+/// Where Rigsapp's own releases are: the files of the latest release on GitHub. Updates come from
+/// there and nowhere else, which is why they are trusted. `scripts/publish.ps1` reads it too.
 pub const RELEASES: &str = include_str!("releases.url");
 
 /// Where they were before: this address may be in the settings of whoever tried a version of
-/// then, and nothing is published there. When [`RELEASES`] changes, its old value joins them.
+/// then. When [`RELEASES`] changes, its old value joins them.
 const FORMER_RELEASES: [&str; 1] = ["https://github.com/LED-N/Rigsapp-releases/releases/latest/download"];
 
 pub fn version(name: &str) -> Result<semver::Version, String> {
@@ -127,7 +127,7 @@ impl Installation {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateSettings {
-    /// An HTTPS directory. Empty: offline, by the user's choice.
+    /// [`RELEASES`]. Empty: offline, by the user's choice.
     pub server: String,
     pub automatic: bool,
 }
@@ -151,8 +151,13 @@ impl UpdateSettings {
         }
         let mut settings: Self = storage::load(path, 4096)?;
         settings.validate()?;
-        if FORMER_RELEASES.contains(&settings.server.trim_end_matches('/')) {
-            settings.server = Self::official().server;
+        let official = Self::official().server;
+        let server = settings.server.trim_end_matches('/');
+        if !server.is_empty() && server != official {
+            // Versions before 0.1.2 let the user give another address. Accepting to be told every
+            // day from there was not accepting it from here.
+            settings.automatic &= FORMER_RELEASES.contains(&server);
+            settings.server = official;
         }
         Ok(settings)
     }
@@ -338,13 +343,14 @@ mod tests {
                 assert_eq!(read, chosen(&official.server, automatic));
             }
         }
-        for kept in [
-            chosen(&official.server, true),
-            chosen("https://example.org/rigsapp", false),
-            chosen("", false),
-        ] {
+        for kept in [chosen(&official.server, true), chosen("", false)] {
             kept.save_to(&path).unwrap();
             assert_eq!(UpdateSettings::load_from(&path).unwrap(), kept);
+        }
+        // From nowhere else.
+        for automatic in [true, false] {
+            storage::save(&path, &chosen("https://example.org/rigsapp", automatic)).unwrap();
+            assert_eq!(UpdateSettings::load_from(&path).unwrap(), official);
         }
         // Back to what Rigsapp does on its own: the file goes.
         official.save_to(&path).unwrap();

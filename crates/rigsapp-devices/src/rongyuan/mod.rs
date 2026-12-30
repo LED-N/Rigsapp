@@ -89,6 +89,11 @@ impl Place {
         self.endpoint.link == Link::Receiver
     }
 
+    /// Of its receiver or of its cable: "3151:503D".
+    pub fn usb_id(&self) -> String {
+        format!("{VENDOR:04X}:{:04X}", self.endpoint.product_id)
+    }
+
     /// Opens it; what it is is asked again, as another mouse may be there now.
     pub fn open(self) -> Result<OpenBlockMouse, Error> {
         let mut mouse = self.endpoint.open()?;
@@ -157,33 +162,38 @@ pub fn find(db: &DeviceDb) -> Result<Vec<Place>, Error> {
     let mut places = Vec::new();
     for endpoint in protocol::find_endpoints(&list) {
         let answer = endpoint.open().and_then(|mut mouse| mouse.identify());
-        let trouble = answer.as_ref().err().map(ToString::to_string);
+        let heard = answer.as_ref().map(|model| model.id).map_err(ToString::to_string);
         let (key, product) = (unit(&endpoint), endpoint.product_id);
         let found = place(db, endpoint, answer);
-        note(key, found.is_none().then_some((product, trouble)));
+        match (&found, heard) {
+            (Some(place), Ok(model)) => {
+                let by = if place.behind_receiver() { "receiver" } else { "cable" };
+                note(key, product, format!("{}, model {model}, by its {by}", place.spec.name));
+            }
+            // Asleep: what was said of it holds.
+            (Some(_), Err(_)) => {}
+            (None, heard) => {
+                let reason = heard.map_or_else(|trouble| trouble, |_| "its model has no file here".to_owned());
+                note(key, product, format!("no mouse known here ({reason})"));
+            }
+        }
         places.extend(found);
     }
     Ok(one_each(places))
 }
 
-/// What the log last said of each endpoint without a mouse of the base, by [`unit`].
-static MISSED: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+/// What the log last said of each endpoint, by [`unit`].
+static NOTED: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
-/// Says in the log why no mouse of the base is there (`None`: one is), once per reason.
-fn note(unit: String, missed: Option<(u16, Option<String>)>) -> bool {
-    let mut said = MISSED.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some((product, trouble)) = missed else {
-        said.remove(&unit);
-        return false;
-    };
-    let reason = trouble.unwrap_or_else(|| "its model has no file here".to_owned());
-    if said.get(&unit) == Some(&reason) {
+/// Says in the log what is at an endpoint, or why no mouse of the base is: once each time that
+/// changes.
+fn note(unit: String, product: u16, what: String) -> bool {
+    let mut said = NOTED.lock().unwrap_or_else(PoisonError::into_inner);
+    if said.get(&unit) == Some(&what) {
         return false;
     }
-    log::line(format_args!(
-        "{VENDOR:04X}:{product:04X}: no mouse known here ({reason})."
-    ));
-    said.insert(unit, reason);
+    log::line(format_args!("{VENDOR:04X}:{product:04X}: {what}."));
+    said.insert(unit, what);
     true
 }
 
@@ -275,7 +285,7 @@ pub fn batteries() -> Vec<Sample> {
                 let relay = mouse.relay()?;
                 Ok::<_, protocol::Error>(Some((mouse, relay)))
             };
-            let is_silence = |error: &protocol::Error| matches!(error, protocol::Error::NoAnswer(_));
+            let is_silence = |error: &protocol::Error| matches!(error, protocol::Error::NoAnswer(..));
             let answer = ask(&endpoint.path, "a mouse behind its receiver", is_silence, read)?;
             let known = seen(|_| {}).get(&unit(&endpoint)).copied();
             // Asked once: afterwards, the receiver's word is enough.

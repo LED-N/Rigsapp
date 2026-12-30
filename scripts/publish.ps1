@@ -1,12 +1,19 @@
 # Publishes the version of Cargo.toml, in two commands with nothing to click:
-#   publish.ps1           builds, signs and checks it, and writes its page (dist\<version>\page.md)
+#   publish.ps1           builds, packs and checks it, and writes its page (dist\<version>\page.md)
 #   publish.ps1 -Upload   puts exactly those files online, then downloads them again and
 #                         compares them: as the application does if the repository is public,
 #                         with the account of `gh` otherwise
-# Runs on the PC that holds the signing key, with GitHub's `gh` signed in to an account that can
-# write to the repository of releases.url, where the commit must already be. The text of the page is docs\releases\<version>.md.
+# GitHub does both for every new version (.github/workflows/tests.yml): nothing is needed from a PC.
+#   -Built                the programs are in target\package already (GitHub built them just before)
+#   -FromGitHub           takes there the programs GitHub built and tested for this very commit
+# The commit must already be on the repository of releases.url, where the account of `gh` can write.
+# The text of the page is docs\releases\<version>.md.
+#
+# 0.1.2 is the last signed version: the ones before accept nothing else, so it needs the PC that
+# has the key. Every later release carries its three files, which those versions ask for: their
+# button then brings 0.1.2, and 0.1.2 finds the newest.
 [CmdletBinding()]
-param([switch]$Upload)
+param([switch]$Upload, [switch]$Built, [switch]$FromGitHub)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -29,9 +36,13 @@ try {
     # A folder per version: nothing old can be uploaded by mistake.
     $folder = Join-Path $root "dist\$version"
     $page = Join-Path $folder 'page.md'
-    $built = Join-Path $folder 'commit.txt'
+    $done = Join-Path $folder 'commit.txt'
     $installer = "Rigsapp-$version-windows-x64.exe"
-    $files = @($installer, 'catalog.json', 'latest.json')
+    $lastSigned = '0.1.2'
+    $files = @($installer, 'models.json', 'update.json')
+    $before = @("Rigsapp-$lastSigned-windows-x64.exe", 'catalog.json', 'latest.json')
+    $build = Join-Path $root 'target\package'
+    $publisher = Join-Path $build 'x86_64-pc-windows-msvc\release\rigsapp-publish.exe'
     if (git status --porcelain --untracked-files=no) { throw 'Commit or undo the local changes first: a release matches a commit.' }
     $commit = Invoke-Checked 'git' { git rev-parse HEAD }
     $text = [IO.File]::ReadAllText((Join-Path $root "docs\releases\$version.md"))
@@ -40,19 +51,41 @@ try {
     $text = $text.Substring($Matches[0].Length).TrimStart()
 
     if (-not $Upload) {
-        $keys = @((Join-Path $env:APPDATA 'Rigsapp Publisher\signing-v1.dpapi'), (Join-Path $env:LOCALAPPDATA 'Rigsapp\Publisher\signing-v1.dpapi'))
-        if (-not ($keys | Where-Object { Test-Path -LiteralPath $_ })) {
-            throw 'This Windows account does not hold the signing key: publish from the publisher''s PC.'
+        $sign = @()
+        if ($version -eq $lastSigned) {
+            $keys = @((Join-Path $env:APPDATA 'Rigsapp Publisher\signing-v1.dpapi'), (Join-Path $env:LOCALAPPDATA 'Rigsapp\Publisher\signing-v1.dpapi'))
+            if (-not ($keys | Where-Object { Test-Path -LiteralPath $_ })) { throw "$version is signed, and this Windows account does not have the key." }
+            $sign = @('--signed')
         }
-        if (Test-Path -LiteralPath $built) { Remove-Item -LiteralPath $built }
-        # The release build is offline: its dependencies are fetched first.
-        cargo fetch --locked --target x86_64-pc-windows-msvc
-        if ($LASTEXITCODE -ne 0) { throw 'Dependencies not fetched' }
-        & (Join-Path $PSScriptRoot 'release.ps1') -Destination $folder
+        # Nothing of an earlier try.
+        if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse }
+        if ($FromGitHub) {
+            $run = Invoke-Checked 'Looking for the run of this commit' {
+                gh api "repos/$repository/actions/workflows/tests.yml/runs?head_sha=$commit&event=push&status=success&per_page=1" --jq '.workflow_runs[0].id // empty'
+            }
+            if (-not $run) { throw "GitHub has not finished building and testing $commit, or something failed there." }
+            $from = Join-Path $root ('target\github-' + [Guid]::NewGuid().ToString('N'))
+            Invoke-Checked 'Downloading the programs' { gh run download $run --repo $repository --name programs --dir $from }
+            [void][IO.Directory]::CreateDirectory($build)
+            Copy-Item -Path (Join-Path $from 'target\package\*') -Destination $build -Recurse -Force
+            Remove-Item -LiteralPath $from -Recurse
+        } elseif (-not $Built) {
+            # The release build is offline: its dependencies are fetched first.
+            cargo fetch --locked --target x86_64-pc-windows-msvc
+            if ($LASTEXITCODE -ne 0) { throw 'Dependencies not fetched' }
+            & (Join-Path $PSScriptRoot 'release.ps1')
+        }
+        Invoke-Checked 'Packing' { & $publisher build (Join-Path $build 'package-input') 'devices\universal.json' $folder @sign }
+        if (-not $sign) {
+            foreach ($file in $before) {
+                Invoke-Checked "Downloading $file of $lastSigned" { gh release download "v$lastSigned" --repo $repository --pattern $file --dir $folder }
+            }
+        }
         & (Join-Path $PSScriptRoot 'check-release.ps1') -Distribution $folder
-    } elseif (-not (Test-Path -LiteralPath $built) -or [IO.File]::ReadAllText($built).Trim() -ne $commit) {
+    } elseif (-not (Test-Path -LiteralPath $done) -or [IO.File]::ReadAllText($done).Trim() -ne $commit) {
         throw 'Not built from this commit: run publish.ps1 without -Upload first.'
     }
+    $files = @($files + $before | Select-Object -Unique)
     foreach ($file in $files) {
         if (-not (Test-Path -LiteralPath (Join-Path $folder $file) -PathType Leaf)) { throw "Missing $file" }
     }
@@ -63,13 +96,12 @@ try {
     [IO.File]::WriteAllText($page, $text)
     if (-not $Upload) {
         # Last: its presence says that everything before succeeded.
-        [IO.File]::WriteAllText($built, $commit)
+        [IO.File]::WriteAllText($done, $commit)
         Write-Output "$title is ready in $folder. Nothing is online. Read page.md, then run publish.ps1 -Upload."
         return
     }
 
-    # The signatures and hashes once more: the folder may have been touched since.
-    $publisher = Join-Path $root 'target\package\x86_64-pc-windows-msvc\release\rigsapp-publish.exe'
+    # The hashes once more: the folder may have been touched since.
     Invoke-Checked 'Package validation' { & $publisher verify $folder }
     $private = Invoke-Checked 'Reading the repository' { gh api "repos/$repository" --jq '.private' }
     # The tag names this very commit, which people may read or build.
@@ -82,8 +114,12 @@ try {
         }
     }
 
-    # A draft until the three files are there: nobody can meet half a release.
-    $paths = $files | ForEach-Object { Join-Path $folder $_ }
+    # A draft until every file is there: nobody can meet half a release.
+    # On the page, what follows a # is shown instead of the name of the file.
+    $paths = $files | ForEach-Object {
+        $path = Join-Path $folder $_
+        if ($_ -in $before -and $_ -ne $installer) { "$path#For the update button of 0.1.0 and 0.1.1: $_" } else { $path }
+    }
     Invoke-Checked 'Upload' { gh release create $tag --repo $repository --draft --target $commit --title $title --notes-file $page $paths }
     # Never a "pre-release": GitHub leaves those out of releases/latest, where the application looks.
     Invoke-Checked 'Publication' { gh release edit $tag --repo $repository --draft=false --prerelease=false --latest }

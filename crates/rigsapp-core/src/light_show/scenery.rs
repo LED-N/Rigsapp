@@ -97,7 +97,7 @@ impl Scenery<'_> {
         let round = self.turns as u32;
         let period = self.effect.period_ms as f32;
         // Once a round, not always at the same time.
-        let start = chance(round, 21) * (1.0 - FLASH_MS / period).max(0.0);
+        let start = strikes_at(round, period);
         let age = (self.turns.fract() as f32 - start) * period / FLASH_MS;
         if !(0.0..1.0).contains(&age) {
             return below;
@@ -204,4 +204,14 @@ fn noise(x: f64, y: f64, z: f64, salt: u32) -> f32 {
 
 fn smooth(share: f32) -> f32 {
     share * share * (3.0 - 2.0 * share)
+}
+/// When the lightning of round `round` strikes, as a part of that round.
+fn strikes_at(round: u32, period_ms: f32) -> f32 {
+    chance(round, 21) * (1.0 - FLASH_MS / period_ms).max(0.0)
+}
+
+/// When the first lightning of a storm shows best, in milliseconds.
+pub(super) fn first_strike_ms(period_ms: u32) -> u64 {
+    let period = period_ms as f32;
+    (strikes_at(0, period) * period + FLASH_MS / 50.0) as u64
 }

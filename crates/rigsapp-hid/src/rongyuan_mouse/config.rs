@@ -229,6 +229,15 @@ impl Config {
                 "the mouse describes its DPI stages in an unknown way ({count})"
             ));
         }
+        if config.used_stages().next().is_none() {
+            return Err("the mouse gives no DPI stage".to_owned());
+        }
+        if profile >= model.profiles {
+            return Err(format!(
+                "the mouse says it uses profile {}, which it has not",
+                profile + 1
+            ));
+        }
         if config.rate().is_none() {
             return Err("the mouse gives its report rate in an unknown way".to_owned());
         }
@@ -442,10 +451,16 @@ impl Config {
         self.used_stages().position(|stage| stage == active).unwrap_or(0)
     }
 
+    /// Whether the mouse says how many stages it could have, those not in use at 0: some of a
+    /// model do, others say how many are in use.
+    fn has_empty_stages(&self) -> bool {
+        let mut stages = 0..usize::from(self.dpi[DPI_COUNT]).min(8);
+        self.model.empty_stages || stages.any(|stage| pair(&self.dpi, DPI_X + stage * 2) == 0)
+    }
+
     /// Where the stages in use are kept.
     fn used_stages(&self) -> impl Iterator<Item = usize> {
-        (0..usize::from(self.dpi[DPI_COUNT]))
-            .filter(|stage| !self.model.empty_stages || pair(&self.dpi, DPI_X + stage * 2) != 0)
+        (0..usize::from(self.dpi[DPI_COUNT])).filter(|stage| pair(&self.dpi, DPI_X + stage * 2) != 0)
     }
 
     pub fn stages(&self) -> Vec<Stage> {
@@ -478,7 +493,7 @@ impl Config {
         }
         let small = |value: usize| u8::try_from(value).unwrap_or(0);
         self.dpi[DPI_ACTIVE] = small(active);
-        if self.model.empty_stages {
+        if self.has_empty_stages() {
             if stages.len() > usize::from(self.dpi[DPI_COUNT]) {
                 return Err(format!("this mouse has {} DPI stages at most", self.dpi[DPI_COUNT]));
             }

@@ -12,6 +12,9 @@ the sizes of the real device: no picture or outline of a maker or of another pro
   `fill="#RRGGBB"` for a colour of the device itself; or `stroke="#RRGGBB" stroke-width="…"` for a line.
 - `id`: on a mouse, the button of that id in its `devices/*.toml` (`left`, `middle`, `dpi`…): the whole part is clicked.
   `zone-<id>`: where a lighting zone shows.
+- A keyboard: a key is 20 units, the light around it a line of `stroke-width="0.9"`, its name a line of `1.6`, at the
+  places of the layout in `devices/*.toml`. `src/sprites/keyboards.rs` finds the keys by these lines and lights them in
+  their colours of now: the drawing always stands for the device, the grid of keys only for one without a drawing.
 
 `any/any-<kind>.svg`: the device of no model in particular, for a lit device without a drawing (page Lumières). It has no
 `data-names`, so no device is mistaken for it.

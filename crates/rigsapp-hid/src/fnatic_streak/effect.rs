@@ -41,9 +41,10 @@ const FADE: u8 = 0x0D;
 const MASK_LEN: usize = 16;
 const EVERY_LED: [u8; MASK_LEN] = [0xFF; MASK_LEN];
 const LAYER_LEN: usize = 1 + MASK_LEN + 3;
-/// The most colours of a picture for firmware 2: nine packets, where the first one takes six for
-/// any number of colours.
-const MAX_GROUPS: usize = 24;
+/// The most colours of a picture for firmware 2. How many layers it has room for is not
+/// documented (Fnatic OP sends one for each colour the user makes): no more packets than a
+/// picture for firmware 1, six of them.
+const MAX_GROUPS: usize = 16;
 
 /// How a firmware writes a lighting down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -564,17 +565,17 @@ mod tests {
         assert_eq!((bytes[20], bytes[22], bytes[39]), (0x03, 0b10, 0xFF));
         read_back(&two);
         // As many as it takes exactly, then too many: near enough.
-        read_back(&still(|led| Rgb::new(led % 24, 0, 0)));
+        read_back(&still(|led| Rgb::new(led % 16, 0, 0)));
         let many = still(|led| Rgb::new(2 * led, 0, 200));
         let bytes = many.to_bytes(Format::V2);
-        assert_eq!(bytes.len(), 24 * 20);
+        assert_eq!(bytes.len(), 16 * 20);
         let Some(Effect::Still(near)) = Effect::parse(&bytes, Format::V2) else {
             panic!("not still");
         };
         for led in 0..LED_COUNT {
             let colour = near.get(led).unwrap();
             assert_eq!(colour.blue, 200);
-            assert!(colour.red.abs_diff(2 * led) <= 8, "LED {led}: {colour:?}");
+            assert!(colour.red.abs_diff(2 * led) <= 12, "LED {led}: {colour:?}");
         }
     }
 }

@@ -198,6 +198,7 @@ impl Demo {
             replaces: replaces.map(str::to_owned),
             cable: true,
             running: replaces.is_some(),
+            startup: true,
             folder: r"C:\Users\Alex\AppData\Local\Programs\Rigsapp".into(),
         };
         let scale = if std::env::var("RIGSAPP_SCALE").is_ok_and(|scale| scale == "2") {
@@ -218,6 +219,8 @@ impl Demo {
             let adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
             self.other.replace(Some(adapter.clone()));
             let window = super::install::open(&offer)?;
+            // As it is now, until the user says otherwise.
+            assert!(super::install::choices(&window).startup, "{name}");
             window.window().dispatch_event(WindowEvent::ScaleFactorChanged {
                 scale_factor: scale as f32,
             });
@@ -1402,6 +1405,41 @@ impl Demo {
 
     /// The keyboard page's tabs for a keyboard with magnetic switches and a screen: every
     /// tab is drawn, and what a change does comes back.
+    /// A mouse or a keyboard that does not answer: its page says so instead of reading for ever,
+    /// and "Try again" reads it.
+    fn unread(&self, window: &AppWindow) -> Result<(), PlatformError> {
+        let editor = window.global::<super::MouseEditor>();
+        let error = "the mouse did not answer request 0x9F".to_owned();
+        super::with_controller(|c| {
+            c.mouse.clear();
+            c.update(super::Update::MouseFailed { change: false, error });
+        });
+        assert!(!editor.get_mouse().read && editor.get_mouse().error.contains("0x9F"));
+        assert!(window.get_notice() == super::NoticeKind::None, "the page says it once");
+        self.snapshot_as(window, "2-unread", 1180, 500)?;
+        editor.invoke_retry();
+        assert_eq!(editor.get_mouse().error, "");
+        self.pump(window);
+        assert!(editor.get_mouse().read);
+
+        let editor = window.global::<super::KeyboardEditor>();
+        window.set_page(3);
+        self.pump(window);
+        let error = "the keyboard did not answer".to_owned();
+        super::with_controller(|c| {
+            c.keyboard.clear();
+            c.update(super::Update::KeyboardFailed { change: false, error });
+        });
+        assert!(!editor.get_keyboard().read && !editor.get_keyboard().error.is_empty());
+        self.snapshot_as(window, "3-unread", 1180, 500)?;
+        editor.invoke_retry();
+        self.pump(window);
+        assert!(editor.get_keyboard().read && editor.get_keyboard().error.is_empty());
+        window.set_page(2);
+        self.pump(window);
+        Ok(())
+    }
+
     /// A mouse that has settings of its own: what the page asks for, and shows.
     fn tuned_mouse(&self, window: &AppWindow) -> Result<(), PlatformError> {
         let editor = window.global::<super::MouseEditor>();
@@ -1412,6 +1450,7 @@ impl Demo {
         window.set_page(2);
         self.pump(window);
         assert!(editor.get_mouse().tuned && editor.get_mouse().device == "x3pro");
+        self.unread(window)?;
         editor.invoke_set_rate(8000);
         editor.invoke_select("forward".into());
         editor.invoke_remove_dpi_slot(5);

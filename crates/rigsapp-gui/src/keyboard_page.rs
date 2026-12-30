@@ -87,6 +87,10 @@ impl Controller {
         if let Some(caps) = Caps::now() {
             caps.put_on(&mut details.keys);
         }
+        if self.keyboard.has_failed() {
+            // It could not be marked either: "Undo my changes" starts from here.
+            self.send(Command::MarkKeyboard(details.device.clone()));
+        }
         self.keyboard.set(details);
         self.setup_follows();
         self.show_keyboard();
@@ -100,6 +104,11 @@ impl Controller {
         // Read for the home page only: the drawing does without its colours.
         if !change && self.levels_view.page == 0 {
             log::line(format_args!("Home page: the keyboard could not be read: {error}"));
+            return;
+        }
+        if !change && self.keyboard.failed(&error) {
+            // The page itself says it, with a button to try again.
+            self.show_keyboard();
             return;
         }
         let kind = if change {
@@ -251,6 +260,7 @@ pub fn connect_keyboard_editor(window: &crate::AppWindow) {
     use crate::with_controller;
 
     let editor = window.global::<KeyboardEditor>();
+    editor.on_retry(|| with_controller(|controller| controller.open_keyboard_page()));
     editor.on_click_at(|x, y, adding| with_controller(|controller| controller.click_keyboard(x, y, adding)));
     editor.on_select_area(|x0, y0, x1, y1, adding| {
         with_controller(|controller| controller.select_keyboard_area((x0, y0, x1, y1), adding));

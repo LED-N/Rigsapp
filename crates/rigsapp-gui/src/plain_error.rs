@@ -196,7 +196,45 @@ const ENGLISH: [&str; 12] = [
 ];
 
 pub fn connect(window: &AppWindow) {
-    window.global::<Plain>().on_say(|message| plain(&message).into());
+    let plainly = window.global::<Plain>();
+    plainly.on_say(|message| plain(&message).into());
+    plainly.on_detail(|message| {
+        if is_french() {
+            detail_in_french(&message).into()
+        } else {
+            message
+        }
+    });
+}
+
+/// What the technical messages call the devices.
+const DEVICES: [(&str, &str); 5] = [
+    ("the mouse", "La souris"),
+    ("the keyboard", "Le clavier"),
+    ("the headset", "Le casque"),
+    ("the dongle", "La clé USB"),
+    ("the device", "L’appareil"),
+];
+
+/// The usual silences are translated; anything else is said to be in English, for whoever helps.
+fn detail_in_french(message: &str) -> String {
+    let device = DEVICES
+        .iter()
+        .find_map(|(english, french)| Some((message.strip_prefix(english)?, *french)));
+    if let Some((told, device)) = device {
+        if let Some(request) = told.strip_prefix(" did not answer request ") {
+            let (request, heard) = request.split_once(" (it said ").unwrap_or((request, ""));
+            let heard = match heard.strip_suffix(')') {
+                Some(heard) => format!(" Reçu\u{A0}: {heard}."),
+                None => String::new(),
+            };
+            return format!("{device} n’a pas répondu à la demande {request}.{heard}");
+        }
+        if told.starts_with(" does not answer: asleep") {
+            return format!("{device} ne répond pas\u{A0}: en veille, à l’arrêt ou trop loin.");
+        }
+    }
+    format!("Message technique, en anglais, à donner à qui t’aide\u{A0}: {message}")
 }
 
 fn plain(message: &str) -> String {
@@ -281,6 +319,20 @@ mod tests {
         ] {
             assert_ne!(plain(told), told);
         }
+    }
+
+    #[test]
+    fn the_details_are_in_french_too() {
+        let said = detail_in_french("the mouse did not answer request 0x82");
+        assert_eq!(said, "La souris n’a pas répondu à la demande 0x82.");
+        let said = detail_in_french("the mouse did not answer request 0x9F (it said [9F, 00])");
+        assert_eq!(
+            said,
+            "La souris n’a pas répondu à la demande 0x9F. Reçu\u{A0}: [9F, 00]."
+        );
+        let asleep = "the mouse does not answer: asleep, switched off or out of range (move it)";
+        assert!(detail_in_french(asleep).starts_with("La souris ne répond pas"));
+        assert!(detail_in_french("bad checksum").starts_with("Message technique, en anglais"));
     }
 
     #[test]
