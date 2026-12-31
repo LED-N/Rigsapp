@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.1.3",
+    "new": [
+      {
+        "en": "Looks move on many more keyboards: Fnatic miniSTREAK, Razer, Logitech, Corsair K70 LUX RGB, Wooting, Keychron, ASUS and some AULA.",
+        "fr": "Les ambiances bougent sur bien plus de claviers : Fnatic miniSTREAK, Razer, Logitech, Corsair K70 LUX RGB, Wooting, Keychron, ASUS et des AULA."
+      },
+      {
+        "en": "Looks are sorted for your keyboard: the animated ones first, then the static ones.",
+        "fr": "Les ambiances sont triées pour ton clavier : les animées d’abord, puis les fixes."
+      },
+      {
+        "en": "Gigabyte motherboards: a real rainbow that turns, and looks, on the lights plugged into the 5 V headers.",
+        "fr": "Cartes mères Gigabyte : un vrai arc-en-ciel qui tourne, et les ambiances, sur les lumières branchées aux prises 5 V."
+      },
+      {
+        "en": "MSI Z370 GAMING PRO CARBON: its lights can change color, once the fan driver is turned on.",
+        "fr": "MSI Z370 GAMING PRO CARBON : ses lumières changent de couleur, une fois le pilote des ventilateurs activé."
+      }
+    ]
+  },
+  {
     "version": "0.1.2",
     "new": [
       {

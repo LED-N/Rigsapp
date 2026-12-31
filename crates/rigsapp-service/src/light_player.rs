@@ -761,7 +761,15 @@ impl Player {
             }
             _ => Shown::Own,
         };
-        if let Err(error) = self.send(last, Instant::now()) {
+        let mut left = self.send(last, Instant::now());
+        // One that never lights itself again before it is unplugged: the colours under the effects.
+        if left.is_err()
+            && let Some(scene) = self.everyday.clone().filter(|scene| !scene.own)
+        {
+            let still = Box::new(on_keys(&self.spec, &scene.colours));
+            left = self.send(Shown::Picture(still, scene.brightness), Instant::now());
+        }
+        if let Err(error) = left {
             log::line(format_args!("Keyboard {}: left as it was: {error}.", self.spec.id));
         }
     }

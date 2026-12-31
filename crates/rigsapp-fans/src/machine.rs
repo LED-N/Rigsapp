@@ -10,7 +10,8 @@ use rigsapp_core::single_instance::{self, SharedLock};
 use crate::keeper::Machine;
 use crate::messages::{Fan, Kind};
 use crate::nvml::Cards;
-use crate::pawnio::{Place, Processor};
+use crate::pawnio::{LightChip, Place, Processor};
+use crate::smbus_light;
 use crate::super_io::{Board, LEAST, Saved};
 
 /// Programs that read the motherboard's sensors (HWiNFO, LibreHardwareMonitor…) take turns with
@@ -21,11 +22,14 @@ const TURN: Duration = Duration::from_millis(500);
 pub struct Pc {
     cards: Option<Cards>,
     board: Option<Board<Place>>,
+    /// The lights' own chip, on the motherboards that have one.
+    light: Option<smbus_light::Light<LightChip>>,
     processor: Option<Processor>,
     problem: Option<String>,
     /// The motherboard's fans as they were, by the name of the fan.
     saved: BTreeMap<String, Saved>,
-    /// What the motherboard's lights held, once they are driven.
+    /// What the motherboard's lights held, once they are driven: nothing for [`Self::light`],
+    /// that can't be read.
     saved_light: Option<Vec<(u8, u8)>>,
     /// The graphics cards' fans that are driven.
     cards_driven: Vec<String>,
@@ -47,6 +51,7 @@ impl Pc {
         let mut pc = Self {
             cards: Cards::open(),
             board: None,
+            light: None,
             processor: None,
             problem: None,
             saved: BTreeMap::new(),
@@ -58,6 +63,7 @@ impl Pc {
             Ok(()) => pc.processor = Processor::open(),
             Err(problem) => pc.problem = Some(problem),
         }
+        let _ = pc.find_light();
         pc.repair();
         pc
     }
@@ -74,6 +80,26 @@ impl Pc {
         }
         self.board = Some(board);
         Ok(())
+    }
+
+    /// The lights' own chip, if this motherboard is known to have one: only asked for its version.
+    fn find_light(&mut self) -> Result<(), String> {
+        if self.light.is_none() && smbus_light::is_known(&board_name()) {
+            let found = LightChip::open().and_then(smbus_light::Light::find);
+            let found = found.map_err(|error| format!("the lights' chip does not answer: {error}"))?;
+            self.light = Some(found);
+        }
+        Ok(())
+    }
+
+    /// Puts the lights back as `before`, or as from the factory for [`Self::light`].
+    fn give_light_back(&mut self, before: &[(u8, u8)]) -> Result<(), String> {
+        if let Some(light) = &mut self.light {
+            return light.restore().map_err(|error| error.to_string());
+        }
+        let _turn = bus()?;
+        let board = self.board.as_mut().ok_or("no motherboard chip")?;
+        board.restore_light(before).map_err(|error| error.to_string())
     }
 
     /// The helper was killed while it drove fans: they are given back first.
@@ -102,10 +128,7 @@ impl Pc {
                 }
             }
             if let Some(light) = kept.light {
-                let restored = match (&mut self.board, bus()) {
-                    (Some(board), Ok(_turn)) => board.restore_light(&light).is_ok(),
-                    _ => false,
-                };
+                let restored = self.give_light_back(&light).is_ok();
                 self.saved_light = (!restored).then_some(light);
             }
         }
@@ -260,16 +283,31 @@ impl Machine for Pc {
     }
 
     fn has_light(&self) -> bool {
-        self.board.as_ref().is_some_and(Board::has_light)
+        self.light.is_some() || self.board.as_ref().is_some_and(Board::has_light)
     }
 
     fn read_light(&mut self) -> Result<Vec<(u8, u8)>, String> {
+        // It may have been busy when the helper started.
+        self.find_light()?;
+        if let Some(light) = &mut self.light {
+            return light.read().map_err(|error| error.to_string());
+        }
         let _turn = bus()?;
         let board = self.board.as_mut().ok_or("no motherboard chip")?;
         board.read_light().map_err(|error| error.to_string())
     }
 
     fn show(&mut self, colour: [u8; 3]) -> Result<(), String> {
+        if self.light.is_some() && self.saved_light.is_none() {
+            self.saved_light = Some(Vec::new());
+            if let Err(error) = self.keep() {
+                self.saved_light = None;
+                return Err(error);
+            }
+        }
+        if let Some(light) = &mut self.light {
+            return light.show(colour).map_err(|error| error.to_string());
+        }
         let _turn = bus()?;
         let board = self.board.as_mut().ok_or("no motherboard chip")?;
         if self.saved_light.is_none() {
@@ -287,16 +325,19 @@ impl Machine for Pc {
         if self.saved_light.is_none() {
             return Err("no light is set yet".to_owned());
         }
+        if self.light.is_some() {
+            return Err("this motherboard's lights have a chip of their own, without such pins".to_owned());
+        }
         let _turn = bus()?;
         let board = self.board.as_mut().ok_or("no motherboard chip")?;
         board.use_light_pins().map_err(|error| error.to_string())
     }
 
     fn release_light(&mut self) -> Result<(), String> {
-        let Some(before) = &self.saved_light else { return Ok(()) };
-        let _turn = bus()?;
-        let board = self.board.as_mut().ok_or("no motherboard chip")?;
-        board.restore_light(before).map_err(|error| error.to_string())?;
+        let Some(before) = self.saved_light.clone() else {
+            return Ok(());
+        };
+        self.give_light_back(&before)?;
         self.saved_light = None;
         self.keep_the_rest()
     }

@@ -5,6 +5,7 @@ use rigsapp_core::light_show::{Colour, Point};
 
 use crate::color::Rgb;
 use crate::logitech_hidpp20::{Direction, Light, LightKind, Lights};
+use crate::razer::keys::place_of;
 
 /// How often a moving picture is sent.
 pub const FRAME_MS: u32 = 50;
@@ -37,6 +38,13 @@ pub(crate) fn choices(lamps: &[Lamp]) -> Option<Lights> {
     numbers.dedup();
     let kinds = if numbers.len() > 1 { &KINDS[..] } else { &KINDS[..4] };
     (!numbers.is_empty()).then(|| Lights::drawn(kinds, numbers).painted())
+}
+
+/// The same for the keys of a keyboard, by Rigsapp's numbers.
+pub(crate) fn of_keys(mut keys: Vec<u8>) -> Lights {
+    keys.sort_unstable();
+    keys.dedup();
+    Lights::drawn(&KINDS, keys).painted()
 }
 
 /// Whether the picture changes by itself.
@@ -120,6 +128,53 @@ pub(crate) fn colour_of(lamp: &Lamp, light: &Light, ms: u64) -> Rgb {
             Rgb::new(r, g, b)
         }
         _ => BLACK,
+    }
+}
+
+/// How many keys a keyboard has at least for a scene to be worth drawing on it.
+const KEYBOARD: usize = 40;
+
+/// Whether these keys, by Rigsapp's numbers, make a keyboard to draw a scene on.
+pub fn is_a_keyboard(keys: &[u8]) -> bool {
+    keys.iter().filter(|key| place_of(key_usage(**key)).is_some()).count() >= KEYBOARD
+}
+
+/// The HID usage of a key, from Rigsapp's number.
+fn key_usage(key: u8) -> u8 {
+    match key {
+        104..=111 => key + 0x78,
+        _ => key.saturating_add(3),
+    }
+}
+
+/// `light` on the keys of a keyboard that has no picture of its own, `ms` after it began. The lights
+/// that are no key go in its corner.
+pub fn on_keys(keys: &[u8], light: &Light, ms: u64) -> Vec<(u8, Rgb)> {
+    let lamp = |&number: &u8| {
+        let (row, column) = place_of(key_usage(number)).unwrap_or_default();
+        let lamp = Lamp {
+            number,
+            at: number,
+            x: column.into(),
+            y: row.into(),
+        };
+        (number, colour_of(&lamp, light, ms))
+    };
+    keys.iter().map(lamp).collect()
+}
+
+/// The moment of a scene that stands for it, on a device nothing draws it on.
+pub(crate) fn still_on_keys(keys: &[u8], light: &Light) -> Light {
+    let ms = match light {
+        Light::Painted { scene, period_ms, .. } => {
+            let canvas = scene.canvas((*period_ms).into(), |colour| colour, (SPREAD, ROWS));
+            canvas.still_ms()
+        }
+        _ => 0,
+    };
+    Light::Colours {
+        everywhere: BLACK,
+        keys: on_keys(keys, light, ms),
     }
 }
 

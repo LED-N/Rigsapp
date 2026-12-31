@@ -13,6 +13,9 @@ use std::time::Duration;
 
 use windows_sys::Win32::System::IO::DeviceIoControl;
 
+use rigsapp_core::single_instance;
+
+use crate::smbus_light;
 use crate::super_io::Ports;
 
 const DEVICE: &str = r"\\?\GLOBALROOT\Device\PawnIO";
@@ -24,6 +27,7 @@ const NAME_LENGTH: usize = 32;
 const SUPER_IO: &[u8] = include_bytes!("../../../third_party/pawnio/LpcIO.bin");
 const INTEL: &[u8] = include_bytes!("../../../third_party/pawnio/IntelMSR.bin");
 const AMD: &[u8] = include_bytes!("../../../third_party/pawnio/AMDFamily17.bin");
+const INTEL_SMBUS: &[u8] = include_bytes!("../../../third_party/pawnio/SmbusI801.bin");
 
 /// A script loaded in the driver, until dropped.
 struct Script(File);
@@ -131,6 +135,46 @@ impl Ports for Place {
 
     fn pause(&mut self) {
         std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The chip of the lights on the motherboard's small bus, on Intel's boards. The memory's own chips
+/// are there too: the address is never another one.
+pub struct LightChip(Script);
+
+impl LightChip {
+    /// Programs that use this bus (HWiNFO, MSI's…) take turns with this name.
+    const SHARED: &str = r"Global\Access_SMBUS.HTP.Method";
+    const TURN: Duration = Duration::from_millis(500);
+    /// One byte, in one register.
+    const BYTE: u64 = 2;
+
+    pub fn open() -> io::Result<Self> {
+        Script::load(INTEL_SMBUS).map(Self)
+    }
+
+    fn transfer<const OUT: usize>(&self, read: bool, register: u8, value: &[u64]) -> io::Result<[u64; OUT]> {
+        let busy = || io::Error::new(io::ErrorKind::TimedOut, "another program keeps the lights' bus busy");
+        let _turn = single_instance::wait(Self::SHARED, Self::TURN)?.ok_or_else(busy)?;
+        let mut arguments = vec![smbus_light::ADDRESS.into(), read.into(), register.into(), Self::BYTE];
+        arguments.extend(value);
+        self.0.call("ioctl_smbus_xfer", &arguments)
+    }
+}
+
+impl smbus_light::Bus for LightChip {
+    fn read(&mut self, register: u8) -> io::Result<u8> {
+        let [value] = self.transfer(true, register, &[])?;
+        Ok(value as u8)
+    }
+
+    fn write(&mut self, register: u8, value: u8) -> io::Result<()> {
+        self.transfer::<0>(false, register, &[value.into()])?;
+        Ok(())
+    }
+
+    fn pause(&mut self, time: Duration) {
+        std::thread::sleep(time);
     }
 }
 

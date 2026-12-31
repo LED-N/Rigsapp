@@ -139,6 +139,7 @@ pub fn openrgb() -> CliResult {
     Ok(())
 }
 
+#[cfg(windows)]
 pub fn lights() -> CliResult {
     for light in rigsapp_devices::lighting::Desk::new()?.list()? {
         println!("{}  {}", light.key, light.name);

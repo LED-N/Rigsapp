@@ -9,12 +9,14 @@
 use std::time::Duration;
 
 use rigsapp_core::device_db::DeviceDb;
-use rigsapp_core::light_show::{Colour, Echo, Painted, Reaction, SCENES};
-use rigsapp_core::light_sync::{BRIGHTNESS, Follower, Follows, Look, PERIODS, Pattern, Sync, is_offered};
+use rigsapp_core::light_show::{Colour, Echo, Painted, Reaction, SCENES, scene};
+use rigsapp_core::light_sync::{
+    BRIGHTNESS, Follower, Follows, Look, PERIODS, Pattern, Plays, Sync, is_offered, sorted_looks,
+};
 use rigsapp_devices::open::Family;
 use rigsapp_ipc::protocol::LightsState;
 use rigsapp_ipc::{ReplyBody, RequestBody};
-use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use slint::{Color, ComponentHandle, Model, SharedString, Timer, TimerMode};
 
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
@@ -143,8 +145,31 @@ impl LightsView {
                 }),
                 typed: is_typed_on(device),
                 still: is_pictured(device, look),
+                alone: is_its_own_way(device),
             })
             .collect()
+    }
+
+    /// Something moves on a device that is lit: a speed changes something.
+    fn moves(&self) -> bool {
+        let sync = self.sync();
+        self.staged()
+            .filter(|device| !sync.left_out.contains(&device.id) && !is_pictured(device, &sync.look))
+            .any(|device| device.plays.moves(&sync.look))
+    }
+
+    /// The tiles of the ready-made looks: those that move on the user's devices, then the others.
+    fn ready(&self) -> (Vec<LookTile>, Vec<LookTile>) {
+        let tile = |at: usize| LookTile {
+            id: SCENES[at].id.into(),
+            name: SharedString::default(),
+            effect: format!("scene:{}", SCENES[at].id).into(),
+        };
+        let (moving, still) = sorted_looks(&self.state.devices, self.sync());
+        (
+            moving.into_iter().map(tile).collect(),
+            still.into_iter().map(tile).collect(),
+        )
     }
 
     /// The user's own look that is on, changed since or not.
@@ -184,6 +209,7 @@ impl LightsView {
             instead: match device.follows {
                 Follows::Exactly => "",
                 Follows::Nearly(_) if is_pictured(device, &sync.look) => "picture",
+                Follows::Nearly(Pattern::Wave) if is_its_own_way(device) => "own-way",
                 // A keyboard that shows it its own way; the others have one colour for all of it.
                 Follows::Nearly(Pattern::Wave) if sync.look.scene.is_some() => "simpler",
                 Follows::Nearly(_) if sync.look.scene.is_some() => "main",
@@ -213,6 +239,11 @@ fn is_pictured(device: &Follower, look: &Look) -> bool {
     device.follows == Follows::Nearly(Pattern::Fixed)
         && device.kind.as_deref() == Some("keyboard")
         && (look.scene.is_some() || look.pattern == Pattern::Wave)
+}
+
+/// A keyboard that plays the nearest of its own effects.
+fn is_its_own_way(device: &Follower) -> bool {
+    device.follows == Follows::Nearly(Pattern::Wave) && matches!(device.plays, Plays::Alone | Plays::Twinkles)
 }
 
 /// A keyboard whose keys answer a press, in the light of all.
@@ -348,7 +379,10 @@ impl Controller {
             }
             (None, None) => false,
         });
-        page.set_look_moves(scene.is_some_and(|scene| scene.scene().ground().moves()));
+        page.set_look_moves(view.moves());
+        let (moving, still) = view.ready();
+        update_list(page.get_looks(), moving, |list| page.set_looks(list));
+        update_list(page.get_still_looks(), still, |list| page.set_still_looks(list));
         let press = scene.and_then(|scene| scene.press);
         page.set_press(
             press
@@ -423,14 +457,8 @@ pub fn connect(window: &AppWindow) {
     }
 
     let page = window.global::<LightSync>();
-    let ready = SCENES.iter().map(|scene| LookTile {
-        id: scene.id.into(),
-        name: SharedString::default(),
-        effect: format!("scene:{}", scene.id).into(),
-    });
-    page.set_looks(ModelRc::new(VecModel::from_iter(ready)));
-    page.on_choose_look(|index| {
-        let Some(scene) = usize::try_from(index).ok().and_then(|index| SCENES.get(index)) else {
+    page.on_choose_look(|id| {
+        let Some(scene) = scene(&id) else {
             return;
         };
         crate::with_controller(|controller| controller.lights.open = None);
@@ -592,6 +620,7 @@ mod tests {
             name: id.to_owned(),
             kind: None,
             follows,
+            plays: Plays::default(),
             keeps_last: false,
         };
         let mut view = LightsView::default();

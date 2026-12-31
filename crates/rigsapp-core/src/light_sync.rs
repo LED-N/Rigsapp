@@ -15,7 +15,8 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-use crate::light_show::{Colour, Effect, Layer, Motion, Painted, Scene, Show, Stop};
+use crate::light_show::{Colour, Effect, Layer, MAX_BRIGHTNESS, Motion, Painted, SCENES, Scene, Show, Stop, alone};
+use crate::onboard_profile::{OnboardEffect, OnboardLight, OnboardStyle};
 
 /// How long one round takes, in milliseconds: what every device takes.
 pub const PERIODS: RangeInclusive<u16> = 1000..=20_000;
@@ -133,6 +134,28 @@ impl Look {
             colour: scene.main(),
             scene: Some(scene),
             ..self
+        }
+    }
+
+    /// What a keyboard that plays its effects by itself shows of a scene; `None`: a still picture.
+    pub fn alone(&self) -> Option<OnboardLight> {
+        let show = self
+            .scene?
+            .show([("", None)], self.period_ms.into(), |colour| self.dimmed(colour));
+        // Its effects are on every key at once.
+        if self.scene?.scene().accents().next().is_some() {
+            return None;
+        }
+        alone::nearest(&show.layers.first()?.effect, MAX_BRIGHTNESS, |colour| colour)
+    }
+
+    /// The colour of the keys that light up here and there, when that is close to the scene: many
+    /// keyboards have such an effect.
+    pub fn stars(&self) -> Option<Colour> {
+        let light = self.alone().filter(|light| light.effect == OnboardEffect::Rain)?;
+        match light.style {
+            OnboardStyle::Random => Some(self.still()),
+            _ => light.stops.first().map(|stop| stop.colour),
         }
     }
 
@@ -271,7 +294,7 @@ pub enum PartNeeds {
     Fans,
     /// Rigsapp's helper, or a newer one.
     Helper,
-    /// A way that works: on a real one, none of those known changed anything.
+    /// A way that works: it has lights, and what drives them does not answer.
     NoWay,
 }
 
@@ -340,6 +363,45 @@ pub enum Follows {
     Not,
 }
 
+/// What a device does of the ready-made looks, whichever is chosen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Plays {
+    /// Rigsapp draws them, the keys set apart too.
+    Drawn,
+    /// Rigsapp draws what moves behind.
+    Ground,
+    /// It plays the nearest of its own effects ([`alone::nearest`]).
+    Alone,
+    /// Its keys light up here and there ([`Look::stars`]), or breathe.
+    Twinkles,
+    /// A colour for each key, still.
+    Pictured,
+    /// One colour for all of it, that can breathe.
+    Breathes,
+    /// One colour for all of it.
+    #[default]
+    #[serde(other)]
+    Colour,
+}
+
+impl Plays {
+    /// Something moves on the device when `look`, a scene, is chosen.
+    pub fn moves(self, look: &Look) -> bool {
+        let Some(scene) = look.scene.map(|scene| scene.scene()) else {
+            return look.pattern.moves() && self != Self::Colour;
+        };
+        match self {
+            Self::Drawn => scene.ground().moves() || scene.accents().any(|effect| effect.moves()),
+            Self::Ground => scene.ground().moves(),
+            Self::Alone => look.alone().is_some(),
+            Self::Twinkles => look.stars().is_some() || look.pattern.moves(),
+            Self::Pictured | Self::Colour => false,
+            Self::Breathes => look.pattern.moves(),
+        }
+    }
+}
+
 /// A device with lights.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Follower {
@@ -350,6 +412,8 @@ pub struct Follower {
     pub kind: Option<String>,
     #[serde(default)]
     pub follows: Follows,
+    #[serde(default)]
+    pub plays: Plays,
     /// Its own light may only come back once it lost its power.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keeps_last: bool,
@@ -360,6 +424,26 @@ impl Follows {
     pub fn can(self) -> bool {
         !matches!(self, Self::Not | Self::NeedsFans | Self::NeedsHelper)
     }
+}
+
+/// The looks, each by its place in [`SCENES`]: those that move on the devices lit, then those that are nice
+/// without moving. The others are not worth a place. On a keyboard that is lit, when there is one: it
+/// shows them best. One that moves is enough.
+pub fn sorted_looks(followers: &[Follower], sync: &Sync) -> (Vec<usize>, Vec<usize>) {
+    let able: Vec<&Follower> = followers.iter().filter(|one| one.follows.can()).collect();
+    let lit = able.iter().filter(|one| !sync.left_out.contains(&one.id));
+    let mut judges: Vec<&Follower> = lit.copied().collect();
+    if judges.is_empty() {
+        judges = able;
+    }
+    let is_keyboard = |one: &&Follower| one.kind.as_deref() == Some("keyboard");
+    if judges.iter().any(is_keyboard) {
+        judges.retain(is_keyboard);
+    }
+    let moves = |scene| judges.iter().any(|one| one.plays.moves(&Look::of_scene(scene, 100)));
+    let (moving, still): (Vec<_>, Vec<_>) = (0..SCENES.len()).partition(|&at| moves(&SCENES[at]));
+    let still = still.into_iter().filter(|&at| SCENES[at].is_a_picture());
+    (moving, still.collect())
 }
 
 /// Whether it is worth proposing: a device could follow.
@@ -474,10 +558,47 @@ mod tests {
             name: "A".to_owned(),
             kind: None,
             follows,
+            plays: Plays::Drawn,
             keeps_last: false,
         };
         assert!(!is_offered(&[one(Follows::Not), one(Follows::NeedsFans)]));
         assert!(is_offered(&[one(Follows::Not), one(Follows::Nearly(Pattern::Fixed))]));
+    }
+
+    #[test]
+    fn the_looks_are_sorted_for_the_keyboard_that_is_lit() {
+        let one = |id: &str, plays| Follower {
+            id: id.to_owned(),
+            name: id.to_owned(),
+            kind: Some(id[..id.len() - 1].to_owned()),
+            follows: Follows::Exactly,
+            plays,
+            keeps_last: false,
+        };
+        let names = |followers: &[Follower], sync: &Sync| {
+            let (moving, still) = sorted_looks(followers, sync);
+            let named = |places: Vec<usize>| places.iter().map(|&at| SCENES[at].id).collect::<Vec<_>>();
+            (named(moving), named(still))
+        };
+        let mut sync = Sync::default();
+        let drawn = names(&[one("keyboard1", Plays::Drawn)], &sync);
+        assert_eq!((drawn.0.len(), drawn.1), (SCENES.len() - 2, vec!["sunset", "arcade"]));
+        let alone = names(&[one("keyboard1", Plays::Alone), one("board1", Plays::Pictured)], &sync);
+        assert_eq!(
+            (alone.0.len(), alone.1),
+            (SCENES.len() - 3, vec!["sunset", "ready", "arcade"])
+        );
+        // The mouse draws them, the keyboard goes first; what is nothing without moving is gone.
+        let both = [one("mouse1", Plays::Ground), one("keyboard1", Plays::Pictured)];
+        let (moving, still) = names(&both, &sync);
+        assert!(moving.is_empty() && still.contains(&"aurora") && !still.contains(&"code"));
+        let more = [&both[..], &[one("keyboard2", Plays::Drawn)]].concat();
+        assert_eq!(names(&more, &sync).0.len(), SCENES.len() - 2, "one is enough");
+        // Left out, it no longer counts.
+        sync.left_out.insert("keyboard1".to_owned());
+        assert_eq!(names(&both, &sync).0.len(), SCENES.len() - 3);
+        sync.left_out.insert("mouse1".to_owned());
+        assert!(names(&both, &sync).0.is_empty());
     }
 
     #[test]

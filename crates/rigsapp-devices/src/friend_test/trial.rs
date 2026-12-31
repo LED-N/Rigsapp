@@ -16,10 +16,10 @@ use rigsapp_hid::steelseries_apex::Board as ApexBoard;
 
 use crate::Error;
 use crate::corsair::{Drivers, News};
-use crate::hyperx::Painters;
 use crate::keyboard::AnyKeyboard;
 use crate::logitech::{self, Device, Maker, Wanted};
 use crate::open::{self, Family};
+use crate::painters::Painters;
 
 const GREEN: Rgb = Rgb::new(0x00, 0xFF, 0x00);
 const RED: Rgb = Rgb::new(0xFF, 0x00, 0x00);

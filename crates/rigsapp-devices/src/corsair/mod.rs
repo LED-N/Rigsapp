@@ -310,6 +310,7 @@ fn read_device<T: Transport>(open: &mut Bragi<T>, found: &Found, wanted: &AllWan
         controls: keys::controls(model).into_iter().map(control).collect(),
         thumb_wheel_notch: None,
         game_keys: GameKeys::default(),
+        live: None,
         lights: lights::lights(model),
         light: None,
         events: Events::default(),

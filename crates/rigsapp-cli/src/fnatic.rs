@@ -15,7 +15,9 @@ use rigsapp_devices::open::OpenStreak;
 use rigsapp_devices::safeguards::Safeguards;
 use rigsapp_devices::streak_report;
 use rigsapp_hid::color::Rgb;
-use rigsapp_hid::fnatic_streak::{self as streak, KEEP_ALIVE, PROFILES, Shape, StreakEndpoint};
+use rigsapp_hid::fnatic_streak::{
+    self as streak, Effect, FadeStyle, KEEP_ALIVE, Layers, PROFILES, Shape, Stop, StreakEndpoint, Style,
+};
 use rigsapp_hid::hid_usage::keyboard_name;
 use rigsapp_hid::key_colours::KeyColours;
 
@@ -96,6 +98,7 @@ pub fn led(keyboard: &mut OpenStreak, words: &[&str]) -> CliResult {
             keyboard,
             step.parse().map_err(|_| format!("invalid delay \"{step}\" (ms)"))?,
         ),
+        ["try-motion", number] => try_motion(keyboard, number),
         ["keys"] => {
             print_keys(&keyboard.spec);
             Ok(())
@@ -137,6 +140,95 @@ fn test(keyboard: &mut OpenStreak, step_ms: u64) -> CliResult {
     println!("Now every key of the table is white: a key that stays dark is missing from the table.");
     println!("Press a key in this window to give the keyboard its own lighting back.");
     hold_until_a_key(keyboard)
+}
+
+/// How long each trial of [`try_motion`] shows.
+const TRIAL: Duration = Duration::from_secs(8);
+
+/// Trials of what might let a STREAK with firmware 2 move in several colours, which no documentation
+/// says: its effects on some keys only, and small pictures one after the other. Shown for a
+/// while, then forgotten; nothing is stored.
+fn try_motion(keyboard: &mut OpenStreak, number: &str) -> CliResult {
+    let spec = &keyboard.spec;
+    let columns: Vec<(u8, f32)> = (spec.keys.iter())
+        .map(|key| (key.led, key.at.as_ref().map_or(0.0, |at| at.x + at.w / 2.0)))
+        .collect();
+    let width = columns.iter().map(|&(_, x)| x).fold(1.0, f32::max);
+    let part = |from: f32, to: f32| -> Vec<u8> {
+        let inside = |x: f32| (from..to).contains(&(x / width * 0.999));
+        columns
+            .iter()
+            .filter(|(_, x)| inside(*x))
+            .map(|&(led, _)| led)
+            .collect()
+    };
+    let (red, blue) = (Rgb::new(0xFF, 0, 0), Rgb::new(0, 0x30, 0xFF));
+    let fade = |colours: &[Rgb]| Effect::Fade {
+        style: FadeStyle::Listed(
+            (0..)
+                .zip(colours)
+                .map(|(at, &colour)| Stop {
+                    colour,
+                    at: at * (100 / colours.len() as u8),
+                })
+                .collect(),
+        ),
+        speed: 50,
+    };
+    let layers = match number {
+        "1" => Layers(vec![
+            (part(0.0, 0.5), fade(&[red])),
+            (
+                part(0.5, 1.0),
+                Effect::Pulse {
+                    style: Style::One(blue),
+                    speed: 50,
+                },
+            ),
+        ]),
+        "2" => Layers(vec![
+            (part(0.0, 0.5), fade(&[red, blue])),
+            (part(0.5, 1.0), fade(&[blue, red])),
+        ]),
+        // Embers in twelve columns: each goes round the same colours, from another place.
+        "3" => {
+            let embers = [0x200000, 0xC01000, 0xFF5000, 0xFFA010, 0xFF3000, 0x600400].map(|colour: u32| {
+                let [_, red, green, blue] = colour.to_be_bytes();
+                Rgb::new(red, green, blue)
+            });
+            let column = |at: usize| {
+                let mut colours = embers;
+                colours.rotate_left(at * 5 % embers.len());
+                (part(at as f32 / 12.0, (at + 1) as f32 / 12.0), fade(&colours))
+            };
+            Layers((0..12).map(column).collect())
+        }
+        // Two colours fit in a single packet: does it still blink?
+        "4" => {
+            let end = Instant::now() + TRIAL;
+            let mut turn = 0u8;
+            while Instant::now() < end {
+                let from = f32::from(turn % 10) / 10.0;
+                let lit = part(from, from + 0.1);
+                let mut colours = KeyColours::default();
+                for &(led, _) in &columns {
+                    colours.set(led, if lit.contains(&led) { red } else { Rgb::BLACK });
+                }
+                keyboard.streak.show(&colours, FULL)?;
+                std::thread::sleep(Duration::from_millis(100));
+                turn = turn.wrapping_add(1);
+            }
+            return Ok(());
+        }
+        _ => return Err(usage_error()),
+    };
+    keyboard.streak.play_layers(&layers)?;
+    let end = Instant::now() + TRIAL;
+    while Instant::now() < end {
+        std::thread::sleep(KEEP_ALIVE);
+        keyboard.streak.keep_alive()?;
+    }
+    Ok(())
 }
 
 /// The keyboard goes back to its own lighting by itself once nobody tells it to wait.

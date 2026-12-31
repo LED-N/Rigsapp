@@ -348,6 +348,54 @@ fn still_bytes(colours: &[Rgb], format: Format) -> Vec<u8> {
     bytes
 }
 
+/// Effects at once, each on some of the LEDs, over dark ones: what the format allows, and Fnatic OP
+/// never sends. Whether the keyboard plays them is unknown: only the trials of `rigsapp-cli` ask.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Layers(pub Vec<(Vec<u8>, Effect)>);
+
+impl Layers {
+    /// Firmware 2 only.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = vec![STILL];
+        bytes.extend(EVERY_LED);
+        bytes.extend(Rgb::BLACK.to_bytes());
+        for (leds, effect) in self.0.iter().take(MAX_GROUPS - 1) {
+            let mut layer = effect.to_bytes(Format::V2);
+            let mut mask = [0u8; MASK_LEN];
+            for led in leds.iter().filter(|led| **led < LED_COUNT) {
+                mask[usize::from(led / 8)] |= 1 << (led % 8);
+            }
+            layer.splice(1..=MASK_LEN, mask);
+            bytes.extend(layer);
+        }
+        bytes
+    }
+
+    /// What [`Self::to_bytes`] writes, and nothing else.
+    pub fn parse(bytes: &[u8]) -> Option<Self> {
+        let mut rest = bytes.strip_prefix(&Self(Vec::new()).to_bytes()[..])?;
+        let mut layers = Vec::new();
+        while let Some(&effect) = rest.first() {
+            let length = 1
+                + MASK_LEN
+                + match effect {
+                    PULSE => 5,
+                    WAVE | RAIN => 6,
+                    FADE => 2 + STOPS_LEN,
+                    _ => return None,
+                };
+            let (layer, others) = rest.split_at_checked(length)?;
+            let mask = &layer[1..=MASK_LEN];
+            let leds = (0..LED_COUNT).filter(|led| mask[usize::from(led / 8)] & (1 << (led % 8)) != 0);
+            let mut whole = layer.to_vec();
+            whole.splice(1..=MASK_LEN, EVERY_LED);
+            layers.push((leds.collect(), Effect::parse(&whole, Format::V2)?));
+            rest = others;
+        }
+        (!layers.is_empty() && layers.len() < MAX_GROUPS).then_some(Self(layers))
+    }
+}
+
 fn parse_still(data: &[u8], format: Format) -> Option<Effect> {
     let mut colours = KeyColours::default();
     let rgb = |bytes: &[u8]| Rgb::new(bytes[0], bytes[1], bytes[2]);
@@ -431,6 +479,27 @@ mod tests {
 
     fn stop(at: u8) -> Stop {
         Stop { colour: ORANGE, at }
+    }
+
+    #[test]
+    fn layers_are_written_and_nothing_else_passes_for_them() {
+        let fade = |colour| Effect::Fade {
+            style: FadeStyle::Listed(vec![stop(0), Stop { colour, at: 50 }]),
+            speed: 50,
+        };
+        let pulse = Effect::Pulse {
+            style: Style::One(ORANGE),
+            speed: 60,
+        };
+        let layers = Layers(vec![(vec![0, 9, 105], fade(Rgb::BLACK)), (vec![1, 2], pulse)]);
+        let bytes = layers.to_bytes();
+        assert_eq!(bytes.len(), 20 + 60 + 22);
+        assert_eq!(Layers::parse(&bytes), Some(layers));
+        assert_eq!(Layers::parse(&bytes[..bytes.len() - 1]), None);
+        assert_eq!(Layers::parse(&bytes[..20]), None);
+        let mut other = bytes.clone();
+        other[20] = 0x42;
+        assert_eq!(Layers::parse(&other), None);
     }
 
     fn read_back(effect: &Effect) {

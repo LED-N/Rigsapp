@@ -132,7 +132,7 @@ impl Board {
         if self.lights == Lights::Zones {
             return None;
         }
-        USAGES.iter().find(|(known, _)| *known == led).map(|(_, usage)| *usage)
+        usage_of(led)
     }
 
     /// The numbers of its keys, in order.
@@ -146,6 +146,11 @@ impl Board {
             .filter(|id| !missing.contains(id))
             .take(KEY_IDS_PER_PACKET * KEY_ID_PACKETS)
     }
+}
+
+/// The same for a keyboard with a light under each key, whichever it is.
+pub fn usage_of(led: u8) -> Option<u8> {
+    USAGES.iter().find(|(known, _)| *known == led).map(|(_, usage)| *usage)
 }
 
 /// LED index, HID usage.

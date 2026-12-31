@@ -417,3 +417,53 @@ fn every_model_has_right_keys() {
     products.dedup();
     assert_eq!(products.len(), count);
 }
+
+#[test]
+fn it_is_lit_for_a_moment_without_keeping_it() {
+    let (device, mut keyboard) = azoth();
+    keyboard
+        .set_light(&Light::Breathing {
+            colour: Rgb::new(1, 2, 3),
+            period_ms: 4000,
+            brightness: 100,
+        })
+        .unwrap();
+    let kept = sent(&device);
+    assert_eq!(kept.last().unwrap()[..2], KEEP);
+    let live = keyboard.live().unwrap();
+    assert!(live.may_stay && live.hides_own && !live.by_itself);
+    let own = keyboard.own_light().unwrap();
+    keyboard.lend().unwrap();
+    let light = Light::Colours {
+        everywhere: Rgb::new(9, 8, 7),
+        keys: Vec::new(),
+    };
+    let picture = crate::drawn_lights::on_keys(&live.lights.keys, &light, 0);
+    keyboard.show_live(&light, &picture, &[]).unwrap();
+    let shown = sent(&device);
+    assert!(shown.len() > 4 && shown.iter().all(|request| request[..2] == [0xC0, 0x81]));
+    keyboard.show_live(&light, &picture, &picture).unwrap();
+    assert!(sent(&device).is_empty());
+    // The same as before, but for the request that keeps it.
+    keyboard.take_back(&own).unwrap();
+    assert_eq!(sent(&device), kept[..kept.len() - 1]);
+}
+
+#[test]
+fn by_radio_it_plays_its_own_effects() {
+    let (device, keyboard) = open(Keyboard::default(), 0x1A85);
+    let mut keyboard = keyboard.unwrap();
+    let live = keyboard.live().unwrap();
+    assert!(live.by_itself);
+    let stars = Light::Starlight {
+        colour: Rgb::new(9, 8, 7),
+    };
+    let own = keyboard.own_light().unwrap();
+    keyboard.lend().unwrap();
+    keyboard.show_live(&stars, &[], &[]).unwrap();
+    keyboard.take_back(&own).unwrap();
+    let sent = sent(&device);
+    assert_eq!(sent[0][..3], [WRITE, 0x2C, STARS]);
+    assert_eq!(sent[1][..3], [WRITE, 0x2C, STEADY]);
+    assert!(sent.iter().all(|request| request[..2] != KEEP));
+}

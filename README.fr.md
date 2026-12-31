@@ -112,7 +112,7 @@ Logitech, Razer, Corsair, SteelSeries, HyperX, ASUS ROG, Wooting, Keychron, Glor
 | Logitech G502 X LIGHTSPEED | Sensibilité, batterie et profils lus, copie |
 | Logitech Brio 300 | Arrière-plan dans les autres programmes |
 | Pont Philips Hue, une ampoule et un ruban | Trouvés, reliés, mis en blanc |
-| Carte mère MSI Z370, NVIDIA RTX 3060 Ti | Vitesse des ventilateurs |
+| Carte mère MSI Z370, NVIDIA RTX 3060 Ti | Vitesse des ventilateurs ; lumières de la carte mère (Z370 GAMING PRO CARBON) |
 
 L’affichage des parties n’a pas encore connu de vraie partie non plus. Chaque modèle, avec ses limites, est dans le [tableau de compatibilité](docs/compatibilite.md).
 

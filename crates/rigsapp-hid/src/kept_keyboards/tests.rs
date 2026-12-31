@@ -728,3 +728,109 @@ fn only_the_recent_firmware_of_a_wooting_is_changed() {
     assert!(eighty().0.can_change() && updated().0.can_change());
     assert!(!older().0.can_change());
 }
+
+fn picture(live: &Live, light: &Light, ms: u64) -> Vec<(u8, Rgb)> {
+    crate::drawn_lights::on_keys(&live.lights.keys, light, ms)
+}
+
+const RED: Light = Light::Colours {
+    everywhere: Rgb::new(255, 0, 0),
+    keys: Vec::new(),
+};
+
+fn scene() -> Light {
+    Light::Painted {
+        scene: rigsapp_core::light_show::Painted::new(rigsapp_core::light_show::scene("code").unwrap()),
+        period_ms: 3000,
+        brightness: 100,
+    }
+}
+
+#[test]
+fn a_wooting_shows_the_colours_of_a_program_and_keeps_nothing() {
+    let (mut keyboard, fake) = eighty();
+    let live = keyboard.live().unwrap();
+    assert!(live.lights.accepts(&scene()) && !live.by_itself);
+    let before = fake.state().blocks.clone();
+    let own = keyboard.own_light().unwrap();
+    keyboard.lend().unwrap();
+    let (first, second) = (picture(&live, &RED, 0), picture(&live, &scene(), 900));
+    keyboard.show_live(&RED, &first, &[]).unwrap();
+    let colours = fake.state().live.clone().unwrap();
+    // Red as Wooting counts it, on A: the fourth row, the second column.
+    assert_eq!(colours[2 * (3 * 21 + 1)..][..2], [0x00, 0xF8]);
+    keyboard.show_live(&scene(), &second, &first).unwrap();
+    let state = fake.state().clone();
+    assert_ne!(state.live, Some(colours));
+    assert_eq!((state.blocks, state.written), (before, Vec::new()));
+    keyboard.take_back(&own).unwrap();
+    assert_eq!(fake.state().live, None);
+    // An older firmware is only read.
+    assert!(older().0.live().is_none());
+}
+
+/// Nothing that writes in the memory of a Keychron or VIA keyboard.
+fn keeps_nothing(fake: &SimulatedKeychron) {
+    for request in &fake.state().requests {
+        assert!(
+            !matches!(request[..2], [0x05 | 0x09 | 0x13 | 0x15, _] | [0xA8, 0x02]),
+            "{request:02X?}"
+        );
+    }
+}
+
+#[test]
+fn a_keychron_shows_colours_key_by_key_and_keeps_nothing() {
+    let fake = SimulatedKeychron::with_key_colours(0x0313);
+    fake.state().lights = [[90, 0], [10, 0], [127, 0], [33, 200]];
+    let before = fake.state().clone();
+    let mut keyboard = Keychron::connect(fake.clone(), 0x0313, Some("Keychron V1"), None).unwrap();
+    let live = keyboard.live().unwrap();
+    assert!(live.lights.accepts(&scene()) && !live.by_itself);
+    let own = keyboard.own_light().unwrap();
+    keyboard.lend().unwrap();
+    // The colours of its keys: the last but one of its effects.
+    assert_eq!(fake.state().lights[..2], [[255, 0], [24, 0]]);
+    assert_eq!(fake.state().colours_way, 0);
+    let first = picture(&live, &RED, 0);
+    keyboard.show_live(&RED, &first, &[]).unwrap();
+    // A: the fourth row, the second column.
+    assert_eq!(fake.state().key_colours[49], [0, 255, 255]);
+    // Only what changes is sent.
+    fake.state().requests.clear();
+    keyboard.show_live(&RED, &first, &first).unwrap();
+    assert!(fake.state().requests.is_empty());
+    keyboard.take_back(&own).unwrap();
+    let after = fake.state().clone();
+    assert_eq!(
+        (after.lights, after.key_colours, after.colours_way),
+        (before.lights, before.key_colours, before.colours_way)
+    );
+    keeps_nothing(&fake);
+    // Behind its receiver, no picture.
+    let radio = SimulatedKeychron::with_key_colours(0xD030);
+    if let Ok(keyboard) = Keychron::connect(radio, 0xD030, Some("Keychron V1"), None) {
+        assert!(keyboard.live().is_none_or(|live| live.by_itself));
+    }
+}
+
+#[test]
+fn an_older_keychron_lends_its_own_effects() {
+    let (mut keyboard, fake) = v1();
+    let before = fake.state().lights;
+    let live = keyboard.live().unwrap();
+    assert!(live.by_itself && live.hides_own && !live.lights.accepts(&scene()));
+    let own = keyboard.own_light().unwrap();
+    keyboard.lend().unwrap();
+    let breathing = Light::Breathing {
+        colour: Rgb::new(255, 0, 0),
+        period_ms: 4000,
+        brightness: 100,
+    };
+    assert!(live.lights.accepts(&breathing));
+    keyboard.show_live(&breathing, &[], &[]).unwrap();
+    assert_eq!(keyboard.read().unwrap().light, Some(breathing));
+    keyboard.take_back(&own).unwrap();
+    assert_eq!(fake.state().lights, before);
+    keeps_nothing(&fake);
+}

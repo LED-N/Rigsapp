@@ -44,7 +44,8 @@ pub fn key_of_usage(spec: &DeviceSpec, usage: u8) -> Option<usize> {
         Family::Apex => board?.usage_of(led),
         Family::CorsairLive => corsair?.usage_of(led),
         Family::Streak => fnatic_streak::usage_of(led),
-        Family::Hidpp | Family::CorsairNxp | Family::Rongyuan => None,
+        Family::CorsairNxp => live::usage_of(led),
+        Family::Hidpp | Family::Rongyuan => None,
     };
     spec.keys.iter().position(|key| usage_of(key.led) == Some(usage))
 }

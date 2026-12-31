@@ -20,7 +20,7 @@ export struct CasePart {
     // What is chosen below is for it.
     chosen: bool,
     // "own": it shows its own light; "shared": that of the page Lights; "look": the one chosen
-    // here; "dark"; "helper", "fans": what it still needs; "stuck": nothing changes it;
+    // here; "dark"; "helper", "fans": what it still needs; "stuck": they don’t answer;
     // "unmoved": the user saw nothing change.
     shows: string,
     // Its own light may only come back once the PC was turned off.
@@ -246,7 +246,7 @@ export component CasePage inherits VerticalLayout {
     for part in CaseLights.parts: VerticalLayout {
         if part.shows == "stuck": SettingRow {
             text: @tr("RigsApp can’t change these lights");
-            detail: @tr("We tried on the same motherboard: it accepts the color, but no light changed. Everything keeps its original lighting.");
+            detail: @tr("The part of your motherboard that controls them doesn’t answer. Everything keeps its original lighting.");
         }
         if part.asks: SettingRow {
             text: @tr("Did the lights change?");

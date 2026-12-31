@@ -2274,7 +2274,7 @@ impl Demo {
 impl Demo {
     /// A ready-made look chosen, changed, kept under a name, renamed, deleted.
     fn looks(&self, window: &AppWindow, page: &LightSync, light_up: &dyn Fn()) -> Result<(), PlatformError> {
-        page.invoke_choose_look(0);
+        page.invoke_choose_look("red-night".into());
         light_up();
         assert!(page.get_on() && page.get_types());
         assert_eq!(
@@ -2289,13 +2289,13 @@ impl Demo {
         light_up();
         self.snapshot_as(window, "13-looks", 1180, 1240)?;
         self.press(window, 1094.0, 244.0, left);
-        for (index, name) in [(5, "aurora"), (3, "embers"), (28, "ready")] {
-            page.invoke_choose_look(index);
+        for name in ["aurora", "embers", "ready"] {
+            page.invoke_choose_look(name.into());
             light_up();
             self.snapshot_as(window, &format!("13-look-{name}"), 1180, 780)?;
         }
         let blue = slint::Color::from_rgb_u8(0, 90, 255);
-        page.invoke_choose_look(0);
+        page.invoke_choose_look("red-night".into());
         page.invoke_set_tint(3, blue);
         page.invoke_set_press(2);
         page.invoke_set_tint(4, blue);
@@ -2309,7 +2309,7 @@ impl Demo {
         self.snapshot_as(window, "13-mine", 1180, 1100)?;
         self.press(window, 778.0, 244.0, left);
         page.invoke_rename_look("Nuit bleue".into());
-        page.invoke_choose_look(7);
+        page.invoke_choose_look("galaxy".into());
         assert_eq!(page.get_look_open(), -1);
         page.invoke_choose_mine(0);
         assert_eq!((page.get_look_open(), page.get_look_name().as_str()), (0, "Nuit bleue"));

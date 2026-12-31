@@ -514,13 +514,13 @@ mod tests {
         let saved = profiles::load_in(&folder, "jeu").unwrap().profile.unwrap();
         saved.check(&DeviceDb::builtin().unwrap()).unwrap();
 
-        // A keyboard that only stores still colours.
+        // A device that is no keyboard.
         let mut wrong = Profile::default();
         let settings = DeviceSettings {
             effects: show,
             ..DeviceSettings::default()
         };
-        wrong.devices.insert("k70".to_owned(), settings);
+        wrong.devices.insert("g502".to_owned(), settings);
         assert!(wrong.check(&DeviceDb::builtin().unwrap()).is_err());
     }
 }

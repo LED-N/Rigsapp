@@ -36,6 +36,7 @@ pub use discovery::{Endpoint, Family, find_endpoints, is_vendor, vendors};
 
 use crate::battery::BatteryStatus;
 use crate::color::Rgb;
+use crate::drawn_lights::of_keys;
 use crate::logitech_hidpp20::Error;
 use crate::logitech_hidpp20::options::{DeviceOption, OptionValue};
 use crate::logitech_hidpp20::{Light, Lights};
@@ -89,7 +90,50 @@ pub struct Shown {
     pub trouble: Option<String>,
 }
 
-/// A keyboard, open. Every change is for good, and read again.
+/// How a keyboard can be lit for a moment, without a word of it in its memory. Only where its
+/// maker, or those who describe its protocol, say that this way keeps nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Live {
+    pub lights: Lights,
+    /// Between two pictures.
+    pub every_ms: u32,
+    /// It goes back to its own light this long after the last picture, and is not to be asked
+    /// anything before; 0: it stays as it is.
+    pub leaves_ms: u32,
+    /// It takes no picture: it plays an effect of its own.
+    pub by_itself: bool,
+    /// Meanwhile, it no longer tells its own lights.
+    pub hides_own: bool,
+    /// Its own light may only come back once it lost its power.
+    pub may_stay: bool,
+}
+
+impl Live {
+    fn drawn(keys: Vec<u8>, every_ms: u32) -> Self {
+        Self {
+            lights: of_keys(keys),
+            every_ms,
+            leaves_ms: 0,
+            by_itself: false,
+            hides_own: false,
+            may_stay: false,
+        }
+    }
+
+    /// By the effects it has.
+    fn by_itself(lights: Lights) -> Self {
+        Self {
+            lights,
+            every_ms: 0,
+            leaves_ms: 0,
+            by_itself: true,
+            hides_own: true,
+            may_stay: false,
+        }
+    }
+}
+
+/// A keyboard, open. Every change is for good, and read again, but for those of [`Live`].
 pub trait KeptKeyboard: Send {
     fn maker(&self) -> &'static str;
     fn name(&self) -> &str;
@@ -132,6 +176,38 @@ pub trait KeptKeyboard: Send {
     fn set_depths(&mut self, wanted: Option<&[KeyDepth]>) -> Result<(), Error>;
     fn set_light(&mut self, light: &Light) -> Result<(), Error>;
 
+    /// `None`: whatever it shows is kept.
+    fn live(&self) -> Option<Live> {
+        None
+    }
+
+    /// What gives it its own light back, asked before [`KeptKeyboard::lend`].
+    fn own_light(&mut self) -> Result<Image, Error> {
+        Ok(Image::default())
+    }
+
+    /// What tells one light from another, without its colours key by key.
+    fn light_now(&mut self) -> Result<Image, Error> {
+        Ok(Image::default())
+    }
+
+    /// Gets ready for [`KeptKeyboard::show_live`].
+    fn lend(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
+
+    /// Shows `light` for now, or this `picture` of it; `before`: the last one, empty if none.
+    fn show_live(&mut self, light: &Light, picture: &[(u8, Rgb)], before: &[(u8, Rgb)]) -> Result<(), Error> {
+        let _ = (light, picture, before);
+        Err(refused("this keyboard keeps every light it is given"))
+    }
+
+    /// Its own light again, from what [`KeptKeyboard::own_light`] returned.
+    fn take_back(&mut self, own: &Image) -> Result<(), Error> {
+        let _ = own;
+        Ok(())
+    }
+
     /// Gives a key another job, or the one it had before Rigsapp.
     fn remap(&mut self, layer: Layer, key: u8, to: Option<Remap>) -> Result<(), Error> {
         let _ = (layer, key, to);
@@ -163,6 +239,13 @@ fn accepted(options: &[DeviceOption], id: &str, value: OptionValue) -> Result<i3
         OptionValue::Number(number) if option.accepts(value) => Ok(number),
         _ => Err(refused(format!("the keyboard does not take {value:?} for \"{id}\""))),
     }
+}
+
+fn colour_in(picture: &[(u8, Rgb)], key: u8) -> Option<Rgb> {
+    picture
+        .iter()
+        .find(|(number, _)| *number == key)
+        .map(|(_, colour)| *colour)
 }
 
 fn to_percent(raw: u8) -> i32 {

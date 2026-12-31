@@ -4,6 +4,7 @@
 use super::models::{Matrix, OneByOne};
 use super::{KEPT, Razer, WORKING};
 use crate::color::Rgb;
+use crate::drawn_lights::{is_a_keyboard, still_on_keys};
 use crate::logitech_hidpp20::{Direction, Error, Light, LightKind, Lights};
 use crate::transport::Transport;
 
@@ -45,7 +46,10 @@ impl<T: Transport> Razer<T> {
         let mut keys: Vec<u8> = self.places().iter().map(|&(key, _, _)| key).collect();
         keys.sort_unstable();
         keys.dedup();
-        (!leds.zones.is_empty()).then(|| Lights::of_kinds(leds.effects, keys))
+        // By radio, a picture takes a third of a second and the battery's life.
+        let draws = !self.model.is_receiver && is_a_keyboard(&keys);
+        let lights = (!leds.zones.is_empty()).then(|| Lights::of_kinds(leds.effects, keys))?;
+        Some(if draws { lights.painted() } else { lights })
     }
 
     fn places(&self) -> Vec<(u8, u8, u8)> {
@@ -60,6 +64,10 @@ impl<T: Transport> Razer<T> {
     pub fn show_light(&mut self, light: &Light) -> Result<(), Error> {
         if !self.lights().is_some_and(|lights| lights.accepts(light)) {
             return Err(Error::Refused("the device cannot show this light".to_owned()));
+        }
+        if light.kind() == LightKind::Painted {
+            let keys = self.lights().map(|lights| lights.keys).unwrap_or_default();
+            return self.show_light(&still_on_keys(&keys, light));
         }
         if let Light::Colours { everywhere, keys } = light
             && !keys.is_empty()
@@ -92,6 +100,11 @@ impl<T: Transport> Razer<T> {
             self.tell_exactly(0x0F, SET_EFFECT, &[&[WORKING, zone], effect.as_slice()].concat())?;
         }
         Ok(())
+    }
+
+    /// Shows a picture that Rigsapp drew ([`crate::drawn_lights::on_keys`]).
+    pub fn draw(&mut self, picture: &[(u8, Rgb)]) -> Result<(), Error> {
+        self.show_rows(BLACK, picture)
     }
 
     fn show_rows(&mut self, everywhere: Rgb, some: &[(u8, Rgb)]) -> Result<(), Error> {

@@ -21,7 +21,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rigsapp_core::light_sync::{Follower, Follows, LitPart, Pattern, Sync};
+use rigsapp_core::light_sync::{Follower, Follows, LitPart, Pattern, Plays, Sync};
 use rigsapp_core::log;
 use rigsapp_ipc::{
     Battery, Charge, Device, DeviceDetails, EqualizerState, Headset, HeadsetEdit, HeadsetSettings, Levels, Listening,
@@ -1019,23 +1019,30 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         part("demo-kraken", "NZXT Kraken X63", "cooler", &all, None),
     ];
     let mut devices = Vec::new();
-    let mut add = |id: &str, name: &str, kind: &str, follows| {
+    let mut add = |id: &str, name: &str, kind: &str, follows, plays| {
         let kept = kind == "cooler" && follows != Follows::NeedsFans;
         devices.push(Follower {
             id: id.to_owned(),
             name: name.to_owned(),
             kind: Some(kind.to_owned()),
             follows,
+            plays,
             keeps_last: kept,
         });
     };
-    add("apex", "SteelSeries Apex Pro TKL Gen 3", "keyboard", Follows::Exactly);
-    for (name, follows) in [
-        ("G733", turning),
-        ("SCIMITAR", Follows::Exactly),
-        ("Basilisk", turning),
-        ("QuadCast", Follows::Exactly),
-        ("DualSense", steady),
+    add(
+        "apex",
+        "SteelSeries Apex Pro TKL Gen 3",
+        "keyboard",
+        Follows::Exactly,
+        Plays::Drawn,
+    );
+    for (name, follows, plays) in [
+        ("G733", turning, Plays::Breathes),
+        ("SCIMITAR", Follows::Exactly, Plays::Ground),
+        ("Basilisk", turning, Plays::Breathes),
+        ("QuadCast", Follows::Exactly, Plays::Ground),
+        ("DualSense", steady, Plays::Colour),
     ] {
         if let Some(device) = others.iter().find(|device| device.name.contains(name)) {
             add(
@@ -1043,12 +1050,31 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
                 &device.name,
                 device.kind.as_deref().unwrap_or_default(),
                 follows,
+                plays,
             );
         }
     }
-    add("demo-kraken", "NZXT Kraken X63", "cooler", Follows::Exactly);
-    add("demo-hub", "Corsair iCUE LINK", "cooler", Follows::NeedsFans);
-    add("demo-kept", "Glorious Model O Wireless", "mouse", Follows::Not);
+    add(
+        "demo-kraken",
+        "NZXT Kraken X63",
+        "cooler",
+        Follows::Exactly,
+        Plays::Ground,
+    );
+    add(
+        "demo-hub",
+        "Corsair iCUE LINK",
+        "cooler",
+        Follows::NeedsFans,
+        Plays::Ground,
+    );
+    add(
+        "demo-kept",
+        "Glorious Model O Wireless",
+        "mouse",
+        Follows::Not,
+        Plays::Colour,
+    );
     // Fewer of them, to see the page as most will: RIGSAPP_LIT=1.
     #[cfg(test)]
     if let Some(count) = std::env::var("RIGSAPP_LIT").ok().and_then(|count| count.parse().ok()) {

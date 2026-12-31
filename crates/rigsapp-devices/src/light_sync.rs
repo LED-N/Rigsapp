@@ -2,18 +2,22 @@
 //! takes it: the one chosen, or the nearest it has. Everything here is in the devices' RAM.
 
 use rigsapp_core::device_db::DeviceSpec;
-use rigsapp_core::light_show::Colour;
-use rigsapp_core::light_sync::{Follows, Look, Pattern};
+use rigsapp_core::light_show::{Colour, Painted, SCENES};
+use rigsapp_core::light_sync::{Follows, Look, Pattern, Plays};
 use rigsapp_hid::Transport;
 use rigsapp_hid::color::Rgb;
+use rigsapp_hid::drawn_lights::is_a_keyboard;
 use rigsapp_hid::logitech_hidpp20::onboard::{Brightness, LedEffect};
 use rigsapp_hid::logitech_hidpp20::options::{DeviceOption, OptionKind};
-use rigsapp_hid::logitech_hidpp20::{Direction, Hidpp20Device, Light, Lights, OnboardMode, feature};
+use rigsapp_hid::logitech_hidpp20::{Direction, Hidpp20Device, Light, LightKind, Lights, OnboardMode, feature};
 
 use crate::Error;
 use crate::logitech::{Device, Maker};
 use crate::onboard::OnboardState;
 use crate::open::optional;
+
+/// Logitech's number of the effect that breathes.
+const BREATHING: u16 = 0x0A;
 
 fn rgb(Colour([red, green, blue]): Colour) -> Rgb {
     Rgb::new(red, green, blue)
@@ -68,6 +72,35 @@ pub fn light(look: &Look, lights: &Lights) -> Option<(Light, Follows)> {
     })
 }
 
+/// The same for a keyboard that plays its own effects: some scenes are close to one of them.
+fn nearest(look: &Look, lights: &Lights) -> Option<(Light, Follows)> {
+    match look.stars().filter(|_| twinkles(lights)) {
+        Some(colour) => Some((Light::Starlight { colour: rgb(colour) }, Follows::Nearly(Pattern::Wave))),
+        None => light(look, lights),
+    }
+}
+
+/// Whether these are the lights of a keyboard that no scene is drawn on, but whose keys can light up here
+/// and there.
+fn twinkles(lights: &Lights) -> bool {
+    let kinds = lights.kinds();
+    !kinds.contains(&LightKind::Painted) && kinds.contains(&LightKind::Starlight) && is_a_keyboard(&lights.keys)
+}
+
+/// The lights of a device that can be lit for a moment; those that keep all they are given have
+/// others for that, if any.
+fn lent(device: &Device) -> Option<&Lights> {
+    match device.maker {
+        Maker::Small(_) => device.live.as_ref().map(|live| &live.lights),
+        _ => device.lights.as_ref(),
+    }
+}
+
+/// What `device` shows of `look` with its [`Device::lights`], or those it has for a moment.
+pub fn on_device(look: &Look, device: &Device) -> Option<(Light, Follows)> {
+    nearest(look, lent(device)?)
+}
+
 /// The same for a light that only knows these effects.
 pub fn effect(look: &Look, ids: &[u16]) -> Option<(LedEffect, Follows)> {
     let brightness = Brightness::percent(look.brightness)?;
@@ -103,16 +136,42 @@ pub fn light_options(device: &Device) -> impl Iterator<Item = (&DeviceOption, &[
 /// How `device` follows; `None`: it has no light Rigsapp can set.
 pub fn follower(look: &Look, device: &Device) -> Option<Follows> {
     let mut options = light_options(device);
-    if matches!(device.maker, Maker::Small(_)) {
+    if matches!(device.maker, Maker::Small(_)) && device.live.is_none() {
         return (device.lights.is_some() || options.next().is_some()).then_some(Follows::Not);
     }
-    let lit = device.lights.as_ref().and_then(|lights| light(look, lights));
-    let lit = lit.map(|(_, follows)| follows);
+    let lit = on_device(look, device).map(|(_, follows)| follows);
     lit.or_else(|| {
         options
             .find_map(|(_, ids)| effect(look, ids))
             .map(|(_, follows)| follows)
     })
+}
+
+/// What lights of this kind do of the ready-made looks.
+pub fn plays_of(lights: &Lights) -> Plays {
+    let scene = Light::Painted {
+        scene: Painted::new(&SCENES[0]),
+        period_ms: 4000,
+        brightness: 100,
+    };
+    if lights.accepts(&scene) {
+        Plays::Ground
+    } else if twinkles(lights) {
+        Plays::Twinkles
+    } else if lights.kinds().contains(&LightKind::Breathing) {
+        Plays::Breathes
+    } else {
+        Plays::Colour
+    }
+}
+
+/// The same for a whole device.
+pub fn plays(device: &Device) -> Plays {
+    match lent(device) {
+        Some(lights) => plays_of(lights),
+        None if light_options(device).any(|(_, ids)| ids.contains(&BREATHING)) => Plays::Breathes,
+        None => Plays::Colour,
+    }
 }
 
 /// What the zones of a mouse of the device base can show, by the zone's number. A mouse that
@@ -177,10 +236,8 @@ fn show_effect<T: Transport>(hidpp: &mut Hidpp20Device<T>, zone: u8, effect: &Le
 #[cfg(test)]
 mod tests {
     use rigsapp_core::device_db::DeviceDb;
+    use rigsapp_core::light_show::scene;
     use rigsapp_hid::fake::SimulatedMouse;
-    use rigsapp_hid::logitech_hidpp20::LightKind;
-
-    use rigsapp_core::light_show::SCENES;
 
     use super::*;
 
@@ -240,6 +297,39 @@ mod tests {
         assert_eq!(
             effect(&look(Pattern::Wave), &[1]).unwrap().1,
             Follows::Nearly(Pattern::Fixed)
+        );
+    }
+
+    #[test]
+    fn a_keyboard_that_takes_no_picture_plays_what_is_nearest() {
+        let kinds = [LightKind::Colours, LightKind::Breathing, LightKind::Starlight];
+        let keyboard = Lights::of_kinds(&kinds, (1..=60).collect());
+        assert_eq!(plays_of(&keyboard), Plays::Twinkles);
+        let shown = |id: &str| {
+            let look = Look::of_scene(scene(id).unwrap(), 100);
+            let (light, how) = nearest(&look, &keyboard).unwrap();
+            assert_eq!(Plays::Twinkles.moves(&look), light.kind() != LightKind::Colours, "{id}");
+            assert_ne!(
+                light,
+                Light::Starlight {
+                    colour: Rgb::new(0, 0, 0)
+                },
+                "{id}"
+            );
+            (light.kind(), how)
+        };
+        assert_eq!(shown("code"), (LightKind::Starlight, Follows::Nearly(Pattern::Wave)));
+        let of_kind = |kind| SCENES.iter().filter(|scene| shown(scene.id).0 == kind).count();
+        for kind in kinds {
+            assert!(of_kind(kind) > 0, "{kind:?}");
+        }
+        // A mouse, and a keyboard without these effects, breathe.
+        let mouse = Lights::of_kinds(&kinds, Vec::new());
+        assert_eq!(plays_of(&mouse), Plays::Breathes);
+        // The plain looks are as they were.
+        assert_eq!(
+            nearest(&look(Pattern::Breathing), &keyboard).unwrap().1,
+            Follows::Exactly
         );
     }
 

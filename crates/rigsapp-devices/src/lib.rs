@@ -56,6 +56,7 @@ pub mod onboard;
 pub mod onboard_keyboard;
 pub mod open;
 pub mod pads;
+pub mod painters;
 pub mod paired;
 #[cfg(windows)]
 pub mod photo_file;

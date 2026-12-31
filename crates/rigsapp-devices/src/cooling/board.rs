@@ -1,12 +1,11 @@
 //! The motherboard's lights: by USB (`rigsapp_hid::board_lights`), or through Rigsapp's helper
-//! (`rigsapp_fans`, older MSI motherboards).
+//! (`rigsapp_fans`, MSI motherboards of 2016 to 2019).
 
 use std::time::{Duration, Instant};
 
 use rigsapp_core::light_sync::{LightProblem, PartNeeds};
 use rigsapp_core::log;
-use rigsapp_fans::super_io::msi_light;
-use rigsapp_fans::{BoardLight, Helper, Reply, Request, VERSION};
+use rigsapp_fans::{BoardLight, Helper, Reply, Request, VERSION, has_known_light, smbus_light};
 use rigsapp_hid::board_lights::{self, Board, Found};
 use rigsapp_hid::coolers::{Afterwards, Pace, single};
 use rigsapp_hid::hid_transport::HidTransport;
@@ -128,9 +127,10 @@ impl Boards {
 
     fn helper_lamp(&self) -> Option<Lamp> {
         let needs = match self.helper {
-            _ if msi_light::is_unmoved(self.name()) => Some(PartNeeds::NoWay),
             HelperLight::There => None,
-            HelperLight::Missing if msi_light::is_known(self.name()) => Some(PartNeeds::Helper),
+            HelperLight::Missing if has_known_light(self.name()) => Some(PartNeeds::Helper),
+            // It has lights for sure, and their chip does not answer.
+            HelperLight::Not if smbus_light::is_known(self.name()) => Some(PartNeeds::NoWay),
             HelperLight::Missing | HelperLight::Not => return None,
         };
         Some(Lamp {
@@ -266,7 +266,7 @@ impl Pc {
                 });
             }
         }
-        if msi_light::is_known(self.boards.name()) && !msi_light::is_unmoved(self.boards.name()) {
+        if has_known_light(self.boards.name()) {
             self.ask_about_light();
         }
     }
@@ -360,7 +360,7 @@ pub fn try_helper_light_pins() -> Result<Vec<String>, String> {
 /// What to say first, and the helper, of this Rigsapp's version.
 fn helper_for_a_try() -> Result<(Vec<String>, Helper), String> {
     let name = rigsapp_fans::board_name();
-    let known = if msi_light::is_known(&name) {
+    let known = if has_known_light(&name) {
         "its lights are known"
     } else {
         "not one whose lights are known"
@@ -428,15 +428,18 @@ mod tests {
     }
 
     #[test]
-    fn a_motherboard_whose_lights_never_change_says_so_whatever_its_helper() {
-        for (version, light) in [(VERSION, true), (VERSION, false), (1, false)] {
+    fn a_motherboard_with_a_chip_for_its_lights_says_when_it_does_not_answer() {
+        let lamp = |version, light| {
             let mut boards = told(version, None, light);
             boards.name = Some("Z370 GAMING PRO CARBON (MS-7B45)".to_owned());
-            let lamp = boards.helper_lamp().unwrap();
-            assert_eq!(lamp.name, "MSI Z370 GAMING PRO CARBON");
-            assert_eq!(lamp.needs, Some(PartNeeds::NoWay));
-            assert_eq!(lamp.follower(&Look::default()), None, "it follows no other device");
-        }
+            boards.helper_lamp().unwrap()
+        };
+        assert_eq!(lamp(VERSION, true).name, "MSI Z370 GAMING PRO CARBON");
+        assert_eq!(lamp(VERSION, true).needs, None);
+        assert_eq!(lamp(1, false).needs, Some(PartNeeds::Helper));
+        let silent = lamp(VERSION, false);
+        assert_eq!(silent.needs, Some(PartNeeds::NoWay));
+        assert_eq!(silent.follower(&Look::default()), None, "it follows no other device");
     }
 
     #[test]

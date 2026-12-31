@@ -27,8 +27,8 @@ use super::keychron_models::{Matrix, Travel, hall_effect};
 use super::keycodes::{self, plain_key};
 use super::via::RGB_MATRIX;
 use super::{
-    BRIGHTNESS, Job, KNOB_LEFT, KNOB_RIGHT, KeptKeyboard, KeyJob, Layer, PROFILE, Shown, accepted, from_percent,
-    merged, not_kept, refused, to_percent, via,
+    BRIGHTNESS, Job, KNOB_LEFT, KNOB_RIGHT, KeptKeyboard, KeyJob, Layer, Live, PROFILE, Shown, accepted, colour_in,
+    from_percent, merged, not_kept, refused, to_percent, via,
 };
 use crate::color::Rgb;
 use crate::logitech_hidpp20::options::{DeviceOption, OptionValue};
@@ -59,7 +59,22 @@ const READ_KEYS: u8 = 0x12;
 const GET_KNOB: u8 = 0x14;
 const SET_KNOB: u8 = 0x15;
 const FIRMWARE: u8 = 0xA1;
+const KEY_COLOURS: u8 = 0xA8;
 const HALL: u8 = 0xA9;
+
+/// The requests after [`KEY_COLOURS`], as Keychron publishes them. All of it stays in the keyboard's
+/// RAM until a request that Rigsapp never sends.
+const COLOURS_VERSION: u8 = 0x01;
+const COLOURS_PLACES: u8 = 0x06;
+const COLOURS_WAY: u8 = 0x07;
+const SET_COLOURS_WAY: u8 = 0x08;
+const COLOURS_OF: u8 = 0x09;
+const SET_COLOURS: u8 = 0x0A;
+/// The keys show their own colours, without a motion.
+const STEADY: u8 = 0;
+/// The most keys in a request.
+const COLOURS_AT_ONCE: usize = 9;
+const NO_LED: u8 = 0xFF;
 
 /// The requests after [`HALL`].
 const HALL_VERSION: u8 = 0x01;
@@ -92,6 +107,10 @@ const LAYER_PLACE: u32 = 0x100;
 const KNOB_PLACE: u32 = 0x200;
 const LIGHT_PLACE: u32 = 0x300;
 const HALL_PLACE: u32 = 0x400;
+/// In what [`Keychron::own_light`] returns: the way of the keys' colours, then the colours themselves.
+const WAY_PLACE: u32 = 0x500;
+const COLOURS_PLACE: u32 = 0x501;
+const LIGHT_VALUES: [u8; 4] = [LIGHT_COLOUR, LIGHT_SPEED, LIGHT_BRIGHTNESS, LIGHT_EFFECT];
 
 /// What differs from one maker, or model, to the other.
 #[derive(Debug, Clone)]
@@ -145,6 +164,10 @@ fn allowed(board: &Board, request: &[u8]) -> bool {
         // Only the layers of Windows.
         [SET_KEY | SET_KNOB, layer, ..] => [board.alone, board.with_fn].contains(layer),
         [GET_LIGHT | SET_LIGHT | KEEP_LIGHTS, channel, ..] => *channel == board.channel,
+        [KEY_COLOURS, request, ..] if board.is_keychron => matches!(
+            *request,
+            COLOURS_VERSION | COLOURS_PLACES | COLOURS_WAY | SET_COLOURS_WAY | COLOURS_OF | SET_COLOURS
+        ),
         [HALL, request, ..] if board.is_keychron => matches!(
             *request,
             HALL_VERSION | HALL_PROFILES | HALL_CHOOSE | HALL_READ | HALL_TRAVEL | HALL_KEEP
@@ -208,6 +231,8 @@ pub struct Keychron<T> {
     hall: Option<Hall>,
     has_knob: bool,
     original: Option<Image>,
+    /// The LED of each key, by its number, on a keyboard that takes a colour for each.
+    leds: Vec<(u8, u8)>,
 }
 
 fn word(bytes: &[u8]) -> u16 {
@@ -276,6 +301,7 @@ impl<T: Transport + Send> Keychron<T> {
             hall: None,
             has_knob: false,
             original: None,
+            leds: Vec::new(),
         }
     }
 
@@ -376,7 +402,109 @@ impl<T: Transport + Send> Keychron<T> {
         }
         keyboard.find_keys()?;
         keyboard.find_knob()?;
+        // Behind its receiver, pictures would cost it its battery.
+        if product_id != RECEIVER {
+            keyboard.find_leds()?;
+        }
         Ok(keyboard)
+    }
+
+    /// A request about the colours of the keys; the answer from its first value.
+    fn colours_ask(&mut self, request: &[u8]) -> Result<Option<Vec<u8>>, Error> {
+        let mut whole = vec![KEY_COLOURS];
+        whole.extend(request);
+        // It says there whether it did it.
+        let done = |answer: &[u8]| answer[2] == 0;
+        Ok(self
+            .ask(&whole, 2)?
+            .filter(|answer| done(answer))
+            .map(|answer| answer[3..].to_vec()))
+    }
+
+    fn colours_tell(&mut self, request: &[u8]) -> Result<Vec<u8>, Error> {
+        self.colours_ask(request)?
+            .ok_or_else(|| refused("the keyboard did not take the colours of its keys"))
+    }
+
+    fn find_leds(&mut self) -> Result<(), Error> {
+        if self.protocol < FIRST_PROTOCOL_WITH_LIGHTS || self.colours_ask(&[COLOURS_VERSION])?.is_none() {
+            return Ok(());
+        }
+        let mut leds = Vec::new();
+        for row in 0..self.matrix.rows {
+            let keys: Vec<Key> = self.keys.iter().filter(|key| key.row == row).copied().collect();
+            let mask = keys
+                .iter()
+                .filter(|key| key.column < 24)
+                .fold(0u32, |mask, key| mask | 1 << key.column);
+            let [a, b, c, _] = mask.to_le_bytes();
+            let Some(places) = self.colours_ask(&[COLOURS_PLACES, row, a, b, c])? else {
+                continue;
+            };
+            leds.extend(keys.iter().filter_map(|key| {
+                let led = places.get(usize::from(key.column)).filter(|_| key.column < 24)?;
+                (*led != NO_LED).then_some((key.number, *led))
+            }));
+        }
+        leds.sort_unstable_by_key(|(_, led)| *led);
+        self.leds = leds;
+        Ok(())
+    }
+
+    /// Has the keyboard show the colours of its keys, at full brightness, for now.
+    fn show_key_colours(&mut self) -> Result<(), Error> {
+        self.colours_tell(&[SET_COLOURS_WAY, STEADY])?;
+        self.tell_light(LIGHT_BRIGHTNESS, [u8::MAX, 0])?;
+        // The two last effects are the colours of the keys, then those of parts of the keyboard. Beyond
+        // the last, the keyboard takes the last: that is how its number is known.
+        self.tell_light(LIGHT_EFFECT, [u8::MAX, 0])?;
+        let last = self.light_value(LIGHT_EFFECT)?.map_or(0, |[last, _]| last);
+        if !(3..u8::MAX).contains(&last) {
+            return Err(refused(
+                "the keyboard does not say how it shows the colours of its keys",
+            ));
+        }
+        self.tell_light(LIGHT_EFFECT, [last - 1, 0])?;
+        Ok(())
+    }
+
+    fn led_count(&self) -> usize {
+        self.leds.last().map_or(0, |(_, led)| usize::from(*led) + 1)
+    }
+
+    /// Shown until the keyboard loses its power, unless [`Self::keep_lights`] follows.
+    fn tell_light(&mut self, value: u8, [first, second]: [u8; 2]) -> Result<(), Error> {
+        self.needed(&[SET_LIGHT, self.board.channel, value, first, second], 3)?;
+        Ok(())
+    }
+
+    /// Colours as the keyboard counts them, hue, saturation and brightness, from the first LED.
+    fn give_colours(&mut self, colours: &[[u8; 3]], before: &[[u8; 3]]) -> Result<(), Error> {
+        for (part, some) in colours.chunks(COLOURS_AT_ONCE).enumerate() {
+            let first = part * COLOURS_AT_ONCE;
+            if before.get(first..first + some.len()) == Some(some) {
+                continue;
+            }
+            let mut request = vec![SET_COLOURS, first as u8, some.len() as u8];
+            request.extend(some.as_flattened());
+            self.colours_tell(&request)?;
+        }
+        Ok(())
+    }
+
+    fn picture(&self, picture: &[(u8, Rgb)]) -> Vec<[u8; 3]> {
+        if picture.is_empty() {
+            return Vec::new();
+        }
+        let mut colours = vec![[0; 3]; self.led_count()];
+        for (key, led) in &self.leds {
+            if let Some(colour) = colour_in(picture, *key) {
+                let [hue, saturation] = hue_of(colour);
+                let most = colour.to_bytes().into_iter().max().unwrap_or_default();
+                colours[usize::from(*led)] = [hue, saturation, most];
+            }
+        }
+        colours
     }
 
     fn find_knob(&mut self) -> Result<(), Error> {
@@ -606,6 +734,35 @@ impl<T: Transport + Send> Keychron<T> {
             return Err(refused("the keyboard did not take this light"));
         }
         Ok(true)
+    }
+
+    /// Shows a light the keyboard has; returns whether it is another.
+    fn show(&mut self, light: &Light) -> Result<bool, Error> {
+        if !self.board.lights().accepts(light) {
+            return Err(refused("the keyboard cannot show this light"));
+        }
+        let (kind, colour) = match light {
+            Light::Off => (LightKind::Off, None),
+            Light::Colours { everywhere, .. } => (LightKind::Colours, Some(*everywhere)),
+            Light::Breathing { colour, .. } => (LightKind::Breathing, Some(*colour)),
+            Light::Cycle { .. } => (LightKind::Cycle, None),
+            Light::Wave { .. } => (LightKind::Wave, None),
+            Light::Reactive { colour } => (LightKind::Reactive, Some(*colour)),
+            Light::Ripple { colour } => (LightKind::Ripple, Some(*colour)),
+            Light::Starlight { colour } => (LightKind::Starlight, Some(*colour)),
+            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
+        };
+        let known = self.board.kinds.iter().find(|(_, known)| *known == kind);
+        let effect = known.ok_or_else(|| refused("the keyboard cannot show this light"))?.0;
+        let mut changed = false;
+        if let Some(colour) = colour {
+            changed |= self.write_light(LIGHT_COLOUR, hue_of(colour))?;
+        }
+        changed |= self.write_light(LIGHT_EFFECT, [effect, 0])?;
+        if kind != LightKind::Off && self.light_value(LIGHT_BRIGHTNESS)? == Some([0, 0]) {
+            changed |= self.write_light(LIGHT_BRIGHTNESS, [u8::MAX, 0])?;
+        }
+        Ok(changed)
     }
 
     fn keep_lights(&mut self) -> Result<(), Error> {
@@ -1070,32 +1227,93 @@ impl<T: Transport + Send> KeptKeyboard for Keychron<T> {
     }
 
     fn set_light(&mut self, light: &Light) -> Result<(), Error> {
-        if !self.board.lights().accepts(light) {
-            return Err(refused("the keyboard cannot show this light"));
-        }
-        let (kind, colour) = match light {
-            Light::Off => (LightKind::Off, None),
-            Light::Colours { everywhere, .. } => (LightKind::Colours, Some(*everywhere)),
-            Light::Breathing { colour, .. } => (LightKind::Breathing, Some(*colour)),
-            Light::Cycle { .. } => (LightKind::Cycle, None),
-            Light::Wave { .. } => (LightKind::Wave, None),
-            Light::Reactive { colour } => (LightKind::Reactive, Some(*colour)),
-            Light::Ripple { colour } => (LightKind::Ripple, Some(*colour)),
-            Light::Starlight { colour } => (LightKind::Starlight, Some(*colour)),
-            Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
-        };
-        let known = self.board.kinds.iter().find(|(_, known)| *known == kind);
-        let effect = known.ok_or_else(|| refused("the keyboard cannot show this light"))?.0;
-        let mut changed = false;
-        if let Some(colour) = colour {
-            changed |= self.write_light(LIGHT_COLOUR, hue_of(colour))?;
-        }
-        changed |= self.write_light(LIGHT_EFFECT, [effect, 0])?;
-        if kind != LightKind::Off && self.light_value(LIGHT_BRIGHTNESS)? == Some([0, 0]) {
-            changed |= self.write_light(LIGHT_BRIGHTNESS, [u8::MAX, 0])?;
-        }
-        if changed {
+        if self.show(light)? {
             self.keep_lights()?;
+        }
+        Ok(())
+    }
+
+    fn live(&self) -> Option<Live> {
+        if !self.leds.is_empty() {
+            return Some(Live {
+                hides_own: true,
+                ..Live::drawn(self.leds.iter().map(|(key, _)| *key).collect(), 100)
+            });
+        }
+        let kinds: Vec<LightKind> = self.board.kinds.iter().map(|(_, kind)| *kind).collect();
+        let takes_lights = self.protocol >= FIRST_PROTOCOL_WITH_LIGHTS;
+        (takes_lights && kinds.contains(&LightKind::Colours)).then(|| Live::by_itself(self.board.lights()))
+    }
+
+    fn light_now(&mut self) -> Result<Image, Error> {
+        let mut now = Image::default();
+        for value in LIGHT_VALUES {
+            if let Some(told) = self.light_value(value)? {
+                now.pieces.push((LIGHT_PLACE | u32::from(value), told.to_vec()));
+            }
+        }
+        Ok(now)
+    }
+
+    fn own_light(&mut self) -> Result<Image, Error> {
+        let mut own = self.light_now()?;
+        if self.leds.is_empty() {
+            return Ok(own);
+        }
+        let way = self.colours_tell(&[COLOURS_WAY])?[0];
+        own.pieces.push((WAY_PLACE, vec![way]));
+        let mut colours = Vec::new();
+        while colours.len() < 3 * self.led_count() {
+            let first = colours.len() / 3;
+            let count = (self.led_count() - first).min(COLOURS_AT_ONCE);
+            let some = self.colours_tell(&[COLOURS_OF, first as u8, count as u8])?;
+            colours.extend(&some[..3 * count]);
+        }
+        own.pieces.push((COLOURS_PLACE, colours));
+        Ok(own)
+    }
+
+    fn lend(&mut self) -> Result<(), Error> {
+        if self.leds.is_empty() {
+            return Ok(());
+        }
+        self.show_key_colours()
+    }
+
+    fn show_live(&mut self, light: &Light, picture: &[(u8, Rgb)], before: &[(u8, Rgb)]) -> Result<(), Error> {
+        if self.leds.is_empty() {
+            return self.show(light).map(drop);
+        }
+        let (now, before) = (self.picture(picture), self.picture(before));
+        self.give_colours(&now, &before)
+    }
+
+    fn take_back(&mut self, own: &Image) -> Result<(), Error> {
+        for (place, bytes) in own.pieces.iter().rev() {
+            match (*place, bytes.as_slice()) {
+                (COLOURS_PLACE, bytes) => self.give_colours(
+                    &bytes
+                        .chunks_exact(3)
+                        .map(|one| [one[0], one[1], one[2]])
+                        .collect::<Vec<_>>(),
+                    &[],
+                )?,
+                (WAY_PLACE, &[way]) => {
+                    self.colours_tell(&[SET_COLOURS_WAY, way])?;
+                }
+                _ => {}
+            }
+        }
+        for value in LIGHT_VALUES {
+            let own = own
+                .pieces
+                .iter()
+                .find(|(place, _)| *place == LIGHT_PLACE | u32::from(value));
+            if let Some((_, bytes)) = own
+                && let &[first, second] = bytes.as_slice()
+            {
+                self.tell_light(value, [first, second])?;
+            }
         }
         Ok(())
     }

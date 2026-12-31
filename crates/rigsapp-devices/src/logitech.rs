@@ -18,7 +18,7 @@
 //! makers ([`crate::small_makers`]) and the keyboards of Wooting and Keychron
 //! ([`crate::kept_keyboards`]), which keep everything in their own memory, and the mice and headsets
 //! of SteelSeries ([`crate::steelseries`]). The lights of HyperX's devices ([`crate::hyperx`]) are drawn by
-//! [`crate::hyperx::Painters`].
+//! [`crate::painters`].
 //!
 //! Game controllers are here as well: with the small makers' mice when they keep their settings,
 //! in [`crate::pads`] when they forget them.
@@ -31,6 +31,7 @@ use rigsapp_core::device_db::DeviceDb;
 use rigsapp_core::process_list;
 use rigsapp_hid::Transport;
 use rigsapp_hid::hid_transport::HidTransport;
+use rigsapp_hid::kept_keyboards::Live;
 use rigsapp_hid::listing::{self, HidList};
 use rigsapp_hid::logitech_centurion::{self as centurion, Centurion, CenturionEndpoint};
 use rigsapp_hid::logitech_hidpp20::options::{DeviceOption, OptionValue};
@@ -125,6 +126,8 @@ pub struct Device {
     pub game_keys: GameKeys,
     /// The lights Rigsapp can drive; a mouse of the base is lit through its profiles.
     pub lights: Option<Lights>,
+    /// How one that keeps all it is given can be lit for a moment, if it can.
+    pub live: Option<Live>,
     /// What they show, when the device keeps it itself; `None`: something Rigsapp does not know.
     pub light: Option<Light>,
     pub events: Events,
@@ -571,7 +574,7 @@ pub(crate) fn another(device: &Device) -> String {
 }
 
 /// Opens `device`, unless another one took its place.
-fn open_same(device: &Device) -> Result<Hidpp20Device<HidTransport>, Error> {
+pub(crate) fn open_same(device: &Device) -> Result<Hidpp20Device<HidTransport>, Error> {
     let (mut hidpp, _) = open(&device.place)?;
     match hidpp.go_to_slot(device.place.device_index)? {
         Slot::Empty | Slot::Silent => Err(asleep(device).into()),
@@ -663,6 +666,7 @@ fn read_place<T: Transport>(
         controls: controls.into_iter().filter(|control| control.divertable).collect(),
         thumb_wheel_notch: hidpp.thumb_wheel_notch().unwrap_or_default(),
         game_keys: hidpp.game_keys().unwrap_or_default(),
+        live: None,
         lights,
         light: None,
         events: Events {
@@ -721,6 +725,7 @@ fn read_headset<T: Transport>(
         controls: Vec::new(),
         thumb_wheel_notch: None,
         game_keys: GameKeys::default(),
+        live: None,
         lights: None,
         light: None,
         events: Events::default(),
