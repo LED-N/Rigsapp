@@ -550,12 +550,8 @@ fn another_keyboard_takes_what_it_can() {
     assert_eq!(name, "Apex Pro Gen 3");
     let light = &profile.devices["k70"];
     assert_eq!((light.colours[0].0.as_str(), light.brightness), ("q", Some(3)));
-    assert!(light.effects.is_empty(), "a K70 has no effects");
-    assert!(
-        examined.notes.contains(&Note::NoEffects) && examined.notes.contains(&Note::Left(3)),
-        "{:?}",
-        examined.notes
-    );
+    assert_eq!(light.effects.layers[0].keys, ["q"]);
+    assert!(!examined.notes.contains(&Note::NoEffects), "{:?}", examined.notes);
     assert!(matches!(&examined.notes[0], Note::OtherKeyboard { .. }));
 
     // Its own model, not plugged in: kept for later.

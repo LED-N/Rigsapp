@@ -47,7 +47,7 @@ notices += "MediaPipe Selfie Segmentation (the webcam's background effects), Goo
 notices += "The network's weights, unchanged, in a file of Rigsapp's own.\nhttps://github.com/google-ai-edge/mediapipe\n\n";
 for (const [title, link, file] of [
     ["PawnIO (driver for the motherboard's fans), namazso   GPL-2.0-or-later WITH its own exception", 'PawnIO', 'LICENSE-driver.txt'],
-    ['PawnIO.Modules (LpcIO, IntelMSR, AMDFamily17), namazso   LGPL-2.1', 'PawnIO.Modules', 'LICENSE-modules.txt'],
+    ['PawnIO.Modules (LpcIO, IntelMSR, AMDFamily17, SmbusI801), namazso   LGPL-2.1', 'PawnIO.Modules', 'LICENSE-modules.txt'],
 ]) {
     notices += `${title}   [${number(strip(read(path.join(ROOT, 'third_party', 'pawnio', file))))}]\n`;
     notices += `Unchanged, installed only when the user asks for it. Source: https://github.com/namazso/${link}\n\n`;

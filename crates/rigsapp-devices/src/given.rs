@@ -36,6 +36,11 @@ pub(crate) fn read(key: &str, model: &str, dir: &Path) -> Option<Image> {
     (known.model == model).then_some(known.image)
 }
 
+pub(crate) fn forget(key: &str, dir: &Path) {
+    // Without a file, there is nothing to forget.
+    let _ = fs::remove_file(file_of(key, dir));
+}
+
 pub(crate) fn write(key: &str, mut identity: BackupIdentity, image: Image, dir: &Path) -> Result<(), Error> {
     identity.created = UtcTime::now().readable();
     let model = identity.device.clone();

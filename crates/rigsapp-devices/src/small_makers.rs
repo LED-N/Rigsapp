@@ -221,6 +221,7 @@ fn read_device(mouse: &mut SmallMouse, endpoint: &Endpoint) -> Result<Device, hi
         controls: Vec::new(),
         thumb_wheel_notch: None,
         game_keys: GameKeys::default(),
+        live: None,
         lights: None,
         light: None,
         events: Events::default(),

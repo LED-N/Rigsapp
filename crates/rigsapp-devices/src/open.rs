@@ -156,14 +156,13 @@ impl Family {
     /// effects; `None`: only still colours.
     ///
     /// An Apex takes a picture in one report, and mixes two up when they come faster. A Corsair
-    /// NXP keyboard takes thirteen packets for one: what the K70 LUX RGB stands is still to be
-    /// measured; the others are documented as driven at 30, and get half of it. A
+    /// NXP keyboard takes thirteen packets for one: they are documented as driven at 30 (ckb-next), and get half of it. A
     /// STREAK takes six, and is documented as driven at 60 pictures a second.
     pub fn pictures_per_second(self) -> Option<u32> {
         match self {
             Self::Apex | Self::Streak => Some(30),
-            Self::CorsairLive => Some(15),
-            Self::Hidpp | Self::CorsairNxp | Self::Rongyuan => None,
+            Self::CorsairNxp | Self::CorsairLive => Some(15),
+            Self::Hidpp | Self::Rongyuan => None,
         }
     }
 

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// Of the helper: the window offers to update an older one. To raise when anything here or in
 /// what the helper does changes.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 6;
 /// The setup's exit code when the user said no to Windows' prompt.
 pub const REFUSED: i32 = 2;
 pub const PIPE: &str = r"\\.\pipe\Rigsapp.Fans";

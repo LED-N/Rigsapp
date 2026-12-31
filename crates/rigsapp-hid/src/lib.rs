@@ -18,7 +18,7 @@ pub mod coolers;
 pub mod corsair_bragi;
 pub mod corsair_nxp;
 pub mod decks;
-mod drawn_lights;
+pub mod drawn_lights;
 pub mod driver_node;
 mod exclusive;
 pub mod fnatic_streak;

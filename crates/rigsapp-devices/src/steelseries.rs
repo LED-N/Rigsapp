@@ -375,6 +375,7 @@ fn device(key: String, name: &str, kind: DeviceType, place: Place) -> Device {
         controls: Vec::new(),
         thumb_wheel_notch: None,
         game_keys: GameKeys::default(),
+        live: None,
         lights: None,
         light: None,
         events: Events::default(),

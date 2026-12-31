@@ -83,6 +83,7 @@ fn mouse() -> Device {
             ..Events::default()
         },
         game_keys: GameKeys::default(),
+        live: None,
         lights: None,
         light: None,
         remappable: Vec::new(),
@@ -1040,4 +1041,52 @@ fn a_device_follows_the_others_and_keeps_what_the_user_chose() {
     assert_eq!(service.wanted()["razer"].light, green);
     service.set_sync(&Sync::default());
     assert!(service.own_lights.is_empty());
+}
+
+#[test]
+fn a_keyboard_that_keeps_its_settings_follows_if_it_can_be_lit_for_a_moment() {
+    use rigsapp_core::light_sync::Follows;
+    use rigsapp_hid::kept_keyboards::Live;
+
+    let (mut service, _hands, _thread) = service();
+    let lights = Lights::of_kinds(&[LightKind::Off, LightKind::Colours], vec![1, 4]);
+    let keyboard = |key: &str, live: bool| Device {
+        key: key.to_owned(),
+        maker: Maker::Small("ASUS"),
+        kind: Some(DeviceType::Keyboard),
+        lights: Some(lights.clone()),
+        live: live.then(|| Live {
+            lights: lights.clone(),
+            every_ms: 100,
+            leaves_ms: 0,
+            by_itself: false,
+            hides_own: true,
+            may_stay: true,
+        }),
+        place: Place {
+            endpoint: format!("{key}, not plugged in"),
+            ..mouse().place
+        },
+        ..mouse()
+    };
+    service.put(keyboard("lit", true));
+    service.put(keyboard("not lit", false));
+    let sync = Sync {
+        on: true,
+        ..Sync::default()
+    };
+    let followers = service.followers(&sync.look);
+    let told: Vec<_> = (followers.iter())
+        .map(|one| (one.follows != Follows::Not, one.keeps_last))
+        .collect();
+    assert_eq!(told, [(true, true), (false, false)]);
+    let shown = |service: &Logitech, key: &str| {
+        let device = &service.find(key).unwrap().device;
+        service.light(device).is_some_and(|light| is_painted(device, &light))
+    };
+    assert!(!shown(&service, "lit"));
+    service.set_sync(&sync);
+    assert!(shown(&service, "lit") && !shown(&service, "not lit"));
+    service.set_sync(&Sync::default());
+    assert!(!shown(&service, "lit"));
 }

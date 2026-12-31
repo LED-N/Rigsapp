@@ -38,6 +38,14 @@ impl Scene {
         self.accents.iter().map(|(_, look)| look.effect())
     }
 
+    /// Still, it is worth a look: a flash, drops or a beam need to move.
+    pub fn is_a_picture(&self) -> bool {
+        matches!(
+            self.ground().motion,
+            Motion::Gradient | Motion::Wave | Motion::Smoke | Motion::Fire | Motion::Bulbs
+        )
+    }
+
     pub fn reaction(&self) -> Reaction {
         let (echo, colour, lasts_ms) = self.press;
         Reaction {
@@ -196,8 +204,20 @@ impl Painted {
 
     /// Its ground alone, for lights that are not keys, `width` by `height` in all.
     pub fn canvas(&self, period_ms: u32, dim: impl Fn(Colour) -> Colour, (width, height): (f32, f32)) -> Canvas {
-        Canvas {
-            effect: self.effects(period_ms, dim).swap_remove(0),
+        Canvas::new(self.effects(period_ms, dim).swap_remove(0), (width, height))
+    }
+}
+
+/// See [`Painted::canvas`].
+pub struct Canvas {
+    effect: Effect,
+    stage: Stage,
+}
+
+impl Canvas {
+    pub fn new(effect: Effect, (width, height): (f32, f32)) -> Self {
+        Self {
+            effect,
             stage: Stage {
                 show: Show::default(),
                 points: Vec::new(),
@@ -214,15 +234,7 @@ impl Painted {
             },
         }
     }
-}
 
-/// See [`Painted::canvas`].
-pub struct Canvas {
-    effect: Effect,
-    stage: Stage,
-}
-
-impl Canvas {
     /// The light numbered `light`, at `point`, `ms` after the lights began.
     pub fn at(&self, light: usize, point: Point, ms: u64) -> Colour {
         let moment = Moment {

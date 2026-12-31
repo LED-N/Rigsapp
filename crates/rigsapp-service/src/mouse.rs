@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use rigsapp_core::actions::{Library, Trigger};
 use rigsapp_core::device_db::{DeviceDb, DeviceKind, DeviceSpec, LedZoneSpec, Position, View};
-use rigsapp_core::light_sync::{Follower, Follows, Look, Pattern, Sync};
+use rigsapp_core::light_sync::{Follower, Follows, Look, Pattern, Plays, Sync};
 use rigsapp_core::macros::Macro;
 use rigsapp_devices::light_sync;
 use rigsapp_devices::mouse::{self, Edit, Layer, Live, LiveChange, MouseNotice, MouseState, ProfileWritten};
@@ -942,6 +942,7 @@ impl Mice {
                     Pattern::Wave => Follows::Nearly(Pattern::Cycle),
                     _ => Follows::Exactly,
                 },
+                plays: Plays::Breathes,
                 keeps_last: false,
             })
             .collect()

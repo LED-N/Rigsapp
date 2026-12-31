@@ -40,9 +40,9 @@ use rigsapp_core::screen::BatteryFact;
 use rigsapp_core::storage;
 use rigsapp_devices::battery::DeviceType;
 use rigsapp_devices::corsair::{self, DpiMove, Drivers, News, Sink};
-use rigsapp_devices::hyperx::Painters;
 use rigsapp_devices::light_sync;
 use rigsapp_devices::logitech::{self as devices, AllWanted, Changed, Device, Maker, Place, Scan, Wanted};
+use rigsapp_devices::painters::{Painters, wait_for};
 use rigsapp_devices::razer::{self, KeyDepth, Remap, SNIPER_DPI, Special};
 use rigsapp_devices::steelseries;
 use rigsapp_hid::color::Rgb;
@@ -243,6 +243,13 @@ fn keeps(device: &Device) -> bool {
 /// Whether Rigsapp draws its lights picture by picture: its own light comes back by itself.
 fn is_drawn(device: &Device) -> bool {
     matches!(device.maker, Maker::Corsair | Maker::HyperX)
+}
+
+/// Whether its lights are drawn now: a scene, on a keyboard that has effects of its own, is too.
+fn is_painted(device: &Device, light: &Light) -> bool {
+    device.maker == Maker::HyperX
+        || keeps(device)
+        || (matches!(device.maker, Maker::Razer | Maker::Logitech) && light.kind() == LightKind::Painted)
 }
 
 /// On the devices' thread: a device no longer shows the light of every device.
@@ -638,6 +645,7 @@ impl Logitech {
                 awaken();
             }
         });
+        rigsapp_devices::kept_keyboards::lights_them();
         let (drivers, painters) = (Drivers::new(sink.clone()), Painters::new(sink));
         Self {
             queue,
@@ -935,6 +943,8 @@ impl Logitech {
     /// which comes back when it no longer follows. Nothing is written in their memories.
     pub fn set_sync(&mut self, sync: &Sync) {
         let before = std::mem::replace(&mut self.sync, sync.clone());
+        // Those that Rigsapp draws no longer: their own light comes after their last picture.
+        self.drive();
         let changed = |key: &String| before.look_of(key) != self.sync.look_of(key);
         let keys = self.known.iter().map(|known| known.device.key.clone());
         for key in keys.filter(changed).collect::<Vec<_>>() {
@@ -943,7 +953,11 @@ impl Logitech {
             } else if let Some(known) = self.find(&key).filter(|known| known.connected) {
                 let (device, light) = (known.device.clone(), self.own_light(&key));
                 let settings = self.own_lights.remove(&key).unwrap_or_default();
-                self.send_quietly(move || light_as_before(&device, light.as_ref(), &settings));
+                let last = self.painters.ending(&key);
+                self.send_quietly(move || {
+                    last.iter().for_each(wait_for);
+                    light_as_before(&device, light.as_ref(), &settings)
+                });
             }
         }
         // One that is away gets its own back when it returns.
@@ -960,7 +974,8 @@ impl Logitech {
                 name: known.device.name.clone(),
                 kind: known.device.kind.and_then(kind),
                 follows: light_sync::follower(look, &known.device)?,
-                keeps_last: false,
+                plays: light_sync::plays(&known.device),
+                keeps_last: known.device.live.as_ref().is_some_and(|live| live.may_stay),
             })
         };
         self.known.iter().filter_map(follower).collect()
@@ -972,9 +987,11 @@ impl Logitech {
 
     /// What a device's lights show now.
     fn light(&self, device: &Device) -> Option<Light> {
-        let shared = self.sync.look_of(&device.key).zip(device.lights.as_ref());
-        match shared.and_then(|(look, lights)| light_sync::light(&look, lights)) {
+        let shared = self.sync.look_of(&device.key);
+        match shared.and_then(|look| light_sync::on_device(&look, device)) {
             Some((light, _)) => Some(light),
+            // It has its own light, and shows it by itself.
+            None if keeps(device) => None,
             None => self.own_light(&device.key),
         }
     }
@@ -1007,7 +1024,9 @@ impl Logitech {
         if light.is_none() && settings.is_empty() {
             return;
         }
+        let last = self.painters.ending(key);
         self.send_quietly(move || {
+            last.iter().for_each(wait_for);
             if let Some(light) = &light {
                 devices::set_light(&device, Some(light))?;
             }
@@ -1153,7 +1172,7 @@ impl Logitech {
         self.stations.batteries(batteries);
     }
 
-    /// Has each Corsair device driven, and each HyperX one lit, as the user wants now.
+    /// Has each Corsair device driven, and those Rigsapp draws lit, as the user wants now.
     fn drive(&mut self) {
         let driven = |known: &&Known| known.device.maker == Maker::Corsair;
         let keys: Vec<&str> = (self.known.iter().filter(driven))
@@ -1166,13 +1185,15 @@ impl Logitech {
             wanted.light = self.light(&known.device);
             self.drivers.give(&known.device, wanted);
         }
-        let lit = |known: &&Known| known.device.maker == Maker::HyperX && known.connected;
-        let keys: Vec<&str> = (self.known.iter().filter(lit))
-            .map(|known| known.device.key.as_str())
+        let lit: Vec<(&Device, Light)> = (self.known.iter())
+            .filter(|known| known.connected && !known.resting)
+            .filter_map(|known| Some((&known.device, self.light(&known.device)?)))
+            .filter(|(device, light)| is_painted(device, light))
             .collect();
+        let keys: Vec<&str> = lit.iter().map(|(device, _)| device.key.as_str()).collect();
         self.painters.keep(&keys);
-        for known in self.known.iter().filter(lit) {
-            self.painters.give(&known.device, self.light(&known.device));
+        for (device, light) in lit {
+            self.painters.give(device, Some(light));
         }
         // Its station is there even when the headset is off.
         self.stations.follow(self.known.iter().map(|known| &known.device));

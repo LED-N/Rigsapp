@@ -5330,8 +5330,8 @@ msgstr "Sur les touches"
 msgid "Adjust this effect"
 msgstr "Régler cet effet"
 
-msgid "This keyboard plays its effects by itself, on every key at once. An effect on just a few keys stays still, and so does a wave in several colors of your own or at a lower brightness: each key keeps its color."
-msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Un effet posé sur quelques touches seulement reste fixe, comme une vague à plusieurs couleurs choisies par toi ou moins lumineuse : chaque touche garde sa couleur."
+msgid "This keyboard plays its effects by itself, on every key at once. A wave in several colors of your own moves in the strongest one. An effect on just a few keys stays still, and so does a rainbow at a lower brightness: each key keeps its color."
+msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Une vague à plusieurs couleurs choisies par toi bouge dans la plus vive. Un effet posé sur quelques touches seulement reste fixe, comme un arc-en-ciel moins lumineux : chaque touche garde sa couleur."
 
 msgid "The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile."
 msgstr "Le clavier le fait tout seul : RigsApp ne lit pas tes touches. Pendant ce temps, les autres touches restent éteintes."
@@ -7478,8 +7478,8 @@ msgstr "Ne se règle pas"
 msgid "RigsApp can’t change these lights"
 msgstr "RigsApp ne peut pas changer ces lumières"
 
-msgid "We tried on the same motherboard: it accepts the color, but no light changed. Everything keeps its original lighting."
-msgstr "On a essayé sur la même carte mère : elle accepte la couleur, mais aucune lumière n’a changé. Tout garde sa lumière d’origine."
+msgid "The part of your motherboard that controls them doesn’t answer. Everything keeps its original lighting."
+msgstr "La partie de ta carte mère qui les commande ne répond pas. Tout garde sa lumière d’origine."
 
 msgid "Doesn’t react"
 msgstr "Ne réagit pas"
@@ -9398,6 +9398,17 @@ msgstr "Code vert"
 
 msgid "Its halo"
 msgstr "Son halo"
+
+msgctxt "looks"
+msgid "Animated"
+msgstr "Animées"
+
+msgctxt "looks"
+msgid "Static"
+msgstr "Fixes"
+
+msgid "Moves in its own way"
+msgstr "Animé, à sa façon"
 
 msgid "Its colors, not moving"
 msgstr "Ses couleurs, sans bouger"

@@ -330,6 +330,7 @@ impl CaseView {
                     scene: None,
                     typed: false,
                     still: false,
+                    alone: false,
                 }
             })
             .collect()

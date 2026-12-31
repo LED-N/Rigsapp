@@ -40,11 +40,11 @@ const PINS_DEVICE: u8 = 0x09;
 /// Whether [`DEVICE`] is switched on. Never written.
 const ACTIVE: u8 = 0x30;
 
-/// MSI's numbers of the motherboards that are known to work this way…
-const BOARDS: [&str; 29] = [
-    "7A40", "7A34", "7A39", "7A38", "7B79", "7B73", "7B61", "7B54", "7B49", "7B48", "7B45", "7B44", "7A59", "7A57",
-    "7A68", "7B40", "7A94", "7B09", "7B06", "7B08", "7A58", "7A62", "7A69", "7A70", "7A72", "7A78", "7A79", "7A37",
-    "7D95",
+/// MSI's numbers of the motherboards that are known to work this way… Not 7B45, that others count
+/// among them: a real one took the colour and showed nothing ([`crate::smbus_light`]).
+const BOARDS: [&str; 28] = [
+    "7A40", "7A34", "7A39", "7A38", "7B79", "7B73", "7B61", "7B54", "7B49", "7B48", "7B44", "7A59", "7A57", "7A68",
+    "7B40", "7A94", "7B09", "7B06", "7B08", "7A58", "7A62", "7A69", "7A70", "7A72", "7A78", "7A79", "7A37", "7D95",
 ];
 /// …and of those where a level of 0 is the brightest.
 const BOARDS_UPSIDE_DOWN: [&str; 21] = [
@@ -52,19 +52,10 @@ const BOARDS_UPSIDE_DOWN: [&str; 21] = [
     "7B98", "7C22", "7C24", "7C01", "7C39", "7B86", "7B87",
 ];
 
-/// Those of [`BOARDS`] where a real one took the colour and showed nothing, its pins given to the
-/// lights or not ([`Light::use_pins`]).
-const UNMOVED: [&str; 1] = ["7B45"];
-
 /// Whether this motherboard's lights work this way, from its name as Windows has it:
-/// "Z370 GAMING PRO CARBON (MS-7B45)".
+/// "B350 TOMAHAWK (MS-7A34)".
 pub fn is_known(board: &str) -> bool {
     upside_down(board).is_some()
-}
-
-/// Whether its lights are known not to change, although others say they work this way.
-pub fn is_unmoved(board: &str) -> bool {
-    number(board).is_some_and(|number| UNMOVED.contains(&number))
 }
 
 fn number(board: &str) -> Option<&str> {

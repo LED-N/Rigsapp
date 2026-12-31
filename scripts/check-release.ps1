@@ -126,6 +126,8 @@ try {
     try { $stream.SetLength($stream.Length - 1) } finally { $stream.Dispose() }
     & $publisher verify $incomplete.FullName 2> (Join-Path $test.FullName 'truncated.log')
     if ($LASTEXITCODE -eq 0) { throw 'Partial download accepted' }
+    # This refusal was the last program: GitHub would take its exit code for the one of the script.
+    $global:LASTEXITCODE = 0
     Write-Output 'Verified installer, file list, byte identity, repeat install, repair, local edits and truncated download.'
     Write-Output "Test files under $($test.FullName)"
     Get-FileHash -LiteralPath $installer

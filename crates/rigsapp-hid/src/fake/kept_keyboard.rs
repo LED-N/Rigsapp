@@ -22,6 +22,8 @@ pub struct WootingState {
     /// A new light and its colours, by profile and request: told only once kept, as on a real
     /// one.
     pub waiting_lights: Vec<((u8, u8), Vec<u8>)>,
+    /// The colours of a program: six rows of 21, two bytes each; none: its own lights.
+    pub live: Option<Vec<u8>>,
     /// Each block written, with its flags.
     pub blocks_written: Vec<(u8, u8)>,
 }
@@ -149,6 +151,12 @@ impl Transport for SimulatedWooting {
         let sizes = [32, 62, 254, 510, 1022, 2046];
         assert_eq!(report.len(), sizes[usize::from(report[0]) - 1] + 1);
         let mut state = self.state.lock().unwrap();
+        if report[3] == 0x0B {
+            assert_eq!(report[0], 5);
+            assert!(report[4 + 252..].iter().all(|byte| *byte == 0));
+            state.live = Some(report[4..4 + 252].to_vec());
+            return Ok(());
+        }
         let (command, slot) = (report[3], report[4] >> 1);
         state.written.push(command);
         state.blocks_written.push((command, report[4]));
@@ -212,6 +220,7 @@ impl Transport for SimulatedWooting {
                 let waiting = std::mem::take(&mut state.waiting_lights);
                 state.blocks.extend(waiting);
             }
+            0x20 => state.live = None,
             0x21 | 0x26 | 0x35 => {}
             ADVANCED => match state.blocks.get(&(slot, ADVANCED)) {
                 Some(all) => {
@@ -257,6 +266,10 @@ pub struct KeychronState {
     pub depths: Vec<Vec<u8>>,
     pub requests: Vec<Vec<u8>>,
     pub asleep: bool,
+    /// The colour of each LED, as hue, saturation and brightness, and how they move; none: it does not
+    /// know these requests. An LED for each place of the matrix.
+    pub key_colours: Vec<[u8; 3]>,
+    pub colours_way: u8,
     /// Its own number for the brightest, when it is not 255.
     pub brightest: Option<u16>,
 }
@@ -319,10 +332,19 @@ impl SimulatedKeychron {
                 depths: Vec::new(),
                 requests: Vec::new(),
                 asleep: false,
+                key_colours: Vec::new(),
+                colours_way: 2,
                 brightest: None,
             })),
             answers: VecDeque::new(),
         }
+    }
+
+    /// The same with a colour for each key; its last effect is the 25th.
+    pub fn with_key_colours(product_id: u16) -> Self {
+        let keyboard = Self::new(product_id);
+        keyboard.state().key_colours = vec![[7, 8, 9]; 96];
+        keyboard
     }
 
     /// Another maker's: the layers of Windows first, and a brightness on a scale of its own.
@@ -365,6 +387,7 @@ impl KeychronState {
             [0x07, 3, value, first, second, ..] => {
                 let first = match self.brightest {
                     Some(most) if *value == 1 => u8::try_from(u16::from(*first) * most / 255 * 255 / most).unwrap(),
+                    _ if *value == 2 && !self.key_colours.is_empty() => (*first).min(25),
                     _ => *first,
                 };
                 self.lights[usize::from(*value) - 1] = [first, if *value == 4 { *second } else { 0 }];
@@ -387,10 +410,37 @@ impl KeychronState {
                 self.knob.as_mut().unwrap()[usize::from(*layer)][usize::from(*way)] = u16::from_be_bytes([*high, *low]);
             }
             [0xA1, ..] => answer[1..7].copy_from_slice(b"v1.0.1"),
+            [0xA8, request, ..] if !self.key_colours.is_empty() => self.colours(*request, &mut answer),
             [0xA9, request, ..] if !self.depths.is_empty() => self.hall(*request, &mut answer),
             _ => answer[0] = 0xFF,
         }
         answer
+    }
+
+    fn colours(&mut self, request: u8, answer: &mut [u8]) {
+        let (first, count) = (usize::from(answer[2]), usize::from(answer[3]));
+        match request {
+            0x01 => answer[3] = 1,
+            0x06 => {
+                let row = answer[2];
+                (0..16).for_each(|column| answer[3 + usize::from(column)] = 16 * row + column);
+            }
+            0x07 => answer[3] = self.colours_way,
+            0x08 => self.colours_way = answer[2],
+            0x09 => {
+                let some = self.key_colours[first..first + count].as_flattened();
+                answer[3..3 + some.len()].copy_from_slice(some);
+            }
+            0x0A => {
+                assert!(count <= 9);
+                let given = answer[4..4 + 3 * count].chunks(3);
+                for (led, colour) in self.key_colours[first..first + count].iter_mut().zip(given) {
+                    led.copy_from_slice(colour);
+                }
+            }
+            other => panic!("colours {other:02X}"),
+        }
+        answer[2] = 0;
     }
 
     fn hall(&mut self, request: u8, answer: &mut [u8]) {

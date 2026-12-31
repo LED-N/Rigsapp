@@ -4,11 +4,9 @@
 //! themselves ([`crate::small_makers`]).
 //!
 //! What the user chose is given back when a device comes back. A light is drawn picture after
-//! picture by [`Painters`], while the service runs.
+//! picture by [`crate::painters`], while the service runs.
 //!
 //! Written from documentation, and tried on simulated devices only.
-
-mod painters;
 
 use rigsapp_hid::Transport;
 use rigsapp_hid::hid_transport::HidTransport;
@@ -24,7 +22,6 @@ use crate::battery::ask::{Answer, ask};
 use crate::battery::{Sample, Via};
 use crate::inventory::instance;
 use crate::logitech::{AllWanted, Changed, Device, Events, HYPERX_INDEX, Maker, Place, Scan, Wanted, another, asleep};
-pub use painters::Painters;
 
 /// The start of the battery keys of these devices.
 pub(crate) const BUS: &str = "hyperx";
@@ -132,6 +129,7 @@ impl Endpoint {
             controls: Vec::new(),
             thumb_wheel_notch: None,
             game_keys: GameKeys::default(),
+            live: None,
             lights: model.and_then(lights::lights),
             light: None,
             events: Events::default(),
@@ -356,7 +354,7 @@ pub(crate) fn model(vendor: u16, product: u16) -> Option<(&'static str, DeviceTy
 }
 
 /// Opens what takes the pictures of the device at `place`.
-fn open_lamps(place: &Place) -> Result<lights::Painter<HidTransport>, String> {
+pub(crate) fn open_lamps(place: &Place) -> Result<lights::Painter<HidTransport>, String> {
     let endpoint = at(place).map_err(|error| error.to_string())?;
     let lamps = endpoint.lamps().ok_or("it has no light")?;
     lamps.open().map_err(|error| error.to_string())

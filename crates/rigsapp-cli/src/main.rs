@@ -168,6 +168,8 @@ Keyboards (Corsair NXP: K70 LUX RGB):
   rigsapp-cli led brightness <0-3>      Brightness of the colours shown, like the brightness key
   rigsapp-cli led keys                  Key ids and groups accepted in <keys> (a,z,letters,all,0x0A…)
   rigsapp-cli led test [<ms>]           Light the keys one by one, to check the key table
+  rigsapp-cli led try-motion <1-4>      Fnatic STREAK only: 8 seconds of a motion no documentation promises:
+                                        two halves, two colours that cross, embers, a moving line
   rigsapp-cli led release               SteelSeries Apex only: its own lighting again (its `led set` never
                                         stores anything)
   rigsapp-cli memory [show]             What the keyboard stores: profile and mode names, colours
@@ -461,6 +463,7 @@ fn run(args: &[&str], device: Option<&str>) -> Option<CliResult> {
         ["cooling"] => info::cooling(),
         #[cfg(windows)]
         ["lights"] => info::lights(),
+        #[cfg(windows)]
         ["lights", "openrgb"] => info::openrgb(),
         ["controllers", rest @ ..] => controllers::run(rest),
         ["inventory"] => info::inventory(),

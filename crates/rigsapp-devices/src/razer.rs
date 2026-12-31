@@ -30,7 +30,7 @@ pub(crate) const BUS: &str = "razer";
 /// The DPI while the sniper button is held.
 pub const SNIPER_DPI: u16 = 400;
 
-enum Open<T: Transport> {
+pub(crate) enum Open<T: Transport> {
     Device(Razer<T>),
     BlackShark(BlackShark<T>),
 }
@@ -77,7 +77,7 @@ impl<T: Transport> Open<T> {
         }
     }
 
-    fn device(&mut self) -> Result<&mut Razer<T>, Error> {
+    pub(crate) fn device(&mut self) -> Result<&mut Razer<T>, Error> {
         match self {
             Self::Device(device) => Ok(device),
             Self::BlackShark(_) => Err("a headset has none of this".into()),
@@ -263,7 +263,7 @@ fn endpoint_at(place: &Place) -> Result<RazerEndpoint, Error> {
 }
 
 /// Opens `device`, unless another one took its place.
-fn open_same(device: &Device) -> Result<Open<HidTransport>, Error> {
+pub(crate) fn open_same(device: &Device) -> Result<Open<HidTransport>, Error> {
     let endpoints = [endpoint_at(&device.place)?];
     match connect(&endpoints) {
         Ok((mut open, endpoint)) => {
@@ -297,6 +297,7 @@ fn read_device<T: Transport>(
         controls: Vec::new(),
         thumb_wheel_notch: None,
         game_keys: GameKeys::default(),
+        live: None,
         lights: None,
         light: None,
         events: Events::default(),

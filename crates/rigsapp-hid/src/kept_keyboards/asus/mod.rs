@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use super::glorious::{from_kept, kept};
-use super::{BRIGHTNESS, Job, KeptKeyboard, KeyJob, Layer, PROFILE, Shown, accepted, refused};
+use super::{BRIGHTNESS, Job, KeptKeyboard, KeyJob, Layer, Live, PROFILE, Shown, accepted, colour_in, refused};
 use crate::asus::{ASUS, Channel, OMNI, OMNI_KEYBOARD, OMNI_PAGE};
 use crate::battery::{BatteryLevel, BatteryStatus, Charging};
 use crate::color::Rgb;
@@ -238,6 +238,7 @@ fn codes_together(job: Remap) -> Option<Vec<u8>> {
 pub struct Asus<T: Transport> {
     channel: Channel<T>,
     model: &'static Model,
+    by_radio: bool,
     /// `(light, usage)`; 0: a light under a key that has none.
     keys: Vec<(u8, u8)>,
     given: BTreeMap<Place, Vec<u8>>,
@@ -283,6 +284,7 @@ impl<T: Transport> Asus<T> {
         Ok(Self {
             channel,
             model,
+            by_radio: product == OMNI || (model.battery.is_some() && model.products.first() != Some(&product)),
             keys: models::keys(model.size, is_iso),
             given: BTreeMap::new(),
         })
@@ -367,6 +369,17 @@ impl<T: Transport> Asus<T> {
 
     fn show(&mut self, profile: u8, look: Look) -> Result<(), Error> {
         self.given.insert((profile, LOOK), look.to_bytes());
+        self.show_once(profile, look)?;
+        // The keyboard has no memory for the colours of its keys.
+        if look.effect == KEY_BY_KEY {
+            Ok(())
+        } else {
+            self.send(&KEEP)
+        }
+    }
+
+    /// Without keeping it.
+    fn show_once(&mut self, profile: u8, look: Look) -> Result<(), Error> {
         if look.effect == KEY_BY_KEY {
             return self.show_keys(profile, look.brightness);
         }
@@ -401,7 +414,7 @@ impl<T: Transport> Asus<T> {
             }
             self.send(&request)?;
         }
-        self.send(&KEEP)
+        Ok(())
     }
 
     fn show_zones(&mut self, look: Look, pace: u8, is_any: bool) -> Result<(), Error> {
@@ -434,6 +447,11 @@ impl<T: Transport> Asus<T> {
                 [*light, dim(red), dim(green), dim(blue)]
             })
             .collect();
+        self.give_colours(&lights)
+    }
+
+    /// `(light, red, green, blue)` for some of the lights: never kept.
+    fn give_colours(&mut self, lights: &[[u8; 4]]) -> Result<(), Error> {
         for part in lights.chunks(PAINTED) {
             let mut request = vec![0xC0, 0x81, part.len() as u8, 0];
             request.extend(part.as_flattened());
@@ -630,6 +648,46 @@ fn colour_option(n: usize, colour: Rgb) -> DeviceOption {
     DeviceOption::new(COLOURS[n], OptionKind::Light(ids), OptionValue::Light(value))
 }
 
+/// `look` once it shows this light; with the colours of its keys, if they have their own.
+fn as_light(mut look: Look, light: &Light) -> Result<(Look, Option<Vec<u8>>), Error> {
+    let mut paint = None;
+    let (effect, colour) = match light {
+        Light::Off => {
+            look.brightness = 0;
+            return Ok((look, None));
+        }
+        Light::Colours { everywhere, keys } if keys.is_empty() => (STEADY, Some(*everywhere)),
+        Light::Colours { everywhere, keys } => {
+            let bytes = |(key, colour): (u8, Rgb)| {
+                let [red, green, blue] = colour.to_bytes();
+                [key, red, green, blue]
+            };
+            let every = keys.iter().filter(|(_, colour)| colour != everywhere).copied();
+            paint = Some(std::iter::once((0, *everywhere)).chain(every).flat_map(bytes).collect());
+            (KEY_BY_KEY, None)
+        }
+        Light::Breathing { colour, .. } => (BREATHING, Some(*colour)),
+        Light::Cycle { .. } => (CYCLE, None),
+        Light::Wave { .. } => (WAVE, None),
+        Light::Reactive { colour } => (REACTIVE, Some(*colour)),
+        Light::Starlight { colour } => (STARS, Some(*colour)),
+        Light::Ripple { .. } | Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
+    };
+    look.effect = effect;
+    if look.brightness == 0 {
+        look.brightness = 100;
+    }
+    if let Some(colour) = colour {
+        look.colours[0] = colour;
+        look.any_colour = false;
+        // Black means any colour to the keyboard: off is what looks the same.
+        if colour == BLACK {
+            look.brightness = 0;
+        }
+    }
+    Ok((look, paint))
+}
+
 impl<T: Transport + Send> KeptKeyboard for Asus<T> {
     fn maker(&self) -> &'static str {
         MAKER
@@ -816,48 +874,67 @@ impl<T: Transport + Send> KeptKeyboard for Asus<T> {
         }
         let told = self.told()?;
         let profile = told.profile.unwrap_or(1);
-        let mut look = self.look(profile, told.effect);
-        let mut paint = None;
-        let (effect, colour) = match light {
-            Light::Off => {
-                look.brightness = 0;
-                return self.given_once(|keyboard| keyboard.show(profile, look));
-            }
-            Light::Colours { everywhere, keys } if keys.is_empty() => (STEADY, Some(*everywhere)),
-            Light::Colours { everywhere, keys } => {
-                let bytes = |(key, colour): (u8, Rgb)| {
-                    let [red, green, blue] = colour.to_bytes();
-                    [key, red, green, blue]
-                };
-                let every = keys.iter().filter(|(_, colour)| colour != everywhere).copied();
-                paint = Some(std::iter::once((0, *everywhere)).chain(every).flat_map(bytes).collect());
-                (KEY_BY_KEY, None)
-            }
-            Light::Breathing { colour, .. } => (BREATHING, Some(*colour)),
-            Light::Cycle { .. } => (CYCLE, None),
-            Light::Wave { .. } => (WAVE, None),
-            Light::Reactive { colour } => (REACTIVE, Some(*colour)),
-            Light::Starlight { colour } => (STARS, Some(*colour)),
-            Light::Ripple { .. } | Light::Painted { .. } => return Err(refused("the keyboard cannot show this light")),
-        };
-        look.effect = effect;
-        if look.brightness == 0 {
-            look.brightness = 100;
-        }
-        if let Some(colour) = colour {
-            look.colours[0] = colour;
-            look.any_colour = false;
-            // Black means any colour to the keyboard: off is what looks the same.
-            if colour == BLACK {
-                look.brightness = 0;
-            }
-        }
+        let (look, paint) = as_light(self.look(profile, told.effect), light)?;
         self.given_once(|keyboard| {
             if let Some(paint) = paint {
                 keyboard.given.insert((profile, PAINT), paint);
             }
             keyboard.show(profile, look)
         })
+    }
+
+    fn live(&self) -> Option<Live> {
+        // By radio, pictures would cost it its battery.
+        let live = if self.is_by_zones() || self.by_radio {
+            Live::by_itself(self.lights())
+        } else {
+            Live::drawn(self.usages().into_iter().map(number_of).collect(), 100)
+        };
+        Some(Live {
+            hides_own: true,
+            // What it never told cannot be given back.
+            may_stay: true,
+            ..live
+        })
+    }
+
+    fn own_light(&mut self) -> Result<Image, Error> {
+        let told = self.told()?;
+        Ok(Image {
+            pieces: vec![(0, vec![told.profile.unwrap_or(1), told.effect])],
+        })
+    }
+
+    fn show_live(&mut self, light: &Light, picture: &[(u8, Rgb)], before: &[(u8, Rgb)]) -> Result<(), Error> {
+        if self.is_by_zones() || self.by_radio {
+            if !self.lights().accepts(light) {
+                return Err(refused("the keyboard cannot show this light"));
+            }
+            let (look, _) = as_light(Look::NEW, light)?;
+            return self.show_once(1, look);
+        }
+        let mut lights = Vec::new();
+        let mut last = 0;
+        for (light, usage) in &self.keys {
+            // A light under no key goes with the one before.
+            if *usage != 0 {
+                last = number_of(*usage);
+            }
+            let colour = colour_in(picture, last);
+            if let Some(colour) = colour.filter(|_| colour != colour_in(before, last)) {
+                let [red, green, blue] = colour.to_bytes();
+                lights.push([*light, red, green, blue]);
+            }
+        }
+        self.give_colours(&lights)
+    }
+
+    fn take_back(&mut self, own: &Image) -> Result<(), Error> {
+        let Some(&[profile, effect]) = own.pieces.first().map(|(_, bytes)| bytes.as_slice()) else {
+            return Ok(());
+        };
+        let look = self.look(profile, effect);
+        self.show_once(profile, look)
     }
 
     fn remap(&mut self, layer: Layer, number: u8, to: Option<Remap>) -> Result<(), Error> {

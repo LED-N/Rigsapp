@@ -18,7 +18,9 @@
 use std::thread::sleep;
 use std::time::Duration;
 
-use super::{BRIGHTNESS, Job, KeptKeyboard, KeyJob, Layer, Shown, accepted, mostly, not_kept, refused};
+use super::{
+    BRIGHTNESS, Job, KeptKeyboard, KeyJob, Layer, Live, Shown, accepted, colour_in, mostly, not_kept, refused,
+};
 use crate::color::Rgb;
 use crate::logitech_hidpp20::options::{DeviceOption, OptionValue};
 use crate::logitech_hidpp20::{Direction, Error, Light, LightKind, Lights};
@@ -42,6 +44,13 @@ const HEADER: usize = 8;
 const BLOCK_MAX: usize = 512;
 const CHUNK: usize = 14;
 const TRIES: usize = 3;
+
+/// The colours of a program: the keyboard shows them, keeps nothing, and goes back to its own
+/// lights by itself a moment after the last ones (OpenRGB).
+const LIVE_COLOURS: u8 = 0x08;
+const LEAVES_MS: u32 = 1500;
+/// The models it is described for.
+const LIT_LIVE: [[u8; 2]; 3] = [[0, 0xCD], [1, 0x0B], [0, 0xA4]];
 
 /// A block, with its number in an [`Image`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1014,6 +1023,28 @@ impl<T: Transport + Send> KeptKeyboard for Aula<T> {
         Ok(())
     }
 
+    fn live(&self) -> Option<Live> {
+        let is_known = self.way == Way::Cable && LIT_LIVE.contains(&self.model.id);
+        let keys = self.keys.iter().map(|(_, usage)| number_of(*usage)).collect();
+        is_known.then(|| Live {
+            leaves_ms: LEAVES_MS,
+            ..Live::drawn(keys, 100)
+        })
+    }
+
+    fn show_live(&mut self, _: &Light, picture: &[(u8, Rgb)], _: &[(u8, Rgb)]) -> Result<(), Error> {
+        if self.live().is_none() {
+            return Err(by_cable_only());
+        }
+        let mut colours = vec![0; 3 * COLOURED];
+        for (place, usage) in &self.keys {
+            if let Some(colour) = colour_in(picture, number_of(*usage)) {
+                colours[3 * usize::from(*place)..][..3].copy_from_slice(&colour.to_bytes());
+            }
+        }
+        self.send_by_cable(LIVE_COLOURS, 0, colours.len(), &colours)
+    }
+
     fn read_image(&mut self) -> Result<Image, Error> {
         let mut pieces = Vec::new();
         for block in Block::KEPT {
@@ -1060,6 +1091,8 @@ mod tests {
         keys: [Vec<u8>; 2],
         colours: Vec<u8>,
         palette: Vec<u8>,
+        /// The last colours of a program.
+        live: Vec<u8>,
         /// Every command that writes.
         writes: Vec<u8>,
         /// How many writes it will still miss.
@@ -1104,6 +1137,7 @@ mod tests {
             keys: [alone, with_fn],
             colours: vec![0; 3 * COLOURED],
             palette,
+            live: Vec::new(),
             writes: Vec::new(),
             deaf: 0,
             queue: Vec::new(),
@@ -1119,6 +1153,11 @@ mod tests {
             3 => &mut state.keys[usize::from(report[2])],
             6 => &mut state.colours,
             0x0A => &mut state.palette,
+            8 => {
+                assert_eq!(report[..HEADER], [6, 8, 0, 0, 1, 0, 0x7A, 1]);
+                state.live = report[HEADER..HEADER + len].to_vec();
+                return None;
+            }
             other => panic!("command {other:02X}"),
         };
         assert_eq!(held.len(), len);
@@ -1244,6 +1283,24 @@ mod tests {
         let state = fake.state();
         assert_eq!((state.colours[12], state.colours[138], state.colours[264]), (255, 0, 9));
         assert_eq!((state.config[KEY_BY_KEY], state.config[EFFECT]), (1, 19));
+    }
+
+    #[test]
+    fn the_colours_of_a_program_are_not_written() {
+        let (mut keyboard, fake) = open([0, 0xCD]);
+        let live = keyboard.live().unwrap();
+        assert!(live.leaves_ms >= 1000 && !live.by_itself);
+        let esc = number_of(0x29);
+        keyboard
+            .show_live(&Light::Off, &[(esc, Rgb::new(1, 2, 3))], &[])
+            .unwrap();
+        assert_eq!(fake.state().live[..6], [1, 2, 3, 0, 0, 0]);
+        assert!(fake.state().writes.is_empty());
+        // Those it is not described for keep their own light.
+        for who in [[0, 0x8F], [3, 0x7C]] {
+            let (mut keyboard, _) = open(who);
+            assert!(keyboard.live().is_none() && keyboard.show_live(&Light::Off, &[], &[]).is_err());
+        }
     }
 
     #[test]

@@ -152,6 +152,8 @@ try {
         Remove-Item -LiteralPath $check -Recurse -Force
     }
     if ($private -ne 'false') { Write-Output "$repository is private: only accounts with access see this release, and applications find no update." }
+    # Whatever a retried download left: the release is online.
+    $global:LASTEXITCODE = 0
     Write-Output "$title is online and downloads correctly: https://github.com/$repository/releases/tag/$tag"
 } finally {
     Pop-Location

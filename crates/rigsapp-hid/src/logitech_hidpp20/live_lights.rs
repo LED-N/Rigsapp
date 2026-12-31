@@ -14,10 +14,11 @@ use std::time::Duration;
 use super::color_led_effects::SET_ZONE_EFFECT;
 use super::error::{Error, Hidpp20ErrorCode};
 use super::report::Message;
-use super::{Hidpp20Device, feature};
+use super::{DEVICE_INDEX_CORDED, Hidpp20Device, feature};
 use rigsapp_core::light_show::Painted;
 
 use crate::color::Rgb;
+use crate::drawn_lights::{is_a_keyboard, still_on_keys};
 use crate::transport::Transport;
 
 // 0x8071
@@ -45,6 +46,8 @@ const NOT_KEPT: u8 = 0;
 const KEY_PAGES: u8 = 3;
 /// How many keys take one colour in one request.
 const KEYS_A_REQUEST: usize = 13;
+/// Between two shades of a drawn picture.
+const STEP: u8 = 17;
 const MAX_ZONES: u8 = 8;
 /// A device that is busy is asked again after these.
 const PATIENCE: [Duration; 3] = [
@@ -400,7 +403,9 @@ impl<T: Transport> Hidpp20Device<T> {
             }
         }
         let country = self.layout_country()?;
-        Ok(Some(Lights::of_zones(zones, keys, country)))
+        let draws = self.draws_on(&keys);
+        let lights = Lights::of_zones(zones, keys, country);
+        Ok(Some(if draws { lights.painted() } else { lights }))
     }
 
     /// The lights of a keyboard that has a colour for each key and the older effects.
@@ -419,8 +424,10 @@ impl<T: Transport> Hidpp20Device<T> {
             return Ok(None);
         }
         let country = self.layout_country()?;
+        let draws = self.draws_on(&keys);
         let mut lights = Lights::of_zones(zones, keys, country);
         lights.older = true;
+        lights.painted = draws;
         // The keys can do these whatever the zones say.
         for kind in [LightKind::Colours, LightKind::Off] {
             if !lights.kinds.contains(&kind) {
@@ -428,6 +435,12 @@ impl<T: Transport> Hidpp20Device<T> {
             }
         }
         Ok(Some(lights))
+    }
+
+    /// Rigsapp draws a scene on a keyboard with a cable only: by radio, a picture takes too long and wears
+    /// the battery down.
+    fn draws_on(&self, keys: &[u8]) -> bool {
+        self.device_index == DEVICE_INDEX_CORDED && is_a_keyboard(keys)
     }
 
     fn layout_country(&mut self) -> Result<Option<u8>, Error> {
@@ -441,6 +454,9 @@ impl<T: Transport> Hidpp20Device<T> {
     pub fn show_light(&mut self, lights: &Lights, light: &Light) -> Result<(), Error> {
         if !lights.accepts(light) {
             return Err(Error::Refused("the device cannot show this light".to_owned()));
+        }
+        if light.kind() == LightKind::Painted {
+            return self.show_light(lights, &still_on_keys(&lights.keys, light));
         }
         let (zones, set_effect, lasting) = if lights.older {
             (feature::COLOR_LED_EFFECTS, SET_ZONE_EFFECT, NOT_KEPT)
@@ -486,6 +502,29 @@ impl<T: Transport> Hidpp20Device<T> {
             }
         }
         Ok(())
+    }
+
+    /// Shows a picture that Rigsapp drew ([`crate::drawn_lights::on_keys`]), over what
+    /// [`Self::show_light`] showed. `before`: the last one, whose keys are not sent again.
+    pub fn draw_keys(&mut self, lights: &Lights, picture: &[(u8, Rgb)], before: &[(u8, Rgb)]) -> Result<(), Error> {
+        // A request has one colour: with fewer of them, a picture takes less time.
+        let rough = |colour: Rgb| {
+            let [r, g, b] = colour
+                .to_bytes()
+                .map(|part| (part.saturating_add(STEP / 2) / STEP).saturating_mul(STEP));
+            Rgb::new(r, g, b)
+        };
+        let rough = |all: &[(u8, Rgb)]| -> Vec<(u8, Rgb)> { all.iter().map(|&(key, one)| (key, rough(one))).collect() };
+        let (mut picture, before) = (rough(picture), rough(before));
+        picture.retain(|one| !before.contains(one));
+        if picture.is_empty() {
+            return Ok(());
+        }
+        if lights.older {
+            return self.paint_older_keys(&picture);
+        }
+        let keys: Vec<u8> = picture.iter().map(|&(key, _)| key).collect();
+        self.paint_keys(&keys, Rgb::new(0, 0, 0), &picture)
     }
 
     fn paint_keys(&mut self, all: &[u8], everywhere: Rgb, some: &[(u8, Rgb)]) -> Result<(), Error> {

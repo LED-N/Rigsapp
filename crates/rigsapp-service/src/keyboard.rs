@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use rigsapp_core::device_db::{DeviceDb, DeviceKind, DeviceSpec};
 use rigsapp_core::game_reports;
 use rigsapp_core::light_show::{Light, MAX_BRIGHTNESS, Show};
-use rigsapp_core::light_sync::{Follower, Follows, Look as SharedLook, Pattern, Sync};
+use rigsapp_core::light_sync::{Follower, Follows, Look as SharedLook, Pattern, Plays, Sync};
 use rigsapp_core::matches::{Game, Look as MatchLook, Looks, Match};
 use rigsapp_devices::keyboard::{self, Board, ColoursStored, KeyboardState, Look, Remembered, stage};
 use rigsapp_devices::keys;
@@ -605,10 +605,14 @@ impl Keyboards {
         for device in self.present.clone() {
             if synced.look_of(&device).is_some()
                 && let Ok(spec) = self.spec(&device)
-                && !plays(&spec)
             {
-                self.show_own_again(&spec);
-                lit = true;
+                if plays(&spec) {
+                    // Its thread leaves it with that.
+                    self.follow(&device, false);
+                } else {
+                    self.show_own_again(&spec);
+                    lit = true;
+                }
             }
         }
         if !lit && self.keyboards.values().all(|known| known.writes == 0) {
@@ -815,6 +819,11 @@ impl Keyboards {
                     _ if look.scene.is_some() && !plays(&spec) => Follows::Nearly(Pattern::Fixed),
                     _ if plays(&spec) || !look.pattern.moves() => Follows::Exactly,
                     _ => Follows::Nearly(Pattern::Fixed),
+                },
+                plays: match self.keyboards.get(&spec.id) {
+                    Some(known) if known.plays_alone() => Plays::Alone,
+                    _ if plays(&spec) => Plays::Drawn,
+                    _ => Plays::Pictured,
                 },
                 id: spec.id,
                 name: spec.name,
@@ -2040,9 +2049,6 @@ colours = [[\"all\", \"000040\"]]
         // Mistakes.
         assert!(refused(keyboards.edit("apex", false, &on(&["nope"], Some(wave.clone())))).contains("nope"));
         assert!(refused(keyboards.edit("apex", false, &on(&[], Some(wave.clone())))).contains("no key"));
-        let mut k70 = device(SimulatedKeyboard::k70());
-        read(&mut keyboards, &mut k70, &place);
-        assert!(refused(keyboards.edit("k70", false, &on(&["a"], Some(wave.clone())))).contains("still colours"));
 
         // A still colour ends the effect of its keys; the reaction has the keys read.
         let details = kept(keyboards.edit("apex", false, &colour(&["a"], "00FF00")));
@@ -2128,27 +2134,14 @@ colours = [[\"all\", \"000040\"]]
         keyboards.set_sync(&sync);
         assert!(matches!(&orders()[..], [Order::Everyday(scene)] if scene.own && !scene.in_step));
 
-        // One Rigsapp plays no effects on: a still rainbow, and it says so.
+        // An older one is drawn on just the same.
         let k70 = DeviceDb::builtin().unwrap().find_id("k70").unwrap().clone();
-        let scene = synced_scene(&k70, &sync.look);
-        assert!(scene.show.is_empty());
-        let colours: BTreeSet<_> = (k70.keys.iter())
-            .filter_map(|key| scene.colours.get(key.led))
-            .map(|colour| (colour.red, colour.green, colour.blue))
-            .collect();
-        assert!(colours.len() > 10, "{}", colours.len());
+        assert!(!synced_scene(&k70, &sync.look).show.is_empty());
 
-        // A ready-made look: a pressed key answers on the first, a still picture of it on the other.
+        // A ready-made look: a pressed key answers.
         let night = SharedLook::of_scene(rigsapp_core::light_show::scene("red-night").unwrap(), 100);
         let apex = DeviceDb::builtin().unwrap().find_id("apex").unwrap().clone();
-        assert!(synced_scene(&apex, &night).reacts());
-        let scene = synced_scene(&k70, &night);
-        assert!(!scene.reacts() && scene.show.is_empty());
-        let lit = (k70.keys.iter()).filter_map(|key| scene.colours.get(key.led));
-        assert!(
-            lit.clone()
-                .all(|colour| colour.red > colour.blue && colour.red > colour.green)
-        );
+        assert!(synced_scene(&apex, &night).reacts() && synced_scene(&k70, &night).reacts());
         sync.left_out.clear();
         sync.look = night;
         keyboards.set_sync(&sync);
@@ -2157,20 +2150,22 @@ colours = [[\"all\", \"000040\"]]
         keyboards.set_sync(&sync);
         assert!(!keyboards.wants_presses());
 
-        // It keeps the last picture it was given: its own is given back before Rigsapp stops.
+        // One that keeps the last picture it was given: its own goes back to its thread, which leaves it
+        // with that, before Rigsapp stops.
         let mut keyboards = super::tests::keyboards(&place, "synced-k70", no_vendor_app);
-        let plugged = Device {
+        let (lights, heard) = Lights::heard();
+        keyboards.lights = lights;
+        keyboards.plugged(&[Device {
             id: "k70".to_owned(),
             ..plugged_apex()
-        };
-        keyboards.plugged(&[plugged]);
-        assert!(keyboards.flush().is_none());
+        }]);
         keyboards.set_sync(&Sync {
             on: true,
             ..Sync::default()
         });
-        assert!(keyboards.flush().is_some());
-        assert!(keyboards.flush().is_none(), "given back once");
+        assert!(keyboards.flush().is_none());
+        let orders: Vec<Order> = heard.borrow().iter().flat_map(|inbox| inbox.try_iter()).collect();
+        assert!(matches!(orders.last(), Some(Order::Everyday(scene)) if !scene.in_step));
     }
 
     /// It says what it shows of each look: something like it, or a still picture.
@@ -2188,12 +2183,20 @@ colours = [[\"all\", \"000040\"]]
         keyboards.keyboards.insert(spec.id.clone(), Known::new(*read));
         let of = |id: &str| SharedLook::of_scene(rigsapp_core::light_show::scene(id).unwrap(), 100);
         for (look, follows) in [
-            (of("embers"), Follows::Nearly(Pattern::Fixed)),
+            (of("embers"), Follows::Nearly(Pattern::Wave)),
             (of("arcade"), Follows::Nearly(Pattern::Fixed)),
             (of("code"), Follows::Nearly(Pattern::Wave)),
             (SharedLook::default(), Follows::Exactly),
         ] {
             assert_eq!(keyboards.followers(&look)[0].follows, follows, "{look:?}");
+        }
+        // The page sorts the looks as the keyboard shows them.
+        for scene in rigsapp_core::light_show::SCENES {
+            let look = SharedLook::of_scene(scene, 100);
+            let follower = keyboards.followers(&look).remove(0);
+            assert_eq!(follower.plays, Plays::Alone);
+            let moves = follower.follows == Follows::Nearly(Pattern::Wave);
+            assert_eq!(follower.plays.moves(&look), moves, "{}", scene.id);
         }
     }
 
@@ -2251,14 +2254,6 @@ colours = [[\"all\", \"000040\"]]
             "{orders:?}"
         );
         assert!(keyboards.wanted_matches().is_empty());
-
-        // The K70 shows still colours only.
-        let k70 = keyboards.spec("k70").unwrap();
-        assert!(!shows_matches(&k70));
-        assert!(matches!(
-            keyboards.edit_match(&k70, Game::League, on),
-            Answer::Now(ReplyBody::Error { .. })
-        ));
     }
 
     #[test]

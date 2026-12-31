@@ -76,7 +76,7 @@ fn print(client: &mut Client) -> Result<(), Box<dyn Error>> {
     for (index, part) in lights.parts.iter().enumerate() {
         let shows = match (part.needs, lights.sync.look_of(&part.id), lights.own.get(&part.id)) {
             (Some(PartNeeds::Helper), ..) => "to turn on once, on the page PC case".to_owned(),
-            (Some(PartNeeds::NoWay), ..) => "its own light: tried on a real one, nothing changes it".to_owned(),
+            (Some(PartNeeds::NoWay), ..) => "its own light: the chip that has it does not answer".to_owned(),
             (Some(PartNeeds::Fans), ..) => "lit only while Rigsapp turns its fans (`service cooling set`)".to_owned(),
             (None, Some(look), _) => format!("the light of all the devices ({})", described(&look)),
             (None, None, None) => "its own light".to_owned(),

@@ -304,7 +304,7 @@ fn the_lights_of_an_msi_board_take_a_colour_and_come_back() {
         assert!(pc.0[1].borrow().light.is_empty(), "looking changes nothing");
         (pc, board)
     };
-    let (pc, mut board) = lit(0xD352, "Z370 GAMING PRO CARBON (MS-7B45)");
+    let (pc, mut board) = lit(0xD352, "B350 TOMAHAWK (MS-7A34)");
     let before = board.read_light().unwrap();
     board.show([255, 128, 0]).unwrap();
     let register = |register| pc.0[1].borrow().light[&register];
@@ -354,8 +354,10 @@ fn the_lights_of_an_msi_board_take_a_colour_and_come_back() {
 
     for (id, name) in [
         (0xD352, "Z370-A PRO (MS-7B47)"),
-        (0xD352, "7B45"),
-        (0xD42B, "Z370 GAMING PRO CARBON (MS-7B45)"),
+        (0xD352, "7A34"),
+        // Its lights have a chip of their own.
+        (0xD352, "Z370 GAMING PRO CARBON (MS-7B45)"),
+        (0xD42B, "B350 TOMAHAWK (MS-7A34)"),
     ] {
         let (_, mut board) = lit(id, name);
         assert!(!board.has_light() && board.show([9, 9, 9]).is_err(), "{name}");

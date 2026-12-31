@@ -4,7 +4,10 @@ use std::thread;
 use std::time::Duration;
 
 use super::proto::{Message, Value};
-use super::{BRIGHTNESS, KeptKeyboard, PROFILE, Shown, accepted, from_percent, merged, not_kept, refused, to_percent};
+use super::{
+    BRIGHTNESS, KeptKeyboard, Live, PROFILE, Shown, accepted, colour_in, from_percent, merged, not_kept, refused,
+    to_percent,
+};
 use crate::color::Rgb;
 use crate::logitech_hidpp20::options::{DeviceOption, OptionValue};
 use crate::logitech_hidpp20::{Direction, Error, Light, LightKind, Lights};
@@ -32,6 +35,8 @@ mod ask {
     pub const PROFILE: u8 = 0x0B;
     pub const DEVICE: u8 = 0x13;
     pub const ACTIVATE: u8 = 0x17;
+    /// Its own lights again, after colours of a program.
+    pub const OWN_LIGHTS: u8 = 0x20;
     pub const BEGIN: u8 = 0x21;
     pub const COLOURS: u8 = 0x23;
     pub const MORE_COLOURS: u8 = 0x24;
@@ -45,13 +50,14 @@ mod ask {
     pub const NAME: u8 = 0x37;
     pub const RAPID: u8 = 0x3D;
 
-    pub const ALL: [u8; 18] = [
+    pub const ALL: [u8; 19] = [
         VERSION,
         SERIAL,
         SAVE_LIGHTS,
         PROFILE,
         DEVICE,
         ACTIVATE,
+        OWN_LIGHTS,
         BEGIN,
         COLOURS,
         MORE_COLOURS,
@@ -66,6 +72,12 @@ mod ask {
         RAPID,
     ];
 }
+
+/// The colours of a program, shown until [`ask::OWN_LIGHTS`]: Wooting's RGB SDK, made for this.
+const LIVE_COLOURS: u8 = 0x0B;
+/// The report that holds them, and how many rows there are.
+const LIVE_REPORT: usize = 5;
+const LIVE_ROWS: usize = 6;
 
 /// The blocks of a profile, and the global one: `(request, block to write)`.
 const COLOURS: (u8, u8) = (ask::COLOURS, 0x0E);
@@ -1304,6 +1316,48 @@ impl<T: Transport + Send> KeptKeyboard for Wooting<T> {
         wanted.push((LIGHTS, core));
         self.write_lights(slot, &wanted)?;
         Ok(())
+    }
+
+    fn live(&self) -> Option<Live> {
+        let keys = self.keys.iter().map(|key| key.number).collect();
+        self.can_change().then(|| Live::drawn(keys, 50))
+    }
+
+    fn lend(&mut self) -> Result<(), Error> {
+        self.tell(ask::BEGIN, 0)
+    }
+
+    fn show_live(&mut self, _: &Light, picture: &[(u8, Rgb)], before: &[(u8, Rgb)]) -> Result<(), Error> {
+        if picture == before {
+            return Ok(());
+        }
+        let mut report = vec![0; SIZES[LIVE_REPORT - 1] + 1];
+        report[..4].copy_from_slice(&[LIVE_REPORT as u8, 0xD1, 0xDA, LIVE_COLOURS]);
+        let mut put = |row: u8, column: u8, colour: Rgb| {
+            let at = 4 + 2 * (usize::from(row) * COLUMNS + usize::from(column));
+            let [low, high, ..] = to_565(colour).to_le_bytes();
+            report[at..at + 2].copy_from_slice(&[low, high]);
+        };
+        // The Fn key has no number: it goes with its neighbour.
+        let (fn_row, fn_column) = (self.fn_key >> 5, self.fn_key & 0x1F);
+        let mut beside = None;
+        for key in self.keys.iter().filter(|key| usize::from(key.row) < LIVE_ROWS) {
+            let Some(colour) = colour_in(picture, key.number) else {
+                continue;
+            };
+            put(key.row, key.column, colour);
+            if key.row == fn_row && key.column < fn_column {
+                beside = Some(colour);
+            }
+        }
+        if let Some(colour) = beside {
+            put(fn_row, fn_column, colour);
+        }
+        Ok(self.transport.write(&report)?)
+    }
+
+    fn take_back(&mut self, _own: &Image) -> Result<(), Error> {
+        self.tell(ask::OWN_LIGHTS, 0)
     }
 
     fn read_image(&mut self) -> Result<Image, Error> {

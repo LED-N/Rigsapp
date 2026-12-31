@@ -3,13 +3,14 @@
 //! **Seen working on one real motherboard: a Gigabyte with the chip 0x5711.**
 //!
 //! - `asus`: Aura, since 2018. Pictures drawn by Rigsapp.
-//! - `gigabyte`: RGB Fusion 2, since 2018. One colour at a time, drawn by Rigsapp.
+//! - `gigabyte`: RGB Fusion 2, since 2018. One colour at a time, or pictures on the 5 V headers,
+//!   drawn by Rigsapp.
 //! - `asrock`: Polychrome USB, since 2019. Its own effects, whose settings it tells: they are
 //!   put back.
 //!
 //! **What may be sent** is a list per maker (`allowed`), checked before every write: what shows a
-//! light until the PC loses its power. What would store it, or change how many lights a
-//! header has and the order of its colours, is never sent.
+//! light until the PC loses its power. What would store it, or change the order of the colours, is
+//! never sent; how many lights a header has, on Gigabyte's only, as long as a picture shows.
 //!
 //! Left out: MSI's (a wrong report once broke some motherboards for good, and nobody here can
 //! try one), and every motherboard whose lights are on the bus of the memory modules.
@@ -98,8 +99,11 @@ impl Family {
             LightKind::Cycle,
             LightKind::Wave,
         ];
-        let kinds = if self == Self::Gigabyte { &KINDS[..4] } else { &KINDS };
-        Lights::drawn(kinds, vec![1])
+        let lights = Lights::drawn(&KINDS, vec![1]);
+        match self {
+            Self::Asus | Self::Gigabyte => lights.painted(),
+            Self::Asrock => lights,
+        }
     }
 
     fn report_id(self) -> u8 {
@@ -200,13 +204,15 @@ pub struct Board<T> {
     /// The last light shown, and when; when the lights were last taken.
     shown: Option<(Light, Instant)>,
     taken: Option<Instant>,
+    /// Gigabyte: the headers wait for pictures.
+    paints: bool,
+    /// Gigabyte: the lengths of the headers, to put back after the pictures.
+    lengths: Option<[u8; 3]>,
 }
 
 enum Ready {
     Asus(asus::Layout),
-    Gigabyte {
-        by_windows: bool,
-    },
+    Gigabyte(gigabyte::Chip),
     /// What each zone showed.
     Asrock(Vec<asrock::Zone>),
 }
@@ -221,6 +227,8 @@ impl<T: Transport> Board<T> {
             ready: None,
             shown: None,
             taken: None,
+            paints: false,
+            lengths: None,
         }
     }
 
@@ -240,9 +248,7 @@ impl<T: Transport> Board<T> {
             Some(ready) => ready,
             None => match self.family {
                 Family::Asus => Ready::Asus(asus::start(self)?),
-                Family::Gigabyte => Ready::Gigabyte {
-                    by_windows: gigabyte::start(self)?,
-                },
+                Family::Gigabyte => Ready::Gigabyte(gigabyte::start(self)?),
                 Family::Asrock => Ready::Asrock(asrock::read(self)?),
             },
         };
@@ -261,7 +267,7 @@ impl<T: Transport> Board<T> {
         let again = anew || self.taken.is_none_or(|taken| taken.elapsed() >= AGAIN);
         match ready {
             Ready::Asus(layout) if anew => asus::take(self, layout)?,
-            Ready::Gigabyte { by_windows } if again => gigabyte::take(self, *by_windows, anew)?,
+            Ready::Gigabyte(chip) if again => gigabyte::take(self, chip, anew)?,
             _ => {}
         }
         if again {
@@ -269,7 +275,7 @@ impl<T: Transport> Board<T> {
         }
         match ready {
             Ready::Asus(layout) => asus::light(self, layout, light, ms),
-            Ready::Gigabyte { .. } => gigabyte::light(self, light, ms),
+            Ready::Gigabyte(chip) => gigabyte::light(self, chip, light, ms),
             Ready::Asrock(zones) => asrock::light(self, zones, light),
         }
     }
@@ -283,6 +289,11 @@ impl<T: Transport> Board<T> {
                 asrock::give_back(self, &zones)?;
                 self.ready = None;
                 Ok(())
+            }
+            Some(Ready::Gigabyte(chip)) if chip.paints(last) => {
+                let _turn = turn()?;
+                self.shown = None;
+                gigabyte::end_picture(self, last, ms)
             }
             Some(_) if crate::coolers::moves(last) => {
                 // A breath stops where it is brightest, never in the dark.
@@ -346,6 +357,8 @@ mod tests {
         asked: u8,
         /// Gigabyte: what it says of itself.
         chip: Vec<u8>,
+        /// Then the orders of its other headers.
+        others: Vec<u8>,
     }
 
     impl Transport for &mut Simulated {
@@ -408,13 +421,14 @@ mod tests {
 
         fn send_feature(&mut self, report: &[u8]) -> Result<(), TransportError> {
             assert_eq!(report.len(), 64);
+            self.asked = report[1];
             self.written.push(report.to_vec());
             Ok(())
         }
 
         fn read_feature(&mut self, report_id: u8) -> Result<Vec<u8>, TransportError> {
             assert_eq!(report_id, 0xCC);
-            Ok(self.chip.clone())
+            Ok(if self.asked == 0x61 { &self.others } else { &self.chip }.clone())
         }
     }
 
@@ -496,6 +510,93 @@ mod tests {
         assert_eq!(colour(18), [100, 22, 0], "left lit");
     }
 
+    const WAVE: Light = Light::Wave {
+        period_ms: 5000,
+        brightness: 100,
+        direction: Direction::Right,
+    };
+
+    #[test]
+    fn gigabyte_shows_pictures_on_its_headers() {
+        let mut chip = chip(3);
+        // Two headers for strips, the second with a longer one; then a third, blue first.
+        chip[8] = 0x20;
+        chip[44..52].copy_from_slice(&[2, 0, 1, 0, 2, 1, 0, 0]);
+        let mut others = vec![0; 64];
+        (others[0], others[6]) = (0xCC, 2);
+        others[5] = 1;
+        let mut io = Simulated {
+            chip,
+            others,
+            ..Simulated::default()
+        };
+        let mut board = Board::new(&mut io, Family::Gigabyte, 0x5711);
+        let mut written = Vec::new();
+        for step in 0..6 {
+            let before = board.io.written.len();
+            match step {
+                0 | 1 => board.light(&WAVE, step * 100).unwrap(),
+                2 => board.light(&still(255, 0, 0), 0).unwrap(),
+                3 => board.light(&WAVE, 0).unwrap(),
+                4 => {
+                    board.forget_start();
+                    board.light(&WAVE, 0).unwrap();
+                }
+                _ => board.end_light(&WAVE, 0).unwrap(),
+            }
+            written.push(board.io.written[before..].to_vec());
+        }
+        let starts = |step: usize| -> Vec<[u8; 5]> {
+            written[step]
+                .iter()
+                .map(|report| report[..5].try_into().unwrap())
+                .collect()
+        };
+        let picture = [
+            [0xCC, 0x58, 0, 0, 57],
+            [0xCC, 0x58, 57, 0, 57],
+            [0xCC, 0x58, 114, 0, 57],
+            [0xCC, 0x59, 0, 0, 57],
+            [0xCC, 0x59, 57, 0, 57],
+            [0xCC, 0x59, 114, 0, 57],
+            [0xCC, 0x59, 171, 0, 57],
+            [0xCC, 0x59, 228, 0, 57],
+            [0xCC, 0x59, 29, 1, 57],
+            [0xCC, 0x62, 0, 0, 57],
+            [0xCC, 0x62, 57, 0, 57],
+            [0xCC, 0x62, 114, 0, 57],
+        ];
+        // Its other groups, one colour each, and "show them".
+        let others = 11 - 3 + 1;
+        let first = starts(0);
+        let taken = 2 + 3 + 11 + 1;
+        assert_eq!(
+            first[taken],
+            [0xCC, 0x34, 0x21, 0x01, 0],
+            "longer where it was the shortest"
+        );
+        assert_eq!(first[taken + 1], [0xCC, 0x32, 0x0B, 0, 0]);
+        assert_eq!(first[taken + 2..].len(), others + picture.len());
+        assert_eq!(first[first.len() - picture.len()..], picture);
+        assert_eq!(starts(1).len(), others + picture.len(), "only the picture afterwards");
+        // The first light is red, the seventh, across the ring, is the opposite.
+        let light = |report: usize, number: usize| {
+            let report = &written[0][first.len() - picture.len() + report];
+            <[u8; 3]>::try_from(&report[5 + number * 3..][..3]).unwrap()
+        };
+        assert_eq!((light(0, 0), light(0, 6)), ([0, 255, 0], [255, 0, 255]), "green first");
+        assert_eq!((light(3, 0), light(9, 0)), ([255, 0, 0], [0, 0, 255]), "each its order");
+        assert_eq!(light(0, 0), light(0, 12), "each fan has the whole rainbow");
+
+        let back = [[0xCC, 0x32, 0, 0, 0], [0xCC, 0x34, 0x20, 0, 0]];
+        assert_eq!(starts(2)[..2], back, "the lengths it had");
+        assert_eq!(starts(2).len(), 2 + 11 + 1);
+        assert_eq!(starts(3)[..2], first[taken..taken + 2]);
+        assert!(starts(4).contains(&back[1]), "even after the PC slept");
+        assert_eq!(starts(5)[..2], back);
+        assert_eq!(starts(5).len(), 2 + 11 + 1, "one colour stays");
+    }
+
     #[test]
     fn gigabyte_takes_its_newest_chips_back_from_windows() {
         let mut io = Simulated {
@@ -505,7 +606,8 @@ mod tests {
         let mut board = Board::new(&mut io, Family::Gigabyte, 0x5711);
         board.light(&still(1, 2, 3), 0).unwrap();
         drop(board);
-        let starts: Vec<_> = io.written.iter().map(|report| report[..4].to_vec()).collect();
+        let mut starts: Vec<_> = io.written.iter().map(|report| report[..4].to_vec()).collect();
+        assert_eq!(starts.remove(1), [0xCC, 0x61, 0, 0]);
         assert_eq!(starts[1], [0xCC, 0x48, 0, 0]);
         assert_eq!(starts[4 + 8], [0xCC, 0x90, 0, 0]);
         assert_eq!(starts[4 + 10], [0xCC, 0x92, 0, 0]);
@@ -530,7 +632,7 @@ mod tests {
     fn lights_taken_by_another_program_are_taken_back() {
         for (family, product, start, take, light) in [
             // Its groups are emptied for a new light only.
-            (Family::Gigabyte, 0x5711, 1, [3, 3 + 11 + 1], 11 + 1),
+            (Family::Gigabyte, 0x5711, 2, [3, 3 + 11 + 1], 11 + 1),
             (Family::Asus, 0x19AF, 0, [0, 3], 13),
         ] {
             let mut io = Simulated {
@@ -587,14 +689,26 @@ mod tests {
         }
         for command in 0..=0xFF {
             let group = matches!(command, 0x20..=0x27 | 0x90..=0x92);
-            let short = group || [0x31, 0x32, 0x48, 0x60].contains(&command);
+            let short = group || [0x31, 0x32, 0x48, 0x60, 0x61].contains(&command);
             assert_eq!(gigabyte::allowed(&[0xCC, command, 0]), short, "{command:X}");
-            assert!(!gigabyte::allowed(&[0xCC, command, 1]), "{command:X}");
+            assert_eq!(gigabyte::allowed(&[0xCC, command, 1]), command == 0x32, "{command:X}");
             assert!(!gigabyte::allowed(&[0xCC, command, 0, 0]), "{command:X}");
             let mut effect = [0; 17];
             (effect[0], effect[1], effect[2], effect[11]) = (0xCC, command, 1, 1);
             assert_eq!(gigabyte::allowed(&effect), command == 0x20, "{command:X}");
+            let picture = [0xCC, command, 0, 0, 3, 1, 2, 3];
+            let header = matches!(command, 0x58 | 0x59 | 0x62..=0x65);
+            assert_eq!(gigabyte::allowed(&picture), header, "{command:X}");
+            let lengths = [0xCC, command, 0x11, 0x44, 0];
+            assert_eq!(gigabyte::allowed(&lengths), command == 0x34, "{command:X}");
         }
+        assert!(!gigabyte::allowed(&[0xCC, 0x34, 0x15, 0, 0]), "no such length");
+        assert!(!gigabyte::allowed(&[0xCC, 0x32, 0x04]), "no such header");
+        assert!(
+            !gigabyte::allowed(&[0xCC, 0x58, 0x56, 1, 3, 1, 2, 3]),
+            "beyond the last one"
+        );
+        assert!(!gigabyte::allowed(&[0xCC, 0x58, 0, 0, 6, 1, 2, 3]), "not what it says");
         for command in (0..=0xFF).filter(|command| ![0x10, 0x11, 0x14].contains(command)) {
             assert!(!asrock::allowed(&[0, command, 0, 1]), "{command:X}");
         }
@@ -618,11 +732,8 @@ mod tests {
             [(Family::Asus, vec!["a"]), (Family::Gigabyte, vec!["f"])],
             "of Gigabyte's two, the one that takes the light"
         );
-        let wave = Light::Wave {
-            period_ms: 5000,
-            brightness: 100,
-            direction: Direction::Right,
-        };
-        assert!(Family::Asus.lights().accepts(&wave) && !Family::Gigabyte.lights().accepts(&wave));
+        for family in [Family::Asus, Family::Gigabyte, Family::Asrock] {
+            assert!(family.lights().accepts(&WAVE));
+        }
     }
 }

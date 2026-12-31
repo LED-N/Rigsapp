@@ -47,6 +47,7 @@ impl Lamp {
                 Some(PartNeeds::NoWay) => return None,
                 None => follows,
             },
+            plays: light_sync::plays_of(&self.lights),
             keeps_last: self.afterwards == Afterwards::Stays,
         })
     }

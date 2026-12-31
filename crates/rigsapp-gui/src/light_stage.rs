@@ -9,8 +9,8 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
-use rigsapp_core::light_show::{Colour, Painted, Point};
-use rigsapp_core::light_sync::Pattern;
+use rigsapp_core::light_show::{Canvas, Colour, Effect, Painted, Point, alone};
+use rigsapp_core::light_sync::{Look, Pattern};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::scene_art;
@@ -57,6 +57,8 @@ pub struct Shown {
     pub typed: bool,
     /// A picture of it that does not move.
     pub still: bool,
+    /// It plays the scene its own way, with its nearest effect.
+    pub alone: bool,
 }
 
 impl Shown {
@@ -92,7 +94,9 @@ impl Shown {
         let colours: Vec<Colour> = if self.typed {
             scene_art::keyboard(scene, period, (COLUMNS, ROWS), time, dim)
         } else {
-            let canvas = scene.canvas(period, dim, ((COLUMNS - 1) as f32, (ROWS - 1) as f32));
+            let size = ((COLUMNS - 1) as f32, (ROWS - 1) as f32);
+            let own = self.own_effect(scene).map(|effect| Canvas::new(effect, size));
+            let canvas = own.unwrap_or_else(|| scene.canvas(period, dim, size));
             let ms = if self.still {
                 canvas.still_ms()
             } else {
@@ -113,6 +117,21 @@ impl Shown {
             .into_iter()
             .map(|colour| colour.0.map(|part| f32::from(part) / 255.0))
             .collect()
+    }
+
+    /// What a keyboard that plays the scene by itself shows.
+    fn own_effect(&self, scene: &Painted) -> Option<Effect> {
+        if !self.alone {
+            return None;
+        }
+        let look = Look {
+            pattern: self.pattern,
+            colour: self.colour,
+            period_ms: self.period_ms,
+            brightness: (self.brightness * 100.0).round() as u8,
+            scene: Some(*scene),
+        };
+        alone::drawn(&look.alone()?, self.period_ms.into())
     }
 
     fn moves(&self) -> bool {
@@ -607,6 +626,7 @@ mod tests {
         scene: None,
         typed: false,
         still: false,
+        alone: false,
     };
 
     /// Two grey squares with a light in their middle.

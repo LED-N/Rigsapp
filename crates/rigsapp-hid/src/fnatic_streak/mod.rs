@@ -47,7 +47,7 @@ use std::time::{Duration, Instant};
 
 pub use competition::{Competition, MAX_BRIGHTNESS as MAX_COMPETITION_BRIGHTNESS};
 pub use discovery::{StreakEndpoint, find_endpoints};
-pub use effect::{Direction, Effect, FadeStyle, Format, MAX_SPEED, MAX_STOPS, Stop, Style};
+pub use effect::{Direction, Effect, FadeStyle, Format, Layers, MAX_SPEED, MAX_STOPS, Stop, Style};
 pub use memory::{Memory, MemoryBackup, ProfileImage};
 
 use crate::color::Rgb;
@@ -127,7 +127,8 @@ pub fn access(request: &[u8]) -> Option<Access> {
         [SHOW, effect @ ..]
             if Effect::parse(effect, Format::V1)
                 .or(Effect::parse(effect, Format::V2))
-                .is_some() =>
+                .is_some()
+                || Layers::parse(effect).is_some() =>
         {
             Some(Access::Volatile)
         }
@@ -360,8 +361,20 @@ impl<T: Transport> StreakDevice<T> {
     /// answer the request that comes next: without that, pictures sent one after the other
     /// could reach it while it still works on the one before.
     fn show_as(&mut self, effect: &Effect, format: Format) -> Result<(), Error> {
+        self.show_bytes(&effect.to_bytes(format))
+    }
+
+    /// See [`Layers`].
+    pub fn play_layers(&mut self, layers: &Layers) -> Result<(), Error> {
+        match self.format()? {
+            Format::V1 => Err(Error::UnknownFirmware(1)),
+            Format::V2 => self.show_bytes(&layers.to_bytes()),
+        }
+    }
+
+    fn show_bytes(&mut self, lighting: &[u8]) -> Result<(), Error> {
         let mut request = vec![command::SHOW];
-        request.extend(effect.to_bytes(format));
+        request.extend(lighting);
         check(&request, Access::Volatile)?;
         let _alone = alone()?;
         self.send(&request)?;

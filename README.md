@@ -112,7 +112,7 @@ Logitech, Razer, Corsair, SteelSeries, HyperX, ASUS ROG, Wooting, Keychron, Glor
 | Logitech G502 X LIGHTSPEED | Sensitivity, battery and profiles read, backup |
 | Logitech Brio 300 | Background in other programs |
 | Philips Hue Bridge, a bulb and a strip | Found, linked, switched to white |
-| MSI Z370 motherboard, NVIDIA RTX 3060 Ti | Fan speeds |
+| MSI Z370 motherboard, NVIDIA RTX 3060 Ti | Fan speeds; the motherboard's lights (Z370 GAMING PRO CARBON) |
 
 The match display hasn't been through a real match yet either. Every model, with its limits, is in the [compatibility table](docs/compatibilite.md) (in French).
 

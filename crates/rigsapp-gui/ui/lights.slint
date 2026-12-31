@@ -27,7 +27,7 @@ export struct LitDevice {
     kind: string,
     follows: bool,
     // What it shows, when it is not the light chosen: "fixed", "breathing" or "cycle"; "main": the
-    // main colour of the look; "simpler": the look, as far as it can; "picture": the
+    // main colour of the look; "simpler": the look, as far as it can; "own-way": with an effect of its own, near it; "picture": the
     // colours of its keys, which do not move; "never":
     // it would keep each change in its memory; "fans": RigsApp would have to set its fans; "helper":
     // the page of the lights inside the PC adds what it needs.
@@ -97,8 +97,9 @@ export global LightSync {
     in-out property <float> speed;
     in-out property <float> brightness: 100;
     in-out property <[LitDevice]> devices;
-    // The ready-made looks, and the user's own.
+    // The ready-made looks that move on the devices lit, those that stay still, and the user's own.
     in-out property <[LookTile]> looks;
+    in-out property <[LookTile]> still-looks;
     in-out property <[LookTile]> mine;
     // The ready-made look that is on, or that the one on comes from; "": a simple effect.
     in-out property <string> look-id;
@@ -107,6 +108,7 @@ export global LightSync {
     in-out property <string> look-name;
     // Not as it was made any more.
     in-out property <bool> look-changed;
+    // Something moves on one of the devices: it has a speed.
     in-out property <bool> look-moves;
     in-out property <[color]> tints;
     // What a pressed key does: 0 nothing, 1 itself, 2 a halo, 3 its row, 4 a ripple.
@@ -131,7 +133,7 @@ export global LightSync {
     callback set-speed(float);
     callback set-brightness(float);
     callback set-follows(string, bool);
-    callback choose-look(int);
+    callback choose-look(string);
     callback choose-mine(int);
     // Past the last of `tints`: `press-colour`.
     callback set-tint(int, color);
@@ -164,6 +166,7 @@ component StagedDevice {
     property <string> state: !LightSync.on ? Kinds.name(root.device.kind) :
         !root.device.follows ? @tr("Keeps its own light") :
         root.device.instead == "picture" ? @tr("Its colors, not moving") :
+        root.device.instead == "own-way" ? @tr("Moves in its own way") :
         root.device.instead == "simpler" ? @tr("A simpler version") :
         root.device.instead == "main" ? @tr("Its main color only") :
         root.device.instead == "fixed" ? @tr("Stays static") :
@@ -356,6 +359,8 @@ component Colours inherits VerticalLayout {
 export component LookSettings inherits VerticalLayout {
     in property <length> room;
     in property <LightLook> look;
+    // `false`: it stays still on every device, whatever its speed.
+    in property <bool> moves: true;
     callback set-colour(color);
     callback type-colour(string);
     callback set-speed(float);
@@ -372,7 +377,7 @@ export component LookSettings inherits VerticalLayout {
             picked(colour) => { root.set-colour(colour); }
             typed(text) => { root.type-colour(text); }
         }
-        if !root.coloured: SpeedSlider {
+        if !root.coloured && root.moves: SpeedSlider {
             width: root.half;
             value: root.look.speed;
             changed(value) => { root.set-speed(value); }
@@ -380,7 +385,7 @@ export component LookSettings inherits VerticalLayout {
         VerticalLayout {
             width: root.half;
             alignment: start;
-            if root.look.pattern == 1: SpeedSlider {
+            if root.look.pattern == 1 && root.moves: SpeedSlider {
                 value: root.look.speed;
                 changed(value) => { root.set-speed(value); }
             }
@@ -397,7 +402,7 @@ export component LookSettings inherits VerticalLayout {
             picked(colour) => { root.set-colour(colour); }
             typed(text) => { root.type-colour(text); }
         }
-        if root.look.pattern > 0: SpeedSlider {
+        if root.look.pattern > 0 && root.moves: SpeedSlider {
             value: root.look.speed;
             changed(value) => { root.set-speed(value); }
         }
@@ -731,6 +736,29 @@ component Notes inherits VerticalLayout {
     }
 }
 
+// The ready-made looks that move on the user's devices, or those that do not.
+component ReadyLooks inherits VerticalLayout {
+    in property <string> title;
+    in property <length> room;
+    in property <[LookTile]> looks;
+    in property <bool> all;
+    in property <int> rows;
+    spacing: 8px;
+    Text {
+        text: root.title;
+        color: Theme.text-soft;
+        font-weight: 600;
+    }
+    Gallery {
+        width: root.room;
+        looks: root.looks;
+        current-id: LightSync.on && LightSync.look-open < 0 ? LightSync.look-id : "";
+        all: root.all;
+        rows: root.rows;
+        chosen(index) => { LightSync.choose-look(root.looks[index].id); }
+    }
+}
+
 // Every light there is to choose from.
 component LightPicker inherits VerticalLayout {
     in property <length> room;
@@ -751,17 +779,23 @@ component LightPicker inherits VerticalLayout {
             chosen(index) => { root.kind = index; }
         }
         if root.kind == 0: LinkButton {
-            text: root.all ? @tr("Show fewer") : @tr("See all {}", LightSync.looks.length);
+            text: root.all ? @tr("Show fewer") : @tr("See all {}", LightSync.looks.length + LightSync.still-looks.length);
             clicked => { root.all = !root.all; }
         }
     }
-    if root.kind == 0: Gallery {
-        width: root.room;
+    if root.kind == 0 && LightSync.looks.length > 0: ReadyLooks {
+        title: @tr("looks" => "Animated");
+        room: root.room;
         looks: LightSync.looks;
-        current-id: LightSync.on && LightSync.look-open < 0 ? LightSync.look-id : "";
         all: root.all;
-        rows: root.rows;
-        chosen(index) => { LightSync.choose-look(index); }
+        rows: LightSync.still-looks.length > 0 ? max(2, root.rows - 1) : root.rows;
+    }
+    if root.kind == 0 && LightSync.still-looks.length > 0: ReadyLooks {
+        title: @tr("looks" => "Static");
+        room: root.room;
+        looks: LightSync.still-looks;
+        all: root.all;
+        rows: LightSync.looks.length > 0 ? 1 : root.rows;
     }
     if root.kind == 1 && LightSync.mine.length > 0: Gallery {
         width: root.room;
@@ -792,6 +826,7 @@ component LightEditor inherits VerticalLayout {
     if LightSync.on && LightSync.look-id != "": LookEditor { room: root.room; }
     if LightSync.on && LightSync.look-id == "": LookSettings {
         room: root.room;
+        moves: LightSync.look-moves;
         look: {
             pattern: LightSync.pattern,
             colour: LightSync.colour,
