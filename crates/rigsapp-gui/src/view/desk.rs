@@ -31,8 +31,8 @@ fn named(devices: Vec<Gear>) -> Vec<DockEntry> {
 pub fn dock(devices: Vec<Gear>, navigation: &[Gear]) -> Vec<DockEntry> {
     let order = |kind: &str| {
         [
-            "mouse",
             "keyboard",
+            "mouse",
             "headset",
             "microphone",
             "webcam",
@@ -109,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn every_device_is_at_the_foot_of_the_window_once() {
+    fn every_device_is_in_the_menu_once() {
         let page = |page, gear: Gear| Gear { page, ..gear };
         let devices = vec![
             page(0, gear("headset", "h")),
@@ -126,8 +126,8 @@ mod tests {
             .iter()
             .map(|entry| (entry.key.as_str(), entry.gear.page))
             .collect();
-        assert_eq!(shown, [("m", 2), ("n", 2), ("k", 3), ("h", 0), ("", 1)]);
-        assert!(found[0].gear.several && found[1].gear.several && !found[2].gear.several);
+        assert_eq!(shown, [("k", 3), ("m", 2), ("n", 2), ("h", 0), ("", 1)]);
+        assert!(found[1].gear.several && found[2].gear.several && !found[0].gear.several);
     }
 
     #[test]

@@ -7,8 +7,12 @@
 
 import { Theme } from "theme.slint";
 import { LinkButton, SecondaryButton } from "widgets.slint";
+import { DropMenu, MenuRow } from "menu.slint";
+import { Arrives, Motion, Pop } from "motion.slint";
 import { LineEdit } from "field.slint";
-import { Drawers, EffectArt, Hint, ListChoice, PageFoot, PageTitle, PictureTile, Rule, SectionBar, SectionTab, Sections, SettingRow, SwitchRow, WordSlider } from "parts.slint";
+import { Glyph } from "glyph.slint";
+import { Drawings } from "model.slint";
+import { Consent, DropButton, EffectArt, Hint, PageFoot, Sections, SettingRow, WordSlider } from "parts.slint";
 
 // A cooler, a hub, the motherboard or a graphics card.
 export struct FanUnit {
@@ -39,6 +43,12 @@ export struct FanRow {
     stalled: bool,
     // It turns the same whatever it is asked.
     unmoved: bool,
+    // Its device, and its place there.
+    unit: int,
+    row: int,
+    // The device's name, when another fan has the same one.
+    of: string,
+    place: string,
 }
 
 export struct FanPoint {
@@ -76,6 +86,11 @@ export global Fans {
     in-out property <int> unit;
     in-out property <[FanRow]> rows;
     in-out property <int> row;
+    // Those of every device, and the first that turns; -1: none.
+    in-out property <[FanRow]> all;
+    in-out property <int> turning: -1;
+    // The point of the curve last held.
+    in-out property <int> picked: -1;
     in-out property <FanCard> card;
     in-out property <[FanPoint]> points;
     // The same, a new list at each change: the line is drawn from it.
@@ -121,27 +136,22 @@ export global Fans {
 
     out property <[string]> modes: [@tr("Original"), @tr("Quiet"), @tr("Balanced"), @tr("Performance"), @tr("Fixed speed"), @tr("My curve")];
 
-    out property <[string]> mode-icons: ["arrow-counter-clockwise", "leaf", "scales", "lightning", "gauge", "wave-sine"]; // icon
-    out property <[color]> mode-hues: [Theme.kind-none, Theme.kind-key, Theme.kind-click, Theme.kind-device, Theme.kind-pc, Theme.kind-macro];
-
-    // From cold to hot; below 0: not known.
-    public pure function heat(celsius: int) -> color {
-        return celsius < 0 ? Theme.kind-click : celsius < 38 ? Theme.kind-click : celsius < 48 ? Theme.kind-key : celsius < 60 ? Theme.kind-pc : celsius < 75 ? Theme.kind-device : #F66D67;
-    }
+    out property <[string]> mode-icons: ["arrow-counter-clockwise", "moon", "sliders-horizontal", "lightning", "gauge", "wave-sine"]; // icon
 
     public pure function fan-name(fan: FanRow) -> string {
         return fan.name != "" ? fan.name :
+            fan.place == "graphics" && !fan.pump ? (fan.number <= 1 ? @tr("Graphics card") : @tr("Graphics card") + " " + fan.number) :
             fan.pump && fan.number == 0 ? @tr("Pump") :
             fan.pump ? @tr("Pump {}", fan.number) : @tr("Fan {}", fan.number);
     }
     public pure function unit-name(unit: FanUnit) -> string {
         return unit.place == "motherboard" ? @tr("Motherboard") : unit.place == "graphics" ? @tr("Graphics card") : unit.name;
     }
-    public pure function source-name(source: string) -> string {
-        return source == "processor" ? @tr("The processor") :
-            source == "graphics" ? @tr("The graphics card") :
-            source == "hottest" ? @tr("Processor or graphics card, whichever is hotter") :
-            source == "liquid" ? @tr("The coolant") : @tr("Probe {}", source);
+    public pure function follows(source: string) -> string {
+        return source == "processor" ? @tr("Follows the processor") :
+            source == "graphics" ? @tr("Follows the graphics card") :
+            source == "hottest" ? @tr("Follows the hottest one") :
+            source == "liquid" ? @tr("Follows the water") : @tr("Follows probe {}", source);
     }
     public pure function speed-text(fan: FanRow) -> string {
         return fan.stalled ? @tr("Stopped") :
@@ -151,13 +161,18 @@ export global Fans {
     }
 }
 
-// A fan of the list: its name, how fast it turns, how it is set.
-component FanLine {
+// A fan of the list: how fast it turns, seen, and its name.
+component FanTile {
     in property <FanRow> fan;
     in property <bool> chosen;
+    // Where the blades are, for one that turns 1000 times a minute.
+    in property <float> turn;
     callback clicked();
+    property <length> side: 80px;
+    property <float> pace: root.fan.stalled ? 0 : root.fan.rpm >= 0 ? root.fan.rpm / 1000 : max(0, root.fan.speed) / 60;
+    property <color> hue: root.fan.stalled ? Theme.warning : root.chosen ? Theme.tint : #7FA5A3;
 
-    height: 52px;
+    height: 170px;
     accessible-role: list-item;
     accessible-label: Fans.fan-name(root.fan) + ", " + Fans.speed-text(root.fan);
     accessible-item-selectable: true;
@@ -165,63 +180,90 @@ component FanLine {
     accessible-action-default => { root.clicked(); }
     forward-focus: focus;
 
-    Rectangle {
-        background: root.chosen ? Theme.card-hover : touch.has-hover ? Theme.nav-hover : transparent;
-    }
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.line;
-    }
-    if root.chosen: Rectangle {
-        x: 0;
-        width: 3px;
-        background: Theme.accent;
-    }
-    HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 12px;
-        spacing: 12px;
-        VerticalLayout {
-            alignment: center;
-            spacing: 2px;
-            horizontal-stretch: 1;
+    Pop {
+        Rectangle {
+            Rectangle {
+                border-radius: 10px;
+                background: root.chosen ? Theme.tint.with-alpha(0.22) : touch.has-hover ? #FFFFFF17 : #FFFFFF0B;
+                border-width: root.chosen || focus.has-focus ? 1.5px : 0px;
+                border-color: focus.has-focus ? Theme.text : Theme.tint;
+                animate background { duration: Theme.quick; }
+            }
+            if !root.fan.pump: Image {
+                x: (parent.width - self.width) / 2;
+                y: 25px;
+                width: root.side;
+                height: root.side;
+                source: Drawings.fan(root.turn * root.pace, round(root.side / 1phx), root.hue);
+            }
+            if root.fan.pump: Glyph {
+                x: (parent.width - self.width) / 2;
+                y: 25px + (root.side - self.height) / 2;
+                side: 47px;
+                name: "drop"; // icon
+                hue: root.hue;
+            }
             Text {
+                x: 8px;
+                y: 117px;
+                width: parent.width - 16px;
                 text: Fans.fan-name(root.fan);
+                font-size: 13.9px;
                 font-weight: 600;
-                color: root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+                color: Theme.text;
+                horizontal-alignment: center;
                 overflow: elide;
             }
             Text {
-                text: Fans.speed-text(root.fan);
-                font-size: Theme.small-size;
-                color: root.fan.stalled ? Theme.warning : Theme.text-label;
+                x: 8px;
+                y: 139px;
+                width: parent.width - 16px;
+                text: (root.fan.of != "" ? root.fan.of + ", " : "") + Fans.speed-text(root.fan);
+                font-size: 12.2px;
+                color: root.fan.stalled ? Theme.warning : Theme.text-soft;
+                horizontal-alignment: center;
                 overflow: elide;
             }
-        }
-        Text {
-            text: root.fan.settable ? Fans.modes[root.fan.mode] : @tr("Read only");
-            color: root.fan.settable && root.fan.mode > 0 ? Fans.mode-hues[root.fan.mode] : Theme.text-label;
-            vertical-alignment: center;
-        }
-    }
-    focus := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    reject
+                }
             }
-            reject
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
         }
     }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+}
+
+component FanList inherits Rectangle {
+    in property <length> room;
+    property <int> columns: max(2, floor((root.room + 10px) / 190px));
+    property <length> step: (root.room + 10px) / root.columns;
+    property <float> turn;
+    height: ceil(Fans.all.length / root.columns) * 180px - 10px;
+    Timer {
+        interval: 60ms;
+        // Only seen in front.
+        running: EffectArt.awake;
+        triggered => { root.turn = mod(root.turn + 11, 36000); }
     }
-    if focus.has-focus: Rectangle {
-        border-width: 2px;
-        border-color: Theme.accent;
-        border-radius: Theme.radius;
+    for fan[index] in Fans.all: FanTile {
+        x: mod(index, root.columns) * root.step;
+        y: floor(index / root.columns) * 180px;
+        width: root.step - 10px;
+        fan: fan;
+        turn: root.turn;
+        chosen: fan.unit == Fans.unit && fan.row == Fans.row;
+        clicked => {
+            Fans.select-unit(fan.unit);
+            Fans.select(fan.row);
+        }
     }
 }
 
@@ -230,11 +272,11 @@ component FanLine {
 component CurveChart {
     in property <bool> editable;
     in property <length> room;
-    in-out property <int> selected: -1;
+    in-out property <int> selected <=> Fans.picked;
     property <FanCard> card: Fans.card;
-    property <length> left: 40px;
-    property <length> plot-width: root.room - root.left - 12px;
-    property <length> plot-height: 170px;
+    property <length> left: 26px;
+    property <length> plot-width: root.room - root.left - 20px;
+    property <length> plot-height: 196px;
     property <float> span: max(1, root.card.to - root.card.from);
     property <float> ease: root.card.fan.speed >= 0 ? root.card.fan.speed : 0;
 
@@ -246,7 +288,7 @@ component CurveChart {
     }
 
     height: root.plot-height + 36px;
-    for speed in [0, 50, 100]: Rectangle {
+    for speed in [0, 25, 50, 75, 100]: Rectangle {
         Rectangle {
             x: root.left;
             y: root.y-of(speed);
@@ -257,56 +299,88 @@ component CurveChart {
         Text {
             x: 0px;
             y: root.y-of(speed) - self.height / 2;
-            width: root.left - 8px;
+            width: root.left - 6px;
             horizontal-alignment: right;
-            text: @tr("{}%", speed);
-            font-size: Theme.small-size;
+            text: speed;
+            font-size: 9.5px;
             color: Theme.text-label;
         }
     }
-    for step in 5: Text {
-        property <float> celsius: root.card.from + root.span * step / 4;
-        x: clamp(root.x-of(self.celsius) - self.width / 2, 0px, root.room - self.width);
-        y: root.plot-height + 16px;
-        text: @tr("{} °C", round(self.celsius));
-        font-size: Theme.small-size;
+    for step in floor(root.span / 20) + 1: Text {
+        property <float> celsius: ceil(root.card.from / 20) * 20 + step * 20;
+        visible: self.celsius <= root.card.to;
+        x: root.x-of(self.celsius) - self.width / 2;
+        y: root.plot-height + 13px;
+        text: @tr("{} °C", self.celsius);
+        font-size: 9.5px;
         color: Theme.text-label;
     }
-    // Now.
-    if root.card.celsius >= 0: Rectangle {
-        x: root.x-of(root.card.celsius);
-        y: 8px;
-        width: 1px;
-        height: root.plot-height;
-        background: Theme.control-border;
-    }
-    if root.card.celsius >= 0: Text {
-        property <bool> before: root.card.celsius > root.card.from + root.span * 0.7;
-        x: root.x-of(root.card.celsius) + (self.before ? -self.width - 6px : 6px);
-        y: root.plot-height - 12px;
-        text: @tr("now {} °C", root.card.celsius);
-        font-size: Theme.small-size;
-        color: Theme.text-soft;
-    }
-    Path {
+    // It draws itself from the left.
+    Rectangle {
         x: root.left;
-        y: 8px;
-        width: root.plot-width;
-        height: root.plot-height;
-        viewbox-width: max(1, round(root.plot-width / 1px));
-        viewbox-height: round(root.plot-height / 1px);
-        commands: Fans.line(Fans.outline, root.card.from, root.card.to, max(1, round(root.plot-width / 1px)), round(root.plot-height / 1px));
-        stroke: Theme.accent;
-        stroke-width: 2px;
-        stroke-line-join: round;
+        y: 0px;
+        width: root.plot-width * Motion.come(200, 900);
+        height: root.plot-height + 16px;
+        clip: true;
+        property <string> line: Fans.line(Fans.outline, root.card.from, root.card.to, max(1, round(root.plot-width / 1px)), round(root.plot-height / 1px));
+        under := Path {
+            x: 0px;
+            y: 8px;
+            width: root.plot-width;
+            height: root.plot-height;
+            viewbox-width: max(1, round(root.plot-width / 1px));
+            viewbox-height: round(root.plot-height / 1px);
+            commands: parent.line + "L" + round(root.plot-width / 1px) + " " + round(root.plot-height / 1px) + "L0 " + round(root.plot-height / 1px) + "Z";
+            fill: Theme.tint.with-alpha(0.16);
+        }
+        Path {
+            x: 0px;
+            y: 8px;
+            width: root.plot-width;
+            height: root.plot-height;
+            viewbox-width: under.viewbox-width;
+            viewbox-height: under.viewbox-height;
+            commands: parent.line;
+            stroke: Theme.tint;
+            stroke-width: 2.5px;
+            stroke-line-join: round;
+        }
     }
+    // Now.
     if root.card.celsius >= 0 && root.card.fan.speed >= 0: Rectangle {
-        x: root.x-of(root.card.celsius) - 4px;
-        y: root.y-of(root.card.fan.speed) - 4px;
-        width: 9px;
-        height: 9px;
-        border-radius: 5px;
-        background: Theme.text;
+        property <length> across: root.x-of(root.card.celsius);
+        property <length> down: root.y-of(root.card.fan.speed);
+        opacity: Motion.come(900, 400);
+        for dash in floor((self.across - root.left) / 6px): Rectangle {
+            x: root.left + dash * 6px;
+            y: parent.down;
+            width: 3px;
+            height: 1px;
+            background: #FFFFFF66;
+        }
+        for dash in floor((root.plot-height + 8px - self.down) / 6px): Rectangle {
+            x: parent.across;
+            y: parent.down + dash * 6px;
+            width: 1px;
+            height: 3px;
+            background: #FFFFFF66;
+        }
+        Text {
+            x: clamp(parent.across - self.width - 6px, root.left, root.room);
+            y: max(0px, parent.down - 23px);
+            text: @tr("{0} °C, {1}%", root.card.celsius, root.card.fan.speed);
+            font-size: 11.3px;
+            font-weight: 600;
+            color: white;
+        }
+        Rectangle {
+            x: parent.across - 3.5px;
+            y: parent.down - 3.5px;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: white;
+        }
     }
     for point[index] in root.editable ? Fans.points : []: Rectangle {
         property <bool> chosen: root.selected == index;
@@ -318,12 +392,10 @@ component CurveChart {
         accessible-label: @tr("Point {}", index + 1);
         accessible-value: @tr("{0}% at {1} °C", point.speed, point.celsius);
         Rectangle {
-            width: grab.has-hover || parent.chosen ? 14px : 11px;
+            width: grab.has-hover ? 15px : 12px;
             height: self.width;
             border-radius: self.width / 2;
-            background: parent.chosen ? Theme.accent : Theme.panel;
-            border-width: 2px;
-            border-color: Theme.accent;
+            background: parent.chosen ? white : Theme.tint;
         }
         if focus.has-focus: Rectangle {
             border-radius: Theme.radius;
@@ -369,158 +441,267 @@ component CurveChart {
     }
 }
 
-// The fan chosen in the list.
-component FanPanel inherits VerticalLayout {
-    in property <length> room;
-    property <FanCard> card: Fans.card;
-    property <string> open;
-
-    alignment: start;
-    spacing: 18px;
-    HorizontalLayout {
-        spacing: 16px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 2px;
+// One way for it to turn.
+component ModeTile {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> chosen;
+    callback clicked();
+    height: 66px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Pop {
+        Rectangle {
+            Rectangle {
+                border-radius: 8px;
+                background: root.chosen ? Theme.tint : touch.has-hover ? #FFFFFF1C : #FFFFFF0F;
+                border-width: focus.has-focus ? 2px : 0px;
+                border-color: Theme.text;
+                animate background { duration: Theme.quick; }
+            }
+            Glyph {
+                x: 10px;
+                y: 10px;
+                side: 19px;
+                name: root.icon;
+                hue: root.chosen ? Theme.on-solid : Theme.text;
+            }
             Text {
-                text: Fans.fan-name(root.card.fan);
-                color: Theme.text-label;
+                x: 10px;
+                y: 38px;
+                width: parent.width - 16px;
+                text: root.text;
+                font-size: 13px;
+                font-weight: root.chosen ? 600 : 500;
+                color: root.chosen ? Theme.on-solid : Theme.text;
                 overflow: elide;
             }
-            HorizontalLayout {
-                alignment: start;
-                spacing: 10px;
-                Text {
-                    text: root.card.fan.rpm >= 0 ? root.card.fan.rpm : root.card.fan.speed >= 0 ? @tr("{}%", root.card.fan.speed) : "…";
-                    font-size: Theme.big-size;
-                    font-weight: 600;
-                    color: root.card.fan.stalled ? Theme.warning : root.card.fan.settable && root.card.fan.mode > 0 ? Fans.mode-hues[root.card.fan.mode] : Theme.text;
-                }
-                Text {
-                    text: root.card.fan.stalled ? @tr("It isn’t spinning.") : root.card.fan.rpm < 0 ? "" : root.card.fan.speed >= 0 ? @tr("rpm") + ", " + @tr("{}%", root.card.fan.speed) : @tr("rpm");
-                    color: root.card.fan.stalled ? Theme.warning : Theme.text-label;
-                    vertical-alignment: center;
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    reject
                 }
             }
-        }
-        if root.card.others && root.card.fan.settable && root.card.fan.mode > 0: VerticalLayout {
-            alignment: end;
-            LinkButton {
-                text: @tr("Same for all fans");
-                tight: true;
-                clicked => { Fans.same-for-all(); }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
             }
         }
     }
+}
+
+// A small line to click, underlined.
+component Underlined {
+    in property <string> text;
+    callback clicked();
+    width: words.preferred-width;
+    height: 20px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    words := Text {
+        x: 0px;
+        y: 0px;
+        text: root.text;
+        font-size: 12.6px;
+        color: touch.has-hover ? Theme.text : Theme.text-soft;
+    }
+    Rectangle {
+        x: 0px;
+        y: words.height + 2px;
+        height: 1px;
+        background: words.color;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The fan chosen in the list.
+component FanPanel inherits VerticalLayout {
+    in property <length> room;
+    // The permission is to be looked at.
+    callback permission();
+    property <FanCard> card: Fans.card;
+    property <bool> follows: root.card.fan.settable && root.card.fan.mode > 0 && root.card.fan.mode != 4;
+    property <bool> naming;
+    property <int> shown: Fans.unit * 100 + Fans.row;
+    changed shown => { root.naming = false; }
+
+    alignment: start;
+    HorizontalLayout {
+        height: 34px;
+        spacing: 6px;
+        if !root.naming: Text {
+            text: Fans.fan-name(root.card.fan);
+            font-size: 17.3px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if !root.naming: VerticalLayout {
+            alignment: center;
+            pen := TouchArea {
+                width: 26px;
+                height: 26px;
+                mouse-cursor: pointer;
+                accessible-role: button;
+                accessible-label: @tr("Rename it");
+                accessible-action-default => { root.naming = true; }
+                clicked => { root.naming = true; }
+                Rectangle {
+                    border-radius: 6px;
+                    background: pen.has-hover ? #FFFFFF1F : transparent;
+                }
+                Glyph {
+                    side: 15px;
+                    name: "pencil"; // icon
+                    hue: pen.has-hover ? Theme.text : Theme.text-soft;
+                }
+            }
+        }
+        if root.naming: LineEdit {
+            width: min(230px, root.room * 0.5);
+            text: root.card.own-name;
+            placeholder-text: @tr("For example: front, exhaust");
+            accessible-label: @tr("Fan name");
+            accepted(text) => {
+                Fans.set-name(text);
+                root.naming = false;
+            }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.follows: Rectangle {
+            width: button.preferred-width;
+            button := DropButton {
+                width: 100%;
+                shown: Fans.follows(Fans.sources[root.card.source]);
+                label: @tr("Temperature to follow");
+                open => { menu.show(); }
+            }
+            menu := DropMenu {
+                width: 100%;
+                height: 100%;
+                count: Fans.sources.length;
+                current: root.card.source;
+                label: @tr("Temperature to follow");
+                picked(index) => { Fans.set-source(index); }
+                for source[index] in Fans.sources: MenuRow {
+                    place: index;
+                    title: Fans.follows(source);
+                    checked: index == root.card.source;
+                    clicked => { menu.pick(index); }
+                }
+            }
+        }
+    }
+    Rectangle { height: 8px; }
     if !root.card.fan.settable: Hint {
         text: @tr("This one only reports its speed. It can’t be adjusted.");
     }
     if root.card.fan.settable: modes := Rectangle {
-        property <int> columns: root.room >= 420px ? 3 : 2;
-        property <length> cell: (root.room - (self.columns - 1) * 8px) / self.columns;
+        property <int> columns: root.room >= 380px ? 3 : 2;
+        property <length> cell: (root.room - (self.columns - 1) * 7px) / self.columns;
         width: root.room;
-        height: ceil(Fans.modes.length / self.columns) * 82px - 8px;
-        for mode[index] in Fans.modes: PictureTile {
-            x: mod(index, modes.columns) * (modes.cell + 8px);
-            y: floor(index / modes.columns) * 82px;
+        height: ceil(Fans.modes.length / self.columns) * 73px - 7px;
+        for mode[index] in Fans.modes: ModeTile {
+            x: mod(index, modes.columns) * (modes.cell + 7px);
+            y: floor(index / modes.columns) * 73px;
             width: modes.cell;
             icon: Fans.mode-icons[index];
-            hue: Fans.mode-hues[index];
             text: mode;
             chosen: root.card.fan.mode == index;
             clicked => { Fans.set-mode(index); }
         }
     }
-    if root.card.fan.settable && root.card.fan.mode == 0: Hint {
-        text: @tr("RigsApp leaves it alone: it spins the way it did before. It can take half a minute to get back there.");
+    Rectangle { height: 18px; }
+    if root.card.fan.settable && root.card.fan.mode > 0 && root.card.fan.unmoved: VerticalLayout {
+        padding-bottom: 12px;
+        Text {
+            text: root.card.said-pump ? @tr("It spins the same at any setting. That’s common for a pump.") :
+                @tr("It spins the same at any setting. Is it a pump? Say so below. If not, its connector doesn’t control it.");
+            color: Theme.warning;
+            wrap: word-wrap;
+        }
     }
-    if root.card.fan.settable && root.card.fan.mode > 0 && root.card.fan.unmoved: Text {
-        text: root.card.said-pump ? @tr("It spins the same at any setting. That’s common for a pump.") :
-            @tr("It spins the same at any setting. Is it a pump? Say so below. If not, its connector doesn’t control it.");
-        color: Theme.warning;
-        wrap: word-wrap;
-    }
-    if root.card.fan.settable && root.card.blind && root.card.fan.mode > 0 && root.card.fan.mode != 4: Text {
-        text: Fans.helper == "ready" ? @tr("The processor temperature is unknown, so it runs at 60% or more to be safe.") :
-            @tr("The processor temperature is unknown, so it runs at 60% to be safe. Turn on “Inside the PC”, or make it follow another temperature.");
-        color: Theme.warning;
-        wrap: word-wrap;
+    if root.follows && root.card.blind: VerticalLayout {
+        padding-bottom: 12px;
+        Text {
+            text: Fans.helper == "ready" ? @tr("The processor temperature is unknown, so it runs at 60% or more to be safe.") :
+                @tr("The processor temperature is unknown, so it runs at 60% to be safe. Give Rigsapp its permission, or make it follow another temperature.");
+            color: Theme.warning;
+            wrap: word-wrap;
+        }
     }
     if root.card.fan.settable && root.card.fan.mode == 4: WordSlider {
+        icon: "gauge";
         text: @tr("Speed");
-        label-width: 90px;
-        low: @tr("Quiet");
-        high: @tr("Fast");
-        coloured: true;
         minimum: root.card.least;
         value: root.card.fixed;
         value-text: @tr("{}%", root.card.fixed);
         changed(value) => { Fans.set-fixed(round(value)); }
     }
-    if root.card.fan.settable && root.card.fan.mode == 4: Hint {
-        text: @tr("{}%. If things get dangerously hot, it still goes to full speed.", root.card.fixed);
+    if root.follows: chart := CurveChart {
+        room: root.room;
+        editable: root.card.fan.mode == 5;
     }
-    if root.card.fan.settable && root.card.fan.mode > 0 && root.card.fan.mode != 4: VerticalLayout {
-        spacing: 8px;
-        chart := CurveChart {
-            room: root.room;
-            editable: root.card.fan.mode == 5;
+    if root.follows && root.card.fan.mode == 5: HorizontalLayout {
+        padding-bottom: 8px;
+        spacing: 18px;
+        alignment: start;
+        if Fans.points.length < 8: LinkButton {
+            icon: "plus"; // icon
+            text: @tr("Add a point");
+            tight: true;
+            clicked => { Fans.add-point(); }
         }
-        if root.card.fan.mode == 5: HorizontalLayout {
-            spacing: 18px;
-            alignment: start;
-            if Fans.points.length < 8: LinkButton {
-                text: @tr("Add a point");
-                tight: true;
-                clicked => {
-                    chart.selected = -1;
-                    Fans.add-point();
-                }
-            }
-            if Fans.points.length > 2 && chart.selected >= 0 && chart.selected < Fans.points.length: LinkButton {
-                text: @tr("Remove this point");
-                tight: true;
-                clicked => {
-                    Fans.remove-point(chart.selected);
-                    chart.selected = -1;
-                }
-            }
-            if chart.selected >= 0 && chart.selected < Fans.points.length: Hint {
-                wrap: no-wrap;
-                text: @tr("{0}% at {1} °C", Fans.points[chart.selected].speed, Fans.points[chart.selected].celsius);
-            }
+        if Fans.points.length > 2: LinkButton {
+            icon: "minus"; // icon
+            text: @tr("Remove one");
+            tight: true;
+            clicked => { Fans.remove-point(Fans.picked >= 0 && Fans.picked < Fans.points.length ? Fans.picked : Fans.points.length - 2); }
         }
     }
-    if root.card.fan.settable: VerticalLayout {
+    HorizontalLayout {
         spacing: 16px;
-        Drawers {
-            tabs: [
-                { icon: "thermometer", hue: Theme.kind-device, there: root.card.fan.mode > 0 && root.card.fan.mode != 4, name: @tr("Temperature to follow"), value: Fans.source-name(Fans.sources[root.card.source]) },
-                { icon: "text-t", hue: Theme.kind-key, there: true, name: @tr("Name"), value: root.card.own-name != "" ? root.card.own-name : @tr("fan name" => "None") },
-            ];
-            open: root.open == "source" ? 0 : root.open == "name" ? 1 : -1;
-            chosen(index) => { root.open = index == 0 ? "source" : index == 1 ? "name" : ""; }
+        Hint {
+            horizontal-stretch: 1;
+            text: !root.card.fan.settable ? "" : root.card.fan.mode == 0 ? @tr("Rigsapp leaves it alone: it spins the way it did before. It can take half a minute to get back there.")
+                : root.card.fan.mode == 5 ? @tr("Drag the points to draw your curve.") : @tr("If the PC gets too hot, it goes to full speed by itself.");
         }
-        if root.open == "source" && root.card.fan.mode > 0 && root.card.fan.mode != 4: VerticalLayout {
-            for source[index] in Fans.sources: ListChoice {
-                text: Fans.source-name(source);
-                chosen: index == root.card.source;
-                clicked => { Fans.set-source(index); }
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            if Fans.helper != "absent": Underlined {
+                text: @tr("Take the permission back");
+                clicked => { root.permission(); }
             }
         }
-
-        if root.open == "name": LineEdit {
-            text: root.card.own-name;
-            placeholder-text: @tr("For example: front, exhaust");
-            accessible-label: @tr("Fan name");
-            accepted(text) => { Fans.set-name(text); }
+    }
+    if root.card.fan.settable: HorizontalLayout {
+        padding-top: 10px;
+        spacing: 18px;
+        alignment: start;
+        if root.card.others && root.card.fan.mode > 0: LinkButton {
+            icon: "stack"; // icon
+            text: @tr("Same for all fans");
+            tight: true;
+            clicked => { Fans.same-for-all(); }
         }
-        if root.open == "name": Hint { text: @tr("Press Enter to keep it."); }
-        if root.card.said-pump || !root.card.pump-known: SwitchRow {
-            text: @tr("This is a pump");
-            detail: @tr("For a water cooler plugged in here. It never drops below 60%.");
-            checked: root.card.said-pump;
-            toggled(on) => { Fans.set-pump(on); }
+        if root.card.said-pump || !root.card.pump-known: LinkButton {
+            icon: root.card.said-pump ? "fan" : "drop"; // icon
+            text: root.card.said-pump ? @tr("It’s a fan, not a pump") : @tr("It’s a pump");
+            tight: true;
+            clicked => { Fans.set-pump(!root.card.said-pump); }
         }
     }
 }
@@ -540,41 +721,47 @@ component UnitNotes inherits VerticalLayout {
         wrap: word-wrap;
     }
     if root.unit.loses-lights: Hint {
-        text: @tr("While RigsApp controls its fans, this device turns off its own lighting. You can light it from the Lights page.");
+        text: @tr("While Rigsapp controls its fans, this device turns off its own lighting. You can light it from the Lights page.");
     }
 }
 
-component Offer inherits VerticalLayout {
-    in property <string> title;
-    in property <string> text;
-    in property <string> action;
-    callback clicked();
-    SettingRow {
-        text: root.title;
-        detail: root.text;
-        SecondaryButton {
-            text: root.action;
-            enabled: Fans.installable && !Fans.working;
-            clicked => { root.clicked(); }
+// The fans that are not on USB: to allow, once.
+component Permission inherits VerticalLayout {
+    property <bool> given: Fans.helper == "ready" || Fans.helper == "unknown";
+    alignment: start;
+    spacing: 14px;
+    if !root.given: Consent {
+        icon: "fan";
+        title: @tr("Control your fans");
+        text: @tr("To change their speed, Rigsapp adds a small program and PawnIO, a free signed driver. Without them, the fans of the motherboard and of the graphics card stay as they are.");
+        action: Fans.helper == "outdated" ? @tr("Update") : Fans.anti-cheat != "" ? @tr("Turn on anyway") : @tr("Allow");
+        enabled: Fans.installable && !Fans.working;
+        alarming: Fans.anti-cheat != "";
+        note: Fans.working ? @tr("Answer the Windows prompt, then wait a few seconds…")
+            : !Fans.installable ? @tr("Only the installed version of Rigsapp can do it.")
+            : (Fans.anti-cheat != "" ? @tr("{} is running on this PC.", Fans.anti-cheat) + " " : "")
+            + @tr("Valorant and FACEIT may refuse to start with this driver. If you play them, choose the graphics card only. League of Legends worked in our test.");
+        clicked => { Fans.install("board"); }
+    }
+    if Fans.helper == "absent" || Fans.helper == "outdated": HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            icon: "monitor"; // icon
+            tight: true;
+            text: @tr("Only the graphics card, without a driver");
+            clicked => {
+                if (Fans.installable && !Fans.working) {
+                    Fans.install("graphics");
+                }
+            }
         }
     }
-}
-
-// The fans that are not on USB: to turn on, once.
-component InsidePart inherits VerticalLayout {
-    callback open-lights();
-    alignment: start;
-    spacing: 12px;
-    Text {
+    if root.given: Text {
         text: @tr("Motherboard and graphics card fans");
-        font-size: Theme.heading-size;
+        font-size: 17.3px;
         font-weight: 600;
         color: Theme.text;
         wrap: word-wrap;
-    }
-    Hint {
-        text: (Fans.helper == "absent" ? @tr("They don’t show up here until you turn this on.") + " " : "")
-            + @tr("Windows only lets an administrator control them, so RigsApp adds a small program that does just that. Windows asks you once, and you can remove it here.");
     }
     if Fans.setup-problem != "" && !Fans.working: Text {
         text: Fans.setup-problem == "refused" ? @tr("Windows didn’t get your permission, so nothing changed.") : @tr("The setup didn’t finish. Try again in a moment.");
@@ -583,112 +770,65 @@ component InsidePart inherits VerticalLayout {
     }
     if Fans.helper == "ready" && !Fans.board-turns: SettingRow {
         icon: "fan";
-        hue: Theme.kind-web;
         text: @tr("No fan is spinning on the motherboard");
-        detail: @tr("Yours are probably plugged into a separate box or straight into the power supply. RigsApp can’t change their speed.");
+        told: true;
+        detail: @tr("Yours are probably plugged into a separate box or straight into the power supply. Rigsapp can’t change their speed.");
     }
     if (Fans.helper == "graphics" || Fans.helper == "unknown") && !Fans.card-turns: SettingRow {
-        icon: "graphics-card";
-        hue: Theme.kind-web;
+        icon: "monitor"; // icon
         text: @tr("No graphics card fan found");
+        told: true;
         detail: @tr("Only NVIDIA cards can be adjusted for now.");
     }
     if Fans.helper == "unknown": Text {
-        text: @tr("RigsApp doesn’t know this motherboard’s fan controller yet, so its fans stay as they are. The graphics card fans can be adjusted.");
+        text: @tr("Rigsapp doesn’t know this motherboard’s fan controller yet, so its fans stay as they are. The graphics card fans can be adjusted.");
         color: Theme.warning;
         wrap: word-wrap;
     }
     if Fans.helper == "outdated": Text {
-        text: @tr("The small program comes from another version of RigsApp. Turn it on again to update it.");
+        text: @tr("The small program comes from another version of Rigsapp. Turn it on again to update it.");
         color: Theme.warning;
         wrap: word-wrap;
     }
-    // A row already ends with its own line.
-    if !(Fans.helper == "ready" && !Fans.board-turns) && !(Fans.helper == "graphics" && !Fans.card-turns): Rule { }
-    if Fans.helper == "absent" || Fans.helper == "outdated": Offer {
-        title: @tr("Graphics card only");
-        text: @tr("NVIDIA cards. No driver added.");
-        action: @tr("Turn on");
-        clicked => { Fans.install("graphics"); }
+    if Fans.helper != "absent": Hint {
+        text: @tr("The fans go back to how they were, and everything Rigsapp added is removed. Do this if a game refuses to start, then restart the PC.");
     }
-    if Fans.helper != "ready" && Fans.helper != "unknown": Offer {
-        title: @tr("Motherboard and graphics card");
-        text: @tr("Lets RigsApp read the processor temperature and control the motherboard fans. Windows doesn’t allow it on its own, so this adds PawnIO, a free signed driver.");
-        action: Fans.anti-cheat != "" ? @tr("Turn on anyway") : @tr("Turn on");
-        clicked => { Fans.install("board"); }
+    if Fans.helper != "absent": HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: Fans.working ? @tr("Answer the Windows prompt, then wait a few seconds…") : @tr("Take the permission back");
+            enabled: Fans.installable && !Fans.working;
+            clicked => { Fans.install("off"); }
+        }
     }
-    if Fans.helper != "ready" && Fans.helper != "unknown": Text {
-        text: (Fans.anti-cheat != "" ? @tr("{} is running on this PC.", Fans.anti-cheat) + " " : "")
-            + @tr("Valorant and FACEIT may refuse to start with this driver. If you play them, choose the graphics card only. League of Legends worked in our test.");
-        color: Theme.warning;
-        wrap: word-wrap;
-    }
-    if Fans.helper != "absent": Offer {
-        title: @tr("Stop controlling them");
-        text: @tr("The fans go back to how they were, and everything RigsApp added is removed. Do this if a game refuses to start, then restart the PC.");
-        action: @tr("Remove");
-        clicked => { Fans.install("off"); }
-    }
-    if Fans.working: Hint { text: @tr("Answer the Windows prompt, then wait a few seconds…"); }
-    if !Fans.installable: Hint { text: @tr("Only the installed version of RigsApp can do it."); }
-    if Fans.helper == "absent" || Fans.working || !Fans.installable: Rule { }
     for name in Fans.still: SettingRow {
         icon: "fan";
-        hue: Theme.kind-none;
         text: name;
-        detail: @tr("RigsApp sees it, but can’t change its speed yet.");
-    }
-    SettingRow {
-        icon: "palette";
-        hue: Theme.kind-media;
-        text: @tr("Their colors");
-        detail: @tr("They’re on the Lights page. No need to turn anything on here first.");
-        SecondaryButton {
-            text: @tr("See the lights");
-            clicked => { root.open-lights(); }
-        }
+        told: true;
+        detail: @tr("Rigsapp sees it, but can’t change its speed yet.");
     }
 }
 
 export component FansPage inherits VerticalLayout {
     callback open-page(int);
     in property <length> page-width;
-    property <length> room: root.page-width + 16px;
+    property <length> room: root.page-width;
     property <bool> wide: root.page-width >= 720px;
-    property <length> list: root.wide ? root.room * 0.4 - 16px : root.room;
-    property <length> panel: root.wide ? root.room - root.list - 32px : root.room;
-    property <int> count: Fans.units.length;
-    // The section after the devices: the fans that are not on USB.
+    property <length> list: root.wide ? root.room * 0.405 : root.room;
+    property <length> panel: root.wide ? root.room - root.list - 44px : root.room;
+    property <bool> some: Fans.all.length > 0;
+    // The permission instead of a fan.
     property <int> inside: 7;
-    property <int> open: Sections.open < root.count ? Sections.open : root.inside;
+    property <bool> asks: Sections.open == root.inside || !root.some;
 
-    pure function tab(index: int) -> SectionTab {
-        return index >= root.count ? { id: index, there: false, name: "", value: "" } : {
-            icon: Fans.units[index].celsius >= 0 && Fans.units[index].place == "usb" ? "drop" : Fans.units[index].place == "graphics" ? "graphics-card" : "fan", // icon
-            hue: Fans.heat(Fans.units[index].celsius),
-            id: index,
-            there: true,
-            name: Fans.unit-name(Fans.units[index]),
-            value: (Fans.units[index].celsius >= 0 ? @tr("{} °C", Fans.units[index].celsius) + ", " : "")
-                + (Fans.units[index].mode >= 0 ? Fans.modes[Fans.units[index].mode] : @tr("Different settings")),
-        };
-    }
-    property <[SectionTab]> tabs: [
-        root.tab(0), root.tab(1), root.tab(2), root.tab(3), root.tab(4), root.tab(5), root.tab(6),
-        { id: root.inside, icon: "cpu", hue: Theme.kind-macro, there: true, name: @tr("Inside the PC"), value: Fans.helper == "ready" ? @tr("On") : Fans.helper == "graphics" ? @tr("Graphics card only") : Fans.helper == "unknown" ? @tr("Unknown motherboard") : Fans.helper == "outdated" ? @tr("Needs an update") : @tr("Not turned on") },
-    ];
-
-    spacing: Theme.page-gap;
     alignment: start;
+    spacing: 16px;
+    padding-top: 12px;
     Timer {
         // Behind another window, on a second screen perhaps: now and then.
         interval: EffectArt.awake ? 2s : 10s;
         running: true;
         triggered => { Fans.refresh(); }
-    }
-    PageTitle {
-        title: @tr("Fans");
-        detail: @tr("Fans, pumps and water cooling");
     }
     if Fans.error != "": Text {
         text: @tr("The fans couldn’t be read:") + " " + Fans.error;
@@ -696,62 +836,89 @@ export component FansPage inherits VerticalLayout {
         wrap: word-wrap;
     }
     if !Fans.read && Fans.error == "": Hint { text: @tr("Looking for the fans…"); }
-    if Fans.read: SectionBar {
-        tabs: root.tabs;
-        current: root.open;
-        chosen(id) => {
-            Sections.open = id;
-            if (id < root.count) {
-                Fans.select-unit(id);
+    // Nothing to show yet: only the question, in the middle.
+    if Fans.read && !root.some: HorizontalLayout {
+        alignment: center;
+        padding-top: 30px;
+        Rectangle {
+            width: min(root.room, 452px);
+            height: asked.preferred-height;
+            border-radius: 14px;
+            background: #00000038;
+            border-width: 1px;
+            border-color: Theme.line;
+            asked := Permission {
+                width: 100%;
+                padding: 32px;
             }
         }
     }
-    if Fans.read && root.open < root.count && root.open == Fans.unit: UnitNotes { unit: Fans.units[Fans.unit]; }
-    if Fans.read && root.open < root.count && root.open == Fans.unit && root.wide: HorizontalLayout {
-        spacing: 32px;
+    if Fans.read && root.some: FlexboxLayout {
+        width: root.room;
+        spacing-horizontal: 44px;
+        spacing-vertical: 22px;
         VerticalLayout {
             width: root.list;
             alignment: start;
-            for fan[index] in Fans.rows: FanLine {
-                fan: fan;
-                chosen: index == Fans.row;
-                clicked => { Fans.select(index); }
+            spacing: 14px;
+            FanList { room: root.list; }
+            if !root.asks && Fans.helper != "ready" && Fans.helper != "unknown": HorizontalLayout {
+                alignment: start;
+                LinkButton {
+                    icon: "fan";
+                    tight: true;
+                    text: @tr("Also the motherboard and graphics card fans");
+                    clicked => { Sections.open = root.inside; }
+                }
             }
         }
-        if Fans.rows.length > 0: FanPanel {
+        if !root.asks: VerticalLayout {
             width: root.panel;
-            room: root.panel;
+            alignment: start;
+            spacing: 12px;
+            Arrives {
+                value: Fans.unit * 100 + Fans.row;
+                across: 20px;
+                FanPanel {
+                    room: root.panel;
+                    permission => { Sections.open = root.inside; }
+                }
+            }
+            if Fans.unit < Fans.units.length: UnitNotes { unit: Fans.units[Fans.unit]; }
         }
-    }
-    if Fans.read && root.open < root.count && root.open == Fans.unit && !root.wide: VerticalLayout {
-        spacing: 24px;
-        VerticalLayout {
-            for fan[index] in Fans.rows: FanLine {
-                fan: fan;
-                chosen: index == Fans.row;
-                clicked => { Fans.select(index); }
+        if root.asks: VerticalLayout {
+            width: root.panel;
+            alignment: start;
+            spacing: 18px;
+            Permission { }
+            HorizontalLayout {
+                alignment: start;
+                LinkButton {
+                    icon: "arrow-counter-clockwise"; // icon
+                    tight: true;
+                    text: @tr("Back to the fans");
+                    clicked => { Sections.open = 0; }
+                }
             }
         }
-        if Fans.rows.length > 0: FanPanel { room: root.panel; }
     }
-    if Fans.read && root.open < root.count && Fans.rows.length == 0: Hint {
-        text: @tr("Nothing is plugged into it.");
+    if Fans.read && root.some && !root.asks: Hint {
+        property <string> left: Fans.unit < Fans.units.length ? Fans.units[Fans.unit].left : "own";
+        text: self.left == "liquid" ? @tr("When Rigsapp stops, this cooler keeps following its coolant temperature on its own.") :
+            self.left == "own" ? @tr("When Rigsapp stops, even in a crash, the fans go back to their original settings within seconds.") :
+            self.left == "own-unless-killed" ? @tr("When you quit Rigsapp, the fans go back to their original settings. After a crash, they keep their last speed until it starts again.") :
+            @tr("When you quit Rigsapp, the fans stay at 60%. After a crash, they keep their last speed until it starts again.");
     }
-    if Fans.read && root.open < root.count && root.open == Fans.unit: Hint {
-        property <string> left: Fans.units[Fans.unit].left;
-        text: self.left == "liquid" ? @tr("When RigsApp stops, this cooler keeps following its coolant temperature on its own.") :
-            self.left == "own" ? @tr("When RigsApp stops, even in a crash, the fans go back to their original settings within seconds.") :
-            self.left == "own-unless-killed" ? @tr("When you quit RigsApp, the fans go back to their original settings. After a crash, they keep their last speed until it starts again.") :
-            @tr("When you quit RigsApp, the fans stay at 60%. After a crash, they keep their last speed until it starts again.");
-    }
-    if Fans.read && root.open == root.inside: HorizontalLayout {
+    if Fans.read && root.some && !root.asks: HorizontalLayout {
         alignment: start;
-        InsidePart {
-            width: root.wide ? min(root.room, 760px) : root.room;
-            open-lights => { root.open-page(14); }
+        LinkButton {
+            icon: "palette"; // icon
+            tight: true;
+            text: @tr("Their colors are on the Lights page");
+            clicked => { root.open-page(14); }
         }
     }
-    if Fans.read && root.count > 0: PageFoot {
+    if Fans.read && Fans.can-undo: PageFoot {
         folds: false;
         can-undo: Fans.can-undo;
         undo => { Fans.undo(); }

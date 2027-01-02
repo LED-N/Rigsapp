@@ -5,14 +5,16 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Read;
-use std::sync::mpsc;
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use flate2::read::DeflateDecoder;
-use rigsapp_core::light_show::{Colour, Moment, Painted, Point, Press, SCENES, Stage, scene};
+use rigsapp_core::light_show::senses::{self, Felt, feel};
+use rigsapp_core::light_show::{Colour, Moment, Motion, Painted, Point, Press, SCENES, Stage, scene};
 use slint::{ComponentHandle, Image, SharedString};
 
 use crate::app_icon::Picture;
+use crate::view::light;
 use crate::{AppWindow, SceneArt};
 
 // `PICTURES`: their names, in order, and what is in them, packed (build.rs).
@@ -37,8 +39,24 @@ thread_local! {
     static DRAWN: RefCell<HashMap<String, (Size, Image)>> = RefCell::default();
 }
 
+/// The drawings follow a music and a screen that do not exist: only the service listens and looks.
+fn invented(motion: Motion, ms: u64) -> Felt {
+    let time = ms as f32 / 1000.0;
+    match motion {
+        Motion::Mirror => Felt {
+            mirrored: Some(Arc::new(light::invented_screen(time))),
+            ..Felt::default()
+        },
+        _ => Felt {
+            sound: light::invented_sound(time),
+            mirrored: None,
+        },
+    }
+}
+
 /// Each is drawn once, on a thread of its own: thirty of them would hold the window still.
 pub fn connect(window: &AppWindow) {
+    senses::come_from(invented);
     let (ask, asked) = mpsc::channel::<(String, Size)>();
     let weak = window.as_weak();
     // Fails only without its thread: the tiles keep their names alone then.
@@ -286,9 +304,12 @@ fn frame(
             .map(|(at, name)| (name.as_str(), place(at), Colour::BLACK)),
         &show,
     );
+    let felt = feel(painted.scene().ground().motion, time.as_millis() as u64);
     stage.frame(&Moment {
         time,
         presses,
+        sound: felt.sound,
+        mirrored: felt.mirrored.as_ref().map(|colours| colours.as_slice()),
         ..Moment::default()
     })
 }

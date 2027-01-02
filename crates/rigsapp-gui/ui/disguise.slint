@@ -4,7 +4,10 @@
 // The program fills `DisguiseEditor` and answers its callbacks.
 
 import { Theme } from "theme.slint";
-import { PictureTile, WordSlider } from "parts.slint";
+import { Drawings } from "model.slint";
+import { Motion, Pop } from "motion.slint";
+import { WordSlider } from "parts.slint";
+import { LinkButton } from "widgets.slint";
 
 export global DisguiseEditor {
     // The voices there are, by their id.
@@ -24,102 +27,164 @@ export global DisguiseEditor {
         return voice == "squirrel" ? @tr("voice" => "Squirrel") : voice == "helium" ? @tr("voice" => "Helium") : voice == "child" ? @tr("voice" => "Child") : voice == "high" ? @tr("voice" => "Higher") : voice == "low" ? @tr("voice" => "Deeper") : voice == "giant" ? @tr("voice" => "Giant") : voice == "monster" ? @tr("voice" => "Monster") : voice == "demon" ? @tr("voice" => "Demon") : voice == "ghost" ? @tr("voice" => "Ghost") : voice == "alien" ? @tr("voice" => "Alien") : DisguiseEditor.machine(voice);
     }
 
-    public pure function icon(voice: string) -> string {
-        return voice == "squirrel" ? "rabbit" : voice == "helium" ? "balloon" : voice == "child" ? "baby" : voice == "high" ? "arrow-fat-up" : voice == "low" ? "arrow-fat-down" : voice == "giant" ? "mountains" : voice == "monster" ? "skull" : voice == "demon" ? "flame" : voice == "ghost" ? "ghost" : voice == "alien" ? "alien" // icon
-            : voice == "robot" ? "robot" : voice == "tuned" ? "music-notes" : voice == "console" ? "game-controller" : voice == "crowd" ? "users-three" : voice == "radio" ? "broadcast" : voice == "phone" ? "phone" : voice == "megaphone" ? "megaphone" : voice == "underwater" ? "waves" : voice == "cave" ? "speaker-hifi" : "church"; // icon
-    }
-
-    // Small voices, big ones, odd ones, machines, places.
-    public pure function hue(voice: string) -> color {
-        return voice == "squirrel" || voice == "helium" || voice == "child" || voice == "high" ? Theme.kind-pc
-            : voice == "low" || voice == "giant" || voice == "monster" || voice == "demon" ? Theme.kind-device
-            : voice == "ghost" || voice == "alien" || voice == "crowd" ? Theme.kind-macro
-            : voice == "underwater" || voice == "cave" || voice == "cathedral" ? Theme.kind-click : Theme.kind-web;
-    }
-
     pure function machine(voice: string) -> string {
         return voice == "robot" ? @tr("voice" => "Robot") : voice == "tuned" ? @tr("voice" => "Auto-tune") : voice == "console" ? @tr("voice" => "Old console") : voice == "crowd" ? @tr("voice" => "Crowd") : voice == "radio" ? @tr("voice" => "Walkie-talkie") : voice == "phone" ? @tr("voice" => "Phone") : voice == "megaphone" ? @tr("voice" => "Megaphone") : voice == "underwater" ? @tr("voice" => "Underwater") : voice == "cave" ? @tr("voice" => "Cave") : voice == "cathedral" ? @tr("voice" => "Cathedral") : "";
     }
 }
 
-export component DisguisePanel inherits VerticalLayout {
-    in property <bool> wide;
-    property <bool> changed-voice: DisguiseEditor.worn != "";
+// A voice, as it looks. The one worn moves, and the one under the pointer.
+component VoiceTile {
+    // Empty: the user's own.
+    in property <string> voice;
+    in property <bool> chosen;
+    callback clicked();
+    property <string> name: root.voice == "" ? @tr("My voice") : DisguiseEditor.name(root.voice);
+    property <float> time: 0.4;
 
-    spacing: 12px;
-    VerticalLayout {
-        spacing: 2px;
-        Text {
-            text: @tr("Change your voice, just for fun");
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            color: Theme.text;
-        }
-        Text {
-            text: root.changed-voice ? @tr("Everyone hears this voice, in every app, until you switch back to yours.") : @tr("One click, in all your voice apps and games.");
-            color: root.changed-voice ? Theme.text-soft : Theme.text-label;
-            wrap: word-wrap;
+    height: 77px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Timer {
+        interval: 50ms;
+        running: Motion.awake && (root.chosen || touch.has-hover);
+        triggered => { root.time += 0.05; }
+    }
+    Pop {
+        Rectangle {
+            Rectangle {
+                border-radius: 9px;
+                background: root.chosen ? Theme.tint : touch.has-hover ? Theme.card-hover : Theme.card;
+                animate background { duration: Theme.quick; }
+            }
+            Path {
+                x: 10px;
+                y: 9px;
+                width: parent.width - 20px;
+                height: 32px;
+                viewbox-width: 110;
+                viewbox-height: 36;
+                commands: Drawings.voice-line(root.voice, root.time);
+                stroke: root.chosen ? Theme.on-solid : Theme.tint.with-alpha(0.7);
+                stroke-width: 1.6px;
+            }
+            Text {
+                x: 10px;
+                y: 48px;
+                width: parent.width - 16px;
+                text: root.name;
+                font-size: 13px;
+                font-weight: 600;
+                color: root.chosen ? Theme.on-solid : Theme.text;
+                overflow: elide;
+            }
+            if focus.has-focus: Rectangle {
+                border-radius: 9px;
+                border-width: 2px;
+                border-color: Theme.text;
+            }
         }
     }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DisguisePanel inherits VerticalLayout {
+    property <bool> changed-voice: DisguiseEditor.worn != "";
+    // The first ones are enough at a glance.
+    property <int> first: 11;
+    property <bool> all;
+    property <int> shown: root.all ? DisguiseEditor.voices.length : min(root.first, DisguiseEditor.voices.length);
+
+    spacing: 12px;
     grid := Rectangle {
-        property <int> columns: root.wide ? 7 : 4;
+        property <int> columns: 4;
         property <length> cell: (self.width - (self.columns - 1) * 8px) / self.columns;
-        height: ceil((DisguiseEditor.voices.length + 1) / self.columns) * 82px - 8px;
-        PictureTile {
+        height: ceil((root.shown + 1) / self.columns) * 85px - 8px;
+        VoiceTile {
             x: 0;
             y: 0;
             width: grid.cell;
-            icon: "user-sound";
-            hue: Theme.kind-key;
-            text: @tr("My own voice");
             chosen: !root.changed-voice;
-            clicked => {
-                DisguiseEditor.wear("");
-            }
+            clicked => { DisguiseEditor.wear(""); }
         }
-        for voice[index] in DisguiseEditor.voices: PictureTile {
+        for voice[index] in DisguiseEditor.voices: Rectangle {
             x: mod(index + 1, grid.columns) * (grid.cell + 8px);
-            y: floor((index + 1) / grid.columns) * 82px;
+            y: floor((index + 1) / grid.columns) * 85px;
             width: grid.cell;
-            icon: DisguiseEditor.icon(voice);
-            hue: DisguiseEditor.hue(voice);
-            text: DisguiseEditor.name(voice);
-            chosen: DisguiseEditor.worn == voice;
-            clicked => {
-                // The one worn, again: the user's own back.
-                DisguiseEditor.wear(DisguiseEditor.worn == voice ? "" : voice);
+            height: 77px;
+            // The one worn is never hidden.
+            init => {
+                if (index >= root.first && DisguiseEditor.worn == voice) {
+                    root.all = true;
+                }
+            }
+            if index < root.shown: VoiceTile {
+                width: 100%;
+                voice: voice;
+                chosen: DisguiseEditor.worn == voice;
+                clicked => {
+                    // The one worn, again: the user's own back.
+                    DisguiseEditor.wear(DisguiseEditor.worn == voice ? "" : voice);
+                }
             }
         }
     }
-    if root.changed-voice: VerticalLayout {
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            icon: "dots-three"; // icon
+            text: root.all ? @tr("Fewer voices") : @tr("More voices");
+            font-size: 13.3px;
+            tight: true;
+            clicked => { root.all = !root.all; }
+        }
+    }
+    VerticalLayout {
         WordSlider {
+            enabled: root.changed-voice;
+            icon: "wave-sine"; // icon
             text: @tr("Pitch");
-            low: @tr("Deep");
-            high: @tr("High");
             minimum: -12;
             maximum: 12;
             default-value: 0;
             value: DisguiseEditor.pitch;
+            value-text: @tr("{}%", round((DisguiseEditor.pitch + 12) / 0.24));
             changed(value) => {
                 DisguiseEditor.adjust(round(value), DisguiseEditor.timbre, DisguiseEditor.strength);
             }
         }
         WordSlider {
+            enabled: root.changed-voice;
+            icon: "user-square"; // icon
             text: @tr("voice" => "Size");
-            low: @tr("voice" => "Huge");
-            high: @tr("voice" => "Tiny");
             minimum: -12;
             maximum: 12;
             default-value: 0;
             value: DisguiseEditor.timbre;
+            value-text: @tr("{}%", round((DisguiseEditor.timbre + 12) / 0.24));
             changed(value) => {
                 DisguiseEditor.adjust(DisguiseEditor.pitch, round(value), DisguiseEditor.strength);
             }
         }
         WordSlider {
+            enabled: root.changed-voice;
+            icon: "palette"; // icon
             text: @tr("voice" => "Effect");
-            low: @tr("voice" => "Light");
-            high: @tr("voice" => "Strong");
             minimum: 20;
             maximum: 150;
             step: 5;

@@ -16,6 +16,7 @@ use crate::keys;
 use crate::open::{Family, target_spec};
 use crate::profiles::{self, DeviceSettings, MicrophoneSettings, Profile};
 use crate::tuned::KeyTable;
+use crate::webcam::background;
 
 /// Groups of keys and colours read in one lighting: no keyboard has as many keys.
 const MAX_PAIRS: usize = 256;
@@ -385,6 +386,12 @@ impl Fitter<'_> {
             windows: given
                 .windows
                 .filter(|windows| !windows.is_empty() && windows.check().is_ok()),
+            hours: given.hours,
+            headset: given.headset.clone().filter(|headset| headset.check().is_ok()),
+            // The sender's own picture stays with the sender.
+            webcam: (given.webcam.clone())
+                .filter(|webcam| webcam.background != "own" && webcam.over(&background::Choice::default()).is_ok()),
+            lights: given.lights,
         };
         if let Some(voice) = &given.microphone {
             let known = self

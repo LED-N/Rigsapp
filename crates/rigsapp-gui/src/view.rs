@@ -14,7 +14,6 @@ pub mod mouse;
 pub mod onboard;
 pub mod pad_settings;
 pub mod setup;
-pub mod stage;
 pub mod voice;
 
 use std::collections::HashMap;
@@ -985,6 +984,8 @@ mod tests {
             sounds_playing: Vec::new(),
             lamps: rigsapp_ipc::LampsState::default(),
             equalizer: rigsapp_ipc::EqualizerState::default(),
+            mix_rules: rigsapp_core::mix_rules::MixRules::default(),
+            habits: rigsapp_core::habits::Habits::default(),
             lights: rigsapp_ipc::protocol::LightsState::default(),
         }
     }

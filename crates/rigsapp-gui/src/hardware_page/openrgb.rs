@@ -64,7 +64,7 @@ fn runs<'a>(mut names: impl Iterator<Item = &'a str>) -> bool {
 /// its own, when the page opens or is refreshed: nothing watches for it.
 pub(super) fn look(window: &AppWindow) {
     if window.get_demo() {
-        window.global::<Hardware>().set_sdk_present(true);
+        window.global::<Hardware>().set_sdk_present(crate::demo::whole());
         return;
     }
     let weak = window.as_weak();

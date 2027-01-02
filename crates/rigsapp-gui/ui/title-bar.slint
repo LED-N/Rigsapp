@@ -1,10 +1,9 @@
 // The window's own title bar: the search and three buttons on the right. The rest of what is in it
-// is `TopNavigation`'s.
+// is in `head.slint`.
 
 import { Theme } from "theme.slint";
 import { Icon, Tip } from "widgets.slint";
 import { Frame } from "menu.slint";
-import { Search } from "search.slint";
 
 component FrameButton {
     in property <string> label;
@@ -48,7 +47,7 @@ component FrameButton {
 // Goes over the top of the window.
 export component TitleBar {
     in property <bool> maximized;
-    in property <bool> searches;
+    
 
     height: Frame.bar;
     WindowMoveArea {
@@ -63,13 +62,6 @@ export component TitleBar {
         y: (parent.height - self.height) / 2;
         width: self.preferred-width;
         height: 32px;
-        if root.searches: FrameButton {
-            label: @tr("Find a setting (Ctrl+F)");
-            commands: "M10.5 5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11M14.6 14.6L19 19";
-            clicked => {
-                Search.open = !Search.open;
-            }
-        }
         // Not one of the window's own.
         Rectangle { width: 10px; }
         FrameButton {

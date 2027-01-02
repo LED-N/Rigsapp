@@ -5,14 +5,18 @@
 use std::{fmt::Write, io::Read, sync::OnceLock};
 
 use flate2::read::DeflateDecoder;
+use slint::Color;
 
-use crate::{DrawnModel, outline, shapes};
+use crate::{DrawnModel, LivePart, LiveShape, outline, shapes};
 
 include!(concat!(env!("OUT_DIR"), "/drawings.rs"));
 
 /// Some of the materials of `build_drawings.rs`, by their places there.
+const WHEEL: u8 = 5;
+const RIBS: u8 = 6;
 pub const ACCENT: u8 = 7;
 pub const LED: u8 = 13;
+const LENS: u8 = 15;
 /// From here on: a colour of the part's own.
 pub const FILLED: i32 = 28;
 pub const LINE: i32 = 29;
@@ -166,6 +170,120 @@ pub fn drawn(id: &str) -> DrawnModel {
     })
 }
 
+/// What moves on the drawing of a device, if something does.
+pub fn live(id: &str) -> LivePart {
+    of(id).and_then(moving).unwrap_or_default()
+}
+
+fn moving(model: &Model) -> Option<LivePart> {
+    let (kind, material) = match model.kind {
+        "mouse" => return wheel(model),
+        "microphone" => ("led", LED),
+        "webcam" => ("lens", LENS),
+        _ => return None,
+    };
+    let area = |part: &Part| part.bounds[2] * part.bounds[3];
+    // The smallest: the glass itself, not the ring around it.
+    let part = model
+        .parts()
+        .iter()
+        .filter(|part| part.material == material)
+        .min_by(|one, other| area(one).total_cmp(&area(other)))?;
+    let [x, y, w, h] = part.bounds;
+    // A strip of light is no lamp that breathes.
+    if material == LED && (w > 24.0 || h > 24.0) {
+        return None;
+    }
+    Some(LivePart {
+        kind: kind.into(),
+        x,
+        y,
+        w,
+        h,
+        ..LivePart::default()
+    })
+}
+
+/// The wheel of a mouse whose ribs are drawn: what moves when it turns. A smooth one shows nothing.
+fn wheel(model: &Model) -> Option<LivePart> {
+    let parts = model.parts();
+    let middle = model
+        .part("middle")
+        .or_else(|| parts.iter().find(|part| part.material == WHEEL))?;
+    let [left, top, width, height] = middle.bounds;
+    let here = |part: &Part| {
+        let [x, y, w, _] = part.bounds;
+        x >= left - 2.0 && x + w <= left + width + 2.0 && y >= top - 2.0 && y < top + height
+    };
+    // Some are drawn in one part, others in one part each.
+    let (index, count, lines, pitch) = (0..parts.len())
+        .filter(|index| here(&parts[*index]))
+        .find_map(|index| {
+            let first = &parts[index];
+            let line = [i32::from(RIBS), FILLED, LINE].contains(&first.material.into());
+            let alike = |part: &&Part| {
+                let same = (part.material, part.colour) == (first.material, first.colour);
+                here(part) && same && (part.line - first.line).abs() < 0.05
+            };
+            // Lines or thin bars, never what can be pressed.
+            line.then_some(())?;
+            let run: Vec<&str> = parts[index..]
+                .iter()
+                .take_while(alike)
+                .map(|part| part.path.as_str())
+                .collect();
+            let lines = run.concat();
+            let pitch = pitch(&lines)?;
+            Some((index, run.len(), lines, pitch))
+        })?;
+    let ribs = &parts[index];
+    let tall = outline::points(&lines)
+        .iter()
+        .map(|point| point.1)
+        .fold(f32::MIN, f32::max)
+        - ribs.bounds[1];
+    // What they are drawn on, then what covers them.
+    let body = parts[..index]
+        .iter()
+        .rfind(|part| here(part) && part.bounds[3] > tall * 0.8)?;
+    let [x, y, w, h] = body.bounds;
+    let over = parts.get(index + count).filter(|part| {
+        let [left, top, width, height] = part.bounds;
+        part.id.is_empty() && left >= x && left + width <= x + w && top >= y && top + height <= y + h
+    });
+    let shape = |part: &Part| LiveShape {
+        path: part.path.as_str().into(),
+        material: part.material.into(),
+        own: Color::from_argb_encoded(0xFF00_0000 | part.colour),
+        line: part.line,
+    };
+    Some(LivePart {
+        kind: "wheel".into(),
+        x,
+        y,
+        w,
+        h,
+        body: shape(body),
+        ribs: LiveShape {
+            path: lines.into(),
+            ..shape(ribs)
+        },
+        over: over.map(shape).unwrap_or_default(),
+        pitch,
+    })
+}
+
+/// How far apart the lines of these ribs are; none for the path of anything else.
+fn pitch(path: &str) -> Option<f32> {
+    let starts: Vec<f32> = path
+        .split('M')
+        .skip(1)
+        .filter_map(|line| outline::points(&format!("M{line}")).first().map(|point| point.1))
+        .collect();
+    let pitch = starts.iter().map(|y| y - starts[0]).find(|down| *down > 0.5)?;
+    (starts.len() > 2).then_some(pitch)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +308,38 @@ mod tests {
         }
         assert!(named("mouse", "Unknown mouse").is_none());
         assert!(holds("logitech g502 hero", "g502") && !holds("g5020", "g502"));
+    }
+
+    #[test]
+    fn the_wheel_of_every_mouse_turns() {
+        let still: Vec<_> = MODELS
+            .iter()
+            .filter(|model| model.kind == "mouse" && live(model.id).kind.is_empty())
+            .map(|model| model.id)
+            .collect();
+        // Balls, pads, and wheels without ribs: turning, they would look the same.
+        let smooth = [
+            "acervero",
+            "any-mouse",
+            "exgpro",
+            "expertmouse",
+            "m4",
+            "magicmouse",
+            "magictrackpad",
+            "milktea",
+            "mobile1850",
+            "mxt3dr",
+            "orbit",
+            "ploopyadept",
+            "ploopyclassic2",
+            "q9",
+            "sovos",
+            "surfacearc",
+            "surfacemouse",
+            "tarios",
+            "verticald",
+        ];
+        assert_eq!(still, smooth);
     }
 
     #[test]

@@ -1,6 +1,5 @@
-// The first start, in the look of the home page: what is plugged in, one device large and the
-// others at the foot of the window; the background, seen at once; then a few settings to begin
-// with, each showing the device it is about. Nothing is turned on but by the user, each choice
+// The first start: what is plugged in, in a list, and one device of it large; the background, seen
+// at once; then a few settings to begin with, each showing the device it is about. Nothing is turned on but by the user, each choice
 // holds at once and is undone the same way, and none is written in a device. It goes over the
 // whole window, under the title bar; src/welcome.rs says when.
 
@@ -9,10 +8,13 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Connection, Gear, LightPreset, MeterLevel, MicrophoneCard } from "types.slint";
 import { Welcome } from "welcome-start.slint";
-import { Icon, LevelMeter, LinkButton, PrimaryButton, SecondaryButton, Switch } from "widgets.slint";
+import { LevelMeter, PrimaryButton, SecondaryButton, Switch } from "widgets.slint";
 import { Hint, Rule, Selector, StripTile, SwitchRow } from "parts.slint";
-import { AppLogo, BrandMark } from "brands.slint";
-import { Icons } from "navigation.slint";
+import { Entry } from "navigation.slint";
+import { Glyph } from "glyph.slint";
+import { Kinds } from "devices.slint";
+import { Look } from "look.slint";
+import { Come, Motion } from "motion.slint";
 import { Backdrop } from "backdrop.slint";
 import { BackdropChoices } from "background.slint";
 import { Desk, DeviceState } from "desk.slint";
@@ -25,29 +27,105 @@ import { SetupCheck } from "readiness.slint";
 component Heading inherits VerticalLayout {
     in property <string> title;
     in property <string> detail;
-    in property <length> size: 28px;
+    in property <length> size: 37px;
 
-    spacing: 10px;
-    Text {
-        text: root.title;
-        font-size: root.size;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
+    spacing: 13px;
+    Come {
+        Text {
+            text: root.title;
+            font-size: root.size;
+            font-weight: 650;
+            letter-spacing: -0.7px;
+            color: Look.text;
+            wrap: word-wrap;
+        }
     }
-    Text {
-        text: root.detail;
-        color: Theme.text-soft;
-        font-size: Theme.heading-size;
-        wrap: word-wrap;
+    Come {
+        Text {
+            text: root.detail;
+            color: Look.soft;
+            font-size: 15.5px;
+            wrap: word-wrap;
+        }
     }
 }
 
-// What a choice is about, in 20 x 20 lines, as in the navigation.
+// What a choice is about, in the icons of the app.
 global Signs {
     public pure function of(about: string) -> string {
-        return about == "wireless" ? "M3.5 6H14.5A1.5 1.5 0 0 1 16 7.5V12.5A1.5 1.5 0 0 1 14.5 14H3.5A1.5 1.5 0 0 1 2 12.5V7.5A1.5 1.5 0 0 1 3.5 6zM18.5 8.5V11.5M5 8.8V11.2M8 8.8V11.2"
-            : about == "computer" ? "M10 2.5V9.5M6 4.8A6.8 6.8 0 1 0 14 4.8" : Icons.of(about);
+        return about == "microphone" ? "microphone" // icon
+            : about == "mouse" ? "mouse" // icon
+            : about == "wireless" ? "battery-high" // icon
+            : "windows-logo"; // icon
+    }
+}
+
+// A device plugged in; the one shown is lit.
+component PluggedRow inherits Entry {
+    in property <Gear> gear;
+    in property <MicrophoneCard> microphone;
+
+    height: 47px;
+    name: Kinds.name(root.gear.kind) + ", " + root.gear.name;
+    state: how.text;
+    how := DeviceState {
+        height: 0px;
+        gear: root.gear;
+        microphone: root.microphone;
+    }
+    Rectangle {
+        border-radius: Look.round;
+        background: root.selected ? Look.lift-more : root.hovered ? Look.lift : transparent;
+        animate background { duration: Look.turn; }
+    }
+    HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 13px;
+        spacing: 13px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: Kinds.icon(root.gear.kind);
+                side: 20px;
+                hue: root.selected ? Theme.tint : Look.quiet;
+            }
+        }
+        Text {
+            text: root.gear.name;
+            font-size: 15px;
+            font-weight: 550;
+            color: root.selected ? Look.text : Look.quiet;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if how.warns: Text {
+            text: how.text;
+            font-size: 13px;
+            color: Theme.warning;
+            vertical-alignment: center;
+        }
+        if !how.warns && root.gear.percent >= 0: Text {
+            text: @tr("{}%", root.gear.percent);
+            font-size: 13px;
+            font-weight: 500;
+            color: Look.charge(root.gear);
+            vertical-alignment: center;
+        }
+        if !how.warns: VerticalLayout {
+            alignment: center;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: "M2.5 8.5L6.2 12.2L13.5 4.3";
+                stroke: Theme.ok;
+                stroke-width: 1.7px;
+                stroke-line-cap: round;
+                stroke-line-join: round;
+            }
+        }
     }
 }
 
@@ -61,7 +139,7 @@ component Choice inherits VerticalLayout {
     in property <string> about;
     callback toggled(bool);
 
-    Rectangle {
+    Come {
         // Behind the controls: it only follows the pointer.
         over := TouchArea {
             changed has-hover => {
@@ -70,29 +148,36 @@ component Choice inherits VerticalLayout {
                 }
             }
             VerticalLayout {
-                spacing: 8px;
+                padding-top: 11px;
+                padding-bottom: 11px;
+                spacing: 9px;
                 HorizontalLayout {
-                    spacing: 10px;
-                    VerticalLayout {
+                    spacing: 12px;
+                    if root.about != "keyboard": VerticalLayout {
                         alignment: center;
-                        Icon {
-                            width: 20px;
-                            height: 20px;
-                            viewbox-width: 20;
-                            viewbox-height: 20;
-                            stroke-width: 1.5px;
-                            commands: Signs.of(root.about);
-                            colour: over.has-hover ? Theme.accent : Theme.text-soft;
+                        Glyph {
+                            name: Signs.of(root.about);
+                            side: 20px;
+                            hue: Theme.tint;
                         }
                     }
-                    Text {
-                        text: root.text;
-                        font-size: Theme.heading-size;
-                        font-weight: 600;
-                        color: Theme.text;
-                        wrap: word-wrap;
+                    VerticalLayout {
+                        alignment: center;
                         horizontal-stretch: 1;
-                        vertical-alignment: center;
+                        spacing: 1px;
+                        Text {
+                            text: root.text;
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: Look.text;
+                            wrap: word-wrap;
+                        }
+                        if root.detail != "": Text {
+                            text: root.detail;
+                            font-size: 12.7px;
+                            color: Look.quiet;
+                            wrap: word-wrap;
+                        }
                     }
                     if root.switched: VerticalLayout {
                         alignment: center;
@@ -106,14 +191,10 @@ component Choice inherits VerticalLayout {
                         }
                     }
                 }
-                if root.detail != "": Text {
-                    text: root.detail;
-                    color: Theme.text-soft;
-                    wrap: word-wrap;
-                }
                 @children
             }
         }
+        if root.about != "keyboard": Rule { }
     }
 }
 
@@ -125,6 +206,7 @@ component LightTile inherits StripTile {
     preferred-width: 0px;
     text: LightEditor.preset-name(root.light.preset);
     effect: "preset:" + root.light.preset;
+    tall: 38px;
     chosen: Welcome.lit && root.light.chosen;
     clicked => {
         Welcome.light(root.light.preset);
@@ -142,7 +224,6 @@ component Choices inherits VerticalLayout {
     callback set-microphone-used(bool);
     callback choose-microphone(int);
 
-    spacing: 24px;
     if SetupCheck.sources > 0 && SetupCheck.cable: Choice {
         about: "microphone";
         text: @tr("A clearer voice");
@@ -175,7 +256,7 @@ component Choices inherits VerticalLayout {
     if SetupCheck.sources > 0 && !SetupCheck.cable && SetupCheck.installer: Choice {
         about: "microphone";
         text: @tr("A clearer voice");
-        detail: @tr("Your voice apps and games hear your processed voice through a virtual microphone. RigsApp installs it for you, just once.") + "\n" + @tr("VB-CABLE by VB-Audio (www.vb-cable.com) is donationware, all participations are welcome. Windows asks for your permission, then maybe for a restart.");
+        detail: @tr("Your voice apps and games hear your processed voice through a virtual microphone. Rigsapp installs it for you, just once.") + "\n" + @tr("VB-CABLE by VB-Audio (www.vb-cable.com) is donationware, all participations are welcome. Windows asks for your permission, then maybe for a restart.");
         HorizontalLayout {
             alignment: start;
             SecondaryButton {
@@ -195,37 +276,6 @@ component Choices inherits VerticalLayout {
         checked: !PointerEditor.windows.acceleration;
         toggled(on) => {
             PointerEditor.set("acceleration", on ? 0 : 1);
-        }
-    }
-    if Welcome.keyboard != "": Choice {
-        about: "keyboard";
-        text: @tr("Keyboard lighting");
-        // Two rows: the names keep their room.
-        HorizontalLayout {
-            spacing: 8px;
-            StripTile {
-                horizontal-stretch: 1;
-                preferred-width: 0px;
-                text: @tr("As before");
-                strip: Theme.line;
-                tall: 48px;
-                chosen: !Welcome.lit;
-                clicked => {
-                    Welcome.light("");
-                }
-            }
-            LightTile {
-                light: Welcome.lights[0];
-            }
-        }
-        HorizontalLayout {
-            spacing: 8px;
-            LightTile {
-                light: Welcome.lights[1];
-            }
-            LightTile {
-                light: Welcome.lights[2];
-            }
         }
     }
     if Welcome.battery: Choice {
@@ -250,42 +300,27 @@ component Choices inherits VerticalLayout {
             Preferences.autostart(on);
         }
     }
-}
-
-// The device shown: its maker, its name, how it is.
-component Shown inherits VerticalLayout {
-    in property <Gear> gear;
-    in property <MicrophoneCard> microphone;
-
-    spacing: 4px;
-    HorizontalLayout {
-        spacing: mark.width > 0px ? 8px : 0px;
-        VerticalLayout {
-            alignment: center;
-            mark := BrandMark {
-                device: root.gear.device;
-                tint: Theme.text;
-                size: 18px;
+    if Welcome.keyboard != "": Choice {
+        about: "keyboard";
+        text: @tr("Keyboard lighting");
+        HorizontalLayout {
+            spacing: 11px;
+            padding-top: 3px;
+            StripTile {
+                horizontal-stretch: 1;
+                preferred-width: 0px;
+                text: @tr("As before");
+                strip: Look.lift-more;
+                tall: 38px;
+                chosen: !Welcome.lit;
+                clicked => {
+                    Welcome.light("");
+                }
+            }
+            for light in Welcome.lights: LightTile {
+                light: light;
             }
         }
-        Text {
-            text: root.gear.name;
-            color: Theme.text;
-            font-size: 20px;
-            font-weight: 600;
-            wrap: word-wrap;
-            horizontal-stretch: 1;
-        }
-    }
-    how := DeviceState {
-        height: 0px;
-        gear: root.gear;
-        microphone: root.microphone;
-    }
-    Text {
-        text: how.text;
-        color: how.warns ? Theme.warning : Theme.text-soft;
-        font-size: Theme.heading-size;
     }
 }
 
@@ -296,8 +331,6 @@ export component WelcomePage inherits Rectangle {
     in property <[string]> microphones;
     in property <int> microphone-index;
     in property <length> margin;
-    // The devices at the foot of the window take this much of it.
-    in property <length> foot;
     // Why the last choice was refused.
     in property <[string]> refused;
     callback set-microphone-used(bool);
@@ -310,66 +343,91 @@ export component WelcomePage inherits Rectangle {
         : PointerEditor.refused != "" ? @tr("Windows refused: {}", PointerEditor.refused)
         : root.refused.length > 0 ? Plain.say(root.refused[0]) : "";
 
-    // The words are where those of the home page are, and the device beside them. In a small
-    // window, the choices take the whole width.
+    // The words on the left, the device on the right. In a small window, the choices take the whole
+    // width.
     property <bool> narrow: root.width < 900px;
     property <bool> alone: root.narrow && root.step > 0;
-    property <length> words: root.alone ? root.width - 2 * root.margin : root.narrow ? 270px : 372px;
+    property <length> edge: root.narrow ? root.margin : 72px;
+    property <length> words: root.alone ? root.width - 2 * root.edge : root.narrow ? 300px : 408px;
     // The buttons keep their place from one step to the other.
-    property <length> buttons: 64px;
-    property <length> under: root.step == 2 && !root.narrow ? 16px : root.alone ? root.buttons : root.foot;
+    property <length> buttons: root.height < 560px ? 64px : 96px;
+
+    // The device shown: its place among those plugged in.
+    property <int> place;
+    Timer {
+        interval: 2600ms;
+        running: root.step == 0 && root.connected && Welcome.tour > 0 && Desk.plugged.length > 1 && Motion.awake;
+        triggered => {
+            Welcome.tour = min(Welcome.tour, Desk.plugged.length) - 1;
+            Desk.selected = Desk.plugged[mod(root.place + 1, Desk.plugged.length)].key;
+        }
+    }
+    function go(step: int) {
+        Motion.turn(step > Welcome.step ? 1 : -1);
+        Welcome.step = step;
+        scroll.content-y = 0px;
+    }
 
     // The pictures of the second step are ready when it comes.
-    init => { Backdrop.look(); }
-    if root.connected && !root.alone: Rectangle {
-        for entry in Desk.plugged: Rectangle {
-            if entry.key == Desk.selected: BigDevice {
-                width: 100%;
-                height: 100%;
-                gear: entry.gear;
-                microphone: root.microphone;
-                margin: root.margin;
-                words: root.words;
-                above: 40px;
-                foot: root.step == 2 ? root.buttons : root.foot;
-                corner: self.foot;
+    init => {
+        Backdrop.look();
+        Motion.turn(1);
+    }
+    for entry[index] in Desk.plugged: Rectangle {
+        if root.connected && entry.key == Desk.selected: BigDevice {
+            init => {
+                root.place = index;
+                Welcome.kind = entry.gear.kind;
             }
+            visible: !root.alone;
+            width: 100%;
+            height: 100%;
+            gear: entry.gear;
+            microphone: root.microphone;
+            left: root.edge + root.words + (root.narrow ? 16px : 44px);
+            right: root.width - (root.narrow ? root.margin : 40px);
+            foot: root.buttons;
         }
     }
     scroll := ScrollView {
         // Room for the line around what has the keyboard, and for the scroll bar.
-        x: root.margin - 8px;
+        x: root.edge - 16px;
         y: 0px;
-        width: root.words + 24px;
-        height: root.height - root.under;
+        width: root.words + 32px;
+        height: root.height - root.buttons;
         VerticalLayout {
-            padding: 8px;
-            padding-right: 16px;
+            padding: 16px;
             alignment: center;
-            spacing: 24px;
-            if root.step == 0: HorizontalLayout {
-                alignment: start;
-                AppLogo { }
-            }
+            spacing: root.step == 2 ? 14px : 22px;
             Heading {
-                size: root.step > 0 ? 28px : root.narrow ? 36px : 44px;
-                title: root.step == 0 ? @tr("Welcome to RigsApp") : root.step == 1 ? @tr("Choose your background") : @tr("A few settings to get started");
-                detail: root.step == 2 ? @tr("Turn on whatever you like, or nothing at all. You can set up the rest later by clicking a device on the home page.")
-                    : root.step == 1 ? @tr("It’s behind every page of RigsApp. You can change it anytime in Settings.")
+                size: root.narrow ? 30px : 37px;
+                title: root.step == 0 ? @tr("Welcome to Rigsapp") : root.step == 1 ? @tr("Choose your background") : @tr("A few choices, and you’re set");
+                detail: root.step == 2 ? @tr("Turn on whatever you like, or nothing at all.")
+                    : root.step == 1 ? @tr("It’s behind every page of Rigsapp. You can change it anytime in Settings.")
                     : !root.connected ? @tr("Looking for your devices…")
-                    : Desk.plugged.length == 0 ? @tr("Nothing RigsApp can control is plugged in yet. Plug in a mouse, keyboard or headset and it shows up here.")
+                    : Desk.plugged.length == 0 ? @tr("Nothing Rigsapp can control is plugged in yet. Plug in a mouse, keyboard or headset and it shows up here.")
                     : @tr("Here’s what’s plugged into your PC. One app is all you need.");
             }
-            if root.step == 0 && root.connected && Desk.plugged.length > 0: VerticalLayout {
-                for entry in Desk.plugged: VerticalLayout {
-                    if entry.key == Desk.selected: Shown {
-                        gear: entry.gear;
-                        microphone: root.microphone;
+            if root.step == 0 && root.connected && Desk.plugged.length > 0: HorizontalLayout {
+                padding-left: -12px;
+                VerticalLayout {
+                    for entry in Desk.plugged: Come {
+                        PluggedRow {
+                            gear: entry.gear;
+                            microphone: root.microphone;
+                            selected: entry.key == Desk.selected;
+                            clicked => {
+                                Welcome.tour = 0;
+                                Desk.selected = entry.key;
+                            }
+                        }
                     }
                 }
             }
-            if root.step == 1: BackdropChoices {
-                columns: root.alone ? 5 : 3;
+            if root.step == 1: Come {
+                BackdropChoices {
+                    columns: root.alone ? 5 : 3;
+                }
             }
             if root.step == 1 && Backdrop.kind == "mountains": SwitchRow {
                 text: @tr("Follow the time of day");
@@ -397,21 +455,29 @@ export component WelcomePage inherits Rectangle {
             }
         }
     }
-    if root.alone: Rule {
-        y: root.height - root.buttons;
+    // How far one is.
+    HorizontalLayout {
+        x: root.edge;
+        y: root.height - root.buttons / 2 - 2px;
+        width: self.preferred-width;
+        height: 4px;
+        spacing: 7px;
+        accessible-role: text;
+        accessible-label: @tr("{} of {}", root.step + 1, 3);
+        for part in 3: Rectangle {
+            width: 23px;
+            border-radius: 2px;
+            background: part == root.step ? Theme.tint : #FFFFFF33;
+            animate background { duration: 300ms; }
+        }
     }
     HorizontalLayout {
-        x: root.width - root.margin - self.width;
+        x: root.width - (root.narrow ? root.margin : 52px) - self.width;
         y: root.height - root.buttons + (root.buttons - self.height) / 2;
         width: self.preferred-width;
-        height: 36px;
-        spacing: 12px;
-        Text {
-            text: @tr("{} of {}", root.step + 1, 3);
-            color: Theme.text-soft;
-            vertical-alignment: center;
-        }
-        if root.step == 0: LinkButton {
+        height: root.narrow ? 38px : 43px;
+        spacing: 10px;
+        if root.step == 0: SecondaryButton {
             text: @tr("Skip");
             clicked => {
                 Welcome.leave();
@@ -420,17 +486,15 @@ export component WelcomePage inherits Rectangle {
         if root.step > 0: SecondaryButton {
             text: @tr("Back");
             clicked => {
-                Welcome.step -= 1;
-                scroll.content-y = 0px;
+                root.go(root.step - 1);
             }
         }
         PrimaryButton {
-            text: root.step < 2 ? @tr("Continue") : @tr("Finish");
+            text: root.step < 2 ? @tr("Continue") : @tr("Let’s go");
             enabled: root.connected;
             clicked => {
                 if (root.step < 2) {
-                    Welcome.step += 1;
-                    scroll.content-y = 0px;
+                    root.go(root.step + 1);
                 } else {
                     Welcome.leave();
                 }

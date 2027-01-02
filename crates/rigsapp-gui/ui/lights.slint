@@ -6,20 +6,15 @@
 // the service, which keeps it and lights the devices. Nothing is written in them.
 
 import { Theme } from "theme.slint";
-import { ColourPicker } from "mouse.slint";
+import { ColourField, ColourPicker, ColourSquare, Inks } from "mouse.slint";
+import { Come, Motion } from "motion.slint";
 import { Kinds } from "devices.slint";
 import { LineEdit } from "field.slint";
-import { ChoiceGrid, Hint, PageFoot, StripTile, SwitchRow, WordSlider } from "parts.slint";
-import { LinkButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
-
-// Where a device stands on the scene, and the width its name has, centred under it.
-export struct LitPlace {
-    x: length,
-    y: length,
-    width: length,
-    height: length,
-    name-width: length,
-}
+import { Glyph } from "glyph.slint";
+import { Hint, PageFoot, Selector, SettingRow, SwitchRow, StripTile, WordSlider } from "parts.slint";
+import { LitPlace } from "types.slint";
+import { Stage } from "stage.slint";
+import { LinkButton, PrimaryButton, SecondaryButton, Segments, Switch } from "widgets.slint";
 
 export struct LitDevice {
     id: string,
@@ -29,11 +24,13 @@ export struct LitDevice {
     // What it shows, when it is not the light chosen: "fixed", "breathing" or "cycle"; "main": the
     // main colour of the look; "simpler": the look, as far as it can; "own-way": with an effect of its own, near it; "picture": the
     // colours of its keys, which do not move; "never":
-    // it would keep each change in its memory; "fans": RigsApp would have to set its fans; "helper":
+    // it would keep each change in its memory; "fans": Rigsapp would have to set its fans; "helper":
     // the page of the lights inside the PC adds what it needs.
     instead: string,
     // Its own light may only come back once the PC was turned off.
     keeps-last: bool,
+    // The only one of its kind: it is called by it.
+    alone: bool,
     // No width: it is not on the scene.
     place: LitPlace,
 }
@@ -82,6 +79,12 @@ export global Looks {
             : id == "hazard" ? @tr("Work zone")
             : id == "ready" ? @tr("Ready to play")
             : id == "arcade" ? @tr("Arcade")
+            : id == "whirl" ? @tr("Whirlpool")
+            : id == "disco" ? @tr("Disco")
+            : id == "shower" ? @tr("Rain")
+            : id == "stars" ? @tr("Stars")
+            : id == "pc-sound" ? @tr("PC sound")
+            : id == "pc-screen" ? @tr("look" => "PC screen")
             : id;
     }
 }
@@ -123,7 +126,17 @@ export global LightSync {
     // The devices in the dark, as they are lit now (`light_stage.rs`).
     in-out property <image> scene;
     in-out property <length> scene-height;
+    // The open PC is on it; and where the lamps are, without any width: nowhere.
+    in-out property <bool> cased;
+    in-out property <LitPlace> lamps;
+    // One of the parts of the PC follows.
+    in-out property <bool> case-follows;
+    in-out property <bool> lamps-follow;
+    // None is left out.
+    in-out property <bool> everyone;
 
+    callback set-case-follows(bool);
+    callback set-lamps-follow(bool);
     // The page has this much room for the scene.
     callback arrange(length);
     callback set-on(bool);
@@ -159,115 +172,41 @@ export component FollowsNote inherits VerticalLayout {
     }
 }
 
-// A device on the scene, already painted there: its name, and the click that leaves it out.
-component StagedDevice {
-    in property <LitDevice> device;
-    property <LitPlace> place: root.device.place;
-    property <string> state: !LightSync.on ? Kinds.name(root.device.kind) :
-        !root.device.follows ? @tr("Keeps its own light") :
-        root.device.instead == "picture" ? @tr("Its colors, not moving") :
-        root.device.instead == "own-way" ? @tr("Moves in its own way") :
-        root.device.instead == "simpler" ? @tr("A simpler version") :
-        root.device.instead == "main" ? @tr("Its main color only") :
-        root.device.instead == "fixed" ? @tr("Stays static") :
-        root.device.instead == "breathing" ? @tr("Breathes instead") :
-        root.device.instead == "cycle" ? @tr("One color at a time") : Kinds.name(root.device.kind);
-
-    function toggle() {
-        if (LightSync.on) {
-            LightSync.set-follows(root.device.id, !root.device.follows);
-        }
-    }
-
-    x: root.place.x + root.place.width / 2 - self.width / 2;
-    y: root.place.y;
-    width: max(root.place.width, root.place.name-width);
-    height: root.place.height + 44px;
-    accessible-role: switch;
-    accessible-label: root.device.name;
-    accessible-description: root.state;
-    accessible-checkable: true;
-    accessible-checked: LightSync.on && root.device.follows;
-    accessible-enabled: LightSync.on;
-    accessible-action-default => {
-        root.toggle();
-    }
-    forward-focus: focus;
-
-    Text {
-        x: (root.width - self.width) / 2;
-        y: root.place.height + 8px;
-        width: root.place.name-width;
-        text: root.device.name;
-        font-weight: 600;
-        color: !LightSync.on || (!root.device.follows && !touch.has-hover) ? Theme.text-label : Theme.text;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    Text {
-        x: (root.width - self.width) / 2;
-        y: root.place.height + 25px;
-        width: root.place.name-width;
-        text: touch.has-hover && LightSync.on ? (root.device.follows ? @tr("Leave it out") : @tr("Light it too")) : root.state;
-        font-size: Theme.small-size;
-        color: touch.has-hover && LightSync.on ? Theme.text : Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    if focus.has-focus: Rectangle {
-        x: (root.width - self.width) / 2;
-        y: root.height - 2px;
-        width: 24px;
-        height: 2px;
-        background: Theme.accent;
-    }
-    focus := FocusScope {
-        enabled: LightSync.on;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.toggle();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: LightSync.on;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            root.toggle();
-        }
-    }
-}
-
-component Scene {
+// The open PC, the lamps and the devices, as they are lit now; on the page of the light they share,
+// the cables it runs along.
+export component RigScene {
     in property <length> room;
+    in property <bool> cabled;
     // In pixels of the screen: another screen may show as much, but finer.
     property <float> pixels: root.room / 1phx;
+    property <length> unit: root.room / 740;
 
-    changed pixels => {
-        LightSync.arrange(root.room);
-    }
-    init => {
-        LightSync.arrange(root.room);
-    }
+    changed pixels => { LightSync.arrange(root.room); }
+    init => { LightSync.arrange(root.room); }
     height: LightSync.scene-height;
-    Image {
-        x: 0px;
-        y: 0px;
-        // On whole pixels: it is only copied.
-        width: self.source.width * 1phx;
-        height: self.source.height * 1phx;
-        source: LightSync.scene;
-    }
-    for device in LightSync.devices: Rectangle {
-        x: 0px;
-        y: 0px;
-        width: 0px;
-        height: 0px;
-        if device.place.width > 0px: StagedDevice {
-            device: device;
+    accessible-role: image;
+    accessible-label: @tr("Your PC, your devices and your lamps, lit as they are now");
+    Rectangle {
+        y: (1 - Motion.device(0, 620)) * 40px;
+        opacity: min(1, Motion.device(0, 620) * 1.3);
+        Image {
+            x: 0px;
+            y: 0px;
+            // On whole pixels: it is only copied.
+            width: self.source.width * 1phx;
+            height: self.source.height * 1phx;
+            source: LightSync.scene;
         }
+        // Where the cables part.
+        if root.cabled && LightSync.cased: Rectangle {
+            x: 368 * root.unit;
+            y: 196 * root.unit;
+            width: 16 * root.unit;
+            height: 16 * root.unit;
+            border-radius: 8 * root.unit;
+            background: LightSync.on ? white : #777C8C;
+        }
+        @children
     }
 }
 
@@ -300,7 +239,7 @@ export component LookTiles {
         { pattern: 2, text: @tr("Color cycle") },
     ];
     property <int> count: root.colours.length + (root.dark ? 1 : 0);
-    property <int> columns: root.width >= root.count * 140px ? root.count : root.count == 5 ? 3 : 2;
+    property <int> columns: root.width >= root.count * 104px ? root.count : root.count == 5 ? 3 : 2;
     property <length> step: (root.width + 10px) / root.columns;
 
     height: ceil(root.count / root.columns) * 98px - 10px;
@@ -325,92 +264,19 @@ export component LookTiles {
     }
 }
 
-component SpeedSlider inherits WordSlider {
-    label-width: 90px;
+export component SpeedSlider inherits WordSlider {
+    icon: "timer";
     text: @tr("Speed");
-    low: @tr("Slow");
-    high: @tr("Fast");
+    value-text: @tr("{}%", round(self.value));
     default-value: 40;
 }
 
-component BrightnessSlider inherits WordSlider {
-    label-width: 90px;
+export component BrightnessSlider inherits WordSlider {
+    icon: "sun";
     text: @tr("Brightness");
-    low: @tr("Dark");
-    high: @tr("Bright");
+    value-text: @tr("{}%", round(self.value));
     minimum: 5;
     default-value: 100;
-}
-
-component Colours inherits VerticalLayout {
-    in property <color> colour;
-    callback picked(color);
-    callback typed(string);
-    alignment: start;
-    padding-top: 10px;
-    ColourPicker {
-        colour: root.colour;
-        picked(colour) => { root.picked(colour); }
-        typed(text) => { root.typed(text); }
-    }
-}
-
-// Then its colour, its speed, its brightness: those the effect has.
-export component LookSettings inherits VerticalLayout {
-    in property <length> room;
-    in property <LightLook> look;
-    // `false`: it stays still on every device, whatever its speed.
-    in property <bool> moves: true;
-    callback set-colour(color);
-    callback type-colour(string);
-    callback set-speed(float);
-    callback set-brightness(float);
-    property <bool> wide: root.room >= 636px;
-    property <length> half: (root.room - 40px) / 2;
-    property <bool> coloured: root.look.pattern <= 1;
-
-    if root.wide: HorizontalLayout {
-        spacing: 40px;
-        if root.coloured: Colours {
-            width: root.half;
-            colour: root.look.colour;
-            picked(colour) => { root.set-colour(colour); }
-            typed(text) => { root.type-colour(text); }
-        }
-        if !root.coloured && root.moves: SpeedSlider {
-            width: root.half;
-            value: root.look.speed;
-            changed(value) => { root.set-speed(value); }
-        }
-        VerticalLayout {
-            width: root.half;
-            alignment: start;
-            if root.look.pattern == 1 && root.moves: SpeedSlider {
-                value: root.look.speed;
-                changed(value) => { root.set-speed(value); }
-            }
-            BrightnessSlider {
-                value: root.look.brightness;
-                changed(value) => { root.set-brightness(value); }
-            }
-        }
-    }
-    if !root.wide: VerticalLayout {
-        spacing: 8px;
-        if root.coloured: Colours {
-            colour: root.look.colour;
-            picked(colour) => { root.set-colour(colour); }
-            typed(text) => { root.type-colour(text); }
-        }
-        if root.look.pattern > 0 && root.moves: SpeedSlider {
-            value: root.look.speed;
-            changed(value) => { root.set-speed(value); }
-        }
-        BrightnessSlider {
-            value: root.look.brightness;
-            changed(value) => { root.set-brightness(value); }
-        }
-    }
 }
 
 // The picture of each look (`src/scene_art.rs`), drawn once and away from the window's thread.
@@ -421,65 +287,14 @@ export global SceneArt {
     in-out property <int> drawn;
 }
 
-// A look: what it is about, then its name.
-component LookCard {
-    in property <string> text;
-    in property <string> effect;
-    in property <bool> chosen;
-    callback clicked();
-
-    accessible-role: button;
-    accessible-label: root.text;
-    accessible-checkable: true;
-    accessible-checked: root.chosen;
-    accessible-action-default => { root.clicked(); }
-    forward-focus: focus;
-    Rectangle {
-        border-radius: Theme.radius;
-        background: root.chosen || touch.has-hover ? Theme.control-hover : Theme.card;
-        border-width: 1px;
-        border-color: touch.has-hover || focus.has-focus ? Theme.card-border-hover : Theme.card-border;
-        Image {
-            x: 1px;
-            y: 1px;
-            width: parent.width - 2px;
-            height: parent.height - 32px;
-            image-fit: fill;
-            source: SceneArt.picture(root.effect, round(self.width / 1phx), round(self.height / 1phx), round((Theme.radius - 1px) / 1phx), SceneArt.drawn);
-        }
-        Text {
-            x: 9px;
-            y: parent.height - 31px;
-            width: parent.width - 18px;
-            height: 28px;
-            vertical-alignment: center;
-            text: root.text;
-            font-weight: root.chosen ? 600 : 400;
-            color: root.chosen ? Theme.text : Theme.text-soft;
-            overflow: elide;
-        }
-        // Only its foot is coloured: no frame.
-        Rectangle {
-            visible: root.chosen;
-            y: parent.height - self.height;
-            height: 3px;
-            border-bottom-left-radius: Theme.radius;
-            border-bottom-right-radius: Theme.radius;
-            background: Theme.accent;
-        }
-    }
-    focus := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+// A look: what it is about, its name under it.
+component LookCard inherits StripTile {
+    in property <string> look;
+    Image {
+        width: 100%;
+        height: 100%;
+        image-fit: fill;
+        source: SceneArt.picture(root.look, round(self.width / 1phx), round(self.height / 1phx), 0, SceneArt.drawn);
     }
 }
 
@@ -492,23 +307,22 @@ component Gallery {
     in property <bool> all;
     callback chosen(int);
 
-    // Before the rest is asked for.
-    in property <int> rows: 2;
-    property <int> columns: max(2, min(6, floor((root.width + 10px) / 150px)));
-    property <length> step: (root.width + 10px) / root.columns;
-    property <length> down: round((root.step - 10px) * 0.62 / 1px) * 1px + 42px;
-    property <int> count: root.all ? root.looks.length : min(root.looks.length, root.rows * root.columns);
+    property <int> columns: max(2, min(7, floor((root.width + 12px) / 118px)));
+    property <length> step: (root.width + 12px) / root.columns;
+    property <length> down: round((root.step - 12px) * 0.56 / 1px) * 1px + 42px;
+    property <int> count: root.all ? root.looks.length : min(root.looks.length, 2 * root.columns);
 
-    height: ceil(root.count / root.columns) * root.down - 10px;
+    height: ceil(root.count / root.columns) * root.down - 12px;
     for index in root.count: LookCard {
-        property <LookTile> look: root.looks[index];
+        property <LookTile> tile: root.looks[index];
         x: mod(index, root.columns) * root.step;
         y: floor(index / root.columns) * root.down;
-        width: root.step - 10px;
-        height: root.down - 10px;
-        text: self.look.id != "" ? Looks.name(self.look.id) : self.look.name;
-        effect: self.look.effect;
-        chosen: index == root.current || (self.look.id != "" && self.look.id == root.current-id);
+        width: root.step - 12px;
+        height: root.down - 12px;
+        text: self.tile.id != "" ? Looks.name(self.tile.id) : self.tile.name;
+        look: self.tile.effect;
+        tall: root.down - 42px;
+        chosen: index == root.current || (self.tile.id != "" && self.tile.id == root.current-id);
         clicked => { root.chosen(index); }
     }
 }
@@ -622,9 +436,6 @@ component LookKeeper inherits HorizontalLayout {
 
 // What can be changed of the look that is on.
 component LookEditor inherits VerticalLayout {
-    in property <length> room;
-    property <bool> wide: root.room >= 636px;
-    property <length> half: root.wide ? (root.room - 40px) / 2 : root.room;
     // Among its colours, then the one of a pressed key.
     property <int> place;
     property <bool> has-press: LightSync.types && LightSync.press > 0;
@@ -633,81 +444,40 @@ component LookEditor inherits VerticalLayout {
     property <color> colour: root.tint < LightSync.tints.length ? LightSync.tints[root.tint] : LightSync.press-colour;
 
     changed look => { root.place = 0; }
-    spacing: 16px;
-    // Side by side, or one under the other.
-    GridLayout {
-        spacing-horizontal: 40px;
-        spacing-vertical: 16px;
-        VerticalLayout {
-            col: 0;
-            row: 0;
-            width: root.half;
+    alignment: start;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 14px;
+        spacing: 10px;
+        HorizontalLayout {
             alignment: start;
-            spacing: 10px;
-            HorizontalLayout {
-                alignment: start;
-                spacing: 6px;
-                for tint[index] in LightSync.tints: Tint {
-                    colour: tint;
-                    chosen: root.tint == index;
-                    label: @tr("Color {}", index + 1);
-                    clicked => { root.place = index; }
-                }
-                if root.has-press: Rectangle {
-                    width: 13px;
-                    Rectangle {
-                        y: 0px;
-                        width: 1px;
-                        height: 22px;
-                        background: Theme.line;
-                    }
-                }
-                if root.has-press: Tint {
-                    colour: LightSync.press-colour;
-                    chosen: root.tint == LightSync.tints.length;
-                    label: @tr("Pressed key");
-                    clicked => { root.place = LightSync.tints.length; }
-                }
-                if root.has-press: Text {
+            spacing: 6px;
+            for tint[index] in LightSync.tints: Tint {
+                colour: tint;
+                chosen: root.tint == index;
+                label: @tr("Color {}", index + 1);
+                clicked => { root.place = index; }
+            }
+            if root.has-press: Rectangle {
+                width: 13px;
+                Rectangle {
+                    y: 0px;
+                    width: 1px;
                     height: 22px;
-                    text: @tr("Pressed key");
-                    color: root.tint == LightSync.tints.length ? Theme.text : Theme.text-label;
-                    vertical-alignment: center;
+                    background: Theme.line;
                 }
             }
-            ColourPicker {
-                colour: root.colour;
-                picked(colour) => { LightSync.set-tint(root.tint, colour); }
-                typed(text) => { LightSync.type-tint(root.tint, text); }
+            if root.has-press: Tint {
+                colour: LightSync.press-colour;
+                chosen: root.tint == LightSync.tints.length;
+                label: @tr("Pressed key");
+                clicked => { root.place = LightSync.tints.length; }
             }
         }
-        VerticalLayout {
-            col: root.wide ? 1 : 0;
-            row: root.wide ? 0 : 1;
-            width: root.half;
-            alignment: start;
-            if LightSync.look-moves: SpeedSlider {
-                value: LightSync.speed;
-                changed(value) => { LightSync.set-speed(value); }
-            }
-            BrightnessSlider {
-                value: LightSync.brightness;
-                changed(value) => { LightSync.set-brightness(value); }
-            }
-            if LightSync.types: VerticalLayout {
-                padding-top: 10px;
-                spacing: 8px;
-                Text {
-                    text: @tr("When you press a key");
-                    color: Theme.text-soft;
-                }
-                ChoiceGrid {
-                    columns: root.half >= 460px ? 5 : 3;
-                    options: [@tr("press" => "Nothing"), @tr("press" => "The key"), @tr("press" => "A halo"), @tr("press" => "The row"), @tr("press" => "A ripple")];
-                    current: LightSync.press;
-                    chosen(index) => { LightSync.set-press(index); }
-                }
-            }
+        ColourPicker {
+            colour: root.colour;
+            picked(colour) => { LightSync.set-tint(root.tint, colour); }
+            typed(text) => { LightSync.type-tint(root.tint, text); }
         }
     }
     LookKeeper { }
@@ -732,7 +502,7 @@ component Notes inherits VerticalLayout {
         }
     }
     Hint {
-        text: (LightSync.on && LightSync.look-id != "" && LightSync.types && LightSync.press > 0 ? @tr("RigsApp only reads key presses while a look answers them, and keeps nothing.") + " " : "") + @tr("Nothing is saved in your devices. Each one gets its own light back when you turn this off or quit RigsApp.");
+        text: (LightSync.on && LightSync.look-id != "" && LightSync.types && LightSync.press > 0 ? @tr("Rigsapp only reads key presses while a look answers them, and keeps nothing.") + " " : "") + @tr("Nothing is saved in your devices. Each one gets its own light back when you turn this off or quit Rigsapp.");
     }
 }
 
@@ -741,9 +511,7 @@ component ReadyLooks inherits VerticalLayout {
     in property <string> title;
     in property <length> room;
     in property <[LookTile]> looks;
-    in property <bool> all;
-    in property <int> rows;
-    spacing: 8px;
+    spacing: 10px;
     Text {
         text: root.title;
         color: Theme.text-soft;
@@ -753,143 +521,364 @@ component ReadyLooks inherits VerticalLayout {
         width: root.room;
         looks: root.looks;
         current-id: LightSync.on && LightSync.look-open < 0 ? LightSync.look-id : "";
-        all: root.all;
-        rows: root.rows;
+        all: true;
         chosen(index) => { LightSync.choose-look(root.looks[index].id); }
     }
 }
 
-// Every light there is to choose from.
+// So many pictures to a row, under each its name.
+export component Strips {
+    in property <int> count;
+    in property <int> columns: root.width >= 560px ? 6 : root.width >= 400px ? 4 : 3;
+    out property <length> step: (root.width + 10px) / root.columns;
+    out property <length> pitch: 74px;
+    height: ceil(root.count / root.columns) * root.pitch;
+    @children
+}
+
+// The usual colours, in squares.
+export component Inkwell {
+    in property <color> colour;
+    in property <length> side: 40px;
+    in property <length> gap: 10px;
+    in property <int> columns: 10;
+    callback picked(color);
+    property <int> rows: ceil(Inks.all.length / root.columns);
+    width: root.columns * (root.side + root.gap) - root.gap;
+    height: root.rows * (root.side + root.gap) - root.gap;
+    for ink[index] in Inks.all: ColourSquare {
+        x: mod(index, root.columns) * (root.side + root.gap);
+        y: floor(index / root.columns) * (root.side + root.gap);
+        width: root.side;
+        height: root.side;
+        round: 9px;
+        colour: ink.colour;
+        name: ink.name;
+        chosen: root.colour == ink.colour;
+        clicked => { root.picked(ink.colour); }
+    }
+}
+
+// The light of all: a look, or one colour that stays.
 component LightPicker inherits VerticalLayout {
     in property <length> room;
-    // Of ready-made looks, before all are asked for.
-    in property <int> rows;
-    // 0 the ready-made looks, 1 the user's, 2 the simple effects.
-    property <int> kind;
-    property <bool> all;
+    property <bool> more;
+    property <bool> fixed: LightSync.on && LightSync.look-id == "" && LightSync.pattern == 0;
+    // The first ones; "": the rainbow.
+    property <[string]> first: ["", "surf", "embers", "aurora", "frost", "sunset", "whirl", "disco", "shower", "stars", "pc-sound", "pc-screen"];
 
     alignment: start;
-    spacing: 12px;
     HorizontalLayout {
-        Segments {
+        height: 36px;
+        spacing: 16px;
+        Text {
             horizontal-stretch: 1;
-            options: [@tr("Looks"), @tr("My looks"), @tr("Simple effects")];
-            current: root.kind;
-            label: @tr("Lights");
-            chosen(index) => { root.kind = index; }
+            text: @tr("The same light everywhere");
+            font-size: 17.3px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
         }
-        if root.kind == 0: LinkButton {
-            text: root.all ? @tr("Show fewer") : @tr("See all {}", LightSync.looks.length + LightSync.still-looks.length);
-            clicked => { root.all = !root.all; }
+        Segments {
+            options: [@tr("one of the looks" => "Look"), @tr("One color")];
+            current: root.fixed ? 1 : 0;
+            label: @tr("The same light everywhere");
+            chosen(index) => {
+                LightSync.set-pattern(index == 1 ? 0 : 3);
+            }
         }
     }
-    if root.kind == 0 && LightSync.looks.length > 0: ReadyLooks {
-        title: @tr("looks" => "Animated");
-        room: root.room;
-        looks: LightSync.looks;
-        all: root.all;
-        rows: LightSync.still-looks.length > 0 ? max(2, root.rows - 1) : root.rows;
-    }
-    if root.kind == 0 && LightSync.still-looks.length > 0: ReadyLooks {
-        title: @tr("looks" => "Static");
-        room: root.room;
-        looks: LightSync.still-looks;
-        all: root.all;
-        rows: LightSync.looks.length > 0 ? 1 : root.rows;
-    }
-    if root.kind == 1 && LightSync.mine.length > 0: Gallery {
+    Rectangle { height: 10px; }
+    if !root.fixed: Strips {
         width: root.room;
-        looks: LightSync.mine;
-        current: LightSync.on ? LightSync.look-open : -1;
-        all: true;
-        chosen(index) => { LightSync.choose-mine(index); }
+        count: root.first.length;
+        for id[index] in root.first: StripTile {
+            x: mod(index, parent.columns) * parent.step;
+            y: floor(index / parent.columns) * parent.pitch;
+            width: parent.step - 10px;
+            tall: 41px;
+            name-size: 12.5px;
+            text: id == "" ? @tr("Rainbow") : Looks.name(id);
+            effect: id == "" ? "rainbow" : "scene:" + id;
+            chosen: LightSync.on && LightSync.look-open < 0 && (id == "" ? LightSync.look-id == "" && LightSync.pattern == 3 : LightSync.look-id == id);
+            clicked => {
+                if (id == "") {
+                    LightSync.set-pattern(3);
+                } else {
+                    LightSync.choose-look(id);
+                }
+            }
+        }
     }
-    if root.kind == 1 && LightSync.mine.length == 0: Hint {
-        text: @tr("Choose a look, change its colors, then save it: it will be here.");
+    if root.fixed: VerticalLayout {
+        spacing: 18px;
+        HorizontalLayout {
+            height: 58px;
+            padding-top: 6px;
+            Inkwell {
+                side: 52px;
+                gap: 12px;
+                colour: LightSync.colour;
+                picked(colour) => { LightSync.set-colour(colour); }
+            }
+        }
+        Hint { text: @tr("A single color, which doesn’t move, on all the devices linked."); }
+        ColourField {
+            width: 300px;
+            colour: LightSync.colour;
+            picked(colour) => { LightSync.set-colour(colour); }
+            typed(text) => { LightSync.type-colour(text); }
+        }
     }
-    if root.kind == 2: LookTiles {
-        width: root.room;
-        look: {
-            pattern: LightSync.on && LightSync.look-id == "" ? LightSync.pattern : -1,
-            colour: LightSync.colour,
-            speed: LightSync.speed,
-            brightness: LightSync.brightness,
-        };
-        chosen(pattern) => { LightSync.set-pattern(pattern); }
+    if !root.fixed: HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            icon: root.more ? "arrow-fat-up" : "squares-four"; // icon
+            text: root.more ? @tr("Show fewer") : @tr("More looks");
+            tight: true;
+            clicked => { root.more = !root.more; }
+        }
+    }
+    if root.more && !root.fixed: VerticalLayout {
+        padding-top: 20px;
+        spacing: 16px;
+        if LightSync.mine.length > 0: Text {
+            text: @tr("My looks");
+            color: Theme.text-soft;
+            font-weight: 600;
+        }
+        if LightSync.mine.length > 0: Gallery {
+            width: root.room;
+            looks: LightSync.mine;
+            current: LightSync.on ? LightSync.look-open : -1;
+            all: true;
+            chosen(index) => { LightSync.choose-mine(index); }
+        }
+        if LightSync.looks.length > 0: ReadyLooks {
+            title: @tr("looks" => "Animated");
+            room: root.room;
+            looks: LightSync.looks;
+        }
+        if LightSync.still-looks.length > 0: ReadyLooks {
+            title: @tr("looks" => "Static");
+            room: root.room;
+            looks: LightSync.still-looks;
+        }
+        Text {
+            text: @tr("Simple effects");
+            color: Theme.text-soft;
+            font-weight: 600;
+        }
+        LookTiles {
+            width: root.room;
+            look: {
+                pattern: LightSync.on && LightSync.look-id == "" ? LightSync.pattern : -1,
+                colour: LightSync.colour,
+                speed: LightSync.speed,
+                brightness: LightSync.brightness,
+            };
+            chosen(pattern) => { LightSync.set-pattern(pattern); }
+        }
     }
 }
 
-// What can be changed of the light that is on.
-component LightEditor inherits VerticalLayout {
-    in property <length> room;
-    alignment: start;
-    if LightSync.on && LightSync.look-id != "": LookEditor { room: root.room; }
-    if LightSync.on && LightSync.look-id == "": LookSettings {
-        room: root.room;
-        moves: LightSync.look-moves;
-        look: {
-            pattern: LightSync.pattern,
-            colour: LightSync.colour,
-            speed: LightSync.speed,
-            brightness: LightSync.brightness,
-        };
-        set-colour(colour) => { LightSync.set-colour(colour); }
-        type-colour(text) => { LightSync.type-colour(text); }
-        set-speed(value) => { LightSync.set-speed(value); }
-        set-brightness(value) => { LightSync.set-brightness(value); }
+component FollowRow inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> name;
+    in property <bool> follows;
+    callback toggled(bool);
+    Come {
+        HorizontalLayout {
+            height: 40px;
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Glyph {
+                    side: 20px;
+                    name: root.icon;
+                    hue: Theme.tint;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.name;
+                color: Theme.text;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            VerticalLayout {
+                alignment: center;
+                Switch {
+                    label: root.name;
+                    checked: root.follows;
+                    toggled(on) => { root.toggled(on); }
+                }
+            }
+            @children
+        }
     }
 }
 
-export component LightsPage inherits VerticalLayout {
-    in property <length> page-width;
-    property <length> room: root.page-width + 16px;
-    property <bool> several: LightSync.devices.length > 1;
-    property <bool> wide: root.room >= 900px;
-    property <length> side: 390px;
-
-    spacing: Theme.page-gap;
-    alignment: start;
-    SwitchRow {
-        text: root.several ? @tr("The same light everywhere") : @tr("RigsApp sets the light");
-        detail: !root.several ? (LightSync.on ? @tr("Turn it off to get back the light of its page.") : @tr("Choose a look.")) : LightSync.on ? @tr("Click a device to leave it out.") : @tr("Choose a look, or give each one its own light, on its page.");
-        checked: LightSync.on;
-        toggled(on) => { LightSync.set-on(on); }
+// The devices that share the light, one switch each.
+component WhoFollows inherits VerticalLayout {
+    callback link-lamps();
+    property <bool> all: LightSync.on;
+    Text {
+        text: @tr("Who follows");
+        font-size: 16px;
+        font-weight: 600;
+        color: Theme.text;
     }
+    Rectangle { height: 6px; }
+    for device in LightSync.devices: VerticalLayout {
+        if device.instead != "fans" && device.instead != "helper" && device.instead != "never" && !Kinds.inside(device.kind): FollowRow {
+            icon: Kinds.icon(device.kind);
+            name: device.alone ? Kinds.name(device.kind) : device.name;
+            follows: LightSync.on && device.follows;
+            toggled(on) => { LightSync.set-follows(device.id, on); }
+        }
+    }
+    if LightSync.cased: FollowRow {
+        icon: "desktop-tower"; // icon
+        name: @tr("The whole case");
+        follows: LightSync.on && LightSync.case-follows;
+        toggled(on) => { LightSync.set-case-follows(on); }
+    }
+    if LightSync.lamps.width > 0px: FollowRow {
+        icon: "lightbulb"; // icon
+        name: @tr("Lamps");
+        follows: LightSync.lamps-follow;
+        toggled(on) => { LightSync.set-lamps-follow(on); }
+    }
+    if LightSync.lamps.width <= 0px: HorizontalLayout {
+        height: 40px;
+        alignment: start;
+        LinkButton {
+            icon: "lightbulb"; // icon
+            text: @tr("Link my lamps");
+            tight: true;
+            clicked => { root.link-lamps(); }
+        }
+    }
+}
+
+// What can be changed of the look that is on, beyond its light and its pace.
+component LookColours inherits VerticalLayout {
+    property <bool> open;
+    property <bool> scene: LightSync.look-id != "";
+    spacing: 8px;
+    HorizontalLayout {
+        alignment: start;
+        LinkButton {
+            icon: "palette"; // icon
+            text: root.open ? @tr("Hide its colors") : @tr("Change its colors");
+            tight: true;
+            clicked => { root.open = !root.open; }
+        }
+    }
+    if root.open && root.scene: LookEditor { }
+    if root.open && !root.scene: ColourPicker {
+        colour: LightSync.colour;
+        picked(colour) => { LightSync.set-colour(colour); }
+        typed(text) => { LightSync.type-colour(text); }
+    }
+}
+
+// The light that is on, and who shows it.
+component SyncSettings inherits VerticalLayout {
+    callback link-lamps();
+    alignment: start;
     if LightSync.error != "": Text {
         text: @tr("The lights couldn’t be changed:") + " " + LightSync.error;
         color: Theme.warning;
         wrap: word-wrap;
     }
-    // The devices next to the looks: a click, and it is seen on them.
-    if root.wide: HorizontalLayout {
-        spacing: 36px;
-        VerticalLayout {
-            width: root.room - root.side - 36px;
-            alignment: start;
-            spacing: Theme.page-gap;
-            Scene { room: root.room - root.side - 36px; }
-            LightEditor { room: root.room - root.side - 36px; }
+    // Off: each device gets its own light back.
+    SwitchRow {
+        text: @tr("lights" => "In sync");
+        checked: LightSync.on;
+        toggled(on) => { LightSync.set-on(on); }
+    }
+    BrightnessSlider {
+        value: LightSync.brightness;
+        changed(value) => { LightSync.set-brightness(value); }
+    }
+    if LightSync.look-moves || !LightSync.on: SpeedSlider {
+        value: LightSync.speed;
+        changed(value) => { LightSync.set-speed(value); }
+    }
+    if LightSync.types && LightSync.look-id != "": SettingRow {
+        icon: "hand-tap";
+        hue: Theme.tint;
+        text: @tr("When I press a key");
+        Selector {
+            width: 124px;
+            label: @tr("When I press a key");
+            options: [@tr("press" => "Nothing"), @tr("press" => "The key"), @tr("press" => "A halo"), @tr("press" => "The row"), @tr("press" => "A ripple")];
+            current: LightSync.press;
+            chosen(index) => { LightSync.set-press(index); }
         }
-        LightPicker {
+    }
+    VerticalLayout {
+        padding-top: 8px;
+        WhoFollows { link-lamps => { root.link-lamps(); } }
+    }
+    VerticalLayout {
+        padding-top: 8px;
+        padding-bottom: 10px;
+        Hint {
+            text: !LightSync.on ? @tr("Choose a look: your devices all take it.") : LightSync.everyone ? @tr("All your devices are in sync.") : @tr("The others keep their own light.");
+        }
+    }
+    if LightSync.on && (LightSync.look-id != "" || LightSync.pattern == 1): LookColours { }
+}
+
+export component LightsPage inherits VerticalLayout {
+    in property <length> page-width;
+    callback go(int);
+    property <length> room: root.page-width;
+    property <bool> wide: root.room >= Stage.wide;
+    property <length> side: Stage.beside;
+    property <length> left: root.room - root.side - 35px;
+
+    alignment: start;
+    if root.wide: HorizontalLayout {
+        spacing: 35px;
+        VerticalLayout {
+            width: root.left;
+            alignment: start;
+            padding-top: 8px;
+            spacing: 8px;
+            RigScene {
+                room: root.left;
+                cabled: true;
+            }
+            LightPicker { room: root.left; }
+        }
+        SyncSettings {
             width: root.side;
-            room: root.side;
-            rows: 4;
+            link-lamps => { root.go(15); }
         }
     }
     if !root.wide: VerticalLayout {
         alignment: start;
-        spacing: Theme.page-gap;
-        LightPicker {
+        spacing: 12px;
+        RigScene {
             room: root.room;
-            rows: 2;
+            cabled: true;
         }
-        Scene { room: root.room; }
-        LightEditor { room: root.room; }
+        LightPicker { room: root.room; }
+        SyncSettings { link-lamps => { root.go(15); } }
     }
-    Notes { }
-    PageFoot {
-        folds: false;
-        can-undo: LightSync.can-undo;
-        undo => { LightSync.undo(); }
+    VerticalLayout {
+        padding-top: 18px;
+        spacing: 10px;
+        Notes { }
+        if LightSync.can-undo: PageFoot {
+            folds: false;
+            can-undo: LightSync.can-undo;
+            undo => { LightSync.undo(); }
+        }
     }
 }

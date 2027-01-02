@@ -4283,6 +4283,7 @@ dependencies = [
  "rigsapp-ipc",
  "serde",
  "serde_json",
+ "ttf-parser",
  "windows-sys 0.61.2",
 ]
 

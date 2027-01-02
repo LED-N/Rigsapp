@@ -31,6 +31,8 @@ pub struct Channel {
     /// Shared with the voice: some program shows a level meter, and the screen can be seen.
     levels_wanted: Arc<AtomicBool>,
     screen_seen: bool,
+    /// The service's own menu shows the voice.
+    menu_shows_levels: bool,
 
     headset_user: Option<(ClientId, Option<u32>)>,
     /// That program has no connection left since the last [`Channel::take_headset_user_gone`].
@@ -60,6 +62,7 @@ impl Channel {
             meters_wanted,
             levels_wanted,
             screen_seen: true,
+            menu_shows_levels: false,
             headset_user: None,
             headset_user_gone: false,
         })
@@ -169,6 +172,12 @@ impl Channel {
             .any(|(&id, other)| id == client || (process_id.is_some() && other.process_id == process_id))
     }
 
+    /// The menu of the tray icon shows the user's voice, or no longer does.
+    pub fn show_levels_in_menu(&mut self, shown: bool) {
+        self.menu_shows_levels = shown;
+        self.update_levels();
+    }
+
     /// Whether anyone may be looking at the screen: the level meters are worth measuring only
     /// then.
     pub fn set_screen_seen(&mut self, seen: bool) {
@@ -251,7 +260,7 @@ impl Channel {
     }
 
     fn update_levels(&self) {
-        let wanted = self.screen_seen && !self.level_receivers().is_empty();
+        let wanted = self.screen_seen && (self.menu_shows_levels || !self.level_receivers().is_empty());
         self.levels_wanted.store(wanted, Ordering::Relaxed);
     }
 }
@@ -304,6 +313,8 @@ mod tests {
             lights: rigsapp_ipc::protocol::LightsState::default(),
             lamps: rigsapp_ipc::LampsState::default(),
             equalizer: rigsapp_ipc::EqualizerState::default(),
+            mix_rules: rigsapp_core::mix_rules::MixRules::default(),
+            habits: rigsapp_core::habits::Habits::default(),
         }
     }
 

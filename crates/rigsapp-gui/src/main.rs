@@ -4,13 +4,16 @@
 mod app_icon;
 mod backdrop;
 mod battery_page;
+mod beams;
 mod brands;
 mod calibration;
+mod callouts;
 mod case_page;
 mod check_input;
 mod check_page;
 mod clip_file;
 mod clip_page;
+mod comfort;
 mod decks_page;
 mod demo;
 mod disguise_page;
@@ -34,8 +37,10 @@ mod install;
 #[cfg(windows)]
 mod key_names;
 mod key_walk;
+mod keyboard_looks;
 mod keyboard_page;
 mod keys;
+mod leaving;
 mod library_page;
 mod light_page;
 mod light_stage;
@@ -49,6 +54,8 @@ mod my_looks;
 mod news;
 mod onboard_page;
 mod outline;
+mod pad_places;
+mod parts_page;
 mod pictures;
 mod plain_error;
 mod pointer_page;
@@ -56,6 +63,7 @@ mod preferences;
 #[cfg(all(test, feature = "renderer-software"))]
 mod preview;
 mod profiles_page;
+mod rig;
 mod room_page;
 mod scene_art;
 mod search;
@@ -64,6 +72,7 @@ mod setup_page;
 mod shapes;
 mod share_art;
 mod share_page;
+mod sitter;
 mod sound_cards;
 mod sounds_page;
 mod sprites;
@@ -71,7 +80,9 @@ mod sprites;
 mod translations;
 mod updates;
 mod view;
+mod voice_art;
 mod volumes_page;
+mod waves;
 mod webcam_page;
 mod welcome;
 
@@ -280,17 +291,41 @@ fn run(demo: bool, first: bool, started: Instant) -> Result<(), slint::PlatformE
     pointer_page::connect(&window);
     headset_page::connect(&window);
     fans_page::connect(&window);
+    parts_page::connect(&window);
     lights_page::connect(&window);
     case_page::connect(&window);
     room_page::connect(&window);
     check_page::connect(&window);
     decks_page::connect(&window);
     backdrop::connect(&window);
+    leaving::connect(&window);
+    comfort::connect(&window);
+    beams::connect(&window);
+    waves::connect(&window);
+    voice_art::connect(&window);
+    sitter::connect(&window);
+    callouts::connect(&window);
     home_page::connect(&window);
     microphones::connect(&window);
     logitech_page::connect(&window);
     calibration::connect(&window);
     mixer_page::connect(&window);
+    {
+        let weak = window.as_weak();
+        window.global::<Habits>().on_changed(move || {
+            let Some(window) = weak.upgrade() else { return };
+            let chosen = window.global::<Habits>();
+            let habits = rigsapp_core::habits::Habits {
+                profiles_alone: chosen.get_profiles_alone(),
+                battery_warnings: chosen.get_battery_warnings(),
+                deck_swipe: chosen.get_deck_swipe(),
+                lamps_off: chosen.get_lamps_off(),
+                windows_key_held: chosen.get_windows_key_held(),
+                screens_rest: chosen.get_screens_rest(),
+            };
+            with_controller(|c| c.studio(rigsapp_ipc::RequestBody::SetHabits { habits }));
+        });
+    }
     hardware_page::connect(&window);
     profiles_page::connect(&window);
     share_page::connect(&window);
@@ -679,7 +714,20 @@ fn follow_window_state(window: &AppWindow) {
                         return EventResult::PreventDefault;
                     }
                 }
-                let find = matches!(&event.logical_key, Key::Character(typed) if typed.eq_ignore_ascii_case("f"));
+                let back = matches!(&event.logical_key, Key::Character(typed) if typed.eq_ignore_ascii_case("z"));
+                if back && control && event.state == ElementState::Pressed && !event.repeat {
+                    // A field takes it first, for what was typed there.
+                    if let Some(window) = weak.upgrade() {
+                        window.global::<Typing>().set_taken(false);
+                    }
+                    let weak = weak.clone();
+                    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                        if let Some(window) = weak.upgrade().filter(|window| !window.global::<Typing>().get_taken()) {
+                            window.global::<Undoing>().invoke_go();
+                        }
+                    });
+                }
+                let find = matches!(&event.logical_key, Key::Character(typed) if typed.eq_ignore_ascii_case("f") || typed.eq_ignore_ascii_case("k"));
                 if find && control && event.state == ElementState::Pressed && !event.repeat {
                     if let Some(window) = weak.upgrade() {
                         let search = window.global::<Search>();
@@ -814,6 +862,7 @@ struct Controller {
     logitech: logitech_page::LogitechPages,
     /// The fans page (see `fans_page.rs`).
     fans: fans_page::FansView,
+    parts: parts_page::PartsView,
     /// The lights page (see `lights_page.rs`).
     lights: lights_page::LightsView,
     /// The test of a device.
@@ -1011,7 +1060,7 @@ impl Controller {
             battery: battery_page::BatteryView::default(),
             logitech: logitech_page::LogitechPages::default(),
             keyboard_ram: false,
-            light: light_page::LightState::default(),
+            light: light_page::LightState::load(window.get_demo()),
             keyboard_chosen: Chosen::new(),
             keyboard_keys: Rc::new(VecModel::default()),
             keyboard_groups: Rc::new(VecModel::default()),
@@ -1021,12 +1070,13 @@ impl Controller {
             onboard: onboard_page::OnboardState::default(),
             library: library_page::LibraryState::default(),
             fans: fans_page::FansView::default(),
+            parts: parts_page::PartsView::default(),
             lights: lights_page::LightsView::new(window.get_demo()),
             check: check_page::CheckView::default(),
             case: case_page::CaseView::new(window.get_demo()),
             room: room_page::RoomView::default(),
             decks: decks_page::DecksView::default(),
-            sounds: sounds_page::SoundsState::default(),
+            sounds: sounds_page::SoundsState::new(window.get_demo()),
             pointer: pointer_page::PointerState::new(window.get_demo()),
             volumes: volumes_page::VolumesState::new(window.get_demo()),
             sound: headset_sound::SoundState::new(window.get_demo()),
@@ -1059,10 +1109,12 @@ impl Controller {
             })
         });
         window.global::<Drawings>().on_of(|id| drawings::drawn(&id));
+        window.global::<Drawings>().on_live(|id| drawings::live(&id));
         sprites::connect(window);
         pictures::connect(window);
         effect_art::connect(window);
         scene_art::connect(window);
+        pad_places::connect(window);
         plain_error::connect(window);
         key_walk::connect(window);
         search::connect(window);
@@ -1167,6 +1219,16 @@ impl Controller {
                 let overview = window.global::<Overview>();
                 overview.set_mouse(state.devices.iter().any(|d| d.kind == "mouse"));
                 overview.set_fans(state.cooling);
+                let mixer = window.global::<Mixer>();
+                mixer.set_talk_first(state.mix_rules.talk_first);
+                mixer.set_even(state.mix_rules.even);
+                let habits = window.global::<Habits>();
+                habits.set_profiles_alone(state.habits.profiles_alone);
+                habits.set_battery_warnings(state.habits.battery_warnings);
+                habits.set_deck_swipe(state.habits.deck_swipe);
+                habits.set_lamps_off(state.habits.lamps_off);
+                habits.set_windows_key_held(state.habits.windows_key_held);
+                habits.set_screens_rest(state.habits.screens_rest);
                 self.lights_changed(state.lights.clone());
                 self.case_changed(&state.lights);
                 self.room_changed(state.lamps);
@@ -1230,6 +1292,9 @@ impl Controller {
                 }
                 if changes.profile {
                     self.send(Command::ReadProfiles);
+                }
+                if self.levels_view.page == HEADSET_PAGE && (changes.microphone || changes.preset) {
+                    self.read_preset_if_changed();
                 }
                 if self.levels_view.page == MICROPHONE_PAGE {
                     if changes.microphone || inventory_changed {
@@ -1472,7 +1537,7 @@ impl Controller {
         self.send(Command::ReadMicrophones);
     }
 
-    fn show_state(&self, window: &AppWindow) {
+    fn show_state(&mut self, window: &AppWindow) {
         set_if_changed(&self.devices, self.home.device_cards());
         let wireless = self.home.wireless_cards();
         if !window.get_demo() {
@@ -1483,7 +1548,14 @@ impl Controller {
         window.set_microphone(self.home.microphone_card(self.wanted));
         window.set_headset(self.headset_card());
         self.show_disguise(window);
-        window.set_active_profile(self.home.active_profile().unwrap_or_default().into());
+        let (before, now) = (
+            window.get_active_profile(),
+            self.home.active_profile().unwrap_or_default(),
+        );
+        window.set_active_profile(now.into());
+        if !before.is_empty() && !now.is_empty() && before != now {
+            self.light_again();
+        }
         window.set_game_profile(self.home.game_profile().unwrap_or_default().into());
         if !window.get_applying_profile() {
             self.show_profile_index(window);
@@ -1528,7 +1600,10 @@ impl Controller {
         if let Some(window) = self.window.upgrade() {
             let shown = self.levels_view.page == 0 && !self.levels_view.minimized;
             let seen = shown && self.levels_view.focused;
-            window.global::<Mixer>().invoke_glance(seen);
+            // The volumes are in the menu, whatever the page.
+            window
+                .global::<Mixer>()
+                .invoke_glance(self.levels_view.focused && !self.levels_view.minimized);
             let hardware = self.levels_view.page == HARDWARE_PAGE && self.levels_view.focused;
             window.global::<Host>().invoke_glance(seen || hardware);
             self.desk.seen(&window, shown);
@@ -1823,10 +1898,9 @@ impl Controller {
         } else {
             self.play_lights();
         }
+        self.play_parts();
         if page == case_page::PAGE {
             self.open_case_page();
-        } else {
-            self.play_case();
         }
         self.show_room_page(page);
         if left_a_deck {
@@ -1836,6 +1910,8 @@ impl Controller {
             self.open_decks_page();
         }
         if page == HEADSET_PAGE {
+            // "Isolate my voice" is there too.
+            self.read_preset_if_changed();
             self.open_headset_page();
         }
         if left_the_mouse {
@@ -1910,7 +1986,9 @@ impl Controller {
     /// The tiles of the lighting effects move only in a window the user looks at.
     fn play_tiles(&self) {
         if let Some(window) = self.window.upgrade() {
-            let awake = self.levels_view.focused && !self.levels_view.minimized;
+            let awake = self.levels_view.focused
+                && !self.levels_view.minimized
+                && window.global::<Preferences>().get_animations();
             window.global::<EffectArt>().set_awake(awake);
         }
     }
@@ -1943,7 +2021,7 @@ impl Controller {
         self.watch_levels_if_shown();
         self.play_light();
         self.play_lights();
-        self.play_case();
+        self.play_parts();
         self.play_room();
     }
 
@@ -1976,7 +2054,7 @@ impl Controller {
         self.watch_levels_if_shown();
         self.play_light();
         self.play_lights();
-        self.play_case();
+        self.play_parts();
         self.play_room();
         if self.levels_view.page == MOUSE_PAGE {
             if regained {

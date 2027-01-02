@@ -2,5 +2,5 @@
 mod resources;
 
 fn main() {
-    resources::embed_with_manifest("rigsapp-service", "RigsApp");
+    resources::embed_with_manifest("rigsapp-service", "Rigsapp");
 }

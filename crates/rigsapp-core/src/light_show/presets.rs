@@ -68,7 +68,7 @@ pub fn clip(film: Film, length_ms: u32) -> Effect {
 }
 
 /// Every hue once; the end meets the start.
-const RAINBOW: &[(u8, u32)] = &[
+pub(super) const RAINBOW: &[(u8, u32)] = &[
     (0, 0xFF0000),
     (17, 0xFFC800),
     (33, 0x00FF00),
@@ -98,6 +98,16 @@ pub(super) const fn one(
 
 pub const PRESETS: &[Preset] = &[
     one("rainbow", Motion::Wave, RAINBOW, 6_000, 0, 100),
+    one("tide", Motion::Wave, &[(0, 0x0A1C90), (50, 0x1AF2FF)], 3_500, 0, 70),
+    one(
+        "embers",
+        Motion::Wave,
+        &[(0, 0x4D0A03), (28, 0xFF8514), (52, 0x7A1A04), (78, 0xE06A10)],
+        5_000,
+        0,
+        90,
+    ),
+    one("aurora", Motion::Wave, &[(0, 0x05F28C), (50, 0x7333FF)], 9_000, 0, 130),
     one(
         "rainbow-split",
         Motion::Wave,

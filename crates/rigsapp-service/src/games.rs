@@ -1,5 +1,6 @@
-//! The profiles applied by themselves while a program is in front (a game, usually), and what
-//! they changed put back when it no longer is. The active profile stays the active one. No
+//! The profiles applied by themselves while a program is in front (a game, usually) or during
+//! some hours of the day, and what they changed put back afterwards. A program's profile comes
+//! before one that has hours. The active profile stays the active one. No
 //! Win32 here: `tray.rs` tells which program is in front.
 //!
 //! The devices are reached from the devices' thread, in order: leaving a game undoes what
@@ -17,21 +18,30 @@ use crate::app::{Notice, Wake};
 use crate::devices::DeviceQueue;
 use crate::log;
 use crate::profiles::{failures, summary};
+use crate::room::Step;
 use crate::words::pick;
 
 /// What the devices' thread does; other functions in the tests.
 #[derive(Clone, Copy)]
 struct Does {
     profile_of: fn(&str) -> Result<Option<String>, rigsapp_devices::Error>,
+    profile_now: fn() -> Result<Option<String>, rigsapp_devices::Error>,
     enter: fn(&str) -> Result<(Applied, Before), rigsapp_devices::Error>,
     undo: fn(&Before) -> Result<Vec<apply::PartReport>, rigsapp_devices::Error>,
 }
 
 const DEVICES: Does = Does {
     profile_of: files::for_program,
+    profile_now: || files::for_minute(minute_now()),
     enter: apply::apply_for_program,
     undo: apply::undo,
 };
+
+/// Since midnight, on the user's clock.
+pub fn minute_now() -> u16 {
+    let (now, _) = rigsapp_core::local_time::now();
+    u16::from(now.hour) * 60 + u16::from(now.minute)
+}
 
 enum Finished {
     Entered(String, Result<(Applied, Lights), String>),
@@ -53,8 +63,12 @@ pub struct GameProfiles {
     /// The program in front, but for Rigsapp's own window.
     front: Option<String>,
     current: Option<String>,
+    /// Off: only the profile the user chose.
+    alone: bool,
     held: Held,
     lights: Lights,
+    /// For [`crate::room`], not taken yet.
+    steps: Vec<Step>,
 }
 
 impl GameProfiles {
@@ -72,12 +86,14 @@ impl GameProfiles {
             finished,
             front: None,
             current: None,
+            alone: true,
             held: Held::default(),
             lights: Lights::new(),
+            steps: Vec::new(),
         }
     }
 
-    /// The profile in use because of the program in front.
+    /// The profile in use because of the program in front, or of the hour.
     pub fn current(&self) -> Option<&str> {
         self.current.as_deref()
     }
@@ -97,18 +113,9 @@ impl GameProfiles {
         self.look(first)
     }
 
-    /// The profiles changed, or may have: the one for the program in front may be another.
+    /// The profiles or the hour changed, or may have: the one in use may be another.
     pub fn look(&mut self, first: impl FnOnce()) -> bool {
-        let Some(front) = &self.front else { return false };
-        let wanted = match (self.does.profile_of)(front) {
-            Ok(wanted) => wanted,
-            Err(error) => {
-                log::line(format_args!(
-                    "Profiles not readable, none for the program in front: {error}"
-                ));
-                None
-            }
-        };
+        let wanted = if self.alone { self.wanted_now() } else { None };
         if wanted == self.current {
             return false;
         }
@@ -119,6 +126,24 @@ impl GameProfiles {
         }
         self.current = wanted;
         true
+    }
+
+    /// Whether a profile may come by itself. To be followed by [`GameProfiles::look`].
+    pub fn set_alone(&mut self, alone: bool) {
+        self.alone = alone;
+    }
+
+    fn wanted_now(&self) -> Option<String> {
+        let of_program = match &self.front {
+            Some(front) => (self.does.profile_of)(front),
+            None => Ok(None),
+        };
+        of_program
+            .and_then(|wanted| wanted.map_or_else(self.does.profile_now, |name| Ok(Some(name))))
+            .unwrap_or_else(|error| {
+                log::line(format_args!("Profiles not readable, none in use by itself: {error}"));
+                None
+            })
     }
 
     /// A device came back without what the profile in use had set: it is applied again.
@@ -183,6 +208,11 @@ impl GameProfiles {
         });
     }
 
+    /// What the room has to follow, as [`GameProfiles::take_finished`] learnt it.
+    pub fn take_steps(&mut self) -> Vec<Step> {
+        std::mem::take(&mut self.steps)
+    }
+
     /// What the devices' thread did since the last call: whether it did anything, and what the
     /// user should know.
     pub fn take_finished(&mut self) -> (bool, Vec<Notice>) {
@@ -193,17 +223,15 @@ impl GameProfiles {
             let (title, result) = match finished {
                 Finished::Entered(name, result) => {
                     match &result {
-                        Ok((applied, _)) => log::line(format_args!(
-                            "Profile {name} applied for the program in front: {}.",
-                            summary(applied)
-                        )),
-                        Err(error) => log::line(format_args!(
-                            "Profile {name} not applied for the program in front: {error}"
-                        )),
+                        Ok((applied, _)) => {
+                            log::line(format_args!("Profile {name} in use for now: {}.", summary(applied)))
+                        }
+                        Err(error) => log::line(format_args!("Profile {name} not put in use: {error}")),
                     }
                     let result = result.map(|(applied, lights)| {
                         // Another program may already be in front.
                         self.lights = if self.current.is_some() { lights } else { Lights::new() };
+                        self.steps.push(Step::Enter(applied.room.clone()));
                         applied
                     });
                     (
@@ -216,11 +244,10 @@ impl GameProfiles {
                 }
                 Finished::Left(result) => {
                     self.lights.clear();
+                    self.steps.push(Step::Leave);
                     match &result {
-                        Ok(applied) => {
-                            log::line(format_args!("The program is no longer in front: {}.", summary(applied)))
-                        }
-                        Err(error) => log::line(format_args!("What a program's profile changed stays: {error}")),
+                        Ok(applied) => log::line(format_args!("The usual settings are back: {}.", summary(applied))),
+                        Err(error) => log::line(format_args!("What the profile in use changed stays: {error}")),
                     }
                     (
                         pick(
@@ -252,6 +279,7 @@ fn left(undone: Result<Vec<apply::PartReport>, rigsapp_devices::Error>) -> Resul
         .map(|parts| Applied {
             profile: String::new(),
             parts,
+            room: apply::Room::default(),
         })
         .map_err(|error| error.to_string())
 }
@@ -270,7 +298,15 @@ mod tests {
         DONE.lock().unwrap().push(what.to_owned());
     }
 
+    /// The hour has a profile of its own.
+    static NIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
     const FAKE: Does = Does {
+        profile_now: || {
+            Ok(NIGHT
+                .load(std::sync::atomic::Ordering::Relaxed)
+                .then(|| "Night".to_owned()))
+        },
         profile_of: |program| {
             Ok(match program {
                 "cs2.exe" => Some("FPS".to_owned()),
@@ -287,6 +323,7 @@ mod tests {
             let applied = Applied {
                 profile: name.to_owned(),
                 parts: Vec::new(),
+                room: apply::Room::default(),
             };
             let mut before = Before::default();
             before.lights.insert("apex".to_owned(), Light::default());
@@ -321,6 +358,26 @@ mod tests {
         assert_eq!(done(&mut games).0, ["undo", "Moba", "undo"]);
         assert_eq!(games.current(), None);
         assert!(games.lights().is_empty());
+
+        assert_eq!(games.take_steps().len(), 6);
+
+        // The night has one too, and gives way to a game.
+        NIGHT.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(games.look(|| {}) && !games.look(|| {}));
+        assert_eq!(games.current(), Some("Night"));
+        assert!(games.in_front("cs2.exe", || {}) && games.in_front("explorer.exe", || {}));
+        assert_eq!(done(&mut games).0, ["Night", "undo", "FPS", "undo", "Night"]);
+        // The user wants none by itself, then wants them again.
+        games.set_alone(false);
+        assert!(games.look(|| {}) && !games.in_front("cs2.exe", || {}));
+        assert_eq!(games.current(), None);
+        assert_eq!(done(&mut games).0, ["undo"]);
+        games.set_alone(true);
+        assert!(games.in_front("explorer.exe", || {}));
+        assert_eq!(done(&mut games).0, ["Night"]);
+        NIGHT.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(games.look(|| {}));
+        assert_eq!(done(&mut games).0, ["undo"]);
 
         // The user's own choice meanwhile is not undone.
         games.in_front("cs2.exe", || {});

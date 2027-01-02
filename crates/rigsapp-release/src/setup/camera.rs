@@ -134,8 +134,8 @@ fn add(path: &str) -> std::result::Result<(), (i32, String)> {
     if MODULE.is_empty() {
         return Err(unchanged(
             pick(
-                "This version of RigsApp was built without the webcam module.",
-                "Cette version de RigsApp a été construite sans le module de la webcam.",
+                "This version of Rigsapp was built without the webcam module.",
+                "Cette version de Rigsapp a été construite sans le module de la webcam.",
             )
             .to_owned(),
         ));
@@ -159,8 +159,8 @@ fn add(path: &str) -> std::result::Result<(), (i32, String)> {
         ensure(
             trace() != before,
             pick(
-                "Windows didn’t load the RigsApp module.",
-                "Windows n’a pas chargé le module de RigsApp.",
+                "Windows didn’t load the Rigsapp module.",
+                "Windows n’a pas chargé le module de Rigsapp.",
             ),
         )
     })();

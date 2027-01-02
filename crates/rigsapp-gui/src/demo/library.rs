@@ -1,5 +1,6 @@
 //! Made-up actions and macros for `--demo`: changed as the service does, in memory only.
 
+use super::word;
 use rigsapp_core::actions::{Action, Library};
 use rigsapp_core::macros::{Macro, Step};
 use rigsapp_ipc::{LibraryEdit, MacroInfo, ReplyBody, RequestBody};
@@ -35,7 +36,12 @@ impl DemoLibrary {
                 library.set_action("Discord", Action::Open { target, arguments })
             })
             .and_then(|_| {
-                let text = "Bien joué !".to_owned();
+                let target = "C:\\Program Files\\Spotify\\Spotify.exe".to_owned();
+                let arguments = String::new();
+                library.set_action("Spotify", Action::Open { target, arguments })
+            })
+            .and_then(|_| {
+                let text = word("Bien joué !", "Well played!").to_owned();
                 library.set_action("GG", Action::Text { text })
             });
         debug_assert!(made.is_ok(), "{made:?}");

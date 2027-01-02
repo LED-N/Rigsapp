@@ -6,7 +6,7 @@
 import { Theme } from "theme.slint";
 import { LinkButton, Switch } from "widgets.slint";
 import { Glyph } from "glyph.slint";
-import { Choice, SwitchLine } from "parts.slint";
+import { Choice, SwitchRow } from "parts.slint";
 
 export struct MatchGame {
     name: string,
@@ -60,7 +60,7 @@ export global MatchEditor {
     callback show(int, bool);
     callback set-colour(color);
     callback set-colour-text(string);
-    // RigsApp's colour again.
+    // Rigsapp's colour again.
     callback usual-colour();
     callback keep-others(bool);
     // The page of the small screen that shows the match.
@@ -79,7 +79,7 @@ export global MatchEditor {
     }
 
     public pure function about(game: string, part: string) -> string {
-        return part == "health" && game == "overwatch" ? @tr("The row empties as you lose health, armor and shields included: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" && (game == "counter-strike" || root.shown.seen) ? @tr("The row empties as you lose health: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" ? @tr("The row empties as you lose health: green, then orange, then red. When you’re dead, it fills up until you’re back.") : part == "mana" && game == "dota" ? @tr("The row empties as you use mana.") : part == "mana" ? @tr("The row empties as you use mana. Yellow if your champion uses energy, like the other keys if they use nothing.") : part == "armour" ? @tr("The row empties as your armor wears out.") : part == "shield" && game == "warzone" ? @tr("The row empties as your plates break, and fills up as you put new ones in.") : part == "shield" ? @tr("The row empties as your shield takes hits, and fills up as you recharge it.") : part == "food" ? @tr("The row empties as you get hungry.") : part == "experience" ? @tr("The row fills up until your next level.") : part == "ammunition" ? @tr("What’s left in your magazine. The keys turn red and blink when it’s nearly empty, and dim while you reload.") : part == "grenades" ? @tr("One key for each kind you carry: white for a flashbang, gray for smoke, orange for fire… The last one lights up when you have the bomb.") : part == "bomb" ? @tr("The arrows blink while the bomb is planted, and turn blue once it’s defused. The game tells no app how many seconds are left, so RigsApp doesn’t show it.") : part == "spells" ? @tr("A spell lights up once you learn it, and gets brighter with each level. The game tells no app how long your spells take to come back, so RigsApp doesn’t show it.") : part == "abilities" ? @tr("A spell is lit when it’s ready. Once used, its key starts red and brightens until the spell is back. Your ultimate, R, is golden.") : part == "items" ? @tr("The six keys follow your six items in the game: lit when ready, red then brighter and brighter while they come back.") : part == "daylight" ? @tr("Yellow during the day, purple at night.") : part == "summoners" ? @tr("Each one in its own color: yellow for Flash, red for Ignite, purple for Teleport…") : part == "allies" ? @tr("You, then your teammates. Lit means alive. The key blinks 5 seconds before they’re back.") : part == "enemies" ? @tr("Lit means alive. The key blinks 5 seconds before they’re back.") : part == "dragon" ? @tr("The arrows light up one by one during the last minute, blink when the dragon appears, then stay lit while it’s there.") : part == "baron" ? @tr("The same countdown for Baron. When your team takes it, the keys show how long your bonus lasts.") : part == "boost" ? @tr("The row empties as you use your boost, and fills up on each pad.") : part == "blue" ? @tr("One key lights up for each goal of the blue team.") : part == "orange" ? @tr("One key lights up for each goal of the orange team.") : part == "clock" ? @tr("The row empties as time runs out, and blinks red for the last ten seconds. It stays golden in overtime.") : game == "counter-strike" ? @tr("A flash when you get a kill, then green or red when the round ends. White when a flashbang blinds you, orange when you’re on fire.") : game == "dota" ? @tr("A two-second flash when you get a kill.") : root.shown.seen ? @tr("A short red flash each time you’re hit.") : game == "rocket-league" ? @tr("Every goal lights up the keyboard, in the color of the team that scored.") : @tr("A two-second flash when you get a kill, or when a dragon, Baron or a whole team falls. Red when it’s the enemies’.");
+        return part == "health" && game == "overwatch" ? @tr("The row empties as you lose health, armor and shields included: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" && (game == "counter-strike" || root.shown.seen) ? @tr("The row empties as you lose health: green, then orange, then red. It blinks when you’re nearly dead.") : part == "health" ? @tr("The row empties as you lose health: green, then orange, then red. When you’re dead, it fills up until you’re back.") : part == "mana" && game == "dota" ? @tr("The row empties as you use mana.") : part == "mana" ? @tr("The row empties as you use mana. Yellow if your champion uses energy, like the other keys if they use nothing.") : part == "armour" ? @tr("The row empties as your armor wears out.") : part == "shield" && game == "warzone" ? @tr("The row empties as your plates break, and fills up as you put new ones in.") : part == "shield" ? @tr("The row empties as your shield takes hits, and fills up as you recharge it.") : part == "food" ? @tr("The row empties as you get hungry.") : part == "experience" ? @tr("The row fills up until your next level.") : part == "ammunition" ? @tr("What’s left in your magazine. The keys turn red and blink when it’s nearly empty, and dim while you reload.") : part == "grenades" ? @tr("One key for each kind you carry: white for a flashbang, gray for smoke, orange for fire… The last one lights up when you have the bomb.") : part == "bomb" ? @tr("The arrows blink while the bomb is planted, and turn blue once it’s defused. The game tells no app how many seconds are left, so Rigsapp doesn’t show it.") : part == "spells" ? @tr("A spell lights up once you learn it, and gets brighter with each level. The game tells no app how long your spells take to come back, so Rigsapp doesn’t show it.") : part == "abilities" ? @tr("A spell is lit when it’s ready. Once used, its key starts red and brightens until the spell is back. Your ultimate, R, is golden.") : part == "items" ? @tr("The six keys follow your six items in the game: lit when ready, red then brighter and brighter while they come back.") : part == "daylight" ? @tr("Yellow during the day, purple at night.") : part == "summoners" ? @tr("Each one in its own color: yellow for Flash, red for Ignite, purple for Teleport…") : part == "allies" ? @tr("You, then your teammates. Lit means alive. The key blinks 5 seconds before they’re back.") : part == "enemies" ? @tr("Lit means alive. The key blinks 5 seconds before they’re back.") : part == "dragon" ? @tr("The arrows light up one by one during the last minute, blink when the dragon appears, then stay lit while it’s there.") : part == "baron" ? @tr("The same countdown for Baron. When your team takes it, the keys show how long your bonus lasts.") : part == "boost" ? @tr("The row empties as you use your boost, and fills up on each pad.") : part == "blue" ? @tr("One key lights up for each goal of the blue team.") : part == "orange" ? @tr("One key lights up for each goal of the orange team.") : part == "clock" ? @tr("The row empties as time runs out, and blinks red for the last ten seconds. It stays golden in overtime.") : game == "counter-strike" ? @tr("A flash when you get a kill, then green or red when the round ends. White when a flashbang blinds you, orange when you’re on fire.") : game == "dota" ? @tr("A two-second flash when you get a kill.") : root.shown.seen ? @tr("A short red flash each time you’re hit.") : game == "rocket-league" ? @tr("Every goal lights up the keyboard, in the color of the team that scored.") : @tr("A two-second flash when you get a kill, or when a dragon, Baron or a whole team falls. Red when it’s the enemies’.");
     }
 }
 
@@ -288,7 +288,7 @@ export component MatchParts inherits VerticalLayout {
             }
         }
     }
-    SwitchLine {
+    SwitchRow {
         text: @tr("Show my {} matches on the keys. Your own lighting comes back as soon as the match ends.", root.shown.name);
         checked: root.shown.on;
         enabled: root.enabled && !root.shown.missing;
@@ -297,12 +297,12 @@ export component MatchParts inherits VerticalLayout {
         }
     }
     if root.shown.missing: Text {
-        text: @tr("RigsApp didn’t find this game on your PC. Install it, then come back here.");
+        text: @tr("Rigsapp didn’t find this game on your PC. Install it, then come back here.");
         color: Theme.text-soft;
         wrap: word-wrap;
     }
     if root.shown.on && root.shown.seen: Text {
-        text: @tr("This game tells no app how you’re doing, so RigsApp reads it on your screen, just like you. Nothing changes in the game.");
+        text: @tr("This game tells no app how you’re doing, so Rigsapp reads it on your screen, just like you. Nothing changes in the game.");
         color: Theme.text-soft;
         wrap: word-wrap;
     }
@@ -355,7 +355,7 @@ export component MatchOthers inherits VerticalLayout {
     if root.shown.has-colour && root.shown.changed: HorizontalLayout {
         alignment: start;
         LinkButton {
-            text: @tr("Back to RigsApp’s color");
+            text: @tr("Back to Rigsapp’s color");
             tight: true;
             clicked => {
                 MatchEditor.usual-colour();

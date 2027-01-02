@@ -576,6 +576,13 @@ export struct LightStrip {
     p0: float, p1: float, p2: float, p3: float, p4: float, p5: float, p6: float, p7: float,
 }
 
+// A lighting of a keyboard the user kept: its place among them, and whether it is on.
+export struct KeptLook {
+    id: int,
+    name: string,
+    chosen: bool,
+}
+
 // An effect ready to use, by its id.
 export struct LightPreset {
     preset: string,
@@ -616,11 +623,14 @@ export struct LightCard {
     // "none", "fade", "line", "ripple"; its length in seconds.
     echo: string,
     lasts: float,
+    echo-colour: color,
     // "never", "off", "effect"; seconds without anyone.
     idle: string,
     after: float,
     // The effect ready to use that holds is not among the six the page shows first.
     beyond: bool,
+    // Its place among them; -1: none of them.
+    at: int,
     // What the whole keyboard shows: the effect ready to use, or ("") the kind of effect; both
     // empty: several.
     whole-preset: string,
@@ -672,8 +682,6 @@ export struct KeyCap {
     colour: color,
     // Not black.
     lit: bool,
-    // Light enough for dark text on it.
-    dark-text: bool,
     chosen: bool,
     // What the tab shown says of the key, under its label ("1.8", "Ctrl+C").
     note: string,
@@ -784,12 +792,26 @@ export struct KeyShortcut {
     action: MouseAction,
 }
 
+// Words beside a drawing, and the line to the key they are about (`src/callouts.rs`): places in the
+// units of the drawing.
+export struct Callout {
+    // Among the keys that do something else.
+    at: int,
+    above: bool,
+    // The key's edge.
+    x: float,
+    y: float,
+    // Where the words start, and how far from the drawing the line turns: 0, 1, 2…
+    words: float,
+    step: int,
+}
+
 // A key that has the PC do something, once the setup is in the keyboard's own memory.
 export struct KeptKey {
     name: string,
     // What it does, as the user named it.
     action: string,
-    // Why RigsApp must still run for it: "pc", "layer", "release", "mouse", "media", "room",
+    // Why Rigsapp must still run for it: "pc", "layer", "release", "mouse", "media", "room",
     // "unknown"; "": a macro the keyboard plays by itself.
     needs: string,
 }
@@ -810,6 +832,8 @@ export struct ScreenPage {
 export struct ScreenKind {
     kind: string,
     page: int,
+    // What it looks like: as it is now, or as it would be.
+    picture: image,
 }
 
 // One picture of an animation, and how long it stays.
@@ -909,6 +933,8 @@ export struct DeviceSettingRow {
     // Its id ("wheel-mode"), and what it is without its number ("equalizer").
     setting: string,
     family: string,
+    // Before its name (`icons/`).
+    icon: string,
     // (Of a controller: the place of its value among `values`.)
     number: int,
     // Of a controller: the button ("a") or the side ("left") it is about.
@@ -920,6 +946,8 @@ export struct DeviceSettingRow {
     on: bool,
     value: int,
     values: [int],
+    // Where its value is among them; -1: nowhere.
+    place: int,
     minimum: int,
     maximum: int,
     step: int,
@@ -1009,6 +1037,8 @@ export struct LogitechCard {
     of-key: bool,
     // Its wheel has several modes, and tilts.
     tilts: bool,
+    // It stands on a base that has settings.
+    station: bool,
     name: string,
     kind: string,
     connected: bool,
@@ -1039,4 +1069,13 @@ export struct LogitechCard {
     changed: int,
     // The depth every key answers at, in tenths of mm; 0: not the same for all.
     depth: int,
+}
+
+// Where a device stands on the scene, and the width its name has, centred under it.
+export struct LitPlace {
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    name-width: length,
 }

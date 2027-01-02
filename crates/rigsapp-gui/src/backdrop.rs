@@ -14,15 +14,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-use rigsapp_backdrop::landscape::{self, Behind, Colours, Scene};
+use rigsapp_backdrop::landscape::{self, Behind, Colours, Scene, Wall};
 use rigsapp_core::{local_time, log, storage, user_folders};
 use rigsapp_devices::wallpaper::{self, Seen, Wallpaper};
 use serde::{Deserialize, Serialize};
 use slint::{ComponentHandle, Global, Image, ModelRc, SharedPixelBuffer, Timer, TimerMode, VecModel};
 
-use crate::{AppWindow, Backdrop, Frame};
+use crate::{AppWindow, Backdrop};
 
 const FILE: &str = "background.json";
+/// The height of `Head` in `ui/head.slint`.
+const HEAD: f32 = 66.0;
 const MAX_FILE: u64 = 16 * 1024;
 /// The user's own picture, as they gave it.
 const OWN_FILE: &str = "background-picture";
@@ -37,7 +39,9 @@ const SAMPLE: (f32, f32) = (112.0, 70.0);
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Kind {
+    /// The colour of the device shown.
     #[default]
+    Device,
     Mountains,
     Wallpaper,
     Picture,
@@ -46,7 +50,8 @@ enum Kind {
 }
 
 impl Kind {
-    const ALL: [(Self, &str); 5] = [
+    const ALL: [(Self, &str); 6] = [
+        (Self::Device, "device"),
         (Self::Mountains, "mountains"),
         (Self::Wallpaper, "wallpaper"),
         (Self::Picture, "picture"),
@@ -69,7 +74,7 @@ struct Choice {
 impl Default for Choice {
     fn default() -> Self {
         Self {
-            kind: Kind::Mountains,
+            kind: Kind::Device,
             follow_hour: true,
             colours: Colours::Dusk.id().to_owned(),
             moments: [Colours::Dawn, Colours::Day, Colours::Dusk, Colours::Night]
@@ -88,8 +93,9 @@ impl Choice {
         Colours::from_id(&self.moments[moment]).unwrap_or(usual[moment])
     }
 
-    fn wanted(&self, moment: usize) -> Wanted {
+    fn wanted(&self, moment: usize, wall: Wall) -> Wanted {
         match self.kind {
+            Kind::Device => Wanted::Wall(wall),
             Kind::Wallpaper => Wanted::Wallpaper,
             Kind::Picture => Wanted::Picture,
             Kind::Plain => Wanted::Plain,
@@ -135,6 +141,7 @@ fn now() -> rigsapp_core::screen::Now {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Wanted {
+    Wall(Wall),
     Mountains(Colours),
     Wallpaper,
     Picture,
@@ -149,10 +156,9 @@ struct Order {
     width: u32,
     height: u32,
     scale: f32,
-    /// Where the pages fade: how high, under the title bar and above the devices at the foot.
+    /// Where the pages fade: how high, under the top of the window and at its foot.
     fade: u32,
     head: u32,
-    foot: u32,
 }
 
 enum Ask {
@@ -171,6 +177,8 @@ struct State {
     /// What was asked last.
     last: Cell<Option<Order>>,
     sampled: Cell<Option<(u32, u32)>>,
+    /// The colour of the page shown.
+    wall: Cell<Wall>,
     settling: Timer,
     next: Timer,
 }
@@ -209,13 +217,12 @@ impl State {
         let scale = window.window().scale_factor();
         let pixels = |length: f32| (length * scale).round() as u32;
         let order = Order {
-            wanted: self.choice.wanted(moment),
+            wanted: self.choice.wanted(moment, self.wall.get()),
             width: size.width,
             height: size.height,
             scale,
             fade: pixels(backdrop.get_fade()),
-            head: pixels(Frame::get(window).get_bar()),
-            foot: pixels(backdrop.get_foot()),
+            head: pixels(HEAD),
         };
         let same = self.last.replace(Some(order)) == Some(order);
         if same && !(again && order.wanted == Wanted::Wallpaper) {
@@ -299,6 +306,14 @@ pub fn seen_again(window: &AppWindow) {
     refresh(&window.as_weak());
 }
 
+fn wall_of(backdrop: &Backdrop) -> Wall {
+    let colour = |colour: slint::Color| [colour.red(), colour.green(), colour.blue()];
+    Wall {
+        paint: colour(backdrop.get_wall()),
+        light: colour(backdrop.get_light()),
+    }
+}
+
 pub fn connect(window: &AppWindow) {
     let file = if window.get_demo() {
         None
@@ -315,6 +330,7 @@ pub fn connect(window: &AppWindow) {
         ask: painter(window),
         last: Cell::new(None),
         sampled: Cell::new(None),
+        wall: Cell::new(wall_of(&Backdrop::get(window))),
         settling: Timer::default(),
         next: Timer::default(),
     };
@@ -323,6 +339,20 @@ pub fn connect(window: &AppWindow) {
 
     let backdrop = Backdrop::get(window);
     let weak = window.as_weak();
+    backdrop.on_painted({
+        let weak = weak.clone();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                with_state(|state| {
+                    state.wall.set(wall_of(&Backdrop::get(&window)));
+                    // Before its first size, there is nothing to paint.
+                    if state.last.get().is_some() {
+                        state.show(&window, false);
+                    }
+                });
+            }
+        }
+    });
     backdrop.on_sized(move |_, _| {
         let weak = weak.clone();
         with_state(|state| {
@@ -638,6 +668,7 @@ fn draw(order: Order, painted: &mut Option<Order>, own: &mut Own, window: &slint
     *painted = Some(order);
     let mut lost = false;
     let scene = match order.wanted {
+        Wanted::Wall(wall) => Scene::Wall(wall),
         Wanted::Mountains(colours) => Scene::Mountains(colours),
         Wanted::Wallpaper => own.scene(),
         Wanted::Picture => own.picture_scene((width, height)).unwrap_or_else(|| {
@@ -648,15 +679,28 @@ fn draw(order: Order, painted: &mut Option<Order>, own: &mut Own, window: &slint
         Wanted::Black => Scene::Black,
     };
     let paint = |behind| landscape::paint(&scene, behind, width, height, order.scale);
-    let (home, page) = (paint(Behind::Home), paint(Behind::Page));
+    let page = paint(Behind::Page);
+    // A wall is the same behind every page.
+    let home = (!matches!(scene, Scene::Wall(_))).then(|| paint(Behind::Home));
     let fade = |top: u32, whole_at_top| landscape::fading(&page, width, top, order.fade, whole_at_top);
     let top = fade(order.head, true);
-    let foot = fade(height.saturating_sub(order.foot + order.fade), false);
+    let foot = fade(height.saturating_sub(order.fade), false);
     window
         .upgrade_in_event_loop(move |window| {
             let backdrop = Backdrop::get(&window);
-            backdrop.set_home(picture(&home, width, height));
-            backdrop.set_page(picture(&page, width, height));
+            let page = picture(&page, width, height);
+            // The one there fades away under it.
+            if matches!(order.wanted, Wanted::Wall(_)) {
+                backdrop.set_before(backdrop.get_page());
+            } else {
+                backdrop.set_before(Image::default());
+            }
+            backdrop.set_home(home.map_or_else(|| page.clone(), |home| picture(&home, width, height)));
+            let spreads = crate::leaving::spread(&window, &backdrop.get_before(), &page);
+            backdrop.set_page(page);
+            if !spreads {
+                backdrop.set_turn(backdrop.get_turn() + 1);
+            }
             backdrop.set_fading_top(strip(&top, width));
             backdrop.set_fading_foot(strip(&foot, width));
             if lost || backdrop.get_own_issue() == "lost" {
@@ -697,21 +741,27 @@ mod tests {
 
     #[test]
     fn the_choice_is_kept_and_an_unknown_one_forgiven() {
+        const WALL: Wall = Wall {
+            paint: [28, 40, 78],
+            light: [139, 174, 255],
+        };
         let mut choice = Choice::default();
-        assert_eq!(choice.wanted(1), Wanted::Mountains(Colours::Day));
+        assert_eq!(choice.wanted(1, WALL), Wanted::Wall(WALL));
+        choice.kind = Kind::Mountains;
+        assert_eq!(choice.wanted(1, WALL), Wanted::Mountains(Colours::Day));
         choice.follow_hour = false;
         choice.colours = "violet".into();
-        assert_eq!(choice.wanted(1), Wanted::Mountains(Colours::Violet));
+        assert_eq!(choice.wanted(1, WALL), Wanted::Mountains(Colours::Violet));
         let text = serde_json::to_string(&choice).unwrap();
         assert_eq!(serde_json::from_str::<Choice>(&text).unwrap(), choice);
         let old: Choice = serde_json::from_str(r#"{"kind":"plain","colours":"neon"}"#).unwrap();
-        assert_eq!(old.wanted(0), Wanted::Plain);
+        assert_eq!(old.wanted(0, WALL), Wanted::Plain);
         assert_eq!(old.fixed(), Colours::Dusk);
         assert!(old.follow_hour);
         let kinds = [("picture", Wanted::Picture), ("black", Wanted::Black)];
         for (name, wanted) in kinds {
             let chosen: Choice = serde_json::from_str(&format!(r#"{{"kind":"{name}"}}"#)).unwrap();
-            assert_eq!(chosen.wanted(0), wanted);
+            assert_eq!(chosen.wanted(0, WALL), wanted);
         }
     }
 }

@@ -4,15 +4,23 @@
 // The program fills `Decks` and answers its callbacks (`src/decks_page.rs`). A change shows at
 // once, then goes to the service, which keeps it and drives the deck.
 
+import { BrandMark } from "brands.slint";
+import { Glyph } from "glyph.slint";
+import { Habits } from "habits.slint";
+import { ActionKind } from "tiles.slint";
 import { Plain, Problem } from "problem.slint";
 import { Theme } from "theme.slint";
-import { IconButton, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { IconButton, LinkButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
 import { LineEdit, TextEdit } from "field.slint";
-import { Choice, ChoiceGrid, Drawers, Hint, ListChoice, PageFoot, PageTitle, Rule, SectionBar, SectionTab, Sections, Selector, SettingRow, SwitchRow, Word, WordSlider } from "parts.slint";
+import { ColourField } from "mouse.slint";
+import { Arrives, Come, Fresh, Motion, Pop, Stays } from "motion.slint";
+import { Stage } from "stage.slint";
+import { Hint, ListChoice, PageFoot, Rule, SectionBar, SectionTab, Sections, Selector, SettingRow, SliderLine, SwitchRow, UntriedMark, Word, WordSlider } from "parts.slint";
 import { ColourRow } from "lighting.slint";
 import { LibraryEditor, LibraryPanel } from "actions.slint";
 import { DisguiseEditor } from "disguise.slint";
 import { SoundsEditor } from "soundboard.slint";
+import { Desk } from "desk.slint";
 
 // What a key, or the screen beside a dial, shows.
 export struct DeckFace {
@@ -38,6 +46,8 @@ export struct DeckInput {
     // Something is set there.
     used: bool,
     chosen: bool,
+    // Another once its picture or its words are chosen anew, not when the time it shows passes.
+    sign: string,
 }
 
 export struct DeckPageRow {
@@ -51,6 +61,10 @@ export struct DeckPageRow {
     parent: int,
     chosen: bool,
     on-deck: bool,
+    // How many of its keys are set, and the first of them in small.
+    used: int,
+    marks: [image],
+    mark-columns: int,
 }
 
 export struct DeckProfileRow {
@@ -75,6 +89,9 @@ export struct DeckIcon {
 
 export struct DeckCard {
     name: string,
+    // Without its maker; what is written on it.
+    short: string,
+    family: string,
     read: bool,
     // The user set it: Rigsapp drives it.
     driven: bool,
@@ -102,6 +119,8 @@ export struct DeckCard {
     // Minutes; 0: never.
     rest-after: int,
     rest-clock: bool,
+    // Dark now, until something is pressed.
+    asleep: bool,
     has-glow: bool,
     glowing: bool,
     glow: color,
@@ -112,6 +131,8 @@ export struct DeckCard {
     profile: int,
     // The page this one is a folder of; below 0: none.
     in-folder: int,
+    // The one shown.
+    page: int,
     // The key or the dial being set; below 0: none.
     chosen: int,
     on-dial: bool,
@@ -135,12 +156,15 @@ export struct DeckCard {
     capturing: bool,
     error: string,
     can-undo: bool,
-}
-
-struct StepKind {
-    kind: string,
-    name: string,
-    icon: string,
+    // What turning the dial does: "volume", "track", "page", "scroll", "zoom", "brightness",
+    // "app" (the one named after), "other"; empty: nothing.
+    turn: string,
+    turn-app: string,
+    // Pressed, or touched on its screen: 0 mutes, 1 plays or pauses, 2 nothing, 3 something else.
+    press: int,
+    tap: int,
+    // Turned while it is held: 0 the same, faster; 1 nothing; 2 something else.
+    held: int,
 }
 
 export global Decks {
@@ -160,6 +184,9 @@ export global Decks {
     in-out property <string> form-more;
     in-out property <float> form-number;
 
+    // What is picked replaces the only thing the key does.
+    in-out property <bool> instead;
+
     callback choose-deck(int);
     callback start(bool);
     callback leave();
@@ -177,6 +204,12 @@ export global Decks {
     callback close-form();
     callback choose-file();
     callback remove-step(int);
+    callback clear-steps();
+    callback add-timer(int);
+    // One of the jobs of a dial; "app": which one is asked.
+    callback set-turn(string);
+    callback set-press(int, int);
+    callback set-faster(bool);
     callback step-earlier(int);
 
     callback set-text(string);
@@ -207,45 +240,21 @@ export global Decks {
     callback set-brightness(int);
     callback set-rest-after(int);
     callback set-rest-clock(bool);
+    callback set-asleep(bool);
     callback set-glow(bool, color);
     callback type-glow(string);
     callback set-info(int, string);
 
-    out property <[StepKind]> pc: [
-        { kind: "open", name: @tr("Open a program or website"), icon: "app-window" },
-        { kind: "shortcut", name: @tr("Keyboard shortcut"), icon: "command" },
-        { kind: "text", name: @tr("Type some text"), icon: "text-t" },
-        { kind: "macro", name: @tr("Play a macro"), icon: "stack" },
-        { kind: "microphone", name: @tr("Mute the microphone"), icon: "microphone" },
-        { kind: "voice", name: @tr("Change my voice"), icon: "mask-happy" },
-        { kind: "app-profile", name: @tr("Apply a RigsApp profile"), icon: "user-square" },
-    ];
-    out property <[StepKind]> sound: [
-        { kind: "play", name: @tr("Play or pause"), icon: "play-pause" },
-        { kind: "previous", name: @tr("Previous track"), icon: "skip-back" },
-        { kind: "next", name: @tr("Next track"), icon: "skip-forward" },
-        { kind: "quieter", name: @tr("Volume down"), icon: "speaker-low" },
-        { kind: "louder", name: @tr("Volume up"), icon: "speaker-high" },
-        { kind: "mute", name: @tr("Mute the PC"), icon: "speaker-x" },
-        { kind: "app-volume", name: @tr("Volume of one app"), icon: "sliders-horizontal" },
-        { kind: "board-sound", name: @tr("Play one of my sounds"), icon: "music-notes" },
-        { kind: "stop-sounds", name: @tr("Stop the sounds"), icon: "stop" },
-        { kind: "sound", name: @tr("Play a sound file"), icon: "file-audio" },
-    ];
-    out property <[StepKind]> deck-itself: [
-        { kind: "folder", name: @tr("A new folder"), icon: "folder" },
-        { kind: "page", name: @tr("Go to a page"), icon: "files" },
-        { kind: "next-page", name: @tr("Next page"), icon: "arrow-fat-right" },
-        { kind: "previous-page", name: @tr("Previous page"), icon: "arrow-fat-left" },
-        { kind: "back", name: @tr("Leave folder"), icon: "arrow-u-up-left" },
-        { kind: "profile", name: @tr("Change profile"), icon: "user-square" },
-        { kind: "timer", name: @tr("Timer"), icon: "timer" },
-        { kind: "brighter", name: @tr("Brighter keys"), icon: "sun" },
-        { kind: "darker", name: @tr("Dimmer keys"), icon: "sun-dim" },
-        { kind: "sleep", name: @tr("Turn the keys off"), icon: "moon" },
-        { kind: "wait", name: @tr("Wait a little"), icon: "hourglass" },
-    ];
-
+    public pure function step-icon(kind: string) -> string {
+        return kind == "open" ? "app-window" : kind == "shortcut" ? "command" : kind == "text" ? "text-t" : kind == "macro" ? "stack" // icon
+            : kind == "microphone" ? "microphone" : kind == "voice" ? "mask-happy" : kind == "app-profile" || kind == "profile" ? "user-square" // icon
+            : kind == "play" || kind == "media" ? "play-pause" : kind == "previous" ? "skip-back" : kind == "next" ? "skip-forward" // icon
+            : kind == "quieter" || kind == "app-quieter" ? "speaker-low" : kind == "louder" || kind == "app-louder" || kind == "volume-to" ? "speaker-high" // icon
+            : kind == "mute" || kind == "app-mute" ? "speaker-x" : kind == "board-sound" ? "music-notes" : kind == "stop-sounds" ? "stop" // icon
+            : kind == "sound" ? "file-audio" : kind == "folder" ? "folder" : kind == "page" ? "files" : kind == "next-page" ? "arrow-fat-right" // icon
+            : kind == "previous-page" ? "arrow-fat-left" : kind == "back" ? "arrow-u-up-left" : kind == "timer" ? "timer" : kind == "brighter" ? "sun" // icon
+            : kind == "darker" ? "sun-dim" : kind == "sleep" ? "moon" : "hourglass"; // icon
+    }
     public pure function page-name(page: DeckPageRow) -> string {
         return page.name != "" ? page.name : page.parent >= 0 ? @tr("Folder {}", page.number) : @tr("Page {}", page.number);
     }
@@ -258,7 +267,7 @@ export global Decks {
             step.kind == "macro" ? @tr("Macro {}", step.detail) :
             step.kind == "microphone" ? @tr("Mute the microphone") :
             step.kind == "voice" ? @tr("Voice: {}", DisguiseEditor.name(step.detail)) :
-            step.kind == "app-profile" ? @tr("RigsApp profile {}", step.detail) :
+            step.kind == "app-profile" ? @tr("Rigsapp profile {}", step.detail) :
             step.kind == "shortcut" ? step.detail : Decks.sound-name(step);
     }
     pure function sound-name(step: DeckStepRow) -> string {
@@ -274,6 +283,7 @@ export global Decks {
             step.kind == "sound" ? @tr("Sound {}", step.detail) :
             step.kind == "app-louder" ? @tr("{} louder", Decks.app-name(step.detail)) :
             step.kind == "app-quieter" ? @tr("{} quieter", Decks.app-name(step.detail)) :
+            step.kind == "volume-to" ? (step.detail == "" ? @tr("PC volume to {}%", step.count) : @tr("deck step" => "{0} to {1}%", Decks.app-name(step.detail), step.count)) :
             step.kind == "app-mute" ? @tr("Mute {}", Decks.app-name(step.detail)) : Decks.own-name(step);
     }
     pure function app-name(name: string) -> string {
@@ -293,6 +303,17 @@ export global Decks {
     public pure function input-name(card: DeckCard) -> string {
         return card.on-dial ? @tr("Dial {}", card.chosen + 1) :
             card.chosen >= card.keys ? @tr("Button {}", card.chosen - card.keys + 1) : @tr("Key {}", card.chosen + 1);
+    }
+    // The tile a kind of step is under.
+    public pure function group(kind: string) -> int {
+        return kind == "open" || kind == "app-profile" ? 0 :
+            kind == "shortcut" || kind == "text" || kind == "macro" ? 1 :
+            kind == "microphone" || kind == "mute" || kind == "app-mute" ? 2 :
+            kind == "play" || kind == "media" || kind == "previous" || kind == "next" || kind == "louder" || kind == "quieter" || kind == "app-louder" || kind == "app-quieter" || kind == "app-volume" ? 3 :
+            kind == "folder" || kind == "page" || kind == "next-page" || kind == "previous-page" || kind == "back" || kind == "profile" ? 4 :
+            kind == "board-sound" || kind == "sound" || kind == "stop-sounds" || kind == "voice" ? 5 :
+            kind == "timer" || kind == "wait" ? 6 :
+            kind == "brighter" || kind == "darker" || kind == "sleep" ? 7 : -1;
     }
     out property <[string]> facts: [@tr("My text"), @tr("Time"), @tr("Date"), @tr("Processor"), @tr("Graphics card"), @tr("Graphics card temperature"), @tr("Memory"), @tr("Now playing")];
 }
@@ -321,7 +342,7 @@ component FacePicture inherits Rectangle {
     in property <DeckFace> face;
     property <length> side: min(self.width, self.height);
     property <length> margin: self.side / 14;
-    border-radius: Theme.radius;
+    border-radius: root.side * 0.2;
     clip: true;
     background: root.face.ground;
     Image {
@@ -355,9 +376,14 @@ component FacePicture inherits Rectangle {
 component Pressable {
     in property <string> label;
     in property <bool> chosen;
-    in property <bool> round;
+    // It shows that it is chosen itself.
+    in property <bool> bare;
+    out property <bool> has-hover: touch.has-hover;
+    out property <bool> has-focus: focus.has-focus;
+    out property <bool> pressed: touch.pressed;
     // How far the ring is from it.
     in property <length> gap: 3px;
+    in property <length> corner: Theme.radius;
     // It can be dragged onto another.
     in property <bool> movable;
     callback clicked();
@@ -372,12 +398,12 @@ component Pressable {
     accessible-action-default => { root.clicked(); }
     forward-focus: focus;
     @children
-    Rectangle {
+    if !root.bare: Rectangle {
         x: -root.gap;
         y: -root.gap;
         width: root.width + 2 * root.gap;
         height: root.height + 2 * root.gap;
-        border-radius: root.round ? self.width / 2 : Theme.radius + root.gap;
+        border-radius: root.corner + root.gap;
         border-width: root.chosen || touch.has-hover || focus.has-focus ? 2px : 0px;
         border-color: root.chosen || focus.has-focus ? Theme.accent : Theme.control-border;
     }
@@ -417,26 +443,76 @@ component Pressable {
     }
 }
 
-// The deck: its keys, its plain buttons, its dials with their screens.
+// A dial, seen from above: its ribs and its brushed top.
+component Knob inherits Rectangle {
+    in property <bool> used;
+    in property <color> ring: transparent;
+    border-radius: self.width / 2;
+    background: #101214;
+    border-width: root.ring != transparent ? 2px : 1.5px;
+    border-color: root.ring != transparent ? root.ring : #7A8085;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        stroke: #5C6368;
+        stroke-width: 1.2px;
+        commands: "M91.0 50.0L98.0 50.0M90.5 56.4L97.4 57.5M89.0 62.7L95.7 64.8M86.5 68.6L92.8 71.8M83.2 74.1L88.8 78.2M79.0 79.0L83.9 83.9M74.1 83.2L78.2 88.8M68.6 86.5L71.8 92.8M62.7 89.0L64.8 95.7M56.4 90.5L57.5 97.4M50.0 91.0L50.0 98.0M43.6 90.5L42.5 97.4M37.3 89.0L35.2 95.7M31.4 86.5L28.2 92.8M25.9 83.2L21.8 88.8M21.0 79.0L16.1 83.9M16.8 74.1L11.2 78.2M13.5 68.6L7.2 71.8M11.0 62.7L4.3 64.8M9.5 56.4L2.6 57.5M9.0 50.0L2.0 50.0M9.5 43.6L2.6 42.5M11.0 37.3L4.3 35.2M13.5 31.4L7.2 28.2M16.8 25.9L11.2 21.8M21.0 21.0L16.1 16.1M25.9 16.8L21.8 11.2M31.4 13.5L28.2 7.2M37.3 11.0L35.2 4.3M43.6 9.5L42.5 2.6M50.0 9.0L50.0 2.0M56.4 9.5L57.5 2.6M62.7 11.0L64.8 4.3M68.6 13.5L71.8 7.2M74.1 16.8L78.2 11.2M79.0 21.0L83.9 16.1M83.2 25.9L88.8 21.8M86.5 31.4L92.8 28.2M89.0 37.3L95.7 35.2M90.5 43.6L97.4 42.5";
+    }
+    top := Rectangle {
+        property <float> shade: root.used ? 1 : 0.7;
+        x: parent.width * 0.14;
+        y: parent.height * 0.14;
+        width: parent.width * 0.72;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: #8C9398;
+        background: @conic-gradient(from 20deg, #8E959A 0deg, #4A5055 40deg, #565D62 75deg, #A3AAAF 95deg, #50575C 135deg, #3E4448 180deg, #8E959A 205deg, #4A5055 240deg, #5E656A 275deg, #9AA1A6 300deg, #4A5055 335deg, #8E959A 360deg);
+        opacity: self.shade;
+        for share in [0.72, 0.46, 0.2]: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.width * share;
+            height: self.width;
+            border-radius: self.width / 2;
+            border-width: 1px;
+            border-color: #1B1E20.with-alpha(0.45);
+        }
+    }
+}
+
+// The deck: its keys in their wells, its plain buttons, its dials with their screens.
 component DeckDrawing inherits Rectangle {
+    Stays { look: "deck"; right: root.absolute-position.x + root.width; }
     in property <length> room;
+    // The keys, or the dials, are being set: a ring shows which.
+    in property <bool> sets-keys;
+    in property <bool> sets-dials;
+    // A key or a dial was pressed.
+    callback picked();
     property <DeckCard> card: Decks.card;
-    property <length> frame: 18px;
-    property <length> gap: 14px;
+    property <length> side: 28px;
+    property <length> brow: 59px;
     property <int> columns: max(1, root.card.columns);
-    property <length> key-width: min(104px, (root.room - 2 * root.frame - (root.columns - 1) * root.gap) / root.columns);
+    property <length> inner: root.width - 2 * root.side;
+    property <length> pitch: root.inner / root.columns;
+    property <length> key-width: min(64px, root.pitch * 0.74);
     property <length> key-height: root.key-width * root.card.key-ratio;
-    property <length> inner: root.columns * (root.key-width + root.gap) - root.gap;
-    property <int> rows: ceil(root.card.keys / root.columns);
-    property <length> keys-height: root.rows * (root.key-height + root.gap);
+    property <length> well: min(8px, (root.pitch - root.key-width) / 3);
+    property <length> line: root.key-height + max(14px, (root.pitch - root.key-width) * 0.8);
+    property <length> keys-height: ceil(root.card.keys / root.columns) * root.line - (root.line - root.key-height) + root.well;
     property <int> across: max(1, min(root.card.buttons, max(root.columns, 4)));
     property <length> button-width: (root.inner - (root.across - 1) * 10px) / root.across;
-    property <length> buttons-height: ceil(root.card.buttons / root.across) * 38px + (root.card.buttons > 0 ? 6px : 0px);
+    property <length> buttons-height: root.card.buttons > 0 ? ceil(root.card.buttons / root.across) * 40px + 14px : 0px;
+    property <length> dials-top: root.brow + root.keys-height + root.buttons-height + 20px;
     property <int> dial-columns: max(1, min(root.card.dials, max(root.columns, 4)));
-    property <length> dial-width: (root.inner - (root.dial-columns - 1) * 4px) / root.dial-columns;
-    property <length> screen-height: root.card.dial-screens > 0 ? root.dial-width * root.card.dial-ratio + 12px : 0px;
-    property <length> knob: min(56px, root.dial-width - 8px);
-    property <length> dial-height: root.screen-height + root.knob + 16px;
+    property <length> dial-width: root.inner / root.dial-columns;
+    property <length> screen-height: root.card.dial-screens > 0 ? (root.dial-width - 12px) * root.card.dial-ratio : 0px;
+    property <length> screens: root.card.dial-screens > 0 ? root.screen-height + 16px + 34px : 6px;
+    property <length> knob: min(72px, root.dial-width - 12px);
+    property <length> dial-height: root.screens + root.knob + 16px;
 
     property <int> moving: -1;
     property <length> hand-x;
@@ -444,50 +520,148 @@ component DeckDrawing inherits Rectangle {
     property <int> target: self.moving < 0 ? -1 : root.key-at(self.hand-x, self.hand-y);
 
     pure function key-at(x: length, y: length) -> int {
-        return x < 0px || y < 0px || x >= root.inner + root.gap || y >= root.keys-height
-            || floor(y / (root.key-height + root.gap)) * root.columns + floor(x / (root.key-width + root.gap)) >= root.card.keys ? -1 :
-            floor(y / (root.key-height + root.gap)) * root.columns + floor(x / (root.key-width + root.gap));
+        return x < 0px || y < 0px || x >= root.inner || y >= root.keys-height + root.well
+            || floor(y / root.line) * root.columns + floor(x / root.pitch) >= root.card.keys ? -1 :
+            floor(y / root.line) * root.columns + floor(x / root.pitch);
     }
 
-    width: root.inner + 2 * root.frame;
-    height: root.keys-height + root.buttons-height + (root.card.dials > 0 ? ceil(root.card.dials / root.dial-columns) * root.dial-height : 0px) + 2 * root.frame - root.gap;
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.card-radius;
+    // The keys turn over one after the other when another page shows.
+    property <int> page: Decks.card.page;
+    property <bool> over;
+    property <float> course: root.over ? 1 : 0;
+    property <float> turned: root.over ? root.course : 1 - root.course;
+    animate course { duration: 760ms; }
+    changed page => {
+        if (Motion.awake) {
+            root.over = !root.over;
+        }
+    }
+    // Asleep, its screens go out.
+    property <float> lit: root.card.asleep ? 0.05 : 1;
+    animate lit { duration: Motion.awake ? 320ms : 0ms; }
+    // Two keys changed places: one grows a little where it lands, the other slides to its new place.
+    property <int> landed: -1;
+    property <int> left: -1;
+    swapping := Fresh { length: 260ms; }
+    pure function open(index: int) -> float {
+        return clamp((root.turned * 760 - index * 300 / max(8, root.card.keys)) / 300, 0.04, 1);
+    }
+
+    width: min(min(root.room, 497px), root.columns * 111px + 2 * root.side);
+    height: root.dials-top + (root.card.dials > 0 ? ceil(root.card.dials / root.dial-columns) * root.dial-height + 36px : 14px);
+    // Its edge, a little lower, and its shadow.
+    Rectangle {
+        y: 9px;
+        width: 100%;
+        height: 100%;
+        border-radius: 27px;
+        background: #0E1012;
+        drop-shadow-offset-y: 18px;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #00000070;
+    }
+    Rectangle {
+        border-radius: 27px;
+        background: @linear-gradient(160deg, #42494D 0%, #2C3235 42%, #1D2022 100%);
+        border-width: 1.5px;
+        border-color: #0B0D0E;
+    }
+    Rectangle {
+        x: 2px;
+        y: 2px;
+        width: parent.width - 4px;
+        height: parent.height - 4px;
+        border-radius: 25px;
+        border-width: 1.5px;
+        border-color: #5D6468;
+    }
+    HorizontalLayout {
+        y: 14px;
+        height: 28px;
+        alignment: center;
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            BrandMark {
+                device: root.card.name;
+                size: 20px;
+                tint: #C9CED2;
+            }
+        }
+        Text {
+            text: root.card.family;
+            font-size: 16px;
+            font-weight: 500;
+            letter-spacing: 0.3px;
+            color: #C9CED2;
+            vertical-alignment: center;
+        }
+    }
 
     for key[index] in Decks.keys: cap := Pressable {
         property <bool> plain: index >= root.card.keys;
         property <int> place: index - root.card.keys;
-        x: root.frame + (self.plain ? mod(self.place, root.across) * (root.button-width + 10px) : mod(index, root.columns) * (root.key-width + root.gap));
-        y: root.frame + (self.plain ? root.keys-height + floor(self.place / root.across) * 38px : floor(index / root.columns) * (root.key-height + root.gap));
+        x: root.side + (self.plain ? mod(self.place, root.across) * (root.button-width + 10px) : mod(index, root.columns) * root.pitch + (root.pitch - root.key-width) / 2);
+        y: root.brow + (self.plain ? root.keys-height + 14px + floor(self.place / root.across) * 40px : floor(index / root.columns) * root.line);
         width: self.plain ? root.button-width : root.key-width;
         height: self.plain ? 28px : root.key-height;
+        bare: true;
         label: (self.plain ? @tr("Button {}", self.place + 1) : @tr("Key {}", index + 1)) + (key.face.text != "" ? ", " + key.face.text : key.used ? "" : ", " + @tr("empty"));
-        chosen: key.chosen || (root.target == index && root.moving != index);
+        chosen: (root.sets-keys && key.chosen) || (root.target == index && root.moving != index);
         movable: !self.plain;
         opacity: root.moving == index ? 0.35 : 1;
-        clicked => { Decks.select-key(index); }
+        clicked => {
+            Decks.select-key(index);
+            root.picked();
+        }
         dragged(x, y) => {
-            root.hand-x = self.x - root.frame + x;
-            root.hand-y = self.y - root.frame + y;
+            root.hand-x = self.x - root.side + x;
+            root.hand-y = self.y - root.brow + y;
             root.moving = index;
         }
         dropped(x, y) => {
-            root.hand-x = self.x - root.frame + x;
-            root.hand-y = self.y - root.frame + y;
+            root.hand-x = self.x - root.side + x;
+            root.hand-y = self.y - root.brow + y;
             if (root.target >= 0 && root.target != index) {
+                root.landed = root.target;
+                root.left = index;
+                swapping.again();
                 Decks.swap(index, root.target);
             }
             root.moving = -1;
         }
-        if !cap.plain && root.card.has-screens: FacePicture { face: key.face; }
+        // The well it sits in.
+        Rectangle {
+            x: -root.well;
+            y: -root.well;
+            width: parent.width + 2 * root.well;
+            height: parent.height + 2 * root.well;
+            border-radius: (cap.plain ? 8px : root.key-width * 0.2) + root.well;
+            border-width: cap.chosen || cap.has-focus ? 2.5px : 2px;
+            border-color: cap.chosen || cap.has-focus ? Theme.accent : cap.has-hover ? #B5BBC0 : #6A6F73;
+            background: #08090A;
+        }
+        // Given something else to do, it turns over.
+        turn := Fresh { length: 260ms; }
+        property <string> shown: key.sign;
+        changed shown => { turn.again(); }
+        if !cap.plain && root.card.has-screens: FacePicture {
+            property <bool> swapped: swapping.here < 1 && (index == root.landed || index == root.left);
+            property <float> side: (cap.pressed && root.moving < 0 ? 0.94 : 1) * (self.swapped && index == root.landed ? 1 + 0.12 * (1 - swapping.here) : 1);
+            animate side { duration: self.swapped ? 0ms : 90ms; }
+            width: parent.width * self.side;
+            height: parent.height * self.side * (self.swapped ? 1 : max(0.04, min(root.open(index), turn.here)));
+            x: (parent.width - self.width) / 2 + (self.swapped && index == root.left ? (mod(root.landed, root.columns) - mod(index, root.columns)) * root.pitch * (1 - swapping.here) : 0px);
+            y: (parent.height - self.height) / 2 + (self.swapped && index == root.left ? (floor(root.landed / root.columns) - floor(index / root.columns)) * root.line * (1 - swapping.here) : 0px);
+            face: key.face;
+            opacity: root.lit;
+        }
         if cap.plain || !root.card.has-screens: Rectangle {
-            border-radius: Theme.radius;
-            background: key.used ? Theme.control-hover : Theme.control;
+            border-radius: cap.plain ? 8px : root.key-width * 0.2;
+            background: key.used ? #3A4045 : #24282B;
             Text {
                 text: cap.plain ? cap.place + 1 : index + 1;
-                color: key.used ? Theme.text : Theme.text-label;
+                color: key.used ? #F2F0EC : #9AA1A6;
             }
             if root.card.button-lights && key.used: Rectangle {
                 y: parent.height - 5px;
@@ -497,43 +671,72 @@ component DeckDrawing inherits Rectangle {
             }
         }
     }
+    if root.card.asleep && root.card.rest-clock && root.card.has-screens: Text {
+        x: root.side;
+        y: root.brow;
+        width: root.inner;
+        height: root.keys-height;
+        text: Desk.time;
+        font-size: min(root.keys-height * 0.7, root.inner * 0.34);
+        font-weight: 700;
+        color: #FFFFFF5C;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.card.dial-screens > 0: Rectangle {
+        x: root.side;
+        y: root.dials-top;
+        width: root.inner;
+        height: root.screen-height + 16px;
+        border-radius: 12px;
+        border-width: 2px;
+        border-color: #6A6F73;
+        background: #08090A;
+    }
     for dial[index] in Decks.dials: turned := Pressable {
         property <bool> screen: index < root.card.dial-screens;
-        x: root.frame + mod(index, root.dial-columns) * (root.dial-width + 4px);
-        y: root.frame + root.keys-height + root.buttons-height + floor(index / root.dial-columns) * root.dial-height;
+        property <bool> on: root.sets-dials && dial.chosen;
+        x: root.side + mod(index, root.dial-columns) * root.dial-width;
+        y: root.dials-top + floor(index / root.dial-columns) * root.dial-height;
         width: root.dial-width;
         height: root.dial-height - 8px;
-        gap: 2px;
+        bare: true;
         label: @tr("Dial {}", index + 1) + (dial.face.text != "" ? ", " + dial.face.text : dial.used ? "" : ", " + @tr("empty"));
-        chosen: dial.chosen;
-        clicked => { Decks.select-dial(index); }
-        if turned.screen: FacePicture {
-            y: 2px;
-            x: 2px;
-            width: parent.width - 4px;
-            height: root.dial-width * root.card.dial-ratio;
-            face: dial.face;
+        chosen: self.on;
+        clicked => {
+            Decks.select-dial(index);
+            root.picked();
         }
-        Rectangle {
-            y: root.screen-height + 2px;
+        if turned.screen: FacePicture {
+            x: 6px;
+            y: 8px;
+            width: parent.width - 12px;
+            height: root.screen-height;
+            face: dial.face;
+            opacity: root.lit;
+        }
+        Knob {
+            x: (parent.width - self.width) / 2;
+            y: root.screens;
             width: root.knob;
             height: root.knob;
+            used: dial.used;
+            ring: root.card.dial-lights && dial.used ? dial.face.ground : transparent;
+        }
+        if turned.on || turned.has-hover || turned.has-focus: Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: root.screens - 5px;
+            width: root.knob + 10px;
+            height: self.width;
             border-radius: self.width / 2;
-            background: Theme.control;
-            border-width: 2px;
-            border-color: root.card.dial-lights && dial.used ? dial.face.ground : dial.used ? Theme.control-border : Theme.line;
-            Rectangle {
-                y: 7px;
-                width: 2px;
-                height: 9px;
-                background: dial.used ? Theme.text-soft : Theme.control-border;
-            }
+            border-width: turned.on || turned.has-focus ? 2.5px : 1.5px;
+            border-color: turned.on || turned.has-focus ? Theme.accent : #FFFFFF50;
         }
     }
     // What the hand carries.
     if root.moving >= 0: FacePicture {
-        x: root.frame + root.hand-x - self.width / 2;
-        y: root.frame + root.hand-y - self.height / 2;
+        x: root.side + root.hand-x - self.width / 2;
+        y: root.brow + root.hand-y - self.height / 2;
         width: root.key-width;
         height: root.key-height;
         opacity: 0.85;
@@ -542,7 +745,7 @@ component DeckDrawing inherits Rectangle {
 }
 
 component PageStrip inherits FlexboxLayout {
-    spacing-horizontal: 18px;
+    spacing-horizontal: 8px;
     spacing-vertical: 6px;
     cross-axis-alignment: center;
     if Decks.card.in-folder >= 0: LinkButton {
@@ -559,50 +762,6 @@ component PageStrip inherits FlexboxLayout {
         commands: "M12 5v14M5 12h14";
         label: @tr("Add a page");
         clicked => { Decks.add-page(); }
-    }
-}
-
-component KindGrid {
-    in property <[StepKind]> kinds;
-    // Without its first one.
-    in property <bool> shorter;
-    in property <color> hue;
-    property <int> skipped: root.shorter ? 1 : 0;
-    property <length> cell: (self.width - 8px) / 2;
-    height: ceil((root.kinds.length - root.skipped) / 2) * 42px - 8px;
-    for kind[index] in root.kinds: Choice {
-        property <int> place: index - root.skipped;
-        visible: self.place >= 0;
-        x: mod(max(0, self.place), 2) * (root.cell + 8px);
-        y: floor(max(0, self.place) / 2) * 42px;
-        width: root.cell;
-        text: kind.name;
-        icon: kind.icon;
-        hue: root.hue;
-        clicked => { Decks.pick(kind.kind); }
-    }
-}
-
-// One more thing to do.
-component StepPicker inherits VerticalLayout {
-    property <int> group;
-    spacing: 12px;
-    HorizontalLayout {
-        alignment: start;
-        spacing: 18px;
-        for name[index] in [@tr("PC"), @tr("Sound"), @tr("Deck")]: Word {
-            text: name;
-            chosen: root.group == index;
-            clicked => { root.group = index; }
-        }
-    }
-    if root.group == 0: KindGrid { kinds: Decks.pc; hue: Theme.kind-pc; }
-    if root.group == 1: KindGrid { kinds: Decks.sound; hue: Theme.kind-media; }
-    // A folder is behind a key.
-    if root.group == 2: KindGrid {
-        kinds: Decks.deck-itself;
-        hue: Theme.kind-device;
-        shorter: Decks.card.on-dial || Decks.card.part != 0;
     }
 }
 
@@ -696,25 +855,22 @@ component StepForm inherits VerticalLayout {
     }
     if root.kind == "app-volume": VerticalLayout {
         spacing: 10px;
-        HorizontalLayout {
-            alignment: start;
-            spacing: 18px;
-            Word {
-                text: @tr("Volume up");
-                chosen: Decks.form-more == "";
-                clicked => { Decks.form-more = ""; }
-            }
-            Word {
-                text: @tr("Volume down");
-                chosen: Decks.form-more == "quieter";
-                clicked => { Decks.form-more = "quieter"; }
-            }
-            Word {
-                text: @tr("Mute");
-                chosen: Decks.form-more == "mute";
-                clicked => { Decks.form-more = "mute"; }
-            }
+        Segments {
+            even: true;
+            label: @tr("What it does to the app");
+            options: [@tr("Louder"), @tr("Quieter"), @tr("Mute")];
+            current: Decks.form-more == "" ? 0 : Decks.form-more == "quieter" ? 1 : 2;
+            chosen(index) => { Decks.form-more = index == 0 ? "" : index == 1 ? "quieter" : "mute"; }
         }
+        FileField {
+            hint: @tr("App name, for example Spotify");
+            label: @tr("Which app");
+        }
+        Hint { text: @tr("Leave this empty for the app you are using."); }
+        FormFoot { ready: true; }
+    }
+    if root.kind == "turn-app": VerticalLayout {
+        spacing: 10px;
         FileField {
             hint: @tr("App name, for example Spotify");
             label: @tr("Which app");
@@ -786,7 +942,6 @@ component StepForm inherits VerticalLayout {
         spacing: 10px;
         WordSlider {
             text: @tr("Length");
-            label-width: 70px;
             minimum: 1;
             maximum: 120;
             value: Decks.form-number;
@@ -800,7 +955,6 @@ component StepForm inherits VerticalLayout {
         spacing: 10px;
         WordSlider {
             text: @tr("Length");
-            label-width: 70px;
             minimum: 100;
             maximum: 5000;
             step: 100;
@@ -844,38 +998,47 @@ component StepForm inherits VerticalLayout {
     }
 }
 
-component StepLine inherits HorizontalLayout {
+component StepLine inherits Rectangle {
     in property <DeckStepRow> step;
     in property <int> index;
-    spacing: 4px;
-    height: 34px;
-    Text {
-        text: root.index + 1;
-        width: 20px;
-        color: Theme.text-label;
-        vertical-alignment: center;
-    }
-    Text {
-        horizontal-stretch: 1;
-        text: Decks.step-name(root.step);
-        color: Theme.text;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    if root.index > 0: VerticalLayout {
-        alignment: center;
-        IconButton {
-            commands: "M6 14l6-6 6 6";
-            label: @tr("Move earlier");
-            clicked => { Decks.step-earlier(root.index); }
+    height: 46px;
+    border-radius: Theme.radius;
+    background: Theme.card;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 20px;
+                name: Decks.step-icon(root.step.kind);
+                hue: Theme.tint;
+            }
         }
-    }
-    VerticalLayout {
-        alignment: center;
-        IconButton {
-            commands: "M6 6l12 12M18 6L6 18";
-            label: @tr("Remove");
-            clicked => { Decks.remove-step(root.index); }
+        Text {
+            horizontal-stretch: 1;
+            text: Decks.step-name(root.step);
+            font-weight: 500;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.index > 0: VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 14l6-6 6 6";
+                label: @tr("Move earlier");
+                clicked => { Decks.step-earlier(root.index); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 6l12 12M18 6L6 18";
+                label: @tr("Remove");
+                clicked => { Decks.remove-step(root.index); }
+            }
         }
     }
 }
@@ -902,235 +1065,484 @@ component IconGrid {
     }
 }
 
+// The name of what is under it.
+component Named inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> text;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        Glyph {
+            side: 20px;
+            name: root.icon;
+            hue: Theme.accent;
+        }
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        font-size: 15px;
+        font-weight: 500;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    @children
+}
+
+// The title of the panel, and the way to empty what it is about.
+component PanelHead inherits HorizontalLayout {
+    in property <string> text;
+    callback cleared();
+    Text {
+        horizontal-stretch: 1;
+        text: root.text;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    LinkButton {
+        text: @tr("Clear");
+        icon: "trash";
+        tight: true;
+        clicked => { root.cleared(); }
+    }
+}
+
+component Round {
+    in property <color> colour;
+    in property <string> name;
+    in property <bool> chosen;
+    // Any colour: a small cross in it.
+    in property <bool> other;
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    if root.chosen || focus.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+    Rectangle {
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: #FFFFFF.with-alpha(touch.has-hover ? 0.6 : 0.24);
+        background: root.colour;
+        if root.other: Glyph {
+            side: 14px;
+            name: "plus";
+            hue: Theme.text;
+        }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The colour behind a key: a few that suit white letters, or any other.
+component GroundRow inherits VerticalLayout {
+    property <bool> other;
+    property <color> colour: Decks.card.ground;
+    property <[{colour: color, name: string}]> usual: [
+        { colour: #1C1C20, name: @tr("Black") },
+        { colour: #C3283A, name: @tr("Red") },
+        { colour: #C07A12, name: @tr("Ochre") },
+        { colour: #1E8F5C, name: @tr("Green") },
+        { colour: #1F7FA8, name: @tr("Teal") },
+        { colour: #4B57D1, name: @tr("Blue") },
+        { colour: #7A3FD0, name: @tr("Violet") },
+    ];
+    SettingRow {
+        icon: "palette";
+        text: @tr("Color");
+        HorizontalLayout {
+            spacing: 9px;
+            padding-right: 4px;
+            for one in root.usual: VerticalLayout {
+                alignment: center;
+                Round {
+                    colour: one.colour;
+                    name: one.name;
+                    chosen: root.colour == one.colour;
+                    clicked => { Decks.set-ground(one.colour); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Round {
+                    other: true;
+                    name: @tr("Other…");
+                    chosen: root.other;
+                    clicked => { root.other = !root.other; }
+                }
+            }
+        }
+    }
+    if root.other: VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 14px;
+        ColourField {
+            colour: root.colour;
+            picked(colour) => { Decks.set-ground(colour); }
+            typed(text) => { Decks.type-ground(text); }
+        }
+    }
+}
+
 // What the key chosen looks like.
 component FaceSettings inherits VerticalLayout {
     in property <length> room;
     property <DeckCard> card: Decks.card;
-    property <string> open;
+    property <bool> drawing;
+    in-out property <bool> more;
 
-    spacing: 16px;
-    if root.card.live == 0: HorizontalLayout {
-        spacing: 12px;
-        Text {
-            text: @tr("Text");
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        LineEdit {
-            horizontal-stretch: 1;
+    SettingRow {
+        icon: "text-t";
+        text: @tr("Text");
+        if root.card.live == 0: LineEdit {
+            width: 200px;
             text <=> Decks.text;
             placeholder-text: @tr("No text");
             accessible-label: @tr("Text on the key");
             edited(text) => { Decks.set-text(text); }
         }
-    }
-    Drawers {
-        tabs: [
-            { icon: "image", hue: Theme.kind-web, there: true, name: @tr("Picture"), value: root.card.has-picture ? @tr("Mine") : root.card.icon != "" ? @tr("Icon") : @tr("picture" => "None") },
-            { icon: "palette", hue: Theme.kind-media, there: true, name: @tr("Colors"), value: "" },
-            { icon: "text-t", hue: Theme.kind-key, there: true, name: @tr("What it says"), value: Decks.facts[root.card.live] },
-        ];
-        open: root.open == "picture" ? 0 : root.open == "colours" ? 1 : root.open == "live" ? 2 : -1;
-        chosen(index) => { root.open = index == 0 ? "picture" : index == 1 ? "colours" : index == 2 ? "live" : ""; }
-    }
-    if root.open == "picture": VerticalLayout {
-        spacing: 12px;
-        HorizontalLayout {
-            alignment: start;
-            spacing: 10px;
+        if root.card.live > 0: HorizontalLayout {
+            spacing: 12px;
+            Hint {
+                text: Decks.facts[root.card.live];
+                vertical-alignment: center;
+            }
             SecondaryButton {
-                text: @tr("My own picture…");
+                text: @tr("My text");
+                clicked => { Decks.set-live(0); }
+            }
+        }
+    }
+    GroundRow { }
+    SettingRow {
+        icon: "image";
+        text: @tr("Picture");
+        HorizontalLayout {
+            spacing: 8px;
+            SecondaryButton {
+                text: root.drawing ? @tr("Close") : @tr("Icons…");
+                clicked => { root.drawing = !root.drawing; }
+            }
+            SecondaryButton {
+                text: @tr("Use my own");
                 clicked => { Decks.choose-picture(); }
             }
-            if root.card.has-picture || root.card.icon != "": SecondaryButton {
+        }
+    }
+    if root.drawing: VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 12px;
+        HorizontalLayout {
+            Hint {
+                horizontal-stretch: 1;
+                text: @tr("Your own: PNG, JPEG or GIF, animated or not.");
+                vertical-alignment: center;
+            }
+            if root.card.has-picture || root.card.icon != "": LinkButton {
                 text: @tr("No picture");
+                tight: true;
                 clicked => { Decks.set-icon(""); }
             }
         }
-        Hint { text: @tr("PNG, JPEG or GIF, animated or not."); }
         IconGrid { room: root.room; }
     }
-
-    if root.open == "colours": VerticalLayout {
-        spacing: 18px;
-        ColourRow {
-            title: @tr("Background");
-            colour: root.card.ground;
-            room: root.room;
-            unlit: false;
-            picked(colour) => { Decks.set-ground(colour); }
-            typed(text) => { Decks.type-ground(text); }
+    if root.more: VerticalLayout {
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 14px;
+        Named {
+            icon: "text-t";
+            text: @tr("Text and icon");
         }
         ColourRow {
-            title: @tr("Text and icon");
             colour: root.card.ink;
             room: root.room;
             unlit: false;
             picked(colour) => { Decks.set-ink(colour); }
             typed(text) => { Decks.type-ink(text); }
         }
-    }
-
-    if root.open == "live": VerticalLayout {
-        spacing: 14px;
-        ChoiceGrid {
-            width: root.room;
-            columns: 2;
-            options: Decks.facts;
-            current: root.card.live;
-            chosen(index) => { Decks.set-live(index); }
+        Segments {
+            even: true;
+            label: @tr("Position");
+            options: [@tr("Top"), @tr("Middle"), @tr("Bottom")];
+            current: root.card.place;
+            chosen(index) => { Decks.set-place(index); }
         }
-        SettingRow {
-            text: @tr("Position");
-            HorizontalLayout {
-                spacing: 16px;
-                for name[index] in [@tr("Top"), @tr("Middle"), @tr("Bottom")]: Word {
-                    text: name;
-                    chosen: root.card.place == index;
-                    clicked => { Decks.set-place(index); }
-                }
-            }
-        }
-        SettingRow {
-            text: @tr("Size");
-            HorizontalLayout {
-                spacing: 16px;
-                for name[index] in [@tr("size" => "Small"), @tr("size" => "Medium"), @tr("size" => "Large")]: Word {
-                    text: name;
-                    chosen: root.card.size == index;
-                    clicked => { Decks.set-size(index); }
-                }
-            }
+        Segments {
+            even: true;
+            label: @tr("Size");
+            options: [@tr("size" => "Small"), @tr("size" => "Medium"), @tr("size" => "Large")];
+            current: root.card.size;
+            chosen(index) => { Decks.set-size(index); }
         }
     }
 }
 
-component InputPanel inherits VerticalLayout {
-    in property <length> room;
+struct DeckOption {
+    kind: string,
+    text: string,
+    chosen: bool,
+    // Minutes, or the place of a fact.
+    count: int,
+}
+
+// What a key does: eight jobs, then the choices of the one that is open.
+component ActionPicker inherits VerticalLayout {
+    // It replaces the only thing done there.
+    in property <bool> instead;
     property <DeckCard> card: Decks.card;
-    property <bool> adding;
-    property <bool> tapped: root.card.touch && root.card.chosen < root.card.dial-screens;
-    property <bool> pressed: !root.card.on-dial && !root.card.silent;
-    // Another key or part: the list of what can be added closes.
+    property <bool> one: root.instead && Decks.steps.length == 1;
+    property <DeckStepRow> step: Decks.steps[0];
+    property <string> now: root.card.form != "" ? root.card.form : root.one ? root.step.kind : "";
+    property <int> looked: -1;
+    property <int> about: root.card.chosen * 10 + root.card.part + (root.card.on-dial ? 1000 : 0);
+    changed about => { root.looked = -1; }
+    property <bool> shows: root.card.has-face && !root.card.on-dial && root.card.part == 0 && root.card.live > 0;
+    property <int> group: root.looked >= 0 ? root.looked :
+        root.card.form == "app-volume" && Decks.form-more == "mute" ? 2 :
+        root.now != "" ? Decks.group(root.now) : root.shows && root.instead ? 7 : -1;
+
+    pure function is(kind: string) -> bool {
+        return root.card.form != "" ? root.card.form == kind || (root.card.form == "app-volume" && kind == (Decks.form-more == "mute" ? "app-mute" : "app-louder")) :
+            root.one && (root.step.kind == kind || (kind == "app-louder" && root.step.kind == "app-quieter"));
+    }
+    // Once chosen, it says what it is exactly.
+    pure function choice(kind: string, text: string) -> DeckOption {
+        return { kind: kind, text: root.is(kind) && root.card.form == "" && root.step.detail != "" ? Decks.step-name(root.step) : text, chosen: root.is(kind), count: 0 };
+    }
+    pure function minutes(count: int) -> DeckOption {
+        return { kind: "minutes", text: count == 60 ? @tr("1 hour") : @tr("{} min", count), chosen: root.one && root.card.form == "" && root.step.kind == "timer" && root.step.count == count, count: count };
+    }
+    pure function fact(at: int) -> DeckOption {
+        return { kind: "fact", text: Decks.facts[at], chosen: root.card.live == at, count: at };
+    }
+    property <bool> odd: root.one && root.step.kind == "timer" && root.step.count != 1 && root.step.count != 5 && root.step.count != 15 && root.step.count != 60;
+    property <[DeckOption]> options: root.group == 0 ? [
+        root.choice("open", @tr("App, file or website")), root.choice("app-profile", @tr("Rigsapp profile")),
+    ] : root.group == 1 ? [
+        root.choice("shortcut", @tr("My shortcut…")), root.choice("macro", @tr("A macro")), root.choice("text", @tr("Type some text")),
+    ] : root.group == 2 ? [
+        root.choice("microphone", @tr("Microphone")), root.choice("mute", @tr("PC sound")), root.choice("app-mute", @tr("One app")),
+    ] : root.group == 3 ? [
+        root.choice("play", @tr("Play or pause")), root.choice("next", @tr("Next track")), root.choice("previous", @tr("Previous track")),
+        root.choice("louder", @tr("Louder")), root.choice("quieter", @tr("Quieter")), root.choice("app-louder", @tr("Volume of one app")),
+    ] : root.group == 4 ? [
+        root.choice("page", @tr("A page")), { kind: "folder", text: @tr("New folder"), chosen: root.card.form == "folder", count: 0 },
+        root.choice("next-page", @tr("Next page")), root.choice("previous-page", @tr("Previous page")),
+        root.choice("back", @tr("Leave folder")), root.choice("profile", @tr("Another game’s keys")),
+    ] : root.group == 5 ? [
+        root.choice("board-sound", @tr("One of my sounds")), root.choice("voice", @tr("A voice")),
+        root.choice("sound", @tr("A sound file")), root.choice("stop-sounds", @tr("Stop the sounds")),
+    ] : root.group == 6 ? [
+        root.minutes(1), root.minutes(5), root.minutes(15), root.minutes(60),
+        { kind: "timer", text: root.odd ? Decks.step-name(root.step) : @tr("Another length…"), chosen: root.card.form == "timer" || root.odd, count: 0 },
+        { kind: "wait", text: root.one && root.step.kind == "wait" ? Decks.step-name(root.step) : @tr("Wait a little"), chosen: root.is("wait"), count: 0 },
+    ] : root.group == 7 && root.card.has-face && !root.card.on-dial && root.card.part == 0 ? [
+        root.fact(1), root.fact(2), root.fact(3), root.fact(4), root.fact(5), root.fact(6), root.fact(7),
+        root.choice("brighter", @tr("Brighter keys")), root.choice("darker", @tr("Dimmer keys")), root.choice("sleep", @tr("Turn the keys off")),
+    ] : root.group == 7 ? [
+        root.choice("brighter", @tr("Brighter keys")), root.choice("darker", @tr("Dimmer keys")), root.choice("sleep", @tr("Turn the keys off")),
+    ] : [];
+    function take(option: DeckOption) {
+        Decks.instead = root.one;
+        if (option.kind == "minutes") {
+            Decks.add-timer(option.count);
+        } else if (option.kind == "fact") {
+            Decks.set-live(option.chosen ? 0 : option.count);
+        } else if (option.kind == "app-mute" || option.kind == "app-louder") {
+            Decks.pick("app-volume");
+            Decks.form-more = option.kind == "app-mute" ? "mute" : "";
+        } else {
+            Decks.pick(option.kind);
+        }
+    }
+
+    Pop {
+        Rectangle {
+            property <length> cell: (self.width - 24px) / 4;
+            height: 146px;
+            for job[index] in [
+                { icon: "app-window", name: @tr("deck key" => "Open") }, // icon
+                { icon: "command", name: @tr("deck key" => "Shortcut") }, // icon
+                { icon: "microphone", name: @tr("deck key" => "Mute") }, // icon
+                { icon: "play-pause", name: @tr("deck key" => "Music") }, // icon
+                { icon: "files", name: @tr("deck key" => "Go to") }, // icon
+                { icon: "music-notes", name: @tr("deck key" => "Sound, voice") }, // icon
+                { icon: "timer", name: @tr("deck key" => "Timer") }, // icon
+                { icon: "gauge", name: @tr("deck key" => "Display") }, // icon
+            ]: ActionKind {
+                x: mod(index, 4) * (parent.cell + 8px);
+                y: floor(index / 4) * 77px;
+                width: parent.cell;
+                height: 69px;
+                icon: job.icon;
+                text: job.name;
+                chosen: root.group == index;
+                clicked => {
+                    if (root.card.form != "") {
+                        Decks.close-form();
+                    }
+                    root.looked = index;
+                }
+            }
+        }
+    }
+    if root.options.length > 0: VerticalLayout {
+        padding-top: 10px;
+        padding-bottom: 8px;
+        Rule { }
+        Rectangle { height: 9px; }
+        Rectangle {
+            property <length> cell: (self.width - 8px) / 2;
+            height: ceil(root.options.length / 2) * 38px - 2px;
+            for option[index] in root.options: ListChoice {
+                x: mod(index, 2) * (parent.cell + 8px);
+                y: floor(index / 2) * 38px;
+                width: parent.cell;
+                text: option.text;
+                chosen: option.chosen;
+                clicked => { root.take(option); }
+            }
+        }
+    }
+    if root.card.form != "": VerticalLayout {
+        padding-top: 4px;
+        padding-bottom: 14px;
+        StepForm { }
+    }
+}
+
+// What is done there: one thing, chosen among the tiles, or several, one after the other.
+component Actions inherits VerticalLayout {
+    property <DeckCard> card: Decks.card;
+    in-out property <bool> adding;
     property <int> about: root.card.chosen * 10 + root.card.part + (root.card.on-dial ? 1000 : 0);
     changed about => { root.adding = false; }
     property <int> count: Decks.steps.length;
     changed count => { root.adding = false; }
+    property <bool> several: root.count > 1 || (root.adding && root.count > 0);
 
-    alignment: start;
-    spacing: 16px;
-    HorizontalLayout {
-        Text {
-            horizontal-stretch: 1;
-            text: Decks.input-name(root.card);
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            color: Theme.text;
-        }
-        LinkButton {
-            text: @tr("Clear");
-            tight: true;
-            clicked => { Decks.clear(); }
-        }
-    }
-    FlexboxLayout {
-        spacing-horizontal: 18px;
-        spacing-vertical: 6px;
-        if root.pressed: Word {
-            text: @tr("a key" => "Press");
-            chosen: root.card.part == 0;
-            clicked => { Decks.show-part(0); }
-        }
-        if root.pressed && root.card.releases: Word {
-            text: root.card.parts-used[1] ? @tr("Long press") + " •" : @tr("Long press");
-            chosen: root.card.part == 1;
-            clicked => { Decks.show-part(1); }
-        }
-        if root.pressed: Word {
-            text: root.card.parts-used[2] ? @tr("Second press") + " •" : @tr("Second press");
-            chosen: root.card.part == 2;
-            clicked => { Decks.show-part(2); }
-        }
-        if root.pressed: Word {
-            text: root.card.parts-used[3] ? @tr("Double press") + " •" : @tr("Double press");
-            chosen: root.card.part == 3;
-            clicked => { Decks.show-part(3); }
-        }
-        if root.card.on-dial: Word {
-            text: @tr("Turn left");
-            chosen: root.card.part == 0;
-            clicked => { Decks.show-part(0); }
-        }
-        if root.card.on-dial: Word {
-            text: @tr("Turn right");
-            chosen: root.card.part == 1;
-            clicked => { Decks.show-part(1); }
-        }
-        if root.card.on-dial: Word {
-            text: @tr("a key" => "Press");
-            chosen: root.card.part == 2;
-            clicked => { Decks.show-part(2); }
-        }
-        if root.card.on-dial && root.tapped: Word {
-            text: @tr("Touch its screen");
-            chosen: root.card.part == 3;
-            clicked => { Decks.show-part(3); }
-        }
-        if root.card.on-dial && root.card.releases: Word {
-            text: root.card.parts-used[4] ? @tr("Hold and turn left") + " •" : @tr("Hold and turn left");
-            chosen: root.card.part == 4;
-            clicked => { Decks.show-part(4); }
-        }
-        if root.card.on-dial && root.card.releases: Word {
-            text: root.card.parts-used[5] ? @tr("Hold and turn right") + " •" : @tr("Hold and turn right");
-            chosen: root.card.part == 5;
-            clicked => { Decks.show-part(5); }
-        }
-    }
-    if root.card.silent: Hint {
-        text: @tr("This small screen is only for looking: it can't be pressed.");
-    }
-    if root.pressed && root.card.part == 3: Hint {
-        text: @tr("Two quick presses. A single press then waits a moment to see if a second one comes.");
-    }
-    if root.pressed && root.card.part == 2: Hint {
-        text: @tr("The key switches between two actions, one press after the other, and its picture changes each time.");
-    }
-    if root.card.form != "": StepForm { }
-    if root.card.form == "" && Decks.steps.length > 0: VerticalLayout {
+    spacing: 10px;
+    if root.several: VerticalLayout {
+        spacing: 6px;
         for step[index] in Decks.steps: StepLine {
             step: step;
             index: index;
         }
     }
-    if root.card.form == "" && Decks.steps.length > 0: HorizontalLayout {
-        alignment: start;
-        LinkButton {
-            text: root.adding ? @tr("Add nothing") : @tr("Do something else after…");
-            tight: true;
-            clicked => { root.adding = !root.adding; }
-        }
+    if root.count > 1 && !root.card.on-dial: Segments {
+        even: true;
+        label: @tr("Several actions");
+        options: [@tr("All, in order"), @tr("One at random")];
+        current: root.card.random ? 1 : 0;
+        chosen(index) => { Decks.set-random(index == 1); }
     }
-    if root.card.form == "" && !root.card.on-dial && Decks.steps.length > 1: HorizontalLayout {
-        spacing: 18px;
-        alignment: start;
-        Word {
-            text: @tr("All, in order");
-            chosen: !root.card.random;
-            clicked => { Decks.set-random(false); }
-        }
-        Word {
-            text: @tr("One at random");
-            chosen: root.card.random;
-            clicked => { Decks.set-random(true); }
-        }
+    if root.several && root.adding: Text {
+        text: @tr("Then:");
+        color: Theme.text-soft;
     }
-    if root.card.form == "" && !root.card.silent && (Decks.steps.length == 0 || root.adding): StepPicker { }
+    if !root.card.silent && (root.count < 2 || root.adding): ActionPicker { instead: !root.adding; }
     if root.card.error != "": Problem {
         text: @tr("Not saved: {}", Plain.say(root.card.error));
         cause: root.card.error;
     }
-    if root.card.has-face && (root.card.on-dial || (root.card.part != 1 && root.card.part != 3)): FaceSettings { room: root.room; }
+}
+
+component Links inherits HorizontalLayout {
+    in-out property <bool> adding;
+    in-out property <bool> more;
+    in property <bool> faced;
+    property <int> count: Decks.steps.length;
+    alignment: space-between;
+    if root.count > 0 && Decks.card.form == "": LinkButton {
+        text: root.adding ? @tr("Add nothing") : @tr("Do something else after…");
+        tight: true;
+        clicked => { root.adding = !root.adding; }
+    }
+    if root.faced: LinkButton {
+        text: root.more ? @tr("Fewer settings") : @tr("Text color, position, size…");
+        tight: true;
+        clicked => { root.more = !root.more; }
+    }
+    if !root.faced && root.count == 1 && Decks.card.form == "": LinkButton {
+        text: @tr("Do nothing");
+        tight: true;
+        clicked => { Decks.clear-steps(); }
+    }
+}
+
+component KeyPanel inherits VerticalLayout {
+    in property <length> room;
+    property <DeckCard> card: Decks.card;
+    property <bool> faced: root.card.has-face && root.card.part != 1 && root.card.part != 3;
+    property <bool> more;
+    pure function part(name: string, index: int) -> string {
+        return root.card.parts-used[index] ? name + " •" : name;
+    }
+
+    alignment: start;
+    spacing: 12px;
+    PanelHead {
+        text: Decks.input-name(root.card);
+        cleared => { Decks.clear(); }
+    }
+    if !root.card.silent && root.card.releases: Segments {
+        even: true;
+        label: @tr("How it is pressed");
+        options: [@tr("a key" => "Press"), root.part(@tr("Long press"), 1), root.part(@tr("Double press"), 3), root.part(@tr("Second press"), 2)];
+        current: root.card.part == 0 ? 0 : root.card.part == 1 ? 1 : root.card.part == 3 ? 2 : 3;
+        chosen(index) => { Decks.show-part(index == 0 ? 0 : index == 1 ? 1 : index == 2 ? 3 : 2); }
+    }
+    if !root.card.silent && !root.card.releases: Segments {
+        even: true;
+        label: @tr("How it is pressed");
+        options: [@tr("a key" => "Press"), root.part(@tr("Double press"), 3), root.part(@tr("Second press"), 2)];
+        current: root.card.part == 0 ? 0 : root.card.part == 3 ? 1 : 2;
+        chosen(index) => { Decks.show-part(index == 0 ? 0 : index == 1 ? 3 : 2); }
+    }
+    if root.card.silent: Hint {
+        text: @tr("This small screen is only for looking: it can't be pressed.");
+    }
+    if !root.card.silent && root.card.part == 3: Hint {
+        text: @tr("Two quick presses. A single press then waits a moment to see if a second one comes.");
+    }
+    if !root.card.silent && root.card.part == 2: Hint {
+        text: @tr("The key switches between two actions, one press after the other, and its picture changes each time.");
+    }
+    does := Actions { }
+    if root.faced: VerticalLayout {
+        Rule { }
+        FaceSettings {
+            room: root.room;
+            more: root.more;
+        }
+    }
     if root.card.has-light: ColourRow {
         title: @tr("Its light");
         colour: root.card.ground;
@@ -1138,13 +1550,218 @@ component InputPanel inherits VerticalLayout {
         picked(colour) => { Decks.set-ground(colour); }
         typed(text) => { Decks.type-ground(text); }
     }
-    if !root.card.on-dial && root.card.part == 2 && root.card.parts-used[2]: HorizontalLayout {
+    Links {
+        adding <=> does.adding;
+        more <=> root.more;
+        faced: root.faced;
+    }
+    if root.card.part == 2 && root.card.parts-used[2]: HorizontalLayout {
         alignment: start;
         LinkButton {
             text: @tr("No second press");
             tight: true;
             clicked => { Decks.drop-part(); }
         }
+    }
+}
+
+// A few ways to do something with a dial, under their name.
+component Ways inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> text;
+    in property <[string]> options;
+    in property <int> current;
+    callback chosen(int);
+    Come {
+        Rule { }
+        VerticalLayout {
+            padding-top: 9px;
+            padding-bottom: 12px;
+            spacing: 9px;
+            Named {
+                icon: root.icon;
+                text: root.text;
+            }
+            Segments {
+                even: true;
+                label: root.text;
+                options: root.options;
+                current: root.current;
+                chosen(index) => { root.chosen(index); }
+            }
+        }
+    }
+}
+
+component DialPanel inherits VerticalLayout {
+    in property <length> room;
+    property <DeckCard> card: Decks.card;
+    // One of its gestures, in detail: 0 turned, 2 pressed, 3 touched, 4 turned while held.
+    property <int> closely: -1;
+    property <bool> more;
+    property <int> about: root.card.chosen;
+    changed about => { root.closely = -1; }
+    property <bool> tapped: root.card.touch && root.card.chosen < root.card.dial-screens;
+    property <string> turn: root.card.form == "turn-app" ? "app" : root.card.turn;
+    // Where what it does is among those offered; what is not there is "other", the last one.
+    pure function at(kinds: [int], what: int) -> int {
+        return kinds[0] == what ? 0 : kinds[1] == what ? 1 : kinds[2] == what ? 2 : kinds.length > 4 && kinds[3] == what ? 3 : kinds.length - 1;
+    }
+    function look(part: int) {
+        root.closely = part;
+        Decks.show-part(part == 0 ? 1 : part == 4 ? 5 : part);
+    }
+
+    alignment: start;
+    spacing: 12px;
+    if root.closely < 0: PanelHead {
+        text: Decks.input-name(root.card);
+        cleared => { Decks.clear(); }
+    }
+    if root.closely < 0: VerticalLayout {
+        Rule { }
+        VerticalLayout {
+            padding-top: 9px;
+            padding-bottom: 12px;
+            spacing: 9px;
+            Named {
+                icon: "gauge";
+                text: @tr("Turn it");
+            }
+            Pop {
+                Rectangle {
+                    property <length> cell: (self.width - 24px) / 4;
+                    height: 146px;
+                    for job[index] in [
+                        { kind: "volume", icon: "speaker-high", name: @tr("dial" => "PC volume") },
+                        { kind: "app", icon: "sliders-horizontal", name: root.card.turn == "app" && root.card.turn-app != "" ? root.card.turn-app : @tr("dial" => "One app") },
+                        { kind: "track", icon: "skip-forward", name: @tr("dial" => "Track") },
+                        { kind: "page", icon: "files", name: @tr("dial" => "Page") },
+                        { kind: "scroll", icon: "arrows-in-line-vertical", name: @tr("dial" => "Scroll") },
+                        { kind: "zoom", icon: "magnifying-glass", name: @tr("dial" => "Zoom") },
+                        { kind: "brightness", icon: "sun", name: @tr("dial" => "Brightness") },
+                        { kind: "other", icon: "dots-three", name: @tr("dial" => "Other…") },
+                    ]: ActionKind {
+                        x: mod(index, 4) * (parent.cell + 8px);
+                        y: floor(index / 4) * 77px;
+                        width: parent.cell;
+                        height: 69px;
+                        icon: job.icon;
+                        text: job.name;
+                        chosen: root.turn == job.kind;
+                        clicked => {
+                            if (job.kind == "other") {
+                                root.look(0);
+                            } else {
+                                Decks.set-turn(job.kind);
+                            }
+                        }
+                    }
+                }
+            }
+            if root.card.form == "turn-app": StepForm { }
+        }
+        Ways {
+            icon: "hand-tap";
+            text: @tr("Press it");
+            property <bool> loud: root.card.turn == "volume" || root.card.turn == "app";
+            options: self.loud ? [@tr("deck key" => "Mute"), @tr("dial" => "Back to half"), @tr("dial" => "Play, pause"), @tr("dial" => "Nothing"), @tr("dial" => "Other…")] : [@tr("deck key" => "Mute"), @tr("dial" => "Play, pause"), @tr("dial" => "Nothing"), @tr("dial" => "Other…")];
+            property <[int]> kinds: self.loud ? [0, 4, 1, 2, 3] : [0, 1, 2, 3];
+            current: root.at(self.kinds, root.card.press);
+            chosen(what) => {
+                if (self.kinds[what] == 3) {
+                    root.look(2);
+                } else {
+                    Decks.set-press(2, self.kinds[what]);
+                }
+            }
+        }
+        if root.card.releases: Ways {
+            icon: "stack";
+            text: @tr("Turn it while pressing");
+            options: [@tr("dial" => "Faster"), @tr("dial" => "Nothing"), @tr("dial" => "Other…")];
+            current: root.card.held;
+            chosen(what) => {
+                if (what == 2) {
+                    root.look(4);
+                } else {
+                    Decks.set-faster(what == 0);
+                }
+            }
+        }
+        if root.tapped: Ways {
+            icon: "cursor-click";
+            text: @tr("Touch its screen");
+            property <bool> one: root.card.turn == "app" && root.card.turn-app != "";
+            options: self.one ? [@tr("deck key" => "Mute"), @tr("dial" => "Open the app"), @tr("dial" => "Play, pause"), @tr("dial" => "Nothing"), @tr("dial" => "Other…")] : [@tr("deck key" => "Mute"), @tr("dial" => "Play, pause"), @tr("dial" => "Nothing"), @tr("dial" => "Other…")];
+            property <[int]> kinds: self.one ? [0, 5, 1, 2, 3] : [0, 1, 2, 3];
+            current: root.at(self.kinds, root.card.tap);
+            chosen(what) => {
+                if (self.kinds[what] == 3) {
+                    root.look(3);
+                } else {
+                    Decks.set-press(3, self.kinds[what]);
+                }
+            }
+        }
+        if root.card.error != "": Problem {
+            text: @tr("Not saved: {}", Plain.say(root.card.error));
+            cause: root.card.error;
+        }
+        if root.card.has-face: VerticalLayout {
+            Rule { }
+            FaceSettings {
+                room: root.room;
+                more: root.more;
+            }
+            HorizontalLayout {
+                padding-top: 12px;
+                alignment: start;
+                LinkButton {
+                    text: root.more ? @tr("Fewer settings") : @tr("Text color, position, size…");
+                    tight: true;
+                    clicked => { root.more = !root.more; }
+                }
+            }
+        }
+        if root.card.has-light: ColourRow {
+            title: @tr("Its light");
+            colour: root.card.ground;
+            room: root.room;
+            picked(colour) => { Decks.set-ground(colour); }
+            typed(text) => { Decks.type-ground(text); }
+        }
+    }
+    if root.closely >= 0: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            Text {
+                horizontal-stretch: 1;
+                text: root.closely == 0 ? @tr("Turn it") : root.closely == 2 ? @tr("Press it") : root.closely == 3 ? @tr("Touch its screen") : @tr("Turn it while pressing");
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            LinkButton {
+                text: @tr("Back to the dial");
+                icon: "arrow-u-up-left";
+                tight: true;
+                clicked => {
+                    Decks.close-form();
+                    root.closely = -1;
+                }
+            }
+        }
+        if root.closely == 0 || root.closely == 4: Segments {
+            even: true;
+            label: @tr("Which way");
+            options: [@tr("To the left"), @tr("To the right")];
+            current: root.card.part == root.closely ? 0 : 1;
+            chosen(index) => { Decks.show-part(root.closely + index); }
+        }
+        does := Actions { }
+        Links { adding <=> does.adding; }
     }
 }
 
@@ -1157,46 +1774,6 @@ component Nothing inherits VerticalLayout {
         color: Theme.text;
     }
     Hint { text: @tr("Click a key on the drawing to choose what it does and what it shows."); }
-}
-
-component KeysPart inherits VerticalLayout {
-    in property <length> room;
-    in property <bool> wide;
-    property <length> panel: root.wide ? 380px : root.room;
-    property <length> drawing: root.wide ? root.room - root.panel - 40px : root.room;
-    spacing: 24px;
-    if root.wide: HorizontalLayout {
-        spacing: 40px;
-        VerticalLayout {
-            width: root.drawing;
-            alignment: start;
-            spacing: 14px;
-            PageStrip { }
-            HorizontalLayout {
-                alignment: start;
-                DeckDrawing { room: root.drawing; }
-            }
-            Hint { text: @tr("Drag a key onto another to swap them."); }
-        }
-        VerticalLayout {
-            width: root.panel;
-            alignment: start;
-            if Decks.card.chosen >= 0: InputPanel { room: root.panel; }
-            if Decks.card.chosen < 0: Nothing { }
-        }
-    }
-    if !root.wide: VerticalLayout {
-        spacing: 14px;
-        PageStrip { }
-        HorizontalLayout {
-            alignment: start;
-            DeckDrawing { room: root.drawing; }
-        }
-    }
-    if !root.wide && Decks.card.chosen >= 0: InputPanel { room: root.panel; }
-    if !root.wide && Decks.card.chosen < 0: Nothing { }
-    if LibraryEditor.open: Rule { }
-    if LibraryEditor.open: LibraryPanel { wide: root.wide; }
 }
 
 // A name kept with Enter, which follows what it is the name of.
@@ -1221,50 +1798,167 @@ component NameField inherits HorizontalLayout {
     }
 }
 
+// A line that can be chosen: a page, or a game.
+component Line inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> chosen;
+    callback clicked();
+    in property <length> tall: 56px;
+    // In place of its icon.
+    in property <[image]> marks;
+    in property <int> mark-columns: 4;
+    height: root.tall;
+    border-radius: 10px;
+    border-width: root.chosen || focus.has-focus ? 1.5px : 0px;
+    border-color: focus.has-focus ? Theme.text : Theme.tint;
+    background: root.chosen ? Theme.tint.with-alpha(0.26) : touch.has-hover ? Theme.card-hover : Theme.card;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.detail;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+        if root.marks.length > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                property <int> columns: max(1, root.mark-columns);
+                width: self.columns * 22px - 3px;
+                height: ceil(root.marks.length / self.columns) * 22px - 3px;
+                for mark[index] in root.marks: Rectangle {
+                    x: mod(index, parent.columns) * 22px;
+                    y: floor(index / parent.columns) * 22px;
+                    width: 19px;
+                    height: 19px;
+                    border-radius: 4px;
+                    clip: true;
+                    Image {
+                        width: 100%;
+                        height: 100%;
+                        source: mark;
+                    }
+                }
+            }
+        }
+        if root.marks.length == 0: VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 22px;
+                name: root.icon;
+                hue: root.chosen ? Theme.tint : Theme.text-soft;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.text;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                font-size: Theme.small-size;
+                color: Theme.text-soft;
+                overflow: elide;
+            }
+        }
+        @children
+    }
+}
+
+// The title of the right side, and what it lets one add.
+component PartTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> action;
+    // It adds something.
+    in property <bool> adds;
+    callback clicked();
+    Text {
+        text: root.text;
+        horizontal-stretch: 1;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.action != "": LinkButton {
+        text: root.action;
+        icon: root.adds ? "plus" : "";
+        tight: true;
+        clicked => { root.clicked(); }
+    }
+}
+
 component PageLine inherits HorizontalLayout {
     in property <DeckPageRow> page;
     padding-left: root.page.depth * 24px;
-    spacing: 4px;
-    ListChoice {
+    Line {
         horizontal-stretch: 1;
+        tall: root.page.marks.length > root.page.mark-columns ? 64px : 56px;
+        icon: root.page.parent >= 0 ? "folder" : "files";
+        marks: root.page.marks;
+        mark-columns: root.page.mark-columns;
         text: Decks.page-name(root.page);
+        detail: root.page.used == 0 ? @tr("No key yet") : root.page.used == 1 ? @tr("One key") : @tr("{} keys", root.page.used);
         chosen: root.page.chosen;
         clicked => { Decks.show-page(root.page.id); }
-    }
-    VerticalLayout {
-        alignment: center;
-        IconButton {
-            commands: "M6 14l6-6 6 6";
-            label: @tr("Move up");
-            enabled: root.page.number > 1;
-            clicked => { Decks.move-page(root.page.id, -1); }
+        if root.page.number > 1: VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 14l6-6 6 6";
+                label: @tr("Move up");
+                clicked => { Decks.move-page(root.page.id, -1); }
+            }
         }
-    }
-    VerticalLayout {
-        alignment: center;
-        IconButton {
-            commands: "M6 6l12 12M18 6L6 18";
-            label: @tr("Remove");
-            enabled: Decks.pages.length > 1;
-            clicked => { Decks.remove-page(root.page.id); }
+        if Decks.pages.length > 1: VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M6 6l12 12M18 6L6 18";
+                label: @tr("Remove");
+                clicked => { Decks.remove-page(root.page.id); }
+            }
         }
     }
 }
 
 component PagesPart inherits VerticalLayout {
-    spacing: 16px;
-    Hint { text: @tr("The deck shows the page you pick here. A key can open a page or a folder, and swiping the touch strip changes the page."); }
+    spacing: 14px;
+    alignment: start;
+    PartTitle {
+        text: @tr("My pages");
+        action: @tr("Add");
+        adds: true;
+        clicked => { Decks.add-page(); }
+    }
     VerticalLayout {
+        spacing: 6px;
         for page in Decks.pages: PageLine { page: page; }
     }
-    HorizontalLayout {
-        alignment: start;
-        SecondaryButton {
-            text: @tr("Add a page");
-            clicked => { Decks.add-page(); }
-        }
-    }
-    Rule { }
     for page in Decks.pages: VerticalLayout {
         if page.chosen: NameField {
             name: page.name;
@@ -1273,6 +1967,17 @@ component PagesPart inherits VerticalLayout {
             named(name) => { Decks.rename-page(page.id, name); }
         }
     }
+    if Decks.card.touch: SwitchRow {
+        icon: "arrows-left-right"; // icon
+        text: @tr("Swipe the touch strip");
+        detail: @tr("From one page to the next.");
+        checked: Habits.deck-swipe;
+        toggled(on) => {
+            Habits.deck-swipe = on;
+            Habits.changed();
+        }
+    }
+    Hint { text: Decks.card.touch && Habits.deck-swipe ? @tr("Your deck shows the page you click. Swipe its touch strip to go from one page to the next.") : @tr("Your deck shows the page you click. A key can open a page or a folder."); }
 }
 
 component GameLine inherits HorizontalLayout {
@@ -1301,21 +2006,12 @@ component ProfilesPart inherits VerticalLayout {
     property <int> count: Decks.profiles.length;
     changed count => { root.adding = false; }
     spacing: 16px;
-    Hint { text: @tr("Different keys while you’re in a game or program. Your everyday keys come back when you leave it."); }
-    FlexboxLayout {
-        spacing-horizontal: 18px;
-        spacing-vertical: 6px;
-        cross-axis-alignment: center;
-        for profile[index] in Decks.profiles: Word {
-            text: Decks.profile-name(profile.name);
-            chosen: profile.chosen;
-            clicked => { Decks.show-profile(index); }
-        }
-        LinkButton {
-            text: @tr("Add…");
-            tight: true;
-            clicked => { root.adding = !root.adding; }
-        }
+    alignment: start;
+    PartTitle {
+        text: @tr("A game, its keys");
+        action: root.adding ? @tr("Cancel") : @tr("Add");
+        adds: !root.adding;
+        clicked => { root.adding = !root.adding; }
     }
     if root.adding: VerticalLayout {
         spacing: 10px;
@@ -1342,9 +2038,25 @@ component ProfilesPart inherits VerticalLayout {
         text: @tr("Not saved: {}", Plain.say(Decks.card.error));
         cause: Decks.card.error;
     }
-    if Decks.card.profile == 0: Hint { text: @tr("“Every day” is what the deck shows the rest of the time."); }
+    VerticalLayout {
+        spacing: 6px;
+        for profile[index] in Decks.profiles: Line {
+            icon: index == 0 ? "squares-four" : "game-controller";
+            text: Decks.profile-name(profile.name);
+            detail: index == 0 ? @tr("The rest of the time") : profile.games != "" ? profile.games : @tr("No game yet");
+            chosen: profile.chosen;
+            clicked => { Decks.show-profile(index); }
+            Text {
+                text: profile.pages == 1 ? @tr("One page") : @tr("{} pages", profile.pages);
+                font-size: Theme.small-size;
+                color: Theme.text-soft;
+                vertical-alignment: center;
+            }
+        }
+    }
+    Hint { text: @tr("Different keys while you’re in a game or program. Your everyday keys come back when you leave it."); }
     if Decks.card.profile > 0: VerticalLayout {
-        spacing: 16px;
+        spacing: 14px;
         Rule { }
         NameField {
             name: root.profile.name;
@@ -1400,37 +2112,59 @@ component ProfilesPart inherits VerticalLayout {
 component DevicePart inherits VerticalLayout {
     in property <length> room;
     property <DeckCard> card: Decks.card;
-    property <[int]> delays: [0, 5, 15, 30, 60];
-    spacing: 16px;
-    WordSlider {
+    property <[int]> delays: [5, 15, 30, 60, 0];
+    alignment: start;
+    PartTitle { text: @tr("The keys"); }
+    Rectangle { height: 10px; }
+    Rule { }
+    SliderLine {
+        icon: "sun";
         text: @tr("Brightness");
         minimum: 1;
+        maximum: 100;
         value: root.card.brightness;
-        value-text: @tr("{}%", root.card.brightness);
+        default-value: root.card.brightness;
+        value-text: @tr("{}%", round(self.shown));
         changed(value) => { Decks.set-brightness(round(value)); }
     }
-    SettingRow {
-        text: @tr("Go to sleep");
-        detail: @tr("After this long without pressing or typing anything. It also sleeps while the PC is locked.");
-        Selector {
-            width: 170px;
-            label: @tr("Go to sleep");
-            options: [@tr("Never"), @tr("After {} min", 5), @tr("After {} min", 15), @tr("After {} min", 30), @tr("After {} min", 60)];
-            current: root.card.rest-after == 0 ? 0 : root.card.rest-after == 5 ? 1 : root.card.rest-after == 15 ? 2 : root.card.rest-after == 30 ? 3 : root.card.rest-after == 60 ? 4 : -1;
-            placeholder: @tr("After {} min", root.card.rest-after);
+    VerticalLayout {
+        padding-top: 9px;
+        padding-bottom: 12px;
+        spacing: 9px;
+        Named {
+            icon: "moon";
+            text: @tr("Sleeps after");
+        }
+        Segments {
+            even: true;
+            label: @tr("Sleeps after");
+            options: [@tr("{} min", 5), @tr("{} min", 15), @tr("{} min", 30), @tr("1 hour"), @tr("Never")];
+            current: root.card.rest-after == 0 ? 4 : root.card.rest-after == 5 ? 0 : root.card.rest-after == 15 ? 1 : root.card.rest-after == 30 ? 2 : root.card.rest-after == 60 ? 3 : -1;
             chosen(index) => { Decks.set-rest-after(root.delays[index]); }
         }
     }
+    Rule { }
     if root.card.has-screens && root.card.rest-after > 0: SwitchRow {
-        text: @tr("Show the time while asleep");
+        icon: "clock";
+        text: @tr("The time while it sleeps");
         detail: @tr("Dimmed, instead of blank keys.");
+        told: true;
         checked: root.card.rest-clock;
         toggled(on) => { Decks.set-rest-clock(on); }
     }
+    SettingRow {
+        icon: "hourglass"; // icon
+        text: root.card.asleep ? @tr("It’s asleep") : @tr("See what it looks like");
+        SecondaryButton {
+            text: root.card.asleep ? @tr("Wake it up") : @tr("Put it to sleep");
+            clicked => { Decks.set-asleep(!root.card.asleep); }
+        }
+    }
     if root.card.has-info: SettingRow {
+        icon: "monitor";
         text: @tr("Small screen");
         Selector {
-            width: 170px;
+            width: 150px;
             label: @tr("Small screen");
             options: [@tr("Time"), @tr("Page name"), @tr("My text"), @tr("screen" => "Nothing")];
             current: root.card.info;
@@ -1444,6 +2178,7 @@ component DevicePart inherits VerticalLayout {
         named(text) => { Decks.set-info(2, text); }
     }
     if root.card.has-glow: SwitchRow {
+        icon: "palette";
         text: @tr("Light around the deck");
         checked: root.card.glowing;
         toggled(on) => { Decks.set-glow(on, root.card.glow == #000000 ? Theme.accent : root.card.glow); }
@@ -1457,10 +2192,12 @@ component DevicePart inherits VerticalLayout {
         typed(text) => { Decks.type-glow(text); }
     }
     SettingRow {
-        text: @tr("Stop using this deck");
-        detail: @tr("RigsApp lets go of it and forgets its keys. Useful to go back to the maker’s app, for example.");
+        icon: "power";
+        text: @tr("Stop using it here");
+        detail: @tr("Its keys are forgotten, for the maker’s own app.");
+        told: true;
         SecondaryButton {
-            text: @tr("Stop using it");
+            text: @tr("Stop");
             clicked => { Decks.leave(); }
         }
     }
@@ -1470,13 +2207,13 @@ component Start inherits VerticalLayout {
     alignment: start;
     spacing: 14px;
     Text {
-        text: @tr("Set this deck with RigsApp");
+        text: @tr("Set this deck with Rigsapp");
         font-size: Theme.heading-size;
         font-weight: 600;
         color: Theme.text;
     }
     Hint {
-        text: @tr("RigsApp isn’t touching it for now. Once you start, its keys show what you put there while RigsApp runs. Unplug it and it’s back to how it was.");
+        text: @tr("Rigsapp isn’t touching it for now. Once you start, its keys show what you put there while Rigsapp runs. Unplug it and it’s back to how it was.");
     }
     HorizontalLayout {
         alignment: start;
@@ -1493,40 +2230,127 @@ component Start inherits VerticalLayout {
     Hint { text: @tr("Those keys: music, volume, microphone and the time. Change them however you like."); }
 }
 
+// The deck, whatever is being set.
+component Body inherits VerticalLayout {
+    in property <length> room;
+    in property <int> open;
+    spacing: 20px;
+    alignment: start;
+    HorizontalLayout {
+        alignment: root.room >= 560px ? center : start;
+        // It arrives with the page.
+        padding-top: round((1 - Motion.device(0, 620)) * 260px * max(0, Motion.from) / 1phx) * 1phx;
+        opacity: min(1, Motion.device(0, 620) * 1.3);
+        DeckDrawing {
+            room: root.room;
+            sets-keys: root.open == 0;
+            sets-dials: root.open == 4;
+            picked => { Sections.open = 0; }
+        }
+    }
+    if root.open == 0 && (Decks.strip.length > 1 || Decks.card.in-folder >= 0): PageStrip { opacity: Motion.shown(); alignment: center; }
+    if root.open == 0: Hint {
+        opacity: Motion.shown();
+        text: @tr("Drag a key onto another to swap them.");
+        horizontal-alignment: center;
+    }
+}
+
+component Part inherits VerticalLayout {
+    in property <int> open;
+    if root.open == 0 && Decks.card.chosen >= 0: Arrives {
+        value: Decks.card.chosen;
+        across: 16px;
+        KeyPanel { opacity: Motion.shown(); room: root.width; }
+    }
+    if root.open == 4 && Decks.card.chosen >= 0: Arrives {
+        value: Decks.card.chosen;
+        across: 16px;
+        DialPanel { opacity: Motion.shown(); room: root.width; }
+    }
+    if (root.open == 0 || root.open == 4) && Decks.card.chosen < 0: Nothing { opacity: Motion.shown(); }
+    if root.open == 1: PagesPart { opacity: Motion.shown(); }
+    if root.open == 2: ProfilesPart { opacity: Motion.shown(); }
+    if root.open == 3: DevicePart { opacity: Motion.shown(); room: root.width; }
+}
+
 export component DecksPage inherits VerticalLayout {
     in property <length> page-width;
-    property <length> room: root.page-width + 16px;
-    property <bool> wide: root.page-width >= 780px;
+    property <length> room: root.page-width;
+    property <bool> wide: root.page-width >= Stage.wide;
     property <DeckCard> card: Decks.card;
-    property <int> open: clamp(Sections.open, 0, 3);
+    property <int> wanted: clamp(Sections.open, 0, 4);
+    // The keys and the dials share what is chosen.
+    property <int> open: root.wanted != 0 && root.wanted != 4 ? root.wanted : root.card.chosen >= 0 && root.card.on-dial ? 4 : 0;
+    // The first key at once: nothing is set without one.
+    property <bool> none: root.card.driven && root.card.chosen < 0;
+    property <bool> told;
+    property <length> column: clamp(root.room * 0.42, 340px, 400px);
+    init => { root.begin(); }
+    changed none => { root.begin(); }
+    function begin() {
+        if (root.none) {
+            Decks.select-key(0);
+        }
+    }
+    function show(id: int) {
+        if (id == 4 && !root.card.on-dial) {
+            Decks.select-dial(0);
+        } else if (id == 0 && root.card.on-dial) {
+            Decks.select-key(0);
+        }
+        Sections.open = id;
+    }
     property <[SectionTab]> tabs: [
-        { id: 0, icon: "squares-four", hue: Theme.kind-click, there: true, name: @tr("Keys"), value: root.card.dials > 0 ? @tr("{0} keys, {1} dials", root.card.keys + root.card.buttons, root.card.dials) : @tr("{} keys", root.card.keys + root.card.buttons) },
-        { id: 1, icon: "files", hue: Theme.kind-key, there: true, name: @tr("Pages"), value: Decks.pages.length == 1 ? @tr("Only one") : @tr("{} pages", Decks.pages.length) },
-        { id: 2, icon: "game-controller", hue: Theme.kind-macro, there: true, name: @tr("By game"), value: Decks.profiles.length <= 1 ? @tr("Same everywhere") : Decks.profile-name(Decks.profiles[root.card.profile].name) },
-        { id: 3, icon: "sliders-horizontal", hue: Theme.kind-pc, there: true, name: @tr("The deck"), value: @tr("Brightness {}%", root.card.brightness) },
+        { id: 0, icon: "keyboard", there: true, name: @tr("Keys") },
+        { id: 4, icon: "gauge", there: root.card.dials > 0, name: @tr("Dials") },
+        { id: 1, icon: "files", there: true, name: @tr("Pages") },
+        { id: 2, icon: "game-controller", there: true, name: @tr("By game") },
+        { id: 3, icon: "gear", there: true, name: @tr("The deck") },
     ];
 
     spacing: Theme.page-gap;
     alignment: start;
-    PageTitle {
-        untried: root.card.read ? @tr("Not tested on a real one yet. Tell us if a key isn’t where it should be.") : "";
-        title: @tr("Key deck");
-        detail: root.card.name;
-        device: root.card.name;
-    }
-    if Decks.names.length > 1: HorizontalLayout {
-        alignment: start;
-        Selector {
-            width: 300px;
-            label: @tr("Key deck");
-            options: Decks.names;
-            current: Decks.deck;
-            chosen(index) => { Decks.choose-deck(index); }
+    if !root.card.read && root.card.error == "": Hint { text: @tr("Reading the deck…"); }
+    if root.card.driven || Decks.names.length > 1: HorizontalLayout {
+        if root.card.driven: SectionBar {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            tabs: root.tabs;
+            current: root.open;
+            chosen(id) => { root.show(id); }
+        }
+        if !root.card.driven: Rectangle { horizontal-stretch: 1; }
+        // On the same line as the sections.
+        Rectangle {
+            horizontal-stretch: 0;
+            width: tools.preferred-width;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: root.card.driven ? Theme.line : transparent;
+            }
+            tools := HorizontalLayout {
+                y: 0px;
+                height: 36px;
+                if Decks.names.length > 1: Selector {
+                    width: 210px;
+                    label: @tr("Key deck");
+                    options: Decks.names;
+                    current: Decks.deck;
+                    chosen(index) => { Decks.choose-deck(index); }
+                }
+                if Decks.names.length == 1: Text {
+                    text: "USB";
+                    font-size: 14px;
+                    color: Theme.text-soft;
+                    vertical-alignment: center;
+                }
+            }
         }
     }
-    if !root.card.read && root.card.error == "": Hint { text: @tr("Reading the deck…"); }
     if root.card.vendor-app != "": Text {
-        text: @tr("{} is running and using the deck. Quit it so RigsApp can take over.", root.card.vendor-app);
+        text: @tr("{} is running and using the deck. Quit it so Rigsapp can take over.", root.card.vendor-app);
         color: Theme.warning;
         wrap: word-wrap;
     }
@@ -1540,33 +2364,65 @@ export component DecksPage inherits VerticalLayout {
         color: Theme.warning;
         wrap: word-wrap;
     }
-    if root.card.read && !root.card.driven: HorizontalLayout {
-        alignment: start;
-        Start { width: min(root.room, 680px); }
-    }
-    if root.card.driven: SectionBar {
-        tabs: root.tabs;
-        current: root.open;
-        chosen(id) => { Sections.open = id; }
-    }
-    if root.card.driven && root.open == 0: KeysPart {
-        room: root.room;
-        wide: root.wide;
-    }
-    if root.card.driven && root.open > 0: HorizontalLayout {
-        alignment: start;
+    if root.card.read && !root.card.driven && root.wide: HorizontalLayout {
+        padding-top: 24px;
+        spacing: 48px;
+        Body {
+            horizontal-stretch: 1;
+            room: root.room - root.column - 48px;
+            open: -1;
+        }
         VerticalLayout {
-            width: min(root.room, 680px);
-            if root.open == 1: PagesPart { }
-            if root.open == 2: ProfilesPart { }
-            if root.open == 3: DevicePart { room: min(root.room, 680px); }
+            width: root.column;
+            alignment: center;
+            Start { }
         }
     }
+    if root.card.read && !root.card.driven && !root.wide: Start { }
+    if root.card.driven && root.wide: HorizontalLayout {
+        padding-top: 24px;
+        spacing: 48px;
+        Body {
+            horizontal-stretch: 1;
+            room: root.room - root.column - 48px;
+            open: root.open;
+        }
+        VerticalLayout {
+            width: root.column;
+            alignment: center;
+            Part { open: root.open; }
+        }
+    }
+    if root.card.driven && !root.wide: VerticalLayout {
+        spacing: 24px;
+        Body {
+            room: root.room;
+            open: root.open;
+        }
+        HorizontalLayout {
+            alignment: start;
+            Part {
+                width: min(root.room, 560px);
+                open: root.open;
+            }
+        }
+    }
+    if root.open == 0 && LibraryEditor.open: Rule { opacity: Motion.shown(); }
+    if root.open == 0 && LibraryEditor.open: LibraryPanel { opacity: Motion.shown(); wide: root.wide; }
     if root.card.read && root.card.may-lack-dials: Hint {
         text: @tr("Some decks of this model have no dials or plain buttons. If yours doesn’t, leave them empty.");
     }
+    if root.card.read: HorizontalLayout {
+        alignment: start;
+        UntriedMark {
+            about: @tr("Not tested on a real one yet. Tell us if a key isn’t where it should be.");
+            open <=> root.told;
+        }
+    }
+    if root.told: Hint { text: @tr("Not tested on a real one yet. Tell us if a key isn’t where it should be."); }
     if root.card.read && (root.card.driven || root.card.can-undo): PageFoot {
         folds: false;
+        ruled: false;
         can-undo: root.card.can-undo;
         undo => { Decks.undo(); }
     }

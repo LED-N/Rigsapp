@@ -6,6 +6,7 @@
 //! The service takes a part of a setup whole. The page changes it at once, then shows what
 //! the service answers, unless the user has changed something else meanwhile.
 
+pub use rigsapp_core::program_names::game_name;
 use std::collections::HashMap;
 
 use rigsapp_core::keyboard_setup::{
@@ -594,21 +595,7 @@ impl SetupView {
     }
 
     pub fn add_page(&mut self, kind: &str) -> Option<RequestBody> {
-        let page = match kind {
-            "clock" => Page::Clock {
-                seconds: false,
-                date: true,
-            },
-            "text" => Page::Text { text: String::new() },
-            "picture" => Page::Picture {
-                picture: Picture(Box::default()),
-            },
-            "system" => Page::System,
-            "music" => Page::Music,
-            "batteries" => Page::Batteries,
-            "game" => Page::Game,
-            _ => return None,
-        };
+        let page = new_page(kind)?;
         let pages = self.screen().pages.len();
         if pages >= MAX_PAGES {
             return None;
@@ -634,7 +621,7 @@ impl SetupView {
     }
 
     /// What the screen can show, and its first page of each kind (-1: none).
-    pub fn kinds(&self) -> Vec<ScreenKind> {
+    pub fn kinds(&self, facts: &Facts) -> Vec<ScreenKind> {
         let pages = self.screen().pages;
         KINDS
             .iter()
@@ -645,6 +632,13 @@ impl SetupView {
                     .position(|page| kind_of(page) == kind)
                     .and_then(|index| i32::try_from(index).ok())
                     .unwrap_or(-1),
+                picture: pages
+                    .iter()
+                    .find(|page| kind_of(page) == kind)
+                    .cloned()
+                    .or_else(|| new_page(kind))
+                    .map(|page| image_of(&page.draw(facts)))
+                    .unwrap_or_default(),
             })
             .collect()
     }
@@ -1029,21 +1023,23 @@ impl SetupView {
         let actions = shortcuts.layer(self.layer());
         for cap in caps {
             let key = cap.key.as_str();
-            (cap.lit, cap.dark_text) = (false, false);
+            // Of its memory, the page shows the keyboard as it is.
+            if self.tab != Tab::Stored {
+                (cap.lit, cap.colour) = (false, Color::from_rgb_u8(0, 0, 0));
+            }
             if self.tab == Tab::Depth {
                 if !details.depth_keys.iter().any(|deep| deep == key) {
                     continue;
                 }
                 let depth = touch.depth(key);
                 cap.hue = depth_hue(millimetres(depth.press));
-                // All alike: the page says it once.
-                if !touch.keys.is_empty() {
-                    cap.note = depth_note(depth, names.french).into();
-                }
+                // Its drawing is lit by it.
+                cap.colour = cap.hue;
             } else if self.tab == Tab::Shortcuts {
                 if let Some(action) = actions.get(key) {
                     cap.note = action_note(action, names);
                     cap.hue = action_hue(action, names);
+                    cap.colour = MARK;
                 }
                 if shortcuts.fn_key.as_deref() == Some(key) && self.layer() != Layer::Second {
                     cap.note = "Fn".into();
@@ -1074,6 +1070,25 @@ impl Names<'_> {
 /// What the screen can show, in the page's order.
 const KINDS: [&str; 7] = ["clock", "music", "batteries", "system", "game", "text", "picture"];
 
+/// A page of this kind, as it is when it is added.
+fn new_page(kind: &str) -> Option<Page> {
+    Some(match kind {
+        "clock" => Page::Clock {
+            seconds: false,
+            date: true,
+        },
+        "text" => Page::Text { text: String::new() },
+        "picture" => Page::Picture {
+            picture: Picture(Box::default()),
+        },
+        "system" => Page::System,
+        "music" => Page::Music,
+        "batteries" => Page::Batteries,
+        "game" => Page::Game,
+        _ => return None,
+    })
+}
+
 fn kind_of(page: &Page) -> &'static str {
     match page {
         Page::Clock { .. } => "clock",
@@ -1103,7 +1118,8 @@ fn action_note(action: &KeyAction, names: &Names) -> SharedString {
     if !known.is_empty() {
         return known.into();
     }
-    let text = action_row(Some(action), names).text;
+    let row = action_row(Some(action), names);
+    let text = if row.kind == "pc" { row.name } else { row.text };
     if text.is_empty() || text.chars().count() > 7 {
         "•".into()
     } else {
@@ -1127,7 +1143,8 @@ const KIND_DEVICE: Color = Color::from_rgb_u8(0xFF, 0x9F, 0x4D);
 const KIND_WEB: Color = Color::from_rgb_u8(0x45, 0xD3, 0xE0);
 const KIND_PC: Color = Color::from_rgb_u8(0xFF, 0xD2, 0x57);
 const KIND_NONE: Color = Color::from_rgb_u8(0x75, 0x78, 0x7B);
-const WARM: Color = Color::from_rgb_u8(0xF6, 0x6D, 0x67);
+/// Around the keys that do something else, on the drawing.
+const MARK: Color = Color::from_rgb_u8(0x8F, 0xAF, 0xFF);
 
 /// The colour of what a key does, as `MouseText.action-hue` gives it.
 fn action_hue(action: &KeyAction, names: &Names) -> Color {
@@ -1146,26 +1163,7 @@ fn action_hue(action: &KeyAction, names: &Names) -> Color {
 /// A key that answers barely touched is warm, one pushed all the way blue, as
 /// `SetupEditor.depth-hue` gives it.
 pub fn depth_hue(millimetres: f32) -> Color {
-    match millimetres {
-        depth if depth < 0.3 => WARM,
-        depth if depth < 0.8 => KIND_DEVICE,
-        depth if depth < 1.5 => KIND_PC,
-        depth if depth < 2.5 => KIND_KEY,
-        _ => KIND_CLICK,
-    }
-}
-
-/// "1.8", then "R" with Rapid Trigger and "2" with a second action.
-fn depth_note(depth: Depth, french: bool) -> String {
-    let point = if french { ',' } else { '.' };
-    let mut note = format!("{}{point}{}", depth.press / 10, depth.press % 10);
-    if depth.rapid.is_some() {
-        note.push_str(" R");
-    }
-    if depth.second.is_some() {
-        note.push_str(" 2");
-    }
-    note
+    Color::from_hsva(21.6 + 201.6 * (millimetres * 0.2875).clamp(0.0, 1.0), 0.815, 0.98, 1.0)
 }
 
 pub fn action(kind: &str, code: i32, modifiers: i32, name: &str, text: &str) -> MouseAction {
@@ -1183,7 +1181,7 @@ fn action_row(of: Option<&KeyAction>, names: &Names) -> MouseAction {
     if let Some(KeyAction::Keys { usages }) = of
         && let Some(name) = names.library.action_of_keys(usages)
     {
-        return action("pc", 0, 0, name, name);
+        return action("pc", 0, 0, name, names.library.kind(name));
     }
     let names = names.usages;
     match of {
@@ -1248,36 +1246,6 @@ pub fn action_of(kind: &str, code: i32, modifiers: i32, name: &str) -> Option<Ke
         ("special", "wheel-right") => KeyAction::Scroll { to: Wheel::Right },
         _ => return None,
     })
-}
-
-/// What a game is called, from its program: the names of the well-known ones, or the
-/// program's without what the engines add to it.
-pub fn game_name(program: &str) -> String {
-    const KNOWN: [(&str, &str); 14] = [
-        ("cs2.exe", "Counter-Strike 2"),
-        ("dota2.exe", "Dota 2"),
-        ("VALORANT-Win64-Shipping.exe", "VALORANT"),
-        ("FortniteClient-Win64-Shipping.exe", "Fortnite"),
-        ("r5apex.exe", "Apex Legends"),
-        ("r5apex_dx12.exe", "Apex Legends"),
-        ("League of Legends.exe", "League of Legends"),
-        ("RocketLeague.exe", "Rocket League"),
-        ("Overwatch.exe", "Overwatch 2"),
-        ("GTA5.exe", "GTA V"),
-        ("GTA5_Enhanced.exe", "GTA V"),
-        ("RainbowSix.exe", "Rainbow Six Siege"),
-        ("Minecraft.Windows.exe", "Minecraft"),
-        ("javaw.exe", "Minecraft (Java)"),
-    ];
-    if let Some((_, name)) = KNOWN.iter().find(|(known, _)| known.eq_ignore_ascii_case(program)) {
-        return (*name).to_owned();
-    }
-    let stem = program
-        .len()
-        .checked_sub(4)
-        .filter(|&end| program.is_char_boundary(end) && program[end..].eq_ignore_ascii_case(".exe"))
-        .map_or(program, |end| &program[..end]);
-    stem.trim_end_matches("-Shipping").trim_end_matches("-Win64").to_owned()
 }
 
 /// A picture in greys, on black where it is see-through, made smaller if it is large.
@@ -1495,8 +1463,14 @@ mod tests {
     #[test]
     fn the_screen_shows_what_is_switched_on() {
         let mut view = view();
-        let page = |view: &SetupView, kind: &str| view.kinds().iter().find(|row| row.kind == kind).unwrap().page;
-        assert!(view.kinds().iter().all(|row| row.page == -1));
+        let page = |view: &SetupView, kind: &str| {
+            view.kinds(&Facts::default())
+                .iter()
+                .find(|row| row.kind == kind)
+                .unwrap()
+                .page
+        };
+        assert!(view.kinds(&Facts::default()).iter().all(|row| row.page == -1));
         for kind in ["text", "clock", "text"] {
             view.set_kind(kind, true).unwrap();
         }

@@ -373,7 +373,7 @@ Service (rigsapp-service.exe: Rigsapp in the background, with its tray icon):
   rigsapp-cli service decks <n> start|leave
                                         Rigsapp drives the deck, with a few keys ready; or leaves it alone
                                         again, and forgets its keys
-  rigsapp-cli service decks <n> brightness <1-100> | page <n> | undo
+  rigsapp-cli service decks <n> brightness <1-100> | page <n> | sleep on|off | undo
   rigsapp-cli service decks mark        Remember what is on them, for `undo`
   rigsapp-cli service keyboard          A keyboard's colours and brightness as the service shows them
                                         to the interface
@@ -485,7 +485,7 @@ fn run(args: &[&str], device: Option<&str>) -> Option<CliResult> {
             Opened::Hidpp(device) => memory::run(device, rest),
             Opened::CorsairNxp(keyboard) => keyboard::memory(keyboard, rest),
             Opened::CorsairLive(_) => {
-                Err("RigsApp only shows colours on this keyboard, and reads nothing it keeps".into())
+                Err("Rigsapp only shows colours on this keyboard, and reads nothing it keeps".into())
             }
             Opened::Apex(keyboard) => apex::memory(keyboard, rest),
             Opened::Streak(keyboard) => fnatic::memory(keyboard, rest),

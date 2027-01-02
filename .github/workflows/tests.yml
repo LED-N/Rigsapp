@@ -76,7 +76,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.tested != 'true'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,14 +93,19 @@ jobs:
         run: cargo fmt --all --check
       - name: Clippy
         if: ${{ !cancelled() }}
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        # The window by itself, one program at a time: two at once need more memory than there is.
+        run: |
+          cargo clippy --locked --workspace --exclude rigsapp-gui --all-targets -- -D warnings
+          $rest = $LASTEXITCODE
+          cargo clippy --locked -p rigsapp-gui --all-targets -j 1 -- -D warnings
+          if ($rest -ne 0) { exit $rest }
 
   window:
     name: Tests of the window
     needs: plan
     if: needs.plan.outputs.tested != 'true'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,7 +157,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.release == 'true'
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       # No cache here: a release is made of its commit and of the crates of Cargo.lock only.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

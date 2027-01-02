@@ -1,6 +1,6 @@
 # Everything to check before a version, in one command, on a Windows PC: formatting, all the
 # programs, all the tests, clippy. What GitHub's "Tests" does, for when it cannot run.
-# It goes on after a failure and tells at the end what failed. RigsApp may stay open: the build
+# It goes on after a failure and tells at the end what failed. Rigsapp may stay open: the build
 # has a folder of its own, kept for the next time.
 [CmdletBinding()]
 param([string]$BuildDirectory = 'target\next')

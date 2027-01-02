@@ -14,7 +14,7 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
-use rigsapp_audio::mixer;
+use rigsapp_audio::{Direction, default_device, list_devices, mixer, set_device_volume};
 use rigsapp_core::actions::{FIRST_KEY, Trigger};
 use rigsapp_core::{process_list, wide};
 use windows_sys::Win32::Foundation::HWND;
@@ -97,6 +97,30 @@ fn virtual_key(trigger: Trigger) -> Option<u32> {
 pub fn trigger_of(id: usize) -> Option<Trigger> {
     let [modifiers, usage] = u16::try_from(id).ok()?.to_le_bytes();
     Some(Trigger { usage, modifiers })
+}
+
+/// What a program plays, by its name (empty: the one in front). One program may play through several
+/// sessions, on several outputs: all of them.
+fn channels_of(program: &str) -> Result<Vec<mixer::Channel>, String> {
+    let snapshot = mixer::snapshot().map_err(|error| error.to_string())?;
+    let mut process = 0;
+    if program.is_empty() {
+        // SAFETY: `process` is ours and lives until the end of the call; a window that is
+        // gone, or none in front, leaves it at 0.
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &raw mut process) };
+    }
+    let front = process_list::running_processes()
+        .ok()
+        .and_then(|all| all.into_iter().find(|one| one.id == process && process != 0));
+    let wanted = front.map_or_else(|| program.to_owned(), |one| one.name);
+    let wanted = wanted.to_lowercase();
+    let wanted = wanted.trim_end_matches(".exe");
+    let mut channels = snapshot.channels;
+    channels.retain(|channel| !channel.system && channel.name.to_lowercase().trim_end_matches(".exe") == wanted);
+    if wanted.is_empty() || channels.is_empty() {
+        return Err(format!("{wanted} plays nothing"));
+    }
+    Ok(channels)
 }
 
 impl Hands for WindowsHands {
@@ -187,29 +211,9 @@ impl Hands for WindowsHands {
     }
 
     fn app_volume(&self, program: &str, by: i8) -> Result<(), String> {
-        let snapshot = mixer::snapshot().map_err(|error| error.to_string())?;
-        let mut process = 0;
-        if program.is_empty() {
-            // SAFETY: `process` is ours and lives until the end of the call; a window that is
-            // gone, or none in front, leaves it at 0.
-            unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &raw mut process) };
-        }
-        let front = process_list::running_processes()
-            .ok()
-            .and_then(|all| all.into_iter().find(|one| one.id == process && process != 0));
-        let wanted = front.map_or_else(|| program.to_owned(), |one| one.name);
-        let wanted = wanted.to_lowercase();
-        let wanted = wanted.trim_end_matches(".exe");
-        // One program may play through several sessions, on several outputs: all of them.
-        let of_it = |channel: &&mixer::Channel| {
-            !channel.system && channel.name.to_lowercase().trim_end_matches(".exe") == wanted
-        };
-        let mut channels = snapshot.channels.iter().filter(of_it).peekable();
-        if wanted.is_empty() || channels.peek().is_none() {
-            return Err(format!("{wanted} plays nothing"));
-        }
+        let channels = channels_of(program)?;
         // Together, whatever each was before.
-        let muted = snapshot.channels.iter().filter(of_it).all(|channel| channel.mute);
+        let muted = channels.iter().all(|channel| channel.mute);
         for channel in channels {
             let change = match by {
                 0 => mixer::Change::Mute(!muted),
@@ -218,6 +222,25 @@ impl Hands for WindowsHands {
             mixer::change(&channel.key, change).map_err(|error| error.to_string())?;
         }
         Ok(())
+    }
+
+    fn volume_to(&self, program: Option<&str>, percent: u8) -> Result<(), String> {
+        let Some(program) = program else {
+            let devices = list_devices().map_err(|error| error.to_string())?;
+            let output = default_device(&devices, Direction::Render).map_err(|error| error.to_string())?;
+            return set_device_volume(&output.id, percent).map_err(|error| error.to_string());
+        };
+        for channel in channels_of(program)? {
+            mixer::change(&channel.key, mixer::Change::Volume(percent)).map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
+    fn file_of(&self, program: &str) -> String {
+        let running = process_list::running_processes().unwrap_or_default();
+        let named = running.iter().find(|one| one.name.eq_ignore_ascii_case(program));
+        let file = named.and_then(|one| process_list::program_file(one.id));
+        file.map_or_else(|| program.to_owned(), |file| file.to_string_lossy().into_owned())
     }
 
     fn ring(&self) {

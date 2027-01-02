@@ -15,6 +15,8 @@ pub struct Graphics {
     pub temperature: Option<i32>,
     pub fan_target: Option<u32>,
     pub watts: Option<f64>,
+    /// How fast it works now.
+    pub mhz: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,8 +36,18 @@ pub enum Kind {
 pub struct Snapshot {
     pub cpu: String,
     pub cpu_load: Option<u32>,
+    /// How fast it works now.
+    pub cpu_mhz: Option<u32>,
+    /// The motherboard's name; empty: not known.
+    pub board: String,
+    /// The speed the memory runs at, as its makers write it (MT/s).
+    pub memory_speed: Option<u32>,
     pub total_mib: u64,
     pub used_mib: u64,
+    /// The drive Windows is on, in GiB: all of it, and what is free; 0: not known.
+    pub disk_gib: (u64, u64),
+    /// That drive's temperature, if it says it.
+    pub disk_c: Option<i32>,
     pub graphics: Vec<Graphics>,
     pub extra: Vec<Sensor>,
 }
@@ -77,9 +89,38 @@ fn sensor(kind: &str, name: &str, value: f64) -> Option<Sensor> {
     })
 }
 
+/// The speed of the memory in the firmware's description of the PC (SMBIOS): the slowest
+/// module's. `tables`: its structures, one after the other.
+#[cfg(any(windows, test))]
+fn memory_speed(mut tables: &[u8]) -> Option<u32> {
+    const MODULE: u8 = 17;
+    let mut slowest: Option<u32> = None;
+    while let [kind, length, ..] = *tables {
+        let length = usize::from(length);
+        let fixed = tables.get(..length).filter(|_| length >= 4)?;
+        let number = |at: usize| Some(u16::from_le_bytes([*fixed.get(at)?, *fixed.get(at + 1)?]));
+        if kind == MODULE && number(0x0C).is_some_and(|size| size != 0) {
+            // What it is set to, else what it can do.
+            let speed = [0x20, 0x15].into_iter().filter_map(number);
+            if let Some(speed) = speed.map(u32::from).find(|speed| (200..0xFFFF).contains(speed)) {
+                slowest = Some(slowest.map_or(speed, |known| known.min(speed)));
+            }
+        }
+        // Its texts come after it, and two zeros after them.
+        let texts = &tables[length..];
+        let end = texts.windows(2).position(|pair| pair == [0, 0])?;
+        tables = &texts[end + 2..];
+    }
+    slowest
+}
+
 #[cfg(windows)]
 pub struct Monitor {
     cpu: String,
+    board: String,
+    memory_speed: Option<u32>,
+    pace: Option<win32::Pace>,
+    drive: Option<win32::Drive>,
     last: Option<Times>,
     generic: Vec<Graphics>,
     nvidia: Option<nvml::Reader>,
@@ -92,6 +133,10 @@ impl Default for Monitor {
         let nvidia = nvml::Reader::open();
         Self {
             cpu: win32::cpu_name(),
+            board: win32::board_name(),
+            memory_speed: win32::firmware().and_then(|tables| memory_speed(&tables)),
+            pace: win32::Pace::open(),
+            drive: win32::Drive::open(),
             last: win32::times(),
             generic,
             nvidia,
@@ -124,8 +169,13 @@ impl Monitor {
         Snapshot {
             cpu: self.cpu.clone(),
             cpu_load,
+            cpu_mhz: self.pace.as_ref().and_then(win32::Pace::now),
+            board: self.board.clone(),
+            memory_speed: self.memory_speed,
+            disk_c: self.drive.as_ref().and_then(win32::Drive::temperature),
             total_mib,
             used_mib,
+            disk_gib: win32::disk().unwrap_or_default(),
             graphics,
             extra,
         }
@@ -162,6 +212,29 @@ mod tests {
             None
         );
     }
+    #[test]
+    fn the_memory_runs_at_the_speed_of_its_slowest_module() {
+        let module = |size: u16, can: u16, set: u16| {
+            let mut fixed = vec![0; 0x28];
+            fixed[0] = 17;
+            fixed[1] = 0x28;
+            fixed[0x0C..0x0E].copy_from_slice(&size.to_le_bytes());
+            fixed[0x15..0x17].copy_from_slice(&can.to_le_bytes());
+            fixed[0x20..0x22].copy_from_slice(&set.to_le_bytes());
+            fixed.extend(b"DIMM A1\0Maker\0\0");
+            fixed
+        };
+        // The PC itself first, without a text; then an empty place.
+        let mut tables = vec![1, 6, 0, 0, 1, 2, 0, 0];
+        tables.extend(module(0, 0, 0));
+        tables.extend(module(8192, 3600, 3200));
+        tables.extend(module(8192, 3600, 0));
+        tables.extend([127, 4, 0, 0, 0, 0]);
+        assert_eq!(memory_speed(&tables), Some(3200));
+        assert_eq!(memory_speed(&tables[..40]), None);
+        assert_eq!(memory_speed(&[17, 0, 1]), None);
+    }
+
     #[test]
     fn provider_filters_are_strict_and_do_not_confuse_rpm_with_percent() {
         assert_eq!(sensor("Fan", "CPU Fan", 1200.).unwrap().kind, Kind::Fan);

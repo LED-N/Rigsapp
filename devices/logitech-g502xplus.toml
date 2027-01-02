@@ -14,17 +14,17 @@ wireless_id = 0x4099
 untested = true
 
 buttons = [
-    { index = 0, id = "left", name = "Left button", fr = "Bouton gauche", position = { view = "top", x = 0.400, y = 0.174 } },
-    { index = 1, id = "right", name = "Right button", fr = "Bouton droit", position = { view = "top", x = 0.800, y = 0.139 } },
-    { index = 2, id = "middle", name = "Wheel click", fr = "Clic de la molette", position = { view = "top", x = 0.595, y = 0.149 } },
-    { index = 3, id = "g4", name = "G4 (back)", fr = "G4 (précédent)", position = { view = "top", x = 0.309, y = 0.607 } },
-    { index = 4, id = "g6", name = "G6 (DPI shift)", fr = "G6 (sniper)", position = { view = "top", x = 0.195, y = 0.463 } },
-    { index = 5, id = "g5", name = "G5 (forward)", fr = "G5 (suivant)", position = { view = "top", x = 0.277, y = 0.473 } },
-    { index = 6, id = "tilt-left", name = "Wheel tilt left", fr = "Molette vers la gauche", position = { view = "top", x = 0.564, y = 0.229 } },
-    { index = 7, id = "tilt-right", name = "Wheel tilt right", fr = "Molette vers la droite", position = { view = "top", x = 0.620, y = 0.215 } },
-    { index = 8, id = "g9", name = "G9 (profile)", fr = "G9 (profil)", position = { view = "top", x = 0.595, y = 0.393 } },
-    { index = 9, id = "g8", name = "G8 (DPI up)", fr = "G8 (DPI +)", position = { view = "top", x = 0.264, y = 0.189 } },
-    { index = 10, id = "g7", name = "G7 (DPI down)", fr = "G7 (DPI −)", position = { view = "top", x = 0.264, y = 0.303 } },
+    { index = 0, id = "left", name = "Left click", fr = "Clic gauche", position = { view = "top", x = 0.400, y = 0.174 } },
+    { index = 1, id = "right", name = "Right click", fr = "Clic droit", position = { view = "top", x = 0.800, y = 0.139 } },
+    { index = 2, id = "middle", name = "Wheel", fr = "Molette", position = { view = "top", x = 0.595, y = 0.149 } },
+    { index = 3, id = "g4", name = "G4", fr = "Bouton G4", position = { view = "top", x = 0.309, y = 0.607 } },
+    { index = 4, id = "g6", name = "G6", fr = "Bouton G6", position = { view = "top", x = 0.195, y = 0.463 } },
+    { index = 5, id = "g5", name = "G5", fr = "Bouton G5", position = { view = "top", x = 0.277, y = 0.473 } },
+    { index = 6, id = "tilt-left", name = "Wheel left", fr = "Molette gauche", position = { view = "top", x = 0.564, y = 0.229 } },
+    { index = 7, id = "tilt-right", name = "Wheel right", fr = "Molette droite", position = { view = "top", x = 0.620, y = 0.215 } },
+    { index = 8, id = "g9", name = "G9", fr = "Bouton G9", position = { view = "top", x = 0.595, y = 0.393 } },
+    { index = 9, id = "g8", name = "G8", fr = "Bouton G8", position = { view = "top", x = 0.264, y = 0.189 } },
+    { index = 10, id = "g7", name = "G7", fr = "Bouton G7", position = { view = "top", x = 0.264, y = 0.303 } },
 ]
 
 leds = [

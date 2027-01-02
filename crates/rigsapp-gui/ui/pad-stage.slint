@@ -1,0 +1,608 @@
+// The drawing of the controller in hand: its buttons, each with a line to what it does instead,
+// its triggers standing above it, and the pictures of its sticks, its triggers and its touchpad.
+
+import { Look } from "look.slint";
+import { DrawnModel, ModelDrawing } from "model.slint";
+import { Motion } from "motion.slint";
+import { Theme } from "theme.slint";
+
+// A button on the drawing: its middle and its size, in the units of the drawing. The numbers are
+// those of `pad_places.rs`; `up`: its line goes above.
+export struct PadZone { id: int, x: float, y: float, w: float, h: float, up: bool }
+export struct PadPlan {
+    model: DrawnModel,
+    zones: [PadZone],
+    // The buttons on its edge: the triggers stand over them.
+    left: float,
+    top: float,
+    right: float,
+    right-top: float,
+    // The strips that its own light lights, if it has some.
+    bar: string,
+    // The drawing of no model in particular.
+    any: bool,
+    // Its buttons have shapes instead of letters.
+    sony: bool,
+}
+// A line, from a button to its label above or below.
+export struct PadLabel { id: int, x: float, y: float, left: float, wide: float, up: bool }
+
+export global PadArt {
+    in property <string> trigger;
+    in property <string> shine;
+    // By the id of its drawing.
+    pure callback plan(string) -> PadPlan;
+    // Of the buttons shown.
+    pure callback labels(string, [bool]) -> [PadLabel];
+    // How hard a trigger is along its way: its effect, where it starts and how strong it is (0 to
+    // 1), the size of the picture.
+    pure callback force(int, float, float, float, float) -> string;
+}
+
+component Trigger {
+    in property <string> name;
+    in property <float> u;
+    in property <bool> right;
+    // How far it is pressed, 0 to 1.
+    in property <float> pressed;
+    width: 96px * root.u;
+    height: 72px * root.u;
+    for path in [{ d: PadArt.trigger, filled: true }, { d: PadArt.shine, filled: false }]: Path {
+        y: root.pressed * 9px * root.u;
+        width: 100%;
+        height: 100%;
+        viewbox-x: 74;
+        viewbox-y: -84;
+        viewbox-width: 96;
+        viewbox-height: 78;
+        fill: path.filled ? #24262E : transparent;
+        stroke: path.filled ? #4A4E5A : #666B78;
+        stroke-width: (path.filled ? 1.5px : 3px) * root.u;
+        commands: path.d;
+        transform-scale-x: root.right ? -1 : 1;
+    }
+    Text {
+        y: 34px * root.u + root.pressed * 9px * root.u;
+        x: 8px * root.u * (root.right ? 1 : -1);
+        width: 100%;
+        horizontal-alignment: center;
+        text: root.name;
+        font-size: max(10px, 17px * root.u);
+        font-weight: 600;
+        color: #C9CCD6;
+    }
+}
+
+component Zone {
+    in property <string> name;
+    in property <string> note;
+    in property <bool> chosen;
+    in property <bool> pressed;
+    in property <length> round;
+    callback clicked();
+
+    accessible-role: button;
+    accessible-label: root.note == "" ? root.name : root.name + ": " + root.note;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        border-radius: root.round;
+        background: root.pressed ? Theme.ok.with-alpha(0.5) : root.chosen ? #7C5CF055 : touch.has-hover ? #7C5CF033 : transparent;
+        border-width: root.chosen || focus.has-focus ? 2.5px : touch.has-hover ? 1.5px : 0px;
+        border-color: focus.has-focus ? Theme.text : root.pressed ? Theme.ok : #7C5CF0;
+        animate background { duration: Theme.quick; }
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The controller alone, as wide as it is given.
+export component PadPicture {
+    in property <string> model;
+    property <PadPlan> plan: PadArt.plan(root.model);
+    out property <float> u: root.width / 1px / max(1, root.plan.model.units);
+    // What is over the drawing itself.
+    out property <length> over: max(0px, (86px * root.plan.model.units / 582 - root.plan.top * 1px + 10px * root.plan.model.units / 582) * root.u);
+    // Of a drawing 582 units wide.
+    property <float> k: root.width / 1px / 582;
+    // How far its triggers are pressed, 0 to 1.
+    in property <float> left-pull;
+    in property <float> right-pull;
+    // Its own light; transparent: what its drawing shows.
+    in property <color> light: transparent;
+
+    height: root.over + root.width * root.plan.model.tall / max(1, root.plan.model.units);
+    Trigger {
+        x: root.plan.left * root.u * 1px - 36px * root.k;
+        y: root.over + root.plan.top * root.u * 1px - 94px * root.k;
+        u: root.k;
+        name: "L2";
+        pressed: root.left-pull;
+    }
+    Trigger {
+        x: root.plan.right * root.u * 1px - 60px * root.k;
+        y: root.over + root.plan.right-top * root.u * 1px - 94px * root.k;
+        u: root.k;
+        right: true;
+        name: "R2";
+        pressed: root.right-pull;
+    }
+    ModelDrawing {
+        y: root.over;
+        width: root.width;
+        model: root.plan.model;
+        shaded: true;
+    }
+    if root.light.alpha > 0 && root.plan.bar != "": Path {
+        y: root.over;
+        width: root.width;
+        height: root.height - root.over;
+        viewbox-width: root.plan.model.units;
+        viewbox-height: root.plan.model.tall;
+        commands: root.plan.bar;
+        fill: root.light;
+        stroke: root.light.with-alpha(0.45);
+        stroke-width: 4px;
+    }
+}
+
+// The controller with its buttons: those that do something else and the one chosen say it.
+export component PadStage {
+    in property <string> model;
+    in property <int> chosen;
+    // Of each zone: this controller has it, it does something else.
+    in property <[bool]> shown;
+    in property <float> left-pull;
+    in property <float> right-pull;
+    pure callback there(int) -> bool;
+    pure callback name(int) -> string;
+    pure callback note(int) -> string;
+    pure callback pressed(int) -> bool;
+    callback choose(int);
+
+    property <PadPlan> plan: PadArt.plan(root.model);
+    property <length> wide: min(min(505px, root.width), 372px * root.plan.model.units / max(1, root.plan.model.tall));
+    property <float> u: root.wide / 1px / max(1, root.plan.model.units);
+    property <length> left: (root.width - root.wide) / 2;
+    property <length> above: 66px;
+    property <length> foot: picture.y + picture.height;
+    property <[PadLabel]> labels: PadArt.labels(root.model, root.shown);
+
+    min-width: 0px;
+    height: root.above + picture.height + 76px;
+    picture := PadPicture {
+        x: root.left;
+        y: root.above + (1 - Motion.device(0, 620)) * 420px * Motion.from;
+        opacity: min(1, Motion.device(0, 620) * 1.3);
+        width: root.wide;
+        model: root.model;
+        left-pull: root.left-pull;
+        right-pull: root.right-pull;
+    }
+    for zone in root.plan.zones: Zone {
+        visible: root.there(zone.id);
+        x: root.left + (zone.x - zone.w / 2) * root.u * 1px;
+        y: root.above + picture.over + (zone.y - zone.h / 2) * root.u * 1px;
+        width: root.there(zone.id) ? zone.w * root.u * 1px : 0px;
+        height: zone.h * root.u * 1px;
+        round: zone.id == 19 ? 14px : zone.id == 0 || zone.id == 7 ? 16px : min(self.width, self.height) * (zone.id > 1 && zone.id < 6 ? 0.28 : 0.5);
+        name: root.name(zone.id);
+        note: root.note(zone.id);
+        chosen: root.chosen == zone.id;
+        pressed: root.pressed(zone.id);
+        clicked => { root.choose(zone.id); }
+    }
+    for label[index] in root.labels: spot := Rectangle {
+        property <bool> chosen: root.chosen == label.id;
+        property <length> dot-x: root.left + label.x * root.u * 1px;
+        property <length> dot-y: root.above + picture.over + label.y * root.u * 1px;
+        property <length> lx: root.left + label.left * root.u * 1px;
+        property <length> far: label.up ? root.above - 20px : root.foot + 18px;
+        // One after the other: the line leaves the button, then the name comes.
+        property <float> wait: 420 + index * 120;
+        property <float> drawn: Motion.come(self.wait, 600);
+        property <float> first: min(1, self.drawn / 0.75);
+        property <float> then: max(0, (self.drawn - 0.75) / 0.25);
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        if self.drawn > 0: Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: root.width / 1px;
+            viewbox-height: root.height / 1px;
+            stroke: spot.chosen ? Theme.tint : Theme.text.with-alpha(0.75);
+            stroke-width: spot.chosen ? 2px : 1.4px;
+            MoveTo { x: spot.dot-x / 1px; y: spot.dot-y / 1px; }
+            LineTo { x: spot.dot-x / 1px; y: (spot.dot-y + (spot.far - spot.dot-y) * spot.first) / 1px; }
+            LineTo { x: (spot.dot-x + (spot.lx + 8px - spot.dot-x) * spot.then) / 1px; y: (spot.dot-y + (spot.far - spot.dot-y) * spot.first) / 1px; }
+            LineTo { x: (spot.dot-x + (spot.lx + 8px - spot.dot-x) * spot.then) / 1px; y: (spot.dot-y + (spot.far - spot.dot-y) * spot.first + (label.up ? -5px : 5px) * spot.then) / 1px; }
+        }
+        Rectangle {
+            property <length> side: 8px * Motion.come(spot.wait - 50, 300);
+            x: spot.dot-x - self.side / 2;
+            y: spot.dot-y - self.side / 2;
+            width: self.side;
+            height: self.side;
+            border-radius: self.side / 2;
+            background: spot.chosen ? Theme.tint : Theme.text;
+        }
+        Rectangle {
+            x: spot.lx;
+            y: label.up ? root.above - 66px : root.foot + 26px;
+            width: label.wide * root.u * 1px + 6px;
+            height: 40px;
+            opacity: Motion.come(spot.wait + 200, 400);
+            Text {
+                y: 2px;
+                width: 100%;
+                text: root.name(label.id);
+                font-size: 13.5px;
+                font-weight: 600;
+                color: spot.chosen ? Theme.tint : over.has-hover ? Theme.text : Look.text;
+                overflow: elide;
+            }
+            Text {
+                y: 20px;
+                width: 100%;
+                text: root.note(label.id);
+                font-size: 12.8px;
+                color: Look.soft;
+                overflow: elide;
+            }
+            over := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.choose(label.id); }
+            }
+        }
+    }
+}
+
+// Both sticks: where the thumb is, and what the game gets of it.
+export component SticksPicture {
+    // In % from the middle: nothing under it, all of it from there.
+    in property <[int]> inner;
+    in property <[int]> outer;
+    in property <[bool]> square;
+    // 0: the left one, 1: the right one, 2: both.
+    in property <int> side;
+    in property <bool> live;
+    // From -100 to 100: across then up, of each.
+    in property <[int]> levels;
+    property <length> r: min(94px, root.width * 0.19);
+
+    height: 2 * root.r + 50px;
+    for stick in [0, 1]: one := Rectangle {
+        property <bool> looked: root.side == 2 || root.side == stick;
+        property <float> x-of: root.live ? root.levels[stick * 2] / 100 : 0;
+        property <float> y-of: root.live ? root.levels[stick * 2 + 1] / 100 : 0;
+        property <float> far: sqrt(self.x-of * self.x-of + self.y-of * self.y-of);
+        property <float> given: self.far * 100 <= root.inner[stick] ? 0 : min(1, (self.far * 100 - root.inner[stick]) / max(1, root.outer[stick] - root.inner[stick]));
+        property <float> part: self.far <= 0 ? 0 : self.given / self.far;
+        x: root.width * (0.25 + 0.5 * stick) - root.r;
+        y: 4px;
+        width: 2 * root.r;
+        height: 2 * root.r;
+        opacity: self.looked ? 1 : 0.38;
+        animate opacity { duration: Theme.quick; }
+        Rectangle {
+            border-radius: root.square[stick] ? 12px : root.r;
+            background: #00000038;
+            border-width: 1px;
+            border-color: #FFFFFF2E;
+            animate border-radius { duration: Theme.quick; }
+        }
+        Rectangle { width: 1px; background: #FFFFFF1C; }
+        Rectangle { height: 1px; background: #FFFFFF1C; }
+        Rectangle {
+            width: 2 * root.r * root.outer[stick] / 100;
+            height: self.width;
+            border-radius: self.width / 2;
+            border-width: 1px;
+            border-color: #F2EEE8A0;
+        }
+        Rectangle {
+            width: max(5px, 2 * root.r * root.inner[stick] / 100);
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.tint.with-alpha(0.24);
+            border-width: 1px;
+            border-color: Theme.tint;
+        }
+        Rectangle {
+            x: root.r + one.x-of * one.part * root.r - 7.5px;
+            y: root.r - one.y-of * one.part * root.r - 7.5px;
+            width: 15px;
+            height: 15px;
+            border-radius: 7.5px;
+            background: Theme.tint;
+        }
+        Rectangle {
+            x: root.r + one.x-of * root.r - 5px;
+            y: root.r - one.y-of * root.r - 5px;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            border-width: 1.5px;
+            border-color: Look.text;
+        }
+        Text {
+            x: 0px;
+            y: 2 * root.r + 12px;
+            width: 2 * root.r;
+            horizontal-alignment: center;
+            text: stick == 0 ? @tr("stick" => "Left") : @tr("stick" => "Right");
+            font-size: 14.5px;
+            font-weight: 600;
+            color: Look.text;
+        }
+    }
+    for line in [{ game: false, y: 0.72 }, { game: true, y: 1.3 }]: Rectangle {
+        x: root.width / 2 - 30px;
+        y: root.r * line.y;
+        width: 60px;
+        height: 36px;
+        Rectangle {
+            y: 0px;
+            width: line.game ? 11px : 9px;
+            height: self.width;
+            border-radius: self.width / 2;
+            border-width: line.game ? 0px : 1.5px;
+            border-color: Look.text;
+            background: line.game ? Theme.tint : transparent;
+        }
+        Text {
+            y: 17px;
+            width: 100%;
+            horizontal-alignment: center;
+            text: line.game ? @tr("the game") : @tr("stick" => "you");
+            font-size: 12.5px;
+            color: Look.soft;
+        }
+    }
+}
+
+// Both triggers from their side, pressed as they are now, and how hard each is along its way.
+export component TriggersPicture {
+    in property <int> side;
+    // Of each: its effect, where it starts and how strong it is, from 0 to 1.
+    in property <[int]> effects;
+    in property <[float]> starts;
+    in property <[float]> forces;
+    // How far it is pressed, in %.
+    in property <[int]> levels;
+    // Something more happens there, in %; 0: nothing.
+    in property <[int]> seconds;
+    in property <bool> felt: true;
+
+    height: 430px;
+    for trigger in [0, 1]: one := Rectangle {
+        property <bool> looked: root.side == 2 || root.side == trigger;
+        property <length> across: root.width * 0.4;
+        property <float> pull: root.levels[trigger] / 100;
+        property <length> tall: 104px;
+        property <string> curve: PadArt.force(root.effects[trigger], root.starts[trigger], root.forces[trigger], self.across / 1px, self.tall / 1px);
+        x: root.width * (0.04 + 0.52 * trigger);
+        y: 0px;
+        width: self.across;
+        height: root.height;
+        opacity: self.looked ? 1 : 0.4;
+        animate opacity { duration: Theme.quick; }
+        // The grip, then the trigger that turns on its axle.
+        Rectangle {
+            y: 20px;
+            height: 170px;
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-x: -175;
+                viewbox-y: -10;
+                viewbox-width: 310;
+                viewbox-height: 265;
+                commands: "M-148 70C-150 140 -166 190 -150 232C-134 262 -92 258 -80 226C-62 180 -30 150 22 140C76 130 82 84 40 66Z";
+                fill: #BFC2CD;
+                transform-scale-x: trigger == 0 ? 1 : -1;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-x: -175;
+                viewbox-y: -10;
+                viewbox-width: 310;
+                viewbox-height: 265;
+                commands: "M-148 66C-150 130 -172 176 -154 222C-140 246 -104 242 -94 214C-76 164 -40 134 16 122C64 112 74 78 38 62Z";
+                fill: #DCDEE6;
+                transform-scale-x: trigger == 0 ? 1 : -1;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-x: -175;
+                viewbox-y: -10;
+                viewbox-width: 310;
+                viewbox-height: 265;
+                commands: "M-104 36C-36 -2 74 10 118 72C136 102 118 126 94 120C44 82 -26 84 -100 96Z";
+                fill: #2A2D36;
+                stroke: #5A5F6C;
+                stroke-width: 2px;
+                transform-scale-x: trigger == 0 ? 1 : -1;
+                transform-rotation: (trigger == 0 ? 1 : -1) * one.pull * 12deg;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-x: -175;
+                viewbox-y: -10;
+                viewbox-width: 310;
+                viewbox-height: 265;
+                commands: "M-84 26C-34 4 50 10 96 58";
+                stroke: #FFFFFF2E;
+                stroke-width: 4px;
+                transform-scale-x: trigger == 0 ? 1 : -1;
+                transform-rotation: (trigger == 0 ? 1 : -1) * one.pull * 12deg;
+            }
+        }
+        Rectangle {
+            x: 0px;
+            y: 232px;
+            width: one.across;
+            height: one.tall;
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: one.across / 1px;
+                viewbox-height: one.tall / 1px;
+                commands: one.curve;
+                stroke: Theme.tint;
+                stroke-width: 3px;
+            }
+            Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: one.across / 1px;
+                viewbox-height: one.tall / 1px;
+                commands: one.curve + "L" + one.across / 1px + " " + one.tall / 1px + "L0 " + one.tall / 1px + "Z";
+                fill: Theme.tint.with-alpha(0.16);
+            }
+            Rectangle { y: parent.height; height: 1px; background: #FFFFFF2A; }
+            if root.seconds[trigger] > 0: Rectangle {
+                x: parent.width * root.seconds[trigger] / 100;
+                width: 1.5px;
+                background: #F2EEE8B0;
+            }
+            if root.seconds[trigger] > 0: Text {
+                x: parent.width - self.width;
+                y: -24px;
+                text: @tr("2nd action");
+                font-size: 12.5px;
+                font-weight: one.pull * 100 >= root.seconds[trigger] ? 700 : 500;
+                color: Look.soft;
+            }
+            Rectangle {
+                x: one.pull * parent.width - 6.5px;
+                y: parent.height - 6.5px;
+                width: 13px;
+                height: 13px;
+                border-radius: 6.5px;
+                background: #F7F3EE;
+            }
+        }
+        Text {
+            x: 0px;
+            y: 356px;
+            text: trigger == 0 ? @tr("trigger" => "Left") : @tr("trigger" => "Right");
+            font-size: 14.5px;
+            font-weight: 600;
+            color: Look.text;
+        }
+        Text {
+            x: one.across - self.width;
+            y: 356px;
+            text: @tr("{}%", root.levels[trigger]);
+            font-size: 14px;
+            color: Look.soft;
+        }
+    }
+}
+
+// What the touchpad does on the screen: 0: the game follows the finger, 1: the pointer, 2: the
+// wheel, 3: the arrows, 4: nothing, 5: one button.
+export component TouchPicture {
+    in property <int> does;
+    property <float> come: Motion.come(200, 1500);
+
+    height: 186px;
+    Rectangle {
+        border-radius: 14px;
+        background: #00000045;
+        clip: true;
+        if root.does == 1 || root.does == 4: Rectangle {
+            for box in [{ x: 0.08, y: 0.13, w: 0.36, h: 0.5 }, { x: 0.48, y: 0.21, w: 0.41, h: 0.61 }]: Rectangle {
+                x: parent.width * box.x;
+                y: parent.height * box.y;
+                width: parent.width * box.w;
+                height: parent.height * box.h;
+                border-radius: 9px;
+                background: #FFFFFF12;
+                clip: true;
+                Rectangle { y: 0px; height: 15px; background: #FFFFFF1C; }
+            }
+            Path {
+                x: parent.width * (root.does == 1 ? 0.18 + 0.44 * root.come : 0.5);
+                y: parent.height * (root.does == 1 ? 0.7 - 0.36 * root.come : 0.44);
+                width: 17px;
+                height: 27px;
+                commands: "M0 0L0 46L11 36L20 54L29 50L20 32L34 31Z";
+                fill: root.does == 1 ? white : #FFFFFF55;
+            }
+        }
+        if root.does == 2: Rectangle {
+            for line in 6: Rectangle {
+                x: 26px;
+                y: line * 44px + 12px - root.come * 60px;
+                width: parent.width;
+                height: 32px;
+                Rectangle { x: 0px; width: 40px; border-radius: 7px; background: Theme.tint.with-alpha(mod(line, 2) == 0 ? 0.7 : 0.45); }
+                Rectangle { x: 54px; y: 4px; width: 190px + mod(line * 53, 60) * 1px; height: 7px; border-radius: 3.5px; background: #FFFFFF66; }
+                Rectangle { x: 54px; y: 18px; width: 130px + mod(line * 97, 80) * 1px; height: 6px; border-radius: 3px; background: #FFFFFF2B; }
+            }
+        }
+        if root.does == 3: Rectangle {
+            for arrow in [{ x: 0, y: -1, name: "↑" }, { x: 0, y: 1, name: "↓" }, { x: -1, y: 0, name: "←" }, { x: 1, y: 0, name: "→" }]: Rectangle {
+                x: (parent.width - 46px) / 2 + arrow.x * 52px;
+                y: (parent.height - 46px) / 2 + arrow.y * 52px;
+                width: 46px;
+                height: 46px;
+                border-radius: 9px;
+                background: arrow.y < 0 ? Theme.tint : #FFFFFF1C;
+                Text { text: arrow.name; font-size: 19px; font-weight: 600; color: arrow.y < 0 ? Theme.on-solid : Look.text; }
+            }
+        }
+        if root.does == 5: Rectangle {
+            width: 64px;
+            height: 64px;
+            border-radius: 12px;
+            background: Theme.tint;
+        }
+        if root.does == 0: Rectangle {
+            Rectangle {
+                width: 190px;
+                height: 112px;
+                y: 20px;
+                border-radius: 12px;
+                background: #FFFFFF12;
+                for point in 9: Rectangle {
+                    property <float> u: point / 8 * root.come;
+                    x: (0.2 + 0.6 * self.u) * parent.width - 4px;
+                    y: (0.5 - 0.28 * sin(self.u * 300deg)) * parent.height - 4px;
+                    width: point == 8 ? 15px : 7px;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    background: Theme.tint.with-alpha(point == 8 ? 1 : 0.15 + point * 0.06);
+                }
+            }
+        }
+        if root.does == 0 || root.does == 4: Text {
+            y: parent.height - 32px;
+            width: 100%;
+            horizontal-alignment: center;
+            text: root.does == 0 ? @tr("The game follows your finger") : @tr("The touchpad does nothing");
+            font-size: 13px;
+            color: Look.soft;
+        }
+    }
+}

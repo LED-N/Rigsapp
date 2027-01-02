@@ -1,0 +1,312 @@
+// The top of the window, right of the menu: what the page is about, the profile, the search, the
+// settings and the window's own buttons.
+
+import { Theme } from "theme.slint";
+import { Preferences } from "preferences.slint";
+import { Look } from "look.slint";
+import { Connection } from "types.slint";
+import { BrandMark } from "brands.slint";
+import { Glyph } from "glyph.slint";
+import { Icon, Tip } from "widgets.slint";
+import { DropMenu, Frame, MenuRow } from "menu.slint";
+import { Search } from "search.slint";
+import { Fresh, Motion } from "motion.slint";
+import { Undoing } from "parts.slint";
+
+// A name and its icon, on a light ground or none.
+export component HeadButton {
+    in property <string> text;
+    in property <string> icon;
+    in property <string> label: root.text;
+    in property <string> hint;
+    in property <string> after;
+    in property <bool> ground;
+    in property <bool> opens;
+    in property <bool> chosen;
+    // Its icon in the colour of the page.
+    in property <bool> tinted;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 38px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+
+    Rectangle {
+        border-radius: 8px;
+        background: touch.has-hover ? Look.lift-more : root.ground || root.chosen ? Look.lift : transparent;
+        animate background { duration: Look.quick; }
+    }
+    fresh := Fresh { value: root.text; }
+    HorizontalLayout {
+        padding-left: root.text == "" ? 9px : 12px;
+        padding-right: self.padding-left;
+        spacing: 9px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: root.icon;
+                side: 19px;
+                hue: root.chosen || root.tinted ? Theme.tint : Look.text;
+            }
+        }
+        if root.text != "": Text {
+            // What is chosen comes up into its place.
+            y: round((1 - fresh.here) * 14px / 1phx) * 1phx;
+            height: root.height;
+            opacity: fresh.here;
+            text: root.text;
+            font-size: 14.2px;
+            font-weight: root.ground && !root.tinted ? 500 : 600;
+            color: root.ground && !root.tinted ? Look.soft : Look.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            max-width: 170px;
+        }
+        if root.after != "": Text {
+            text: root.after;
+            font-size: 11.5px;
+            font-weight: 500;
+            color: Look.quiet;
+            vertical-alignment: center;
+        }
+        if root.opens: VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 15px;
+                height: 15px;
+                commands: "M5 9l7 7 7-7";
+                colour: Look.soft;
+            }
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (root.hint != "") {
+                if (self.has-hover) {
+                    Tip.show(root.hint, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height + 4px, false);
+                } else {
+                    Tip.hide(root.hint);
+                }
+            }
+        }
+        clicked => {
+            Tip.hide(root.hint);
+            root.clicked();
+        }
+    }
+    @children
+    if focus.has-focus: Rectangle {
+        border-radius: 8px;
+        border-width: 2px;
+        border-color: Theme.tint;
+    }
+}
+
+component WindowButton {
+    in property <string> label;
+    in property <string> commands;
+    in property <bool> closes;
+    callback clicked();
+
+    width: 35px;
+    height: 30px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: 6px;
+        background: !touch.has-hover ? transparent : root.closes ? #E5484D : Look.lift-more;
+    }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 15px;
+        height: 15px;
+        commands: root.commands;
+        colour: touch.has-hover ? Look.text : Look.soft;
+    }
+    touch := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                Tip.show(root.label, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height + 4px, false);
+            } else {
+                Tip.hide(root.label);
+            }
+        }
+        clicked => {
+            Tip.hide(root.label);
+            root.clicked();
+        }
+    }
+}
+
+export component Head {
+    in property <string> title;
+    // Whose device the page is about: its maker's logo.
+    in property <string> device;
+    in property <length> margin;
+    in property <[string]> profiles;
+    in property <string> profile;
+    // A game put it in place, while it is in front.
+    in property <bool> for-game;
+    in property <bool> applying;
+    in property <Connection> connection;
+    in property <bool> demo;
+    in property <bool> maximized;
+    in-out property <int> page;
+    callback choose-profile(string);
+
+    property <bool> tight: root.width < 940px;
+    // Only what the user should know: the service runs, or not.
+    property <string> state: root.demo || root.connection == Connection.connected ? "" :
+        root.connection == Connection.connecting ? @tr("Connecting to the service…") :
+        root.connection == Connection.starting ? @tr("Starting the service…") :
+        root.connection == Connection.outdated ? @tr("Service from another version") : @tr("Service stopped");
+
+    height: 66px;
+    WindowMoveArea {
+        TouchArea {
+            double-clicked => { Frame.toggle(); }
+        }
+    }
+    property <float> named: Motion.heading(0, 420);
+    HorizontalLayout {
+        x: root.margin;
+        y: 14px + round((1 - root.named) * 16px / 1phx) * 1phx;
+        opacity: root.named;
+        width: max(0px, tools.x - self.x - 16px);
+        height: 42px;
+        spacing: mark.width > 0px ? 13px : 0px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            mark := BrandMark {
+                device: root.device;
+                size: 26px;
+                tint: Theme.tint;
+            }
+        }
+        Text {
+            text: root.title;
+            font-size: root.tight ? 28px : 33px;
+            font-weight: 650;
+            letter-spacing: -0.6px;
+            color: Look.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    tools := HorizontalLayout {
+        x: parent.width - self.width - 131px;
+        y: 17px - round((1 - Motion.arrive(160, 500)) * 60px / 1phx) * 1phx;
+        width: self.preferred-width;
+        height: 38px;
+        spacing: 6px;
+        if root.state != "": Text {
+            text: root.state;
+            font-size: 13px;
+            color: Theme.warning;
+            vertical-alignment: center;
+        }
+        // What was just changed can be taken back.
+        if Undoing.can: HeadButton {
+            property <float> here;
+            init => { self.here = 1; }
+            animate here { duration: Motion.awake ? 320ms : 0ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+            opacity: self.here;
+            text: root.tight ? "" : @tr("Undo");
+            label: @tr("Undo my changes (Ctrl+Z)");
+            hint: self.label;
+            icon: "arrow-counter-clockwise"; // icon
+            tinted: true;
+            ground: true;
+            clicked => { Undoing.go(); }
+        }
+        if root.profiles.length > 0: HeadButton {
+            text: root.tight ? "" : root.profile == "" ? @tr("Profile") : root.profile;
+            label: @tr("Active profile");
+            hint: root.for-game ? @tr("On while your game runs") : root.tight ? root.profile : "";
+            icon: root.profile == "" ? "user-square" : Preferences.profile-sign(root.profile) == "user-square" && root.for-game ? "game-controller" : Preferences.profile-sign(root.profile); // icon
+            opens: true;
+            enabled: !root.applying;
+            clicked => { menu.show(); }
+            menu := DropMenu {
+                width: 100%;
+                height: 100%;
+                least: 190px;
+                count: root.profiles.length;
+                label: @tr("Active profile");
+                picked(index) => {
+                    if (root.profiles[index] != root.profile) {
+                        root.choose-profile(root.profiles[index]);
+                    }
+                }
+                for name[index] in root.profiles: MenuRow {
+                    place: index;
+                    title: name;
+                    checked: name == root.profile;
+                    clicked => { menu.pick(index); }
+                }
+            }
+        }
+        HeadButton {
+            text: root.tight ? "" : @tr("Search");
+            label: @tr("Find a setting (Ctrl+K)");
+            hint: root.tight ? self.label : "";
+            icon: "magnifying-glass"; // icon
+            after: root.tight ? "" : @tr("Ctrl K");
+            ground: true;
+            clicked => { Search.open = !Search.open; }
+        }
+        HeadButton {
+            label: @tr("Settings");
+            hint: @tr("Settings");
+            icon: "gear"; // icon
+            chosen: Preferences.shown;
+            clicked => {
+                Preferences.open = -1;
+                Preferences.shown = true;
+            }
+        }
+    }
+    HorizontalLayout {
+        x: parent.width - self.width - 8px;
+        y: 6px;
+        width: self.preferred-width;
+        height: 30px;
+        WindowButton {
+            label: @tr("Minimize");
+            commands: "M5 12h14";
+            clicked => { Frame.minimize(); }
+        }
+        WindowButton {
+            label: root.maximized ? @tr("Restore the window size") : @tr("Maximize");
+            commands: root.maximized ? "M5 9h10v10H5zM9 9V5h10v10h-4" : "M5 5h14v14H5z";
+            clicked => { Frame.toggle(); }
+        }
+        WindowButton {
+            label: @tr("Close");
+            commands: "M5 5l14 14M19 5L5 19";
+            closes: true;
+            clicked => { Frame.close(); }
+        }
+    }
+}

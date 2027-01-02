@@ -34,7 +34,7 @@ export component CalibrationSteps inherits VerticalLayout {
 
     spacing: 10px;
     Text {
-        text: Calibration.busy ? (root.quiet ? @tr("Stay quiet, RigsApp is listening to the room…") : Calibration.milliseconds >= 15000 ? @tr("Almost done…") : @tr("Now talk normally, like you do with your friends."))
+        text: Calibration.busy ? (root.quiet ? @tr("Stay quiet, Rigsapp is listening to the room…") : Calibration.milliseconds >= 15000 ? @tr("Almost done…") : @tr("Now talk normally, like you do with your friends."))
             : root.ready ? @tr("Your voice is ready.")
             : Calibration.result == "quiet" ? @tr("Your voice is too quiet. Move closer and try again.")
             : Calibration.result == "clip" ? @tr("The sound is distorted. Lower your microphone’s gain and try again.")

@@ -6,6 +6,7 @@
 //! The methods are the controller's (see `keyboard_page.rs`).
 
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -66,6 +67,8 @@ pub struct DecksView {
     part: i32,
     /// The step being filled in; empty: none.
     form: String,
+    /// The step being filled in replaces the one there.
+    instead: bool,
     error: String,
     pictures: HashMap<String, Option<Raster>>,
     drawn: Vec<(Drawn, Image)>,
@@ -120,6 +123,14 @@ fn image_of(raster: &Raster) -> Image {
         width,
         height,
     ))
+}
+
+/// What is written on the deck.
+fn family_of(name: &str) -> String {
+    if name.contains("Stream Deck") {
+        return "STREAM DECK".to_owned();
+    }
+    crate::view::gear::model_name(name).to_uppercase()
 }
 
 /// What the user knows a file or a site by.
@@ -195,7 +206,8 @@ fn face_for(kind: &str, step: &Step) -> Face {
         }
         | Step::Profile { name } => name.clone(),
         Step::Sound { path } => short_target(path),
-        Step::AppVolume { program, .. } => short_target(program),
+        Step::AppVolume { program, .. } | Step::OpenProgram { program } => short_target(program),
+        Step::VolumeTo { program, .. } => program.as_deref().map(short_target).unwrap_or_default(),
         _ => String::new(),
     };
     let icon = match step {
@@ -204,10 +216,152 @@ fn face_for(kind: &str, step: &Step) -> Face {
         } if target.contains("://") => "globe",
         _ => icon,
     };
+    let ground = match (kind, icon) {
+        (_, "globe") => face::TEAL,
+        ("open", _) => face::BLUE,
+        ("microphone", _) => face::GREEN,
+        ("stop-sounds", _) => face::RED,
+        ("sound" | "board-sound" | "voice", _) => face::OCHRE,
+        ("app-profile" | "profile", _) => face::VIOLET,
+        _ => Face::default().ground,
+    };
     Face {
         text: text.chars().take(24).collect(),
         icon: icons::exists(icon).then(|| icon.to_owned()),
+        ground,
         ..Face::default()
+    }
+}
+
+/// The user changed nothing of it: another action may dress the key again.
+fn as_dressed(face: &Face, step: &Step) -> bool {
+    let row = step_row(step, &DeckDetails::default(), &KeyNames::english());
+    let kind = match row.kind.as_str() {
+        kind if kind.starts_with("app-") && kind != "app-profile" => "app-volume",
+        kind => kind,
+    };
+    let ready = face_for(kind, step);
+    // The name and the picture of a sound are in the sounds.
+    let sound = kind == "board-sound" && face.ground == ready.ground && face.picture.is_none();
+    *face == Face::default() || *face == ready || sound
+}
+
+/// What turning a dial does, each way.
+const TURNS: [&str; 6] = ["volume", "track", "page", "scroll", "zoom", "brightness"];
+const CONTROL: u8 = 1;
+
+fn turn(kind: &str) -> Option<[Step; 2]> {
+    let media = |usage| Step::Media { usage };
+    let keys = |usage, modifiers| Step::Shortcut { usage, modifiers };
+    Some(match kind {
+        "volume" => [media(0xEA), media(0xE9)],
+        "track" => [media(0xB6), media(0xB5)],
+        "page" => [Step::PreviousPage, Step::NextPage],
+        // The arrows, then − and + of the number pad: the same on every keyboard.
+        "scroll" => [keys(0x52, 0), keys(0x51, 0)],
+        "zoom" => [keys(0x56, CONTROL), keys(0x57, CONTROL)],
+        "brightness" => [Step::Brightness { by: -10 }, Step::Brightness { by: 10 }],
+        _ => return None,
+    })
+}
+
+fn turn_of_app(program: &str) -> [Step; 2] {
+    [-5, 5].map(|by| Step::AppVolume {
+        program: program.to_owned(),
+        by,
+    })
+}
+
+/// One of `TURNS`, "app", "other", or empty: nothing.
+fn turned(left: &[Step], right: &[Step]) -> &'static str {
+    match (left, right) {
+        ([], []) => "",
+        ([Step::AppVolume { program, by: ..0 }], [Step::AppVolume { program: same, by: 1.. }]) if program == same => {
+            "app"
+        }
+        ([left], [right]) => {
+            let same = |kind: &&&str| turn(kind).is_some_and(|steps| steps == [left.clone(), right.clone()]);
+            TURNS.iter().find(same).copied().unwrap_or("other")
+        }
+        _ => "other",
+    }
+}
+
+/// How many times more a dial does while it is held.
+const FASTER: usize = 3;
+
+fn faster(steps: &[Step]) -> Vec<Step> {
+    (0..FASTER).flat_map(|_| steps.to_vec()).collect()
+}
+
+/// 0 mutes what the dial sets, 1 plays or pauses, 2 does nothing, 3 something else.
+fn pressed(steps: &[Step]) -> i32 {
+    match steps {
+        [] => 2,
+        [Step::Media { usage: 0xE2 } | Step::AppVolume { by: 0, .. }] => 0,
+        [Step::Media { usage: 0xCD }] => 1,
+        [Step::VolumeTo { percent: HALF, .. }] => 4,
+        [Step::OpenProgram { .. }] => 5,
+        _ => 3,
+    }
+}
+
+/// "Back to half", in percent.
+const HALF: u8 = 50;
+
+/// The program a dial turns up and down, if it is one program's volume.
+fn program_of(dial: &Dial) -> Option<String> {
+    match dial.right.as_slice() {
+        [Step::AppVolume { program, .. }] => Some(program.clone()),
+        _ => None,
+    }
+}
+
+fn mute_of(dial: &Dial) -> Step {
+    match dial.right.as_slice() {
+        [Step::AppVolume { program, .. }] => Step::AppVolume {
+            program: program.clone(),
+            by: 0,
+        },
+        _ => Step::Media { usage: 0xE2 },
+    }
+}
+
+/// Gives a dial what turning it does; what goes with it follows.
+fn set_turn(dial: &mut Dial, [left, right]: [Step; 2]) {
+    let quick = !dial.right.is_empty() && dial.held_right == faster(&dial.right);
+    let bare = dial.face == Face::default() || dial.right.first().is_some_and(|step| as_dressed(&dial.face, step));
+    (dial.left, dial.right) = (vec![left], vec![right]);
+    if quick {
+        (dial.held_left, dial.held_right) = (faster(&dial.left), faster(&dial.right));
+    }
+    let (mute, program) = (mute_of(dial), program_of(dial));
+    for steps in [&mut dial.press, &mut dial.tap] {
+        match (pressed(steps), &program) {
+            (0, _) => *steps = vec![mute.clone()],
+            (4, program) => {
+                *steps = vec![Step::VolumeTo {
+                    program: program.clone(),
+                    percent: HALF,
+                }];
+            }
+            (5, Some(program)) => {
+                *steps = vec![Step::OpenProgram {
+                    program: program.clone(),
+                }];
+            }
+            (5, None) => steps.clear(),
+            _ => {}
+        }
+    }
+    if bare {
+        let kind = step_row(&dial.right[0], &DeckDetails::default(), &KeyNames::english()).kind;
+        let kind = if kind == "app-louder" {
+            "app-volume"
+        } else {
+            kind.as_str()
+        };
+        dial.face = face_for(kind, &dial.right[0]);
     }
 }
 
@@ -270,6 +424,11 @@ fn step_row(step: &Step, details: &DeckDetails, names: &KeyNames) -> DeckStepRow
             };
             (kind, short_target(program), by.unsigned_abs().into())
         }
+        Step::VolumeTo { program, percent } => {
+            let program = program.as_deref().map(short_target).unwrap_or_default();
+            ("volume-to", program, (*percent).into())
+        }
+        Step::OpenProgram { program } => ("open", short_target(program), 0),
         Step::Wait { ms } => ("wait", String::new(), number(*ms)),
     };
     DeckStepRow {
@@ -280,6 +439,14 @@ fn step_row(step: &Step, details: &DeckDetails, names: &KeyNames) -> DeckStepRow
 }
 
 /// The place of a page among those beside it, from 1.
+/// Another once the picture or the words of a key are chosen anew; the same while the time it shows
+/// passes.
+fn sign_of(face: &Face) -> SharedString {
+    let mut hasher = DefaultHasher::new();
+    format!("{face:?}").hash(&mut hasher);
+    hasher.finish().to_string().into()
+}
+
 fn number_of(pages: &[rigsapp_ipc::DeckPage], id: u16) -> i32 {
     let parent = pages.iter().find(|page| page.id == id).and_then(|page| page.parent);
     let mut beside = pages.iter().filter(|page| page.parent == parent);
@@ -478,24 +645,50 @@ impl DecksView {
     fn add_step_with(&mut self, step: Step, ready: Face) -> Option<RequestBody> {
         self.form.clear();
         let part = self.part;
+        let instead = std::mem::take(&mut self.instead);
+        // What it did, and nothing else.
+        let gone = |steps: &mut Vec<Step>| {
+            if instead { steps.drain(..).next() } else { None }
+        };
         match self.input? {
             Input::Key(_) => self.change_key(|key| {
+                let gone = gone(steps_mut(key, part));
                 steps_mut(key, part).push(step);
                 let face = if part == AGAIN {
                     &mut key.again.get_or_insert_default().face
                 } else {
                     &mut key.face
                 };
-                if part != HOLD && part != DOUBLE && *face == Face::default() {
+                if part != HOLD
+                    && part != DOUBLE
+                    && (*face == Face::default() || gone.is_some_and(|gone| as_dressed(face, &gone)))
+                {
                     *face = ready;
                 }
             }),
             Input::Dial(_) => self.change_dial(|dial| {
+                let gone = gone(dial_steps_mut(dial, part));
                 dial_steps_mut(dial, part).push(step);
-                if dial.face == Face::default() {
+                if dial.face == Face::default() || gone.is_some_and(|gone| as_dressed(&dial.face, &gone)) {
                     dial.face = ready;
                 }
             }),
+        }
+    }
+
+    /// It does nothing any more, and loses the picture that said what it did.
+    fn clear_steps(&mut self) -> Option<RequestBody> {
+        self.form.clear();
+        let part = self.part;
+        match self.input? {
+            Input::Key(_) => self.change_key(|key| {
+                let gone = std::mem::take(steps_mut(key, part));
+                let bare = gone.first().is_some_and(|step| as_dressed(&key.face, step));
+                if part == 0 && bare {
+                    key.face = Face::default();
+                }
+            }),
+            Input::Dial(_) => self.change_dial(|dial| dial_steps_mut(dial, part).clear()),
         }
     }
 
@@ -505,7 +698,34 @@ impl DecksView {
             self.part = i32::from(matches!(input, Some(Input::Dial(_))));
             self.input = input;
         }
+        self.instead = false;
         self.form.clear();
+    }
+
+    /// The first keys of each page, in small, as they are on the deck.
+    fn page_marks(&mut self, rows: &mut [DeckPageRow]) {
+        let (Some(info), Some(details)) = (self.info(), &self.details) else {
+            return;
+        };
+        let (keys, all) = (info.shape.keys, info.shape.columns.max(1));
+        let Some(pages) = details.profiles.get(details.profile).map(|known| known.pages.clone()) else {
+            return;
+        };
+        let columns = all.min(5);
+        for (row, page) in rows.iter_mut().zip(pages) {
+            let lines = (0..keys.div_ceil(all).min(2)).flat_map(|line| (0..columns).map(move |at| line * all + at));
+            let marks: Vec<Image> = lines
+                .filter(|key| *key < keys)
+                .map(|key| {
+                    let face = page.faces.iter().find(|(known, _)| *known == key);
+                    let face = face.map_or_else(Face::default, |(_, face)| face.clone());
+                    self.image(&face, "", (40, 40))
+                })
+                .collect();
+            row.marks = ModelRc::new(VecModel::from(marks));
+            row.mark_columns = columns.into();
+            row.used = number(page.faces.len());
+        }
     }
 
     fn show_page(&mut self, page: u16) -> Option<RequestBody> {
@@ -600,6 +820,7 @@ impl DecksView {
                     face: self.face(&face, fitted(info.key), facts),
                     used: key.is_some(),
                     chosen: self.input == Some(Input::Key(index)),
+                    sign: sign_of(&face),
                 }
             })
             .collect();
@@ -611,6 +832,7 @@ impl DecksView {
                     face: self.face(&face, fitted(info.dial_screen), facts),
                     used: dial.is_some(),
                     chosen: self.input == Some(Input::Dial(index)),
+                    sign: sign_of(&face),
                 }
             })
             .collect();
@@ -639,6 +861,7 @@ impl DecksView {
             parent: page.parent.map_or(-1, i32::from),
             chosen: page.id == details.page.id,
             on_deck: shown.is_some_and(|shown| shown.page == page.id),
+            ..DeckPageRow::default()
         };
         profile.pages.iter().map(row).collect()
     }
@@ -694,6 +917,7 @@ impl DecksView {
         let Some(details) = &self.details else {
             return DeckCard {
                 name: info.name.as_str().into(),
+                short: crate::view::gear::model_name(&info.name).into(),
                 ..DeckCard::default()
             };
         };
@@ -712,12 +936,32 @@ impl DecksView {
             None => false,
         };
         let page = &details.page;
+        let dial = match self.input {
+            Some(Input::Dial(dial)) => page.dials.get(&dial).cloned().unwrap_or_default(),
+            _ => Dial::default(),
+        };
+        let turn = turned(&dial.left, &dial.right);
         let used = |part| {
             self.input
                 .is_some_and(|input| !steps_of(details, input, part).is_empty())
         };
         DeckCard {
             name: info.name.as_str().into(),
+            short: crate::view::gear::model_name(&info.name).into(),
+            turn: turn.into(),
+            turn_app: match dial.right.as_slice() {
+                [Step::AppVolume { program, .. }] => short_target(program).into(),
+                _ => SharedString::default(),
+            },
+            press: pressed(&dial.press),
+            tap: pressed(&dial.tap),
+            held: if dial.held_left.is_empty() && dial.held_right.is_empty() {
+                1
+            } else if dial.held_left == faster(&dial.left) && dial.held_right == faster(&dial.right) {
+                0
+            } else {
+                2
+            },
             read: true,
             driven: details.driven,
             works: details.works,
@@ -743,6 +987,7 @@ impl DecksView {
             brightness: details.brightness.into(),
             rest_after: details.rest_after.map_or(0, i32::from),
             rest_clock: details.rest == Rest::Clock,
+            asleep: details.asleep,
             has_glow: info.glow,
             glow: details.glow.map(colour).unwrap_or_default(),
             glowing: details.glow.is_some(),
@@ -758,6 +1003,8 @@ impl DecksView {
                 _ => SharedString::default(),
             },
             profile: number(details.profile),
+            page: page.id.into(),
+            family: family_of(&info.name).into(),
             in_folder: page.parent.map_or(-1, i32::from),
             on_dial: matches!(self.input, Some(Input::Dial(_))),
             chosen: match self.input {
@@ -945,6 +1192,8 @@ impl Controller {
 
     /// One more thing to do was picked.
     fn pick_step(&mut self, kind: &str) {
+        let window = self.window.upgrade();
+        self.decks.instead = window.is_some_and(|window| window.global::<Decks>().get_instead());
         if let Some(step) = plain_step(kind) {
             self.change_deck(|view| view.add_step(kind, step));
             return;
@@ -972,6 +1221,14 @@ impl Controller {
         let kind = self.decks.form.clone();
         let name = text.to_owned();
         let step = match kind.as_str() {
+            "turn-app" => {
+                let program = volume_program(&name);
+                self.change_deck(|view| {
+                    view.form.clear();
+                    view.change_dial(|dial| set_turn(dial, turn_of_app(&program)))
+                });
+                return;
+            }
             "folder" => {
                 let name = name.clone();
                 self.change_deck(|view| {
@@ -1146,7 +1403,8 @@ impl Controller {
             update_list(page.get_keys(), keys, |list| page.set_keys(list));
             update_list(page.get_dials(), dials, |list| page.set_dials(list));
         }
-        let rows = view.page_rows();
+        let mut rows = view.page_rows();
+        view.page_marks(&mut rows);
         let above = rows.iter().find(|row| row.chosen).map(|row| row.parent);
         let strip = rows.iter().filter(|row| Some(row.parent) == above).cloned().collect();
         update_list(page.get_strip(), strip, |list| page.set_strip(list));
@@ -1289,6 +1547,54 @@ pub fn connect(window: &AppWindow) {
             view.change_key(|key| key.again = None)
         });
     });
+    page.on_clear_steps(|| change(DecksView::clear_steps));
+    page.on_add_timer(|minutes| {
+        with_controller(|controller| {
+            let window = controller.window.upgrade();
+            controller.decks.instead = window.is_some_and(|window| window.global::<Decks>().get_instead());
+            let minutes = u16::try_from(minutes).unwrap_or(1);
+            controller.change_deck(|view| view.add_step("timer", Step::Timer { minutes }));
+        });
+    });
+    page.on_set_turn(|kind| {
+        if let Some(steps) = turn(&kind) {
+            change(|view| {
+                view.form.clear();
+                view.change_dial(|dial| set_turn(dial, steps))
+            });
+        } else {
+            with_controller(|controller| controller.pick_step("turn-app"));
+        }
+    });
+    // Its parts: pressed, or touched on its screen.
+    page.on_set_press(|part, what| {
+        change(|view| {
+            view.change_dial(|dial| {
+                let step = match what {
+                    0 => vec![mute_of(dial)],
+                    1 => vec![Step::Media { usage: 0xCD }],
+                    4 => vec![Step::VolumeTo {
+                        program: program_of(dial),
+                        percent: HALF,
+                    }],
+                    5 => program_of(dial)
+                        .map(|program| Step::OpenProgram { program })
+                        .into_iter()
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                *dial_steps_mut(dial, part) = step;
+            })
+        });
+    });
+    page.on_set_faster(|on| {
+        change(|view| {
+            view.change_dial(|dial| {
+                let times = |steps: &[Step]| if on { faster(steps) } else { Vec::new() };
+                (dial.held_left, dial.held_right) = (times(&dial.left), times(&dial.right));
+            })
+        });
+    });
     page.on_set_random(|on| change(|view| view.change_key(|key| key.random = on)));
     page.on_pick(|kind| with_controller(|controller| controller.pick_step(&kind)));
     page.on_add(|| with_controller(Controller::add_deck_step));
@@ -1342,7 +1648,18 @@ pub fn connect(window: &AppWindow) {
         face(|face| face.size = [Size::Small, Size::Medium, Size::Large][at(size).min(2)]);
     });
     page.on_set_live(|live| {
-        face(|face| face.live = live.checked_sub(1).and_then(|live| Live::ALL.get(at(live))).copied());
+        face(|face| {
+            let live = live.checked_sub(1).and_then(|live| Live::ALL.get(at(live))).copied();
+            // Alone on its key, it is written large.
+            if live.is_some() && face.text.is_empty() && face.icon.is_none() && face.picture.is_none() {
+                face.place = Place::Middle;
+                face.size = match live {
+                    Some(Live::Date | Live::Track) => Size::Medium,
+                    _ => Size::Large,
+                };
+            }
+            face.live = live;
+        });
     });
     page.on_set_ink(|ink| face(|face| face.ink = colour_from(ink)));
     page.on_set_ground(|ground| face(|face| face.ground = colour_from(ground)));
@@ -1440,6 +1757,7 @@ pub fn connect(window: &AppWindow) {
             view.edit(Edit::RestAfter { minutes })
         });
     });
+    page.on_set_asleep(|on| change(|view| view.edit(Edit::Sleep { on })));
     page.on_set_rest_clock(|clock| {
         change(|view| {
             let rest = if clock { Rest::Clock } else { Rest::Dark };
@@ -1535,6 +1853,50 @@ mod tests {
         assert_eq!(bench.page().keys[&3].face.text, "Mon jeu");
         bench.does(|view| view.change_key(|key| *key = Key::default()));
         assert!(!bench.page().keys.contains_key(&3));
+    }
+
+    #[test]
+    fn another_action_takes_the_place_of_the_only_one() {
+        let mut bench = Bench::new(0);
+        bench.view.select(Some(Input::Key(6)));
+        bench.view.instead = true;
+        bench.does(|view| view.add_step("sleep", Step::Sleep));
+        let key = &bench.page().keys[&6];
+        assert_eq!(
+            (key.press.as_slice(), key.face.icon.as_deref()),
+            (&[Step::Sleep][..], Some("sleep"))
+        );
+        // A colour of the user's own stays.
+        bench.does(|view| view.change_face(|face| face.ground = Colour([1, 2, 3])));
+        bench.view.instead = true;
+        bench.does(|view| view.add_step("back", Step::Back));
+        let key = &bench.page().keys[&6];
+        assert_eq!((key.press.len(), key.face.ground), (1, Colour([1, 2, 3])));
+        bench.does(DecksView::clear_steps);
+        assert!(bench.page().keys[&6].press.is_empty());
+    }
+
+    #[test]
+    fn what_goes_with_turning_a_dial_follows_it() {
+        for kind in TURNS {
+            let [left, right] = turn(kind).unwrap();
+            assert_eq!(turned(&[left], &[right]), kind);
+        }
+        let mut dial = Dial {
+            press: vec![Step::Media { usage: 0xE2 }],
+            ..Dial::default()
+        };
+        set_turn(&mut dial, turn("volume").unwrap());
+        (dial.held_left, dial.held_right) = (faster(&dial.left), faster(&dial.right));
+        set_turn(&mut dial, turn_of_app("spotify.exe"));
+        assert_eq!(turned(&dial.left, &dial.right), "app");
+        assert_eq!(dial.face.text, "spotify");
+        assert_eq!(dial.held_right, faster(&dial.right));
+        let mute = Step::AppVolume {
+            program: "spotify.exe".to_owned(),
+            by: 0,
+        };
+        assert_eq!((dial.press, pressed(&dial.tap)), (vec![mute], 2));
     }
 
     #[test]

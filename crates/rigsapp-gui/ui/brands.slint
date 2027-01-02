@@ -72,35 +72,26 @@ export component BrandedName inherits HorizontalLayout {
 // docs/apercu/rigsapp.svg, on a grid of 32. Its colours are its own, whatever the theme.
 export component AppLogo {
     in property <length> size: 40px;
-    property <length> unit: root.size / 32;
+    in property <color> tint: #B082F7;
+    property <length> unit: root.size / 24;
 
     width: root.size;
     height: root.size;
     accessible-role: none;
-    Rectangle {
-        x: root.unit;
-        y: root.unit;
-        width: 30 * root.unit;
-        height: 30 * root.unit;
-        border-radius: 6 * root.unit;
-        border-width: 1px;
-        border-color: #3b3e41;
-        background: #1b1d1f;
-    }
-    for slider in [{ y: 10, handle: 18 }, { y: 20, handle: 10 }]: Rectangle {
+    for slider in [{ y: 6, handle: 14, whole: 20 }, { y: 16, handle: 6, whole: 20 }]: Rectangle {
         Rectangle {
-            x: 6 * root.unit;
+            x: 2 * root.unit;
             y: slider.y * root.unit;
-            width: 20 * root.unit;
+            width: slider.whole * root.unit;
             height: 2 * root.unit;
-            background: #6a6d70;
+            background: root.tint.with-alpha(0.45);
         }
         Rectangle {
-            x: 6 * root.unit;
+            x: 2 * root.unit;
             y: slider.y * root.unit;
-            width: (slider.handle - 4) * root.unit;
+            width: slider.handle * root.unit;
             height: 2 * root.unit;
-            background: #b082f7;
+            background: root.tint;
         }
         Rectangle {
             x: slider.handle * root.unit;
@@ -108,7 +99,7 @@ export component AppLogo {
             width: 4 * root.unit;
             height: 10 * root.unit;
             border-radius: root.unit;
-            background: #eff0f2;
+            background: #F7F2EE;
         }
     }
 }

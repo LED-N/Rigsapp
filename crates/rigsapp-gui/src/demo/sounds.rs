@@ -17,14 +17,13 @@ impl DemoSounds {
             playing: Vec::new(),
             made: 0,
         };
-        // The number pad: 1, 2, 3…
-        for (name, icon, length_ms, usage) in [
-            ("Klaxon", "horn", 1_400, Some(0x59)),
-            ("Applaudissements", "party", 5_200, Some(0x5A)),
-            ("Roulement de tambour", "drum", 4_100, Some(0x5B)),
-            ("Tada", "trophy", 1_900, None),
-            ("Grillons", "sleep", 7_600, None),
-            ("Musique d'attente", "music", 64_000, Some(0x5C)),
+        for (name, icon, length_ms, (usage, modifiers)) in [
+            ("Applaudir", "party", 5_200, (0x59, 0)),
+            ("Klaxon", "horn", 1_400, (0x5A, 0)),
+            ("Rire", "laugh", 2_600, (0x5B, 0)),
+            ("Tambour", "drum", 4_100, (0x5C, 0)),
+            ("Victoire", "trophy", 1_900, (0x5D, 0)),
+            ("Criquets", "sleep", 7_600, (0x5E, 0)),
         ] {
             let sound = sounds.add(name, length_ms);
             let given = sounds.board.edit(Edit::Icon {
@@ -32,11 +31,9 @@ impl DemoSounds {
                 icon: icon.to_owned(),
             });
             debug_assert!(given.is_ok(), "{given:?}");
-            if let Some(usage) = usage {
-                let shortcut = Some(Trigger { usage, modifiers: 0 });
-                let given = sounds.board.edit(Edit::Shortcut { sound, shortcut });
-                debug_assert!(given.is_ok(), "{given:?}");
-            }
+            let shortcut = Some(Trigger { usage, modifiers });
+            let given = sounds.board.edit(Edit::Shortcut { sound, shortcut });
+            debug_assert!(given.is_ok(), "{given:?}");
         }
         sounds
     }

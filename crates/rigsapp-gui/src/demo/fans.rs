@@ -1,6 +1,7 @@
 //! Made-up coolers and fans for `--demo`, which turn the way the service would have them.
 
-use rigsapp_core::cooling::{Channel, Choices, Follower, Heat, Left, Order, Place, Unit};
+use super::word;
+use rigsapp_core::cooling::{Channel, Choices, Follower, Heat, Left, Mode, Order, Place, Source, Unit};
 use rigsapp_ipc::{CoolingDetails, FanHelper, ReplyBody, RequestBody};
 
 fn channel(id: &str, number: u8, pump: bool, rpm: u16, speed: u8) -> Channel {
@@ -77,6 +78,9 @@ pub fn details() -> CoolingDetails {
     );
     CoolingDetails {
         processor_c: Some(54.0),
+        processor_w: Some(65.0),
+        board_c: Some(38.0),
+        memory_c: Some(41.0),
         graphics_c: Some(61.0),
         helper: FanHelper::Ready,
         units: vec![cooler, hub, board, card],
@@ -91,13 +95,42 @@ pub static HELPER: std::sync::Mutex<FanHelper> = std::sync::Mutex::new(FanHelper
 
 pub struct DemoFans {
     details: CoolingDetails,
+    /// As they were at first: how fast each turns at a speed.
+    before: CoolingDetails,
     marked: Choices,
+}
+
+/// A usual PC, its fans named by its user.
+fn usual() -> CoolingDetails {
+    let mut all = details();
+    all.units.remove(1);
+    all.units[1].channels.truncate(1);
+    all.units[1].channels[0].unmoved = false;
+    all.units[2].channels.truncate(1);
+    let name = |all: &mut CoolingDetails, unit: &str, channel: &str, name: &str| {
+        let choice = rigsapp_core::cooling::Choice {
+            name: Some(name.to_owned()),
+            mode: if channel == "pump" { Mode::Own } else { Mode::Balanced },
+            source: (unit == "h100i" && channel != "pump").then_some(Source::Processor),
+            ..Default::default()
+        };
+        let choices = all.choices.entry(unit.to_owned()).or_default();
+        choices.insert(channel.to_owned(), choice);
+    };
+    all.units[0].channels.insert(1, channel("middle", 3, false, 1033, 46));
+    name(&mut all, "h100i", "fan1", word("Avant, en haut", "Front, top"));
+    name(&mut all, "h100i", "middle", word("Avant, au milieu", "Front, middle"));
+    name(&mut all, "h100i", "fan2", word("Avant, en bas", "Front, bottom"));
+    name(&mut all, "board", "fan1", word("Arrière", "Rear"));
+    all
 }
 
 impl DemoFans {
     pub fn new() -> Self {
+        let details = if crate::demo::whole() { details() } else { usual() };
         Self {
-            details: details(),
+            before: details.clone(),
+            details,
             marked: Choices::new(),
         }
     }
@@ -122,8 +155,7 @@ impl DemoFans {
     }
 
     fn turn(&mut self) {
-        let usual = details();
-        for (unit, before) in self.details.units.iter_mut().zip(&usual.units) {
+        for (unit, before) in self.details.units.iter_mut().zip(&self.before.units) {
             let whole = unit.clone();
             let heat = Heat {
                 processor: self.details.processor_c,

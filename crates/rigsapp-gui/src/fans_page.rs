@@ -54,6 +54,14 @@ fn place_of(mode: &Mode) -> i32 {
     }
 }
 
+fn place_name(place: Place) -> &'static str {
+    match place {
+        Place::Usb => "usb",
+        Place::Motherboard => "motherboard",
+        Place::Graphics => "graphics",
+    }
+}
+
 /// The fan's temperature is one of a liquid: other curves, another range.
 fn is_liquid(source: Source) -> bool {
     matches!(source, Source::Liquid | Source::Probe { .. })
@@ -250,7 +258,28 @@ impl FansView {
             settable: channel.settable,
             stalled: channel.stalled,
             unmoved: channel.unmoved,
+            unit: self.units().iter().position(|one| one.key == unit.key).unwrap_or(0) as i32,
+            row: (unit.channels.iter().position(|one| one.id == channel.id)).unwrap_or(0) as i32,
+            of: Default::default(),
+            place: place_name(unit.place).into(),
         }
+    }
+
+    /// The fans of every device; those that would have the same name say whose they are.
+    fn all(&self) -> Vec<FanRow> {
+        let mut rows: Vec<FanRow> = (self.units().iter())
+            .flat_map(|unit| unit.channels.iter().map(|channel| self.row(unit, channel)))
+            .collect();
+        let named = |row: &FanRow| (row.name.clone(), row.number, row.pump, row.place == "graphics");
+        let names: Vec<_> = rows.iter().map(named).collect();
+        for row in &mut rows {
+            if names.iter().filter(|name| **name == named(row)).count() > 1
+                && let Some(unit) = self.units().get(row.unit as usize)
+            {
+                row.of = crate::view::gear::model_name(&unit.name).into();
+            }
+        }
+        rows
     }
 
     fn unit_row(&self, unit: &Unit) -> FanUnit {
@@ -259,12 +288,7 @@ impl FansView {
         let first = modes.next().unwrap_or(0);
         let details = self.details.as_ref();
         FanUnit {
-            place: match unit.place {
-                Place::Usb => "usb",
-                Place::Motherboard => "motherboard",
-                Place::Graphics => "graphics",
-            }
-            .into(),
+            place: place_name(unit.place).into(),
             name: crate::view::gear::model_name(&unit.name).into(),
             celsius: degrees(match unit.place {
                 Place::Usb => unit.liquid_c,
@@ -555,6 +579,10 @@ impl Controller {
         let rows: Vec<_> = shown
             .map(|unit| unit.channels.iter().map(|channel| view.row(unit, channel)).collect())
             .unwrap_or_default();
+        let all = view.all();
+        let turning = all.iter().position(|fan| !fan.pump && fan.rpm > 0);
+        page.set_turning(turning.map_or(-1, |at| at as i32));
+        update_list(page.get_all(), all, |list| page.set_all(list));
         update_list(page.get_units(), units, |list| page.set_units(list));
         update_list(page.get_rows(), rows, |list| page.set_rows(list));
         page.set_unit(unit);
@@ -576,6 +604,17 @@ impl Controller {
         }
         page.set_card(card);
         let details = view.details.as_ref();
+        window
+            .global::<crate::Host>()
+            .set_processor(degrees(details.and_then(|details| details.processor_c)));
+        let host = window.global::<crate::Host>();
+        host.set_memory_warm(degrees(details.and_then(|details| details.memory_c)));
+        host.set_board_warm(degrees(details.and_then(|details| details.board_c)));
+        host.set_watts(
+            details
+                .and_then(|details| details.processor_w)
+                .map_or(0, |watts| watts.round() as i32),
+        );
         page.set_read(details.is_some());
         page.set_error(view.error.as_str().into());
         page.set_can_undo(!view.ahead.is_empty() || details.is_some_and(|details| details.can_undo));

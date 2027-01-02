@@ -3,25 +3,28 @@
 //!
 //! The methods are the controller's (see `keyboard_page.rs`).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use rigsapp_audio::sound_file;
 use rigsapp_core::actions::Trigger;
 use rigsapp_core::soundboard::{Board, Edit, ICONS, Kept, Refused};
 use rigsapp_ipc::{ReplyBody, RequestBody, SoundsDetails};
-use slint::{ComponentHandle, Image, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 
 use crate::decks_page::{ask_file, icon_picture};
 use crate::keys::{Capture, Captured, KeyNames};
 use crate::{
-    AppWindow, Controller, MICROPHONE_PAGE, SoundIcon, SoundRow, SoundsEditor, has_buttons, sync_rows, with_controller,
+    AppWindow, Controller, MICROPHONE_PAGE, SoundIcon, SoundRow, SoundsEditor, has_buttons, sync_rows, voice_art,
+    with_controller,
 };
 
 /// The side of an icon in a tile, then among those to choose (`soundboard.slint`), before the
 /// display's scale. The renderer does not smooth a picture it resizes: each is drawn at its size.
-const TILE_ICON: f32 = 28.0;
+const TILE_ICON: f32 = 18.0;
 const CHOICE_ICON: f32 = 22.0;
 
 /// Whose shortcut the next key is.
@@ -43,6 +46,9 @@ pub struct SoundsState {
     /// The icons drawn so far, and the scale of the display they were drawn for.
     icons: HashMap<String, Image>,
     scale: f32,
+    /// What each sound looks like, read from its file once.
+    shapes: RefCell<HashMap<String, SharedString>>,
+    demo: bool,
     /// As the service last said: another one, and the board is read again.
     revision: Option<u64>,
     /// The sound whose settings show, by its ID; empty: none.
@@ -60,6 +66,13 @@ pub struct SoundsState {
 }
 
 impl SoundsState {
+    pub fn new(demo: bool) -> Self {
+        Self {
+            demo,
+            ..Self::default()
+        }
+    }
+
     fn board(&self) -> Option<&Board> {
         self.details.as_ref().map(|details| &details.board)
     }
@@ -136,6 +149,26 @@ impl SoundsState {
         }
     }
 
+    fn shape(&self, id: &str) -> SharedString {
+        if let Some(shape) = self.shapes.borrow().get(id) {
+            return shape.clone();
+        }
+        let shape = if self.demo {
+            let place = self
+                .board()
+                .and_then(|board| board.sounds.iter().position(|sound| sound.id == id));
+            Some(voice_art::made_up_sound(place.unwrap_or(0)))
+        } else {
+            Board::folder()
+                .ok()
+                .and_then(|folder| sound_file::path_of(&folder, id))
+                .and_then(|file| voice_art::sound_line(&file))
+        };
+        let shape = SharedString::from(shape.unwrap_or_default());
+        self.shapes.borrow_mut().insert(id.to_owned(), shape.clone());
+        shape
+    }
+
     fn row(&self, sound: &Kept, names: &KeyNames) -> SoundRow {
         let taken = self
             .details
@@ -157,6 +190,7 @@ impl SoundsState {
             looped: sound.looped,
             playing: self.playing.contains(&sound.id),
             progress: self.progress(sound),
+            shape: self.shape(&sound.id),
         }
     }
 }
@@ -254,6 +288,10 @@ pub fn connect(window: &AppWindow, state: &SoundsState) {
     editor.on_set_hear_volume(|percent| {
         let percent = u8::try_from(percent).unwrap_or(50);
         with_controller(|controller| controller.edit_sounds(Edit::HearVolume { percent }));
+    });
+    editor.on_set_all_volume(|percent| {
+        let percent = u8::try_from(percent).unwrap_or(50);
+        with_controller(|controller| controller.edit_sounds(Edit::AllVolume { percent }));
     });
 }
 
@@ -481,6 +519,7 @@ impl Controller {
         editor.set_read(state.details.is_some());
         editor.set_hear(board.hear);
         editor.set_hear_volume(board.hear_volume.into());
+        editor.set_all_volume(board.all_volume.into());
         editor.set_stop_shortcut(shortcut_text(board.stop, &self.key_names).into());
         let details = state.details.as_ref();
         editor.set_stop_taken(details.is_some_and(|details| details.stop_taken));

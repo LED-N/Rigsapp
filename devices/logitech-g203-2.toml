@@ -13,9 +13,9 @@ product_id = 0xC09D
 untested = true
 
 buttons = [
-    { index = 0, id = "left", name = "Left button", fr = "Bouton gauche", position = { view = "top", x = 0.32, y = 0.16 } },
-    { index = 1, id = "right", name = "Right button", fr = "Bouton droit", position = { view = "top", x = 0.70, y = 0.16 } },
-    { index = 2, id = "middle", name = "Wheel click", fr = "Clic de la molette", position = { view = "top", x = 0.50, y = 0.14 } },
+    { index = 0, id = "left", name = "Left click", fr = "Clic gauche", position = { view = "top", x = 0.32, y = 0.16 } },
+    { index = 1, id = "right", name = "Right click", fr = "Clic droit", position = { view = "top", x = 0.70, y = 0.16 } },
+    { index = 2, id = "middle", name = "Wheel click", fr = "Clic molette", position = { view = "top", x = 0.50, y = 0.14 } },
     { index = 3, id = "g4", name = "G4 (back)", fr = "G4 (précédent)", position = { view = "left", x = 0.52, y = 0.36 } },
     { index = 4, id = "g5", name = "G5 (forward)", fr = "G5 (suivant)", position = { view = "left", x = 0.36, y = 0.34 } },
     { index = 5, id = "dpi", name = "G6 (DPI)", fr = "G6 (DPI)", position = { view = "top", x = 0.50, y = 0.36 } },

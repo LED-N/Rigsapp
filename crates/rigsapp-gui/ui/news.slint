@@ -1,64 +1,109 @@
 // What a new version brings, once after an update (`src/news.rs`), and again from the settings.
 
 import { ScrollView } from "std-widgets.slint";
-import { AppLogo } from "brands.slint";
 import { Glyph } from "glyph.slint";
+import { Look } from "look.slint";
+import { Arrives, Cycle } from "motion.slint";
 import { Theme } from "theme.slint";
-import { PrimaryButton } from "widgets.slint";
+import { EffectPicture, Selector } from "parts.slint";
+import { IconButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
+
+export struct NewsNote {
+    title: string,
+    text: string,
+    // What it is about: its picture, and where to see it. "": nothing.
+    about: string,
+}
 
 export struct NewsOfVersion {
     version: string,
-    new: [string],
-    fixed: [string],
+    new: [NewsNote],
+    fixed: [NewsNote],
 }
 
 export global WhatsNew {
     in-out property <bool> open;
     in property <[NewsOfVersion]> versions;
+    in property <[string]> names;
     // This version has something to say.
     in property <bool> known;
     callback show();
     callback close();
+    // Closes it, and opens the page a note is about.
+    callback look(string);
 }
 
-component Notes inherits VerticalLayout {
-    in property <string> title;
-    in property <string> icon;
-    in property <color> hue;
-    in property <[string]> notes;
+// What a note is about, at a glance.
+component NotePicture inherits Rectangle {
+    in property <string> about;
+    property <string> kind: root.about == "updates" || root.about == "" ? "" : root.about;
 
-    spacing: 8px;
-    HorizontalLayout {
-        alignment: start;
-        spacing: 8px;
-        Glyph {
-            name: root.icon;
-            hue: root.hue;
-            side: 20px;
-        }
-        Text {
-            text: root.title;
-            color: Theme.text;
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            vertical-alignment: center;
+    width: 128px;
+    height: 74px;
+    border-radius: Look.round;
+    clip: true;
+    background: root.about == "case" ? #0E0D10 : Look.dye(root.kind).wall;
+    if root.about == "looks": EffectPicture {
+        effect: "preset:rainbow";
+        playing: true;
+    }
+    if root.about == "sorted": VerticalLayout {
+        for look in ["preset:aurora", "preset:disco", "preset:embers"]: EffectPicture {
+            effect: look;
+            playing: true;
         }
     }
-    // Under the title, not under its icon.
-    VerticalLayout {
-        padding-left: 28px;
-        spacing: 8px;
-        for note in root.notes: Text {
-            text: note;
-            color: Theme.text-soft;
-            wrap: word-wrap;
+    // Two fans, lit light by light.
+    if root.about == "case": Rectangle {
+        spin := Cycle { length: 4s; }
+        for side in 2: Rectangle {
+            x: 6px + side * 60px;
+            width: 56px;
+            for spot in 12: Rectangle {
+                property <angle> turn: (spot * 30 + spin.at * 360) * 1deg;
+                x: 28px + cos(self.turn) * 23px - 4.5px;
+                y: 37px + sin(self.turn) * 23px - 4.5px;
+                width: 9px;
+                height: 9px;
+                border-radius: 4.5px;
+                background: hsv(spot * 30, 0.7, 1);
+            }
+            Rectangle {
+                x: 21px;
+                y: 30px;
+                width: 14px;
+                height: 14px;
+                border-radius: 7px;
+                background: #3A3640;
+            }
         }
     }
+    if root.about != "looks" && root.about != "sorted" && root.about != "case": Glyph {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        side: 34px;
+        name: root.about == "updates" ? "cloud-arrow-down" // icon
+            : root.about == "mouse" ? "mouse" // icon
+            : root.about == "headset" ? "headphones" // icon
+            : root.about == "microphone" ? "microphone" // icon
+            : root.about == "keyboard" ? "keyboard" // icon
+            : root.about == "lights" ? "lightbulb" // icon
+            : "sparkle"; // icon
+        hue: Look.dye(root.kind).tint;
+    }
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
 }
 
 // Over the whole window while it is open. A click beside it does not close it: it shows once.
 export component NewsPanel {
-    property <length> inner: min(460px, root.width - 40px) - 48px;
+    property <length> outer: min(660px, root.width - 40px);
+    property <length> inner: root.outer - 48px;
+    property <int> shown;
+    property <NewsOfVersion> news: WhatsNew.versions[root.shown];
 
     init => {
         keys.focus();
@@ -78,6 +123,14 @@ export component NewsPanel {
             if (event.text == Key.UpArrow) {
                 scroll.content-y = min(0px, scroll.content-y + 40px);
             }
+            if (event.text == Key.LeftArrow && root.shown > 0) {
+                root.shown -= 1;
+                scroll.content-y = 0px;
+            }
+            if (event.text == Key.RightArrow && root.shown < WhatsNew.versions.length - 1) {
+                root.shown += 1;
+                scroll.content-y = 0px;
+            }
             // Nothing under it answers.
             accept
         }
@@ -85,36 +138,81 @@ export component NewsPanel {
     Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: root.inner + 48px;
+        width: root.outer;
         height: head.preferred-height + scroll.height + foot.preferred-height;
-        border-radius: 6px;
+        border-radius: 14px;
         border-width: 1px;
-        border-color: Theme.control-border;
-        background: Theme.panel;
+        border-color: #FFFFFF1F;
+        background: Look.sheet;
         accessible-role: groupbox;
         accessible-label: @tr("What’s new");
         TouchArea { }
-        head := HorizontalLayout {
+        head := VerticalLayout {
             y: 0px;
+            width: 100%;
             height: self.preferred-height;
-            padding: 24px;
-            padding-bottom: 20px;
-            spacing: 14px;
-            AppLogo { size: 40px; }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 14px;
+                height: 62px;
                 Text {
                     text: @tr("What’s new");
                     color: Theme.text;
-                    font-size: Theme.title-size;
-                    font-weight: 600;
+                    font-size: 20px;
+                    font-weight: 650;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
                 }
-                if WhatsNew.versions.length == 1: Text {
-                    text: "RigsApp " + WhatsNew.versions[0].version;
-                    color: Theme.text-label;
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        commands: "M6 6l12 12M18 6L6 18";
+                        label: @tr("Close");
+                        clicked => { WhatsNew.close(); }
+                    }
                 }
             }
+            Line { }
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                height: 58px;
+                Text {
+                    text: "Rigsapp " + root.news.version;
+                    color: Theme.text;
+                    font-size: 17px;
+                    font-weight: 650;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                // Many were missed.
+                if WhatsNew.versions.length > 4: VerticalLayout {
+                    alignment: center;
+                    Selector {
+                        width: 150px;
+                        options: WhatsNew.names;
+                        current: root.shown;
+                        label: @tr("Version");
+                        chosen(index) => {
+                            root.shown = index;
+                            scroll.content-y = 0px;
+                        }
+                    }
+                }
+                if WhatsNew.versions.length > 1 && WhatsNew.versions.length <= 4: VerticalLayout {
+                    alignment: center;
+                    Segments {
+                        options: WhatsNew.names;
+                        current: root.shown;
+                        label: @tr("Version");
+                        chosen(index) => {
+                            root.shown = index;
+                            scroll.content-y = 0px;
+                        }
+                    }
+                }
+            }
+            Line { }
         }
         scroll := ScrollView {
             x: 24px;
@@ -125,37 +223,83 @@ export component NewsPanel {
             list := VerticalLayout {
                 x: 0px;
                 width: root.inner;
-                spacing: 24px;
-                for news in WhatsNew.versions: VerticalLayout {
-                    spacing: 18px;
-                    if WhatsNew.versions.length > 1: Text {
-                        text: "RigsApp " + news.version;
-                        color: Theme.text-label;
-                        font-weight: 600;
+                for note[place] in root.news.new: Arrives {
+                    value: root.shown;
+                    down: 18px;
+                    place: place;
+                    HorizontalLayout {
+                        padding-top: 14px;
+                        padding-bottom: 14px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: center;
+                            NotePicture { about: note.about; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: note.title;
+                                color: Theme.text;
+                                font-size: 15px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            if note.text != "": Text {
+                                text: note.text;
+                                color: Look.quiet;
+                                font-size: 13.3px;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if note.about == "looks" || note.about == "sorted" || note.about == "case" || note.about == "lights" || note.about == "updates": VerticalLayout {
+                            alignment: center;
+                            SecondaryButton {
+                                text: note.about == "looks" ? @tr("Try it") : @tr("See");
+                                clicked => { WhatsNew.look(note.about); }
+                            }
+                        }
                     }
-                    if news.new.length > 0: Notes {
-                        title: @tr("Added");
-                        icon: "sparkle";
-                        hue: Theme.accent;
-                        notes: news.new;
+                    Line { }
+                }
+                if root.news.fixed.length > 0: Text {
+                    height: 50px;
+                    text: @tr("Fixed");
+                    color: Theme.text;
+                    font-size: 15px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                for note in root.news.fixed: HorizontalLayout {
+                    padding-bottom: 11px;
+                    spacing: 11px;
+                    VerticalLayout {
+                        alignment: start;
+                        Glyph { name: "check-circle"; side: 19px; hue: Theme.ok; } // icon
                     }
-                    if news.fixed.length > 0: Notes {
-                        title: @tr("Fixed");
-                        icon: "check-circle";
-                        hue: Theme.ok;
-                        notes: news.fixed;
+                    Text {
+                        text: note.title;
+                        color: Theme.text-soft;
+                        font-size: 14px;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
                     }
                 }
             }
         }
         foot := HorizontalLayout {
             y: parent.height - self.height;
+            width: 100%;
             height: self.preferred-height;
             padding: 24px;
-            padding-top: 20px;
+            padding-top: 16px;
+            padding-bottom: 20px;
             alignment: end;
             PrimaryButton {
                 text: @tr("Got it");
+                min-height: 40px;
                 clicked => {
                     WhatsNew.close();
                 }

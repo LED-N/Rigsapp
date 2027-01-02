@@ -15,6 +15,7 @@ pub mod clip;
 pub mod presets;
 mod scenery;
 pub mod scenes;
+pub mod senses;
 
 use std::collections::BTreeMap;
 use std::f32::consts::{PI, TAU};
@@ -29,7 +30,7 @@ use crate::matches::{Painting, Role, Roles};
 
 pub use clip::{Clip, Film};
 pub use presets::{PRESETS, Preset, preset, usual};
-pub use scenes::{Canvas, Painted, SCENES, Scene, scene};
+pub use scenes::{Canvas, Painted, SCENES, SIMPLE, Scene, scene};
 
 /// The most colours of one effect.
 pub const MAX_STOPS: usize = 8;

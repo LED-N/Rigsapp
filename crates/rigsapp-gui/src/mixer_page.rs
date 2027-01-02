@@ -1,7 +1,11 @@
 //! The mixer owns no service or microphone state. Audio session keys and endpoint
 //! IDs stay on a dedicated worker. Slint receives short-lived numeric handles.
 use crate::app_icon::{self, Picture};
-use crate::{AppWindow, MixLevel, MixTrack, Mixer};
+use crate::{AppWindow, MixLevel, MixTrack, Mixer, view, volumes_page, with_controller};
+use rigsapp_core::matches::Game;
+use rigsapp_core::mix_rules::MixRules;
+use rigsapp_core::program_names::is_voice_chat;
+use rigsapp_ipc::RequestBody;
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -23,12 +27,12 @@ struct Row {
     icon: Option<Picture>,
     output: String,
     system: bool,
-    /// Edge plays inside this program: whether it does now.
-    embedded: Option<bool>,
     volume: i32,
     muted: bool,
     level: MixLevel,
     destination: String,
+    /// How loud it is there.
+    copy_volume: i32,
     eligible: Vec<i32>,
 }
 
@@ -116,11 +120,31 @@ fn show(window: &AppWindow, state: View) {
     let none = m.get_none();
     m.set_ready(true);
     m.set_error(state.error.into());
+    // The one that talks gives its name to what puts it in front.
+    let talker = state.tracks.iter().find(|track| kind(&track.program) == "talk");
+    m.set_talker(
+        talker
+            .map(|track| shown_name(&track.program))
+            .unwrap_or_default()
+            .into(),
+    );
     m.set_copies(state.copies);
-    let embedding = embedding(&state.tracks);
-    window
-        .global::<crate::Music>()
-        .set_embedding(shown_name(embedding).into());
+    let outputs = state.outputs.iter().map(|(_, name)| name.as_str().into()).collect();
+    m.set_outputs(kept(Some(&m.get_outputs()), outputs));
+    let (models, kinds): (Vec<_>, Vec<_>) = state
+        .outputs
+        .iter()
+        .map(|(_, name)| {
+            let model = volumes_page::model(name);
+            let known = view::gear::heard(model, window.get_navigation().iter());
+            (
+                slint::SharedString::from(model),
+                slint::SharedString::from(sounds_from(name, &known.kind)),
+            )
+        })
+        .unzip();
+    m.set_output_models(kept(Some(&m.get_output_models()), models));
+    m.set_output_kinds(kept(Some(&m.get_output_kinds()), kinds));
     let (shown, others): (Vec<_>, Vec<_>) = state.tracks.into_iter().partition(|t| t.shown);
     if let Some(tracks) = updated(&m.get_tracks(), shown, &state.outputs, &none) {
         m.set_tracks(tracks);
@@ -166,10 +190,12 @@ fn updated(
             icon: t.icon.map(slint::Image::from_rgba8_premultiplied).unwrap_or_default(),
             output: t.output.into(),
             system: t.system,
+            kind: kind(&t.program).into(),
             placeable: t.placeable,
             volume: t.volume,
             muted: t.muted,
             destination: t.destination.into(),
+            copy_volume: t.copy_volume,
             choice: going.map_or(0, |index| index as i32),
             choices: kept(old.as_ref().map(|old| &old.choices), choices),
             keys: kept(old.as_ref().map(|old| &old.keys), keys),
@@ -186,21 +212,6 @@ fn updated(
     } else {
         Some(model(tracks))
     }
-}
-
-/// The program in which Edge plays: what Windows says of the music names Edge then. Empty when
-/// there is none, or several of which none plays alone.
-fn embedding(tracks: &[Row]) -> &str {
-    let alone = |playing: bool| {
-        let mut names = tracks
-            .iter()
-            .filter(|track| track.embedded.is_some_and(|active| active || !playing))
-            .map(|track| track.program.as_str())
-            .filter(|name| !name.is_empty());
-        let first = names.next()?;
-        names.all(|name| name == first).then_some(first)
-    };
-    alone(true).or_else(|| alone(false)).unwrap_or_default()
 }
 
 /// The same list when nothing changed: the menu open on it stays.
@@ -220,6 +231,69 @@ pub fn shown_name(program: &str) -> String {
     }
 }
 
+/// What a program is for, when it is a known one: it gives its column its colour.
+fn kind(program: &str) -> &'static str {
+    const MUSIC: [&str; 9] = [
+        "spotify",
+        "deezer",
+        "itunes",
+        "applemusic",
+        "tidal",
+        "amazon music",
+        "vlc",
+        "foobar2000",
+        "wmplayer",
+    ];
+    // Without the name of a known game, that is how the big engines call theirs.
+    const GAME: [&str; 9] = [
+        "valorant-win64-shipping",
+        "genshinimpact",
+        "gta5",
+        "gta5_enhanced",
+        "robloxplayerbeta",
+        "rainbowsix",
+        "eldenring",
+        "fortnite",
+        "bg3",
+    ];
+    let name = program.to_lowercase();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    if is_voice_chat(name) {
+        "talk"
+    } else if MUSIC.contains(&name) {
+        "music"
+    } else if GAME.contains(&name)
+        || name.ends_with("-win64-shipping")
+        || name.ends_with("-wingdk-shipping")
+        // Java plays other things too.
+        || Game::of_program(&format!("{name}.exe")).is_some_and(|game| game != Game::Minecraft)
+    {
+        "game"
+    } else {
+        ""
+    }
+}
+
+/// What an output is: "headset", "screen" (by its cable) or "speakers".
+fn sounds_from(name: &str, kind: &str) -> &'static str {
+    let name = name.to_lowercase();
+    let says = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    if kind == "headset" || says(&["headphone", "headset", "casque", "écouteur"]) {
+        "headset"
+    } else if says(&[
+        "nvidia high",
+        "nvidia output",
+        "amd high definition",
+        "intel(r) display",
+        "hdmi",
+        "displayport",
+    ]) {
+        "screen"
+    } else {
+        "speakers"
+    }
+}
+
 /// Stands for a program without an icon.
 fn letter(program: &str) -> String {
     program.chars().take(1).flat_map(char::to_uppercase).collect()
@@ -231,6 +305,8 @@ enum Action {
     Glance(bool),
     Volume(i32, i32),
     Mute(i32, bool),
+    /// On its second output.
+    CopyVolume(i32, i32),
     Start(i32, i32),
     Stop(i32),
     /// In the list, or among the others.
@@ -271,6 +347,8 @@ pub fn connect(window: &AppWindow) {
     let cmd = send.clone();
     mixer.on_mute(move |id, v| cmd(Action::Mute(id, v)));
     let cmd = send.clone();
+    mixer.on_copy_volume(move |id, v| cmd(Action::CopyVolume(id, v)));
+    let cmd = send.clone();
     mixer.on_copy(move |id, out| {
         cmd(Action::Stop(id));
         if out >= 0 {
@@ -278,8 +356,30 @@ pub fn connect(window: &AppWindow) {
         }
     });
     let cmd = send.clone();
+    mixer.on_copy_to(move |track, output| {
+        let place = track.choices.iter().position(|name| name == output);
+        if let Some(key) = place.and_then(|place| track.keys.row_data(place)) {
+            cmd(Action::Stop(track.id));
+            cmd(Action::Start(track.id, key));
+        }
+    });
+    let cmd = send.clone();
     mixer.on_place(move |id, shown| cmd(Action::Place(id, shown)));
     mixer.on_stop_all(move || send(Action::StopAll));
+    let rules = {
+        let weak = window.as_weak();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                let mixer = window.global::<Mixer>();
+                let rules = MixRules {
+                    talk_first: mixer.get_talk_first(),
+                    even: mixer.get_even(),
+                };
+                with_controller(|c| c.studio(RequestBody::SetMixRules { rules }));
+            }
+        }
+    };
+    mixer.on_rules_changed(rules);
     mixer.on_windows(move || {
         if !demo {
             let _ = std::process::Command::new("explorer.exe")
@@ -307,26 +407,92 @@ pub fn connect(window: &AppWindow) {
 }
 
 fn demo_worker(rx: Receiver<Action>, side: &AtomicU32, post: impl Fn(Update) -> bool) {
-    // Two that play, one that never did, and Windows' own sounds.
-    let mut levels = [74, 52, 100, 30];
+    // Two that play, one that never did, and Windows' own sounds; or the usual PC of the
+    // pictures of the new design, whose sounds move.
+    let usual = !crate::demo::whole();
+    let names = if usual {
+        ["Discord", "Spotify", "fortnite", ""]
+    } else {
+        ["Spotify", "fortnite", "ScreenApp", ""]
+    };
+    let mut levels = if usual { [73, 42, 80, 24] } else { [74, 52, 100, 30] };
+    let mut copies = [100, 60, 80, 100];
     let mut mute = [false; 4];
-    let mut copied = [false; 4];
-    let mut shown = [true, true, false, true];
+    let mut copied = [false, usual, false, false];
+    let mut shown = [true, true, usual, true];
+    let playing = if usual {
+        [0.86, 0.66, 0.57, 0.74]
+    } else {
+        [0.52, 0.27, 0.0, 0.0]
+    };
+    let can = if usual { 0..4 } else { 0..2 };
+    let mut outputs = vec![
+        (1, "Speakers (HyperX Cloud Alpha Wireless)".to_owned()),
+        (2, "Speakers (Realtek Audio)".to_owned()),
+    ];
+    if usual {
+        outputs.push((3, "LG UltraGear (NVIDIA High Definition Audio)".to_owned()));
+    }
+    let mut places = [String::new(), outputs[1].1.clone(), String::new(), String::new()];
     let mut icon = None;
-    for action in rx {
+    let started = Instant::now();
+    let mut watched = false;
+    loop {
+        // Asleep but for the commands, unless its sounds move.
+        let action = if usual && watched {
+            match rx.recv_timeout(Duration::from_millis(60)) {
+                Err(RecvTimeoutError::Timeout) => {
+                    let time = started.elapsed().as_secs_f32();
+                    let moved = (0..4)
+                        .filter(|&i| shown[i])
+                        .map(|i| {
+                            let beat =
+                                (time * (2.1 + i as f32 * 0.7) + i as f32).sin() * (time * 5.3 + i as f32 * 2.0).sin();
+                            MixLevel {
+                                level: if mute[i] {
+                                    0.0
+                                } else {
+                                    (playing[i] + beat * 0.14).clamp(0.0, 1.0)
+                                },
+                                sounding: !mute[i],
+                            }
+                        })
+                        .collect();
+                    if !post(Update::Levels(moved)) {
+                        break;
+                    }
+                    continue;
+                }
+                answer => answer.ok(),
+            }
+        } else {
+            rx.recv().ok()
+        };
+        let Some(action) = action else { break };
         match action {
-            Action::Watch(false) | Action::Glance(false) => continue,
+            Action::Watch(on) | Action::Glance(on) => {
+                watched = on;
+                if !on {
+                    continue;
+                }
+            }
             Action::Volume(i, v) if (0..4).contains(&i) => levels[i as usize] = v,
+            Action::CopyVolume(i, v) if (0..4).contains(&i) => copies[i as usize] = v,
             Action::Mute(i, v) if (0..4).contains(&i) => mute[i as usize] = v,
-            Action::Start(i, 2) if (0..2).contains(&i) => copied[i as usize] = true,
+            Action::Start(i, to) if can.contains(&i) && to > 1 => {
+                copied[i as usize] = true;
+                if let Some((_, name)) = outputs.iter().find(|(id, _)| *id == to) {
+                    places[i as usize].clone_from(name);
+                }
+            }
             Action::Place(i, v) if (0..4).contains(&i) => shown[i as usize] = v,
             Action::Stop(i) if (0..4).contains(&i) => copied[i as usize] = false,
             Action::StopAll => copied.fill(false),
             _ => {}
         }
-        // The second one has none.
+        // Only the first one has one.
         let icon = icon.get_or_insert_with(|| app_icon::made_up([0x4F, 0xB8, 0x7A], side.load(Ordering::Relaxed)));
-        let tracks = ["Spotify", "fortnite", "ScreenApp", ""]
+        let tracks = names
             .into_iter()
             .enumerate()
             .map(|(i, name)| Row {
@@ -335,29 +501,26 @@ fn demo_worker(rx: Receiver<Action>, side: &AtomicU32, post: impl Fn(Update) -> 
                 placeable: true,
                 program: name.into(),
                 icon: (i == 0).then(|| icon.clone()),
-                output: "Speakers (HyperX Cloud Alpha Wireless)".into(),
+                output: outputs[usize::from(usual && i == 3)].1.clone(),
                 system: i == 3,
-                embedded: None,
                 volume: levels[i],
                 muted: mute[i],
                 level: MixLevel {
-                    level: if mute[i] { 0.0 } else { [0.52, 0.27, 0.0, 0.0][i] },
-                    sounding: i < 2 && !mute[i],
+                    level: if mute[i] { 0.0 } else { playing[i] },
+                    sounding: playing[i] > 0.0 && !mute[i],
                 },
-                destination: if copied[i] {
-                    "Speakers (Realtek Audio)".into()
+                destination: if copied[i] { places[i].clone() } else { String::new() },
+                copy_volume: copies[i],
+                eligible: if can.contains(&(i as i32)) {
+                    outputs.iter().map(|(id, _)| i32::from(*id > 1)).collect()
                 } else {
-                    String::new()
+                    Vec::new()
                 },
-                eligible: if i < 2 { vec![0, 1] } else { Vec::new() },
             })
             .collect();
         if !post(Update::Tracks(View {
             tracks,
-            outputs: vec![
-                (1, "Speakers (HyperX Cloud Alpha Wireless)".into()),
-                (2, "Speakers (Realtek Audio)".into()),
-            ],
+            outputs: outputs.clone(),
             copies: copied.iter().filter(|v| **v).count() as i32,
             error: "",
         })) {
@@ -374,19 +537,21 @@ mod live {
 
     /// Between two readings of the levels. Windows wakes a thread every 15.6 ms: two of them.
     const LEVELS: Duration = Duration::from_millis(30);
-    /// Between two lists of the sessions: on the mixer page, then for a copy, then for the home page.
+    /// Between two lists of the sessions: on the mixer page, then for a copy, then for the menu.
     const TRACKS: Duration = Duration::from_millis(500);
     const COPIES: Duration = Duration::from_millis(2000);
     const HOME: Duration = Duration::from_millis(5000);
 
-    /// How long the home page listens closely when it opens: what plays shows at once.
-    const FIRST: Duration = Duration::from_millis(400);
+    /// Between two readings of the levels for the menu's small columns.
+    const GLANCES: Duration = Duration::from_millis(60);
 
     struct Route {
         stream: CopyStream,
         name: String,
         destination: String,
         key: Key,
+        /// 0 to 100, whatever the volume of the program itself.
+        volume: u8,
     }
 
     /// A row: an application, and its sessions' places in the snapshot.
@@ -424,7 +589,7 @@ mod live {
             if let Some(known) = self.sessions.get(&channel.key) {
                 return known.clone();
             }
-            let icon = app_icon::program_file(channel.program_id()).and_then(|file| {
+            let icon = rigsapp_core::process_list::program_file(channel.program_id()).and_then(|file| {
                 let side = self.side;
                 self.files
                     .entry(file)
@@ -451,8 +616,6 @@ mod live {
         error: &'static str,
         visible: bool,
         glanced: bool,
-        /// The home page has just opened.
-        listens_until: Option<Instant>,
     }
     impl Desk {
         fn new() -> Self {
@@ -470,7 +633,6 @@ mod live {
                 error: "",
                 visible: false,
                 glanced: false,
-                listens_until: None,
             }
         }
 
@@ -483,19 +645,12 @@ mod live {
             self.visible || self.glanced
         }
 
-        /// The levels are read one after the other, not now and then.
-        fn listens(&self) -> bool {
-            self.visible || (self.glanced && self.listens_until.is_some_and(|end| Instant::now() < end))
-        }
-
         fn watched(&mut self) {
-            if !self.visible {
+            if !self.seen() {
                 self.needles.clear();
-            }
-            if !self.seen()
-                && let Some(meters) = &mut self.meters
-            {
-                meters.rest();
+                if let Some(meters) = &mut self.meters {
+                    meters.rest();
+                }
             }
         }
 
@@ -508,7 +663,6 @@ mod live {
                 }
                 Action::Glance(show) => {
                     self.glanced = show;
-                    self.listens_until = show.then(|| Instant::now() + FIRST);
                     self.watched();
                     return;
                 }
@@ -519,6 +673,7 @@ mod live {
                 }
                 Action::Volume(id, _)
                 | Action::Mute(id, _)
+                | Action::CopyVolume(id, _)
                 | Action::Stop(id)
                 | Action::Place(id, _)
                 | Action::Start(id, _) => id,
@@ -566,6 +721,8 @@ mod live {
                                     name: out.name.clone(),
                                     destination: out.id.clone(),
                                     key: c.key.clone(),
+                                    // As loud as it was: nobody is startled.
+                                    volume: c.volume,
                                 },
                             );
                         }
@@ -579,6 +736,14 @@ mod live {
                         self.routes.remove(&c.process_id());
                     }
                 }
+                Action::CopyVolume(_, v) => {
+                    for c in sessions {
+                        if let Some(route) = self.routes.get_mut(&c.process_id()) {
+                            route.volume = v.clamp(0, 100) as u8;
+                            route.stream.set_volume(route.volume, c.volume);
+                        }
+                    }
+                }
                 Action::Place(_, shown) => self.shelf.place(&app.name, shown),
                 Action::Volume(_, _) | Action::Mute(_, _) => {
                     let change = match action {
@@ -590,6 +755,12 @@ mod live {
                     let mut done = false;
                     for c in sessions {
                         done |= mixer::change(&c.key, change).is_ok();
+                        // What is copied follows the program: brought back to its own.
+                        if let Change::Volume(own) = change
+                            && let Some(route) = self.routes.get(&c.process_id())
+                        {
+                            route.stream.set_volume(route.volume, own);
+                        }
                     }
                     if !done {
                         self.error = "session";
@@ -695,14 +866,11 @@ mod live {
                     },
                     output: names.join(", "),
                     system: first.system,
-                    embedded: sessions
-                        .iter()
-                        .any(|c| c.embedded)
-                        .then(|| sessions.iter().any(|c| c.embedded && c.active)),
                     volume: volume.into(),
                     muted,
                     level: self.needles.get(&app).map(|n| n.shown(now)).unwrap_or_default(),
                     destination: route.map(|r| r.name.clone()).unwrap_or_default(),
+                    copy_volume: route.map_or(100, |r| r.volume.into()),
                     eligible,
                 });
                 self.apps.push(App {
@@ -762,8 +930,10 @@ mod live {
                 let Ok(action) = rx.recv() else { break };
                 desk.apply(action)
             } else {
-                let wait = if desk.listens() {
+                let wait = if desk.visible {
                     LEVELS
+                } else if desk.glanced {
+                    GLANCES
                 } else {
                     every.saturating_sub(listed.elapsed())
                 };
@@ -774,9 +944,12 @@ mod live {
                 }
             }
             let mut last_volume = HashMap::new();
+            let mut last_copy = HashMap::new();
             for action in rx.try_iter() {
                 if let Action::Volume(id, v) = action {
                     last_volume.insert(id, v);
+                } else if let Action::CopyVolume(id, v) = action {
+                    last_copy.insert(id, v);
                 } else {
                     desk.apply(action)
                 }
@@ -784,8 +957,11 @@ mod live {
             for (id, v) in last_volume {
                 desk.apply(Action::Volume(id, v))
             }
+            for (id, v) in last_copy {
+                desk.apply(Action::CopyVolume(id, v))
+            }
             // Nobody looks at the needles any longer: they fall, instead of staying where they were.
-            if !desk.visible && !shown.is_empty() {
+            if !desk.seen() && !shown.is_empty() {
                 let still = vec![MixLevel::default(); shown.len()];
                 shown.clear();
                 if !post(Update::Levels(still)) {
@@ -814,7 +990,7 @@ mod live {
                     }
                 }
                 // Silence redraws nothing.
-                else if desk.visible && levels != shown {
+                else if levels != shown {
                     shown.clone_from(&levels);
                     if !post(Update::Levels(levels)) {
                         break;
@@ -830,34 +1006,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn edge_playing_inside_a_program_goes_by_its_name() {
-        let row = |program: &str, embedded| Row {
-            id: 0,
-            shown: true,
-            placeable: true,
-            program: program.into(),
-            icon: None,
-            output: String::new(),
-            system: false,
-            embedded,
-            volume: 100,
-            muted: false,
-            level: MixLevel::default(),
-            destination: String::new(),
-            eligible: Vec::new(),
-        };
-        let (spotify, player, notes) = (
-            row("Spotify", None),
-            row("Player", Some(true)),
-            row("Notes", Some(false)),
-        );
-        assert_eq!(embedding(&[spotify, player, notes]), "Player");
-        assert_eq!(
-            embedding(&[row("Player", Some(false)), row("Player", Some(false))]),
-            "Player"
-        );
-        assert_eq!(embedding(&[row("Player", Some(true)), row("Notes", Some(true))]), "");
-        assert_eq!(embedding(&[row("", Some(true)), row("Spotify", None)]), "");
+    fn an_output_is_known_by_its_name() {
+        for (name, kind, wanted) in [
+            ("Speakers (HyperX Cloud Alpha Wireless)", "headset", "headset"),
+            ("Headphones (Realtek Audio)", "", "headset"),
+            ("LG UltraGear (NVIDIA High Definition Audio)", "", "screen"),
+            ("Speakers (Realtek Audio)", "", "speakers"),
+        ] {
+            assert_eq!(sounds_from(name, kind), wanted, "{name}");
+        }
     }
 
     #[test]

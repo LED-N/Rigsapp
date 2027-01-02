@@ -20,8 +20,12 @@ use slint::{Color, ComponentHandle, SharedString, Timer, TimerMode};
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
 use crate::lights_page::{PACE, period_of, speed_of};
-use crate::lit_scene::{Drawn, Layout, LitScene};
-use crate::{AppWindow, Controller, LightLook, LitPlace, Room, RoomLamp, RoomLink, case_page, drawings, lights_page};
+use crate::lit_scene::LitScene;
+use crate::rig::{self, Piece, Portrait};
+use crate::{
+    AppWindow, Controller, LightLook, LightSync, LitPlace, Paint, Room, RoomLamp, RoomLink, case_page, drawings,
+    lights_page,
+};
 
 pub const PAGE: i32 = 15;
 
@@ -220,6 +224,19 @@ impl RoomView {
             .map(|lamp| (lamp.id.clone(), LampLight { on, ..self.light(lamp) }))
             .collect();
         self.give(lights);
+    }
+
+    /// One lamp alone, whatever is chosen: it lights up at this brightness.
+    fn dim(&mut self, id: &str, brightness: u8) {
+        let light = self.staged().find(|lamp| lamp.id == id && lamp.reachable).map(|lamp| {
+            let light = LampLight {
+                on: true,
+                brightness,
+                ..self.light(lamp)
+            };
+            (lamp.id.clone(), lamp.nearest(&light))
+        });
+        self.give(light.into_iter().collect());
     }
 
     fn choose(&mut self, id: &str) -> Option<Following> {
@@ -488,8 +505,8 @@ impl RoomView {
 
     fn rows(&self) -> Vec<RoomLamp> {
         let following = self.following().0;
-        let places = self.scene.places().map(Some).chain(std::iter::repeat(None));
-        (self.staged().zip(places))
+        let places = self.scene.places().iter().cloned().map(Some);
+        (self.staged().zip(places.chain(std::iter::repeat(None))))
             .map(|(lamp, place)| {
                 let follows = self.follows(lamp);
                 RoomLamp {
@@ -506,6 +523,7 @@ impl RoomView {
                     } else {
                         self.only.as_ref().is_none_or(|only| *only == lamp.id)
                     },
+                    brightness: self.light(lamp).brightness.into(),
                     place: place.unwrap_or_else(LitPlace::default),
                 }
             })
@@ -563,6 +581,16 @@ impl RoomView {
                 }
             })
             .collect()
+    }
+
+    /// As one light, among the devices: that of the first one that is on.
+    pub fn seen_together(&self) -> Option<Shown> {
+        let shown = self.shown();
+        let first = shown.iter().find(|one| one.lit).or(shown.first())?;
+        Some(Shown {
+            span: (0.25, 0.2),
+            ..*first
+        })
     }
 
     fn links(&self) -> Vec<RoomLink> {
@@ -652,18 +680,26 @@ fn effect_name(effect: &str) -> &str {
     }
 }
 
-fn drawing(shape: Shape) -> &'static drawings::Model {
-    let id = match shape {
-        Shape::Bulb => "any-lamp-bulb",
-        Shape::Ceiling => "any-lamp-ceiling",
-        Shape::Spot => "any-lamp-spot",
-        Shape::Table => "any-lamp-table",
-        Shape::Floor => "any-lamp-floor",
-        Shape::Bar => "any-lamp-bar",
-        Shape::Strip => "any-lamp-strip",
-        Shape::Panels => "any-lamp-panels",
-    };
-    drawings::of(id).expect("a drawing for each shape")
+/// The picture of an effect of a lamp, among those of `effect_art.rs`.
+fn effect_art(effect: &str) -> &'static str {
+    match effect {
+        "candle" | "fire" => "fire",
+        "sparkle" | "glisten" => "starlight",
+        "underwater" => "smoke",
+        "cosmos" | "enchant" | "opal" => "fade",
+        "prism" => "wave",
+        _ => "gradient",
+    }
+}
+
+fn portrait(shape: Shape) -> Portrait {
+    match shape {
+        Shape::Bulb | Shape::Ceiling | Shape::Spot => Portrait::Hangs,
+        Shape::Table | Shape::Floor => Portrait::Stands,
+        Shape::Strip => Portrait::Strip,
+        Shape::Bar => Portrait::Model("any-lamp-bar"),
+        Shape::Panels => Portrait::Model("any-lamp-panels"),
+    }
 }
 
 /// From the warmest (0) to the coolest (100): each step as visible as the others.
@@ -770,6 +806,12 @@ impl Controller {
         self.show_room();
     }
 
+    pub(crate) fn follow_lamps(&mut self, on: bool) {
+        self.room.only = None;
+        // Turned on again, all of them follow.
+        self.follow_room((on, BTreeSet::new()));
+    }
+
     fn undo_room(&mut self) {
         let Some((following, sync_on)) =
             (self.room.opened.as_ref()).map(|opened| (opened.following.clone(), opened.sync_on))
@@ -810,20 +852,24 @@ impl Controller {
         page.set_lit(view.lamps().iter().filter(|lamp| view.is_on(lamp)).count() as i32);
         page.set_count(view.lamps().len() as i32);
         page.set_follow(view.following().0);
+        window.global::<LightSync>().set_lamps_follow(view.following().0);
         if window.get_page() != PAGE {
             self.play_room();
+            if lights_page::PAGES.contains(&window.get_page()) {
+                // They are on that scene too.
+                self.show_lights();
+            }
             return;
         }
         page.set_adding(view.adding);
-        let drawn: Vec<Drawn> = (view.staged())
-            .map(|lamp| Drawn {
-                id: lamp.id.clone(),
-                model: drawing(lamp.shape),
-                share: 1.0,
-            })
+        let drawn: Vec<Portrait> = view.staged().map(|lamp| portrait(lamp.shape)).collect();
+        let names = view
+            .staged()
+            .map(|lamp| format!("{} {:?}", lamp.id, lamp.shape))
             .collect();
+        let build = |paint: &Paint<'_>, scale: f32| rig::cards(paint, &drawn, scale);
         if !drawn.is_empty()
-            && let Some(height) = view.scene.lay_out(&window, drawn, Layout::Room)
+            && let Some(height) = view.scene.lay_out(&window, names, build)
         {
             page.set_scene_height(height);
         }
@@ -842,6 +888,10 @@ impl Controller {
         let set = view.set();
         let name = (set.first()).filter(|_| view.only.is_some() || view.lamps().len() == 1);
         page.set_only(name.map_or_else(SharedString::default, |lamp| lamp.name.as_str().into()));
+        page.set_only_id(
+            name.filter(|_| view.only.is_some())
+                .map_or_else(SharedString::default, |lamp| lamp.id.as_str().into()),
+        );
         page.set_settable(!set.is_empty());
         page.set_colours(set.iter().any(|lamp| lamp.colours));
         let points: usize = (set.iter().filter(|lamp| lamp.colours))
@@ -857,6 +907,8 @@ impl Controller {
             _ => None,
         });
         let names = effects.iter().map(|effect| effect_name(effect).into()).collect();
+        let art = effects.iter().map(|effect| effect_art(effect).into()).collect();
+        update_list(page.get_effect_art(), art, |list| page.set_effect_art(list));
         update_list(page.get_effects(), names, |list| page.set_effects(list));
         page.set_effect(playing.map_or(-1, |at| at as i32));
         let (on, scenes) = view.scenes();
@@ -897,6 +949,14 @@ impl Controller {
                 crate::with_controller(|controller| controller.studio(RequestBody::Lamps));
             });
         }
+    }
+
+    /// The lamps, beside the devices: two that hang, and a strip, at most.
+    pub(crate) fn room_piece(&self) -> Option<Piece> {
+        let lamps = self.room.lamps();
+        let strips = lamps.iter().filter(|lamp| lamp.shape == Shape::Strip).count();
+        let hung = (lamps.len() - strips).min(2);
+        (!lamps.is_empty()).then_some(Piece::Lamps(hung, strips > 0))
     }
 
     fn room_seen(&self) -> bool {
@@ -1006,14 +1066,13 @@ pub fn connect(window: &AppWindow) {
             controller.change_room(|view| view.turn(|one| one.id == lamp.as_str(), on));
         });
     });
-    page.on_turn_all(|on| crate::with_controller(|controller| controller.change_room(|view| view.turn(|_| true, on))));
-    page.on_set_follow(|on| {
+    page.on_dim(|lamp, brightness| {
         crate::with_controller(|controller| {
-            controller.room.only = None;
-            // Turned on again, all of them follow.
-            controller.follow_room((on, BTreeSet::new()));
+            controller.change_room(|view| view.dim(&lamp, percent(brightness)));
         });
     });
+    page.on_turn_all(|on| crate::with_controller(|controller| controller.change_room(|view| view.turn(|_| true, on))));
+    page.on_set_follow(|on| crate::with_controller(|controller| controller.follow_lamps(on)));
     page.on_set_tile(|tile| {
         change(|view, light, _| {
             light.glow = match tile {

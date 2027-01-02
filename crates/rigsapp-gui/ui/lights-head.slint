@@ -1,39 +1,18 @@
-// The top of the pages that light things: the devices (13), the inside of the PC (14), the lamps of
-// the room (15). The left column has one entry for all.
+// The top of the pages that light things: all together (13), each device (14), the lamps of the
+// room (15). The menu has one entry for all.
 
 import { Theme } from "theme.slint";
-import { CaseLights } from "case.slint";
-import { Hardware } from "hardware.slint";
-import { LightSync, Looks } from "lights.slint";
-import { PageTitle, SectionBar } from "parts.slint";
-import { Room } from "room.slint";
-import { LinkButton } from "widgets.slint";
+import { SectionBar } from "parts.slint";
 
-export component LightsHead inherits VerticalLayout {
+export component LightsHead inherits Rectangle {
     in-out property <int> page;
-    property <bool> devices: root.page == 13 || LightSync.offered;
-    property <bool> room: root.page == 15 || Room.linked > 0;
-
-    pure function name(pattern: int) -> string {
-        return pattern == 0 ? @tr("Steady") : pattern == 1 ? @tr("Breathing") : pattern == 2 ? @tr("Color cycle") : pattern == 3 ? @tr("Rainbow") : pattern == 4 ? @tr("lights" => "Off") : @tr("Each its own");
-    }
-
-    spacing: 14px;
-    HorizontalLayout {
-        PageTitle {
-            title: @tr("Lights");
-            horizontal-stretch: 1;
-        }
-        if !root.room: LinkButton {
-            text: @tr("Add lamps");
-            clicked => { root.page = 15; }
-        }
-    }
-    if root.devices || root.room: SectionBar {
+    height: 42px;
+    SectionBar {
+        width: 100%;
         tabs: [
-            { id: 13, icon: "mouse", hue: Theme.kind-media, name: @tr("My devices"), value: LightSync.on && LightSync.look-id != "" ? (LightSync.look-open >= 0 ? LightSync.look-name : Looks.name(LightSync.look-id)) : LightSync.on ? root.name(LightSync.pattern) : @tr("Each its own"), there: root.devices },
-            { id: 14, icon: "desktop-tower", hue: Theme.kind-device, name: @tr("In my PC"), value: !CaseLights.offered ? (Hardware.lamps.length > 0 ? @tr("Colors") : @tr("lights" => "None found")) : root.name(CaseLights.look.pattern), there: true },
-            { id: 15, icon: "lamp", hue: Theme.kind-pc, name: @tr("In my room"), value: Room.linked == 0 ? @tr("To link") : Room.follow ? @tr("Same as your devices") : Room.count == 0 ? "" : @tr("{n} of {} on" | "{n} of {} on" % Room.lit, Room.count), there: root.room },
+            { id: 13, icon: "stack", hue: Theme.tint, name: @tr("lights" => "In sync"), value: "", there: true },
+            { id: 14, icon: "desktop-tower", hue: Theme.tint, name: @tr("lights" => "Each device"), value: "", there: true },
+            { id: 15, icon: "lightbulb", hue: Theme.tint, name: @tr("My lamps"), value: "", there: true },
         ];
         current: root.page;
         chosen(page) => { root.page = page; }

@@ -20,10 +20,14 @@ mod devices;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod equalizer;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod felt;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod game_screen;
 #[cfg(windows)]
 mod gamepads;
 mod games;
+#[cfg(windows)]
+mod habits;
 #[cfg(windows)]
 mod hands;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -49,6 +53,8 @@ mod live_game;
 mod logitech;
 mod matches;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod mix_rules;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod mouse;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod mute;
@@ -65,6 +71,7 @@ mod presets;
 mod profiles;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rongyuan;
+mod room;
 mod screen;
 mod screen_pages;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -87,6 +94,8 @@ mod tuned_worker;
 mod updates;
 #[cfg(windows)]
 mod webcams;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod windows_key;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod wireless_headset;
 mod words;

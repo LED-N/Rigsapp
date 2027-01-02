@@ -2035,7 +2035,7 @@ mod tests {
         let left = &details.buttons[0];
         assert_eq!(
             (left.button.as_str(), left.fr.as_deref()),
-            ("left", Some("Bouton gauche"))
+            ("left", Some("Clic gauche"))
         );
         assert_eq!(left.action, ButtonAction::Mouse { buttons: 1 });
         assert_eq!(left.factory, Some(ButtonAction::Mouse { buttons: 1 }));

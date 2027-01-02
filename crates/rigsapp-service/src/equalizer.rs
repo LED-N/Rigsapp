@@ -203,6 +203,54 @@ impl Headphones {
         }
     }
 
+    /// The bands heard now, every one at 0 when it is off; `None`: never set up.
+    pub fn bands(&self) -> Option<[i8; BANDS]> {
+        let choice = self.choice.as_ref()?;
+        Some(if choice.on { choice.bands } else { [0; BANDS] })
+    }
+
+    /// The bands a profile wants, without what the user chose being forgotten: every one at 0
+    /// turns it off. It needs to have been set up once.
+    pub fn set_for_now(&mut self, bands: [i8; BANDS]) -> Result<(), String> {
+        let chosen = Settings::path()
+            .and_then(|path| Settings::load(&path).ok())
+            .and_then(|settings| settings.equalizer);
+        self.choose_for_now(bands, chosen)
+    }
+
+    /// The bands of a profile the user chose, kept as if set in the window.
+    pub fn keep_bands(&mut self, bands: [i8; BANDS]) -> Result<(), String> {
+        if bands != [0; BANDS] {
+            return self.set(true, "", "", &bands);
+        }
+        // Off, the user's own bands stay for when it is on again.
+        let bands = (self.choice.as_ref()).map(|choice| choice.bands);
+        bands.map_or(Ok(()), |bands| self.set(false, "", "", &bands))
+    }
+
+    fn choose_for_now(&mut self, bands: [i8; BANDS], chosen: Option<EqualizerChoice>) -> Result<(), String> {
+        let choice = (self.choice.as_mut()).ok_or_else(|| "the equalizer was never set up".to_owned())?;
+        if bands == [0; BANDS] {
+            choice.on = false;
+            // Shown again when the user turns it back on.
+            if let Some(chosen) = chosen {
+                choice.bands = chosen.bands;
+            }
+            self.running = None;
+            self.said = None;
+            return Ok(());
+        }
+        choice.bands = Bands(bands).clamped().0;
+        choice.on = true;
+        match &self.running {
+            Some(running) => {
+                running.set_bands(Bands(choice.bands));
+                Ok(())
+            }
+            None => self.play(false),
+        }
+    }
+
     fn save(&self, choice: &EqualizerChoice) {
         // Not saved, it still plays until the service stops.
         if let Err(error) = update_settings(|settings| settings.equalizer = Some(choice.clone())) {

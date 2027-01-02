@@ -2,7 +2,7 @@
 mod resources;
 
 fn main() {
-    resources::embed("rigsapp-pad", "RigsApp controller engine");
+    resources::embed("rigsapp-pad", "Rigsapp controller engine");
     println!("cargo:rerun-if-changed=native");
     if std::env::var("CARGO_CFG_WINDOWS").is_err() {
         return;

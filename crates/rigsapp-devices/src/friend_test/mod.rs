@@ -124,7 +124,7 @@ fn read_all() -> Result<Found, Error> {
     let list = HidList::all()?;
     let hidden = Hidden::of(&list);
     let mut text = format!(
-        "RigsApp {}, test for a device nobody tried\n",
+        "Rigsapp {}, test for a device nobody tried\n",
         env!("CARGO_PKG_VERSION")
     );
 
@@ -702,7 +702,7 @@ mod tests {
         );
         let buttons = buttons_in_use(&state, spec);
         assert_eq!(buttons.len(), spec.buttons.len());
-        assert!(buttons[0].starts_with("Bouton gauche : "), "{buttons:?}");
+        assert!(buttons[0].starts_with("Clic gauche : "), "{buttons:?}");
     }
 
     #[test]

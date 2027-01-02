@@ -1,16 +1,21 @@
 // The connected lamps of the room: as they are lit now, all together or one alone, or like the
-// devices; and how they are linked to RigsApp. The third part of the lights page.
+// devices; and how they are linked to Rigsapp. The third part of the lights page.
 //
 // The program fills `Room` and answers its callbacks (`src/room_page.rs`). Nothing is looked for
 // on the network before the user asks.
 
+import { LitPlace } from "types.slint";
+import { Habits } from "habits.slint";
 import { Theme } from "theme.slint";
 import { LineEdit } from "field.slint";
 import { Glyph } from "glyph.slint";
-import { LightLook, LightSync, LitPlace, LookSettings } from "lights.slint";
+import { Inkwell, LightLook, LightSync, SpeedSlider, Strips } from "lights.slint";
+import { Arrives, Motion, Ripples } from "motion.slint";
+import { ColourField } from "mouse.slint";
 import { DrawnModel, ModelDrawing } from "model.slint";
-import { Hint, PageFoot, Rule, Selector, SettingRow, StripTile, SwitchRow, WordSlider } from "parts.slint";
-import { KeyFocus, LinkButton, PrimaryButton, SecondaryButton, Segments, Tip } from "widgets.slint";
+import { Stage } from "stage.slint";
+import { Hint, PageFoot, Selector, SettingRow, StripTile, SwitchRow, WordSlider } from "parts.slint";
+import { KeyFocus, LinkButton, PrimaryButton, SecondaryButton, Segments, Slider, Switch } from "widgets.slint";
 
 export struct RoomLamp {
     id: string,
@@ -21,6 +26,7 @@ export struct RoomLamp {
     reachable: bool,
     // What is chosen below is for it.
     chosen: bool,
+    brightness: float,
     place: LitPlace,
 }
 
@@ -55,6 +61,7 @@ export global Room {
 
     // The lamps set below: the name of the only one, "" for all of them.
     in-out property <string> only;
+    in-out property <string> only-id;
     in-out property <bool> settable;
     // 0 white, 1 a colour, 2 breathing, 3 the colours in turn, 4 a rainbow, 5 its own effect; -1:
     // not the same for all.
@@ -69,6 +76,8 @@ export global Room {
     // The effects these lamps have themselves, and the scenes of their maker's app.
     in-out property <[string]> effects;
     in-out property <int> effect: -1;
+    // The picture of each.
+    in-out property <[string]> effect-art;
     in-out property <[string]> scenes;
     in-out property <int> playing: -1;
 
@@ -97,6 +106,8 @@ export global Room {
     callback choose(string);
     callback choose-all();
     callback turn(string, bool);
+    // Only this one, at this brightness.
+    callback dim(string, float);
     callback turn-all(bool);
     callback set-follow(bool);
     callback set-tile(int);
@@ -122,265 +133,6 @@ export global Room {
     callback unlink(string);
 }
 
-// Beside a lamp's name.
-component Power {
-    in property <string> name;
-    in property <bool> on;
-    in property <bool> enabled;
-    callback clicked();
-    property <string> text: root.on ? @tr("Turn off") : @tr("lamp" => "Turn on");
-
-    width: 22px;
-    height: 22px;
-    accessible-role: switch;
-    accessible-label: root.name;
-    accessible-checkable: true;
-    accessible-checked: root.on;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { root.clicked(); }
-    forward-focus: focus;
-    Glyph {
-        side: 16px;
-        name: "power"; // icon
-        hue: !root.enabled ? Theme.kind-none : touch.has-hover ? Theme.text : root.on ? Theme.kind-pc : Theme.text-label;
-    }
-    focus := KeyFocus {
-        enabled: root.enabled;
-        pressed => { root.clicked(); }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        changed has-hover => {
-            if (self.has-hover) {
-                Tip.show(root.text, root.absolute-position.x + root.width / 2, root.absolute-position.y + root.height + 4px, false);
-            } else {
-                Tip.hide(root.text);
-            }
-        }
-        clicked => {
-            Tip.hide(root.text);
-            root.clicked();
-        }
-    }
-}
-
-component StagedLamp {
-    in property <RoomLamp> lamp;
-    property <LitPlace> place: root.lamp.place;
-    // The name is centred with the icon beside it.
-    property <length> named: min(name.preferred-width, root.place.name-width - 26px);
-    property <bool> told: root.lamp.chosen || touch.has-hover;
-
-    x: root.place.x + root.place.width / 2 - self.width / 2;
-    y: root.place.y;
-    width: max(root.place.width, root.place.name-width);
-    height: root.place.height + 44px;
-    // Not before the scene has places.
-    visible: root.place.width > 0px;
-    accessible-role: button;
-    accessible-label: root.lamp.name;
-    accessible-description: root.lamp.detail;
-    accessible-checkable: true;
-    accessible-checked: root.lamp.chosen;
-    accessible-action-default => { Room.choose(root.lamp.id); }
-    forward-focus: focus;
-
-    focus := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                Room.choose(root.lamp.id);
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { Room.choose(root.lamp.id); }
-    }
-    name := Text {
-        x: (root.width - root.named - 26px) / 2;
-        y: root.place.height + 8px;
-        width: root.named;
-        text: root.lamp.name;
-        font-weight: 600;
-        color: root.told ? Theme.text : Theme.text-label;
-        overflow: elide;
-    }
-    Power {
-        x: name.x + root.named + 4px;
-        y: name.y + name.height / 2 - 11px;
-        name: root.lamp.name;
-        on: root.lamp.on;
-        enabled: root.lamp.reachable;
-        clicked => { Room.turn(root.lamp.id, !root.lamp.on); }
-    }
-    Text {
-        x: (root.width - self.width) / 2;
-        y: root.place.height + 26px;
-        width: root.place.name-width;
-        text: root.lamp.detail;
-        font-size: Theme.small-size;
-        color: Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    if focus.has-focus: Rectangle {
-        x: (root.width - self.width) / 2;
-        y: root.height - 1px;
-        width: 24px;
-        height: 2px;
-        background: Theme.accent;
-    }
-}
-
-component RoomScene {
-    in property <length> room;
-    // In pixels of the screen: another screen may show as much, but finer.
-    property <float> pixels: root.room / 1phx;
-
-    changed pixels => { Room.arrange(root.room); }
-    init => { Room.arrange(root.room); }
-    height: Room.scene-height;
-    Image {
-        x: 0px;
-        y: 0px;
-        // On whole pixels: it is only copied.
-        width: self.source.width * 1phx;
-        height: self.source.height * 1phx;
-        source: Room.scene;
-    }
-    for lamp in Room.lamps: StagedLamp { lamp: lamp; }
-}
-
-component Tiles {
-    property <brush> whites: @linear-gradient(90deg, #FFB25C 0%, #FFE3BC 45%, #FFFFFF 70%, #D8E6FF 100%);
-    property <[{ tile: int, text: string, effect: string }]> all: Room.rainbow ? [
-        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
-        { tile: 1, text: @tr("Color"), effect: "fixed" },
-        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
-        { tile: 3, text: @tr("Color cycle"), effect: "cycle" },
-        { tile: 4, text: @tr("Rainbow"), effect: "wave" },
-    ] : Room.colours ? [
-        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
-        { tile: 1, text: @tr("Color"), effect: "fixed" },
-        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
-        { tile: 3, text: @tr("Color cycle"), effect: "cycle" },
-    ] : [
-        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
-        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
-    ];
-    property <int> count: root.all.length;
-    property <int> columns: root.width >= root.count * 130px ? root.count : root.count == 5 ? 3 : 2;
-    property <length> step: (root.width + 10px) / root.columns;
-
-    height: ceil(root.count / root.columns) * 98px - 10px;
-    for one[index] in root.all: StripTile {
-        x: mod(index, root.columns) * root.step;
-        y: floor(index / root.columns) * 98px;
-        width: root.step - 10px;
-        tall: 48px;
-        text: one.text;
-        chosen: Room.tile == one.tile;
-        strip: root.whites;
-        effect: one.effect;
-        first: Room.colours ? Room.look.colour : #FFD9A0;
-        clicked => { Room.set-tile(one.tile); }
-    }
-}
-
-component Brightness inherits WordSlider {
-    label-width: 90px;
-    text: @tr("Brightness");
-    low: @tr("Dark");
-    high: @tr("Bright");
-    minimum: 1;
-    value: Room.look.brightness;
-    changed(value) => { Room.set-brightness(value); }
-}
-
-component Tint inherits WordSlider {
-    label-width: 90px;
-    text: @tr("lamp" => "Tint");
-    low: @tr("Warm");
-    high: @tr("Cool");
-    coloured: true;
-    colours: @linear-gradient(90deg, #FFB25C 0%, #FFE3BC 45%, #FFFFFF 70%, #D8E6FF 100%);
-    value: Room.tint;
-    changed(value) => { Room.set-tint(value); }
-}
-
-component LampSettings inherits VerticalLayout {
-    in property <length> room;
-    property <bool> wide: root.room >= 636px;
-    property <length> half: (root.room - 40px) / 2;
-
-    spacing: 14px;
-    HorizontalLayout {
-        Text {
-            text: Room.only != "" ? Room.only : Room.room > 0 ? Room.rooms[Room.room] : @tr("All the lamps");
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            color: Theme.text;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
-        }
-        if Room.only != "" && !Room.follow && Room.lamps.length > 1: LinkButton {
-            text: @tr("Set all the lamps");
-            clicked => { Room.choose-all(); }
-        }
-    }
-    Tiles { width: root.room; }
-    if Room.tile == 0 && root.wide: HorizontalLayout {
-        spacing: 40px;
-        if Room.tints: Tint { width: root.half; }
-        Brightness { width: root.half; }
-        if !Room.tints: Rectangle { }
-    }
-    if Room.tile == 0 && !root.wide: VerticalLayout {
-        spacing: 8px;
-        if Room.tints: Tint { }
-        Brightness { }
-    }
-    if Room.tile >= 1 && Room.tile <= 4 && (Room.colours || Room.tile > 2): LookSettings {
-        room: root.room;
-        look: Room.look;
-        set-colour(colour) => { Room.set-colour(colour); }
-        type-colour(text) => { Room.type-colour(text); }
-        set-speed(value) => { Room.set-speed(value); }
-        set-brightness(value) => { Room.set-brightness(value); }
-    }
-    // A white lamp breathes without a colour to choose.
-    if (Room.tile == 2 && !Room.colours) || Room.tile == 5: HorizontalLayout {
-        spacing: 40px;
-        if Room.tile == 2: WordSlider {
-            horizontal-stretch: 1;
-            label-width: 90px;
-            text: @tr("Speed");
-            low: @tr("Slow");
-            high: @tr("Fast");
-            default-value: 40;
-            value: Room.look.speed;
-            changed(value) => { Room.set-speed(value); }
-        }
-        Brightness { horizontal-stretch: 1; }
-    }
-    if Room.effects.length > 0: SettingRow {
-        text: Room.only != "" ? @tr("The lamp’s own effects") : @tr("The lamps’ own effects");
-        detail: @tr("The lamp plays it by itself, even with RigsApp closed.");
-        Selector {
-            width: 220px;
-            label: @tr("The lamps’ own effects");
-            placeholder: @tr("lamp effect" => "None");
-            options: Room.effects;
-            current: Room.effect;
-            chosen(index) => { Room.set-effect(index); }
-        }
-    }
-}
-
 // What a bridge or a lamp that no longer answers needs.
 component LinkTroubles inherits VerticalLayout {
     spacing: 6px;
@@ -392,8 +144,8 @@ component LinkTroubles inherits VerticalLayout {
                 color: Theme.warning;
                 wrap: word-wrap;
                 vertical-alignment: center;
-                text: link.problem == "refused" ? @tr("{} no longer lets RigsApp in.", link.name)
-                    : link.problem == "stranger" ? @tr("Another device answers in place of {}. RigsApp doesn’t talk to it.", link.name)
+                text: link.problem == "refused" ? @tr("{} no longer lets Rigsapp in.", link.name)
+                    : link.problem == "stranger" ? @tr("Another device answers in place of {}. Rigsapp doesn’t talk to it.", link.name)
                     : @tr("{} doesn’t answer. Check that it’s plugged in and on the same network as this PC.", link.name);
             }
             if link.problem != "silent": LinkButton {
@@ -404,7 +156,7 @@ component LinkTroubles inherits VerticalLayout {
     }
 }
 
-// A bridge linked by an earlier RigsApp, which did not ask for all it needs.
+// A bridge linked by an earlier Rigsapp, which did not ask for all it needs.
 component SmootherAgain inherits VerticalLayout {
     for link in Room.links: VerticalLayout {
         if link.smoother-again: SettingRow {
@@ -420,74 +172,365 @@ component SmootherAgain inherits VerticalLayout {
     }
 }
 
-component RoomView inherits VerticalLayout {
-    in property <length> room;
-    // The lamps can do as something.
-    property <bool> followable: LightSync.devices.length > 0 || Room.follow;
+// A lamp: its light, its name, its switch and its brightness.
+component LampCard {
+    in property <RoomLamp> lamp;
+    in property <length> unit;
+    property <bool> only: Room.only-id == root.lamp.id;
+    x: root.lamp.place.x;
+    y: root.lamp.place.y;
+    width: root.lamp.place.width;
+    height: root.lamp.place.height;
+    // Not before the scene has places.
+    visible: root.lamp.place.width > 0px;
+    accessible-role: button;
+    accessible-label: root.lamp.name;
+    accessible-description: root.lamp.detail;
+    accessible-checkable: true;
+    accessible-checked: root.lamp.chosen;
+    accessible-action-default => { Room.choose(root.lamp.id); }
+    forward-focus: focus;
 
-    spacing: 16px;
+    Rectangle {
+        border-radius: 12px;
+        background: root.only ? Theme.tint.with-alpha(0.14) : touch.has-hover ? #FFFFFF14 : #FFFFFF0B;
+        border-width: root.only || focus.has-focus ? 1.5px : 0px;
+        border-color: focus.has-focus ? Theme.text : Theme.tint;
+        animate background { duration: 140ms; }
+    }
+    focus := KeyFocus { pressed => { Room.choose(root.lamp.id); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Room.choose(root.lamp.id); }
+    }
+    Text {
+        x: 10px;
+        y: 162 * root.unit;
+        width: parent.width - 20px;
+        height: 40 * root.unit;
+        text: root.lamp.name;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    Switch {
+        x: (parent.width - self.width) / 2;
+        y: 208 * root.unit;
+        label: root.lamp.name;
+        checked: root.lamp.on;
+        enabled: root.lamp.reachable;
+        toggled(on) => { Room.turn(root.lamp.id, on); }
+    }
+    Slider {
+        x: 12px;
+        y: 242 * root.unit;
+        width: parent.width - 24px;
+        opacity: root.lamp.on ? 1 : 0.3;
+        label: @tr("Brightness of {}", root.lamp.name);
+        minimum: 1;
+        maximum: 100;
+        value: root.lamp.brightness;
+        enabled: root.lamp.reachable;
+        changed(value) => { Room.dim(root.lamp.id, value); }
+    }
+}
+
+component RoomScene {
+    in property <length> room;
+    // In pixels of the screen: another screen may show as much, but finer.
+    property <float> pixels: root.room / 1phx;
+    property <float> there: Motion.device(60, 560);
+
+    changed pixels => { Room.arrange(root.room); }
+    init => { Room.arrange(root.room); }
+    height: Room.scene-height;
+    Rectangle {
+        y: (1 - root.there) * 24px;
+        opacity: min(1, root.there * 1.3);
+        for lamp in Room.lamps: LampCard {
+            lamp: lamp;
+            unit: root.room / 740;
+        }
+        Image {
+            x: 0px;
+            y: 0px;
+            // On whole pixels: it is only copied.
+            width: self.source.width * 1phx;
+            height: self.source.height * 1phx;
+            source: Room.scene;
+        }
+    }
+}
+
+// The lights the lamps chosen can show; or the scenes of their maker's app.
+component LampTiles inherits VerticalLayout {
+    in property <length> room;
+    property <bool> scenes;
+    property <brush> whites: @linear-gradient(90deg, #FFB25C 0%, #FFE3BC 45%, #FFFFFF 70%, #D8E6FF 100%);
+    property <[{ tile: int, text: string, effect: string }]> all: Room.rainbow || (Room.follow && !Room.settable) ? [
+        { tile: 4, text: @tr("Rainbow"), effect: "rainbow" },
+        { tile: 3, text: @tr("Color cycle"), effect: "cycle" },
+        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
+        { tile: 1, text: @tr("Color"), effect: "fixed" },
+        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
+    ] : Room.colours ? [
+        { tile: 3, text: @tr("Color cycle"), effect: "cycle" },
+        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
+        { tile: 1, text: @tr("Color"), effect: "fixed" },
+        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
+    ] : [
+        { tile: 2, text: @tr("Breathing"), effect: "breathing" },
+        { tile: 0, text: @tr("lamp" => "White"), effect: "" },
+    ];
+    // Chosen while they do as the devices: they stop.
+    function alone() {
+        if (Room.follow && !Room.settable) {
+            Room.set-follow(false);
+        }
+    }
+
+    alignment: start;
+    spacing: 12px;
+    HorizontalLayout {
+        height: 36px;
+        spacing: 16px;
+        if Room.scenes.length > 0: Segments {
+            options: [@tr("lamps" => "Looks"), @tr("Hue scenes")];
+            label: @tr("Lights");
+            current: root.scenes ? 1 : 0;
+            chosen(index) => { root.scenes = index == 1; }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: Room.only != "" ? Room.only : Room.scenes.length > 0 ? "" : @tr("Looks for the room");
+            font-size: 17.3px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if Room.only != "" && Room.lamps.length > 1 && !Room.follow: LinkButton {
+            text: @tr("Set all the lamps");
+            clicked => { Room.choose-all(); }
+        }
+    }
+    if !root.scenes || Room.scenes.length == 0: Strips {
+        width: root.room;
+        count: root.all.length + Room.effects.length;
+        for one[index] in root.all: StripTile {
+            x: mod(index, parent.columns) * parent.step;
+            y: floor(index / parent.columns) * parent.pitch;
+            width: parent.step - 10px;
+            tall: 41px;
+            name-size: 12.5px;
+            text: one.text;
+            chosen: Room.settable && Room.tile == one.tile;
+            strip: root.whites;
+            effect: one.effect;
+            first: Room.colours ? Room.look.colour : #FFD9A0;
+            clicked => {
+                root.alone();
+                Room.set-tile(one.tile);
+            }
+        }
+        for name[at] in Room.effects: StripTile {
+            property <int> index: root.all.length + at;
+            x: mod(self.index, parent.columns) * parent.step;
+            y: floor(self.index / parent.columns) * parent.pitch;
+            width: parent.step - 10px;
+            tall: 41px;
+            name-size: 12.5px;
+            text: name;
+            chosen: Room.effect == at;
+            effect: Room.effect-art[at];
+            first: #FF9A3C;
+            second: #FFE0A8;
+            clicked => {
+                root.alone();
+                Room.set-effect(at);
+            }
+        }
+    }
+    if root.scenes && Room.scenes.length > 0: Strips {
+        width: root.room;
+        columns: 4;
+        count: Room.scenes.length;
+        for name[index] in Room.scenes: StripTile {
+            x: mod(index, 4) * parent.step;
+            y: floor(index / 4) * parent.pitch;
+            width: parent.step - 10px;
+            tall: 41px;
+            name-size: 12.5px;
+            text: name;
+            strip: mod(index, 4) == 0 ? @linear-gradient(90deg, #FF8A3D 0%, #FFD08A 100%) : mod(index, 4) == 1 ? @linear-gradient(90deg, #FFE9C8 0%, #CFE2FF 100%)
+                : mod(index, 4) == 2 ? @linear-gradient(90deg, #5A2A12 0%, #C96A2A 100%) : @linear-gradient(90deg, #2A62FF 0%, #19E5A0 100%);
+            chosen: Room.playing == index;
+            clicked => { Room.play-scene(index); }
+        }
+    }
+}
+
+component LampSettings inherits VerticalLayout {
+    // The lamps can do as the devices.
+    in property <bool> followable;
+    property <bool> set: Room.settable;
+
     alignment: start;
     if root.followable: SwitchRow {
+        icon: "stack";
+        hue: Theme.tint;
         text: @tr("Same as my devices");
-        detail: Room.follow ? @tr("Your lamps show the same effect as your devices, at the same time. Click a lamp to leave it out.") : @tr("Or set your lamps here, together or one by one.");
+        detail: Room.follow ? @tr("Click a lamp to leave it out.") : "";
         checked: Room.follow;
         toggled(on) => { Room.set-follow(on); }
     }
-    LinkTroubles { }
-    SmootherAgain { }
+    if Room.tints || !root.set: WordSlider {
+        icon: "thermometer";
+        text: @tr("lamp" => "White");
+        value: Room.tint;
+        value-text: Room.tint < 34 ? @tr("white" => "Warm") : Room.tint < 67 ? @tr("white" => "Neutral") : @tr("white" => "Cool");
+        enabled: root.set;
+        changed(value) => { Room.set-tint(value); }
+    }
+    WordSlider {
+        icon: "sun";
+        text: Room.only != "" ? @tr("Brightness") : @tr("All together");
+        value-text: @tr("{}%", round(self.value));
+        minimum: 1;
+        value: Room.look.brightness;
+        enabled: root.set;
+        changed(value) => { Room.set-brightness(value); }
+    }
+    SwitchRow {
+        icon: "moon";
+        hue: Theme.tint;
+        text: @tr("They go off with the PC");
+        checked: Habits.lamps-off;
+        toggled(on) => {
+            Habits.lamps-off = on;
+            Habits.changed();
+        }
+    }
+    if root.set && Room.tile >= 2 && Room.tile <= 4: SpeedSlider {
+        value: Room.look.speed;
+        changed(value) => { Room.set-speed(value); }
+    }
+    if root.set && Room.colours && (Room.tile == 1 || Room.tile == 2): VerticalLayout {
+        padding-top: 12px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: start;
+            Inkwell {
+                columns: 5;
+                side: 44px;
+                gap: 9px;
+                colour: Room.look.colour;
+                picked(colour) => { Room.set-colour(colour); }
+            }
+        }
+        ColourField {
+            colour: Room.look.colour;
+            picked(colour) => { Room.set-colour(colour); }
+            typed(text) => { Room.type-colour(text); }
+        }
+    }
+    VerticalLayout {
+        padding-top: 16px;
+        spacing: 22px;
+        alignment: start;
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                icon: Room.lit > 0 ? "prohibit" : "power"; // icon
+                tight: true;
+                text: Room.lit > 0 ? @tr("Turn everything off") : @tr("Turn everything on");
+                clicked => { Room.turn-all(Room.lit == 0); }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                icon: "lightbulb"; // icon
+                tight: true;
+                text: @tr("Add a lamp");
+                clicked => { Room.add(); }
+            }
+        }
+    }
+}
+
+component RoomView inherits VerticalLayout {
+    in property <length> room;
+    property <bool> wide: root.room >= Stage.wide;
+    property <length> left: root.room - Stage.beside - 35px;
+    // The lamps can do as something.
+    property <bool> followable: LightSync.devices.length > 0 || Room.follow;
+
+    spacing: 12px;
+    alignment: start;
+    VerticalLayout {
+        LinkTroubles { }
+        SmootherAgain { }
+    }
     if Room.error != "": Text {
         text: @tr("The lights couldn’t be changed:") + " " + Room.error;
         color: Theme.warning;
         wrap: word-wrap;
     }
-    if Room.count > 0: HorizontalLayout {
-        spacing: 16px;
-        if Room.rooms.length > 0 && Room.rooms.length <= 5 && root.room > 560px: Segments {
+    if Room.rooms.length > 0: HorizontalLayout {
+        alignment: start;
+        if Room.rooms.length <= 5 && root.room > 560px: Segments {
             label: @tr("Room");
             options: Room.rooms;
             current: Room.room;
             chosen(index) => { Room.choose-room(index); }
         }
-        if Room.rooms.length > 5 || (Room.rooms.length > 0 && root.room <= 560px): Selector {
+        if Room.rooms.length > 5 || root.room <= 560px: Selector {
             width: 200px;
             label: @tr("Room");
             options: Room.rooms;
             current: Room.room;
             chosen(index) => { Room.choose-room(index); }
         }
-        Rectangle { horizontal-stretch: 1; }
-        LinkButton {
-            text: Room.lit > 0 ? @tr("Turn everything off") : @tr("Turn everything on");
-            clicked => { Room.turn-all(Room.lit == 0); }
+    }
+    if Room.count > 0 && root.wide: HorizontalLayout {
+        spacing: 35px;
+        VerticalLayout {
+            width: root.left;
+            alignment: start;
+            padding-top: 5px;
+            spacing: 10px;
+            RoomScene { room: root.left; }
+            LampTiles { room: root.left; }
+        }
+        Arrives {
+            width: Stage.beside;
+            value: Room.only-id;
+            across: 20px;
+            LampSettings { followable: root.followable; }
         }
     }
-    if Room.count > 0: RoomScene { room: root.room; }
+    if Room.count > 0 && !root.wide: VerticalLayout {
+        spacing: 12px;
+        alignment: start;
+        RoomScene { room: root.room; }
+        LampTiles { room: root.room; }
+        LampSettings { followable: root.followable; }
+    }
     if Room.count == 0: Hint { text: @tr("No lamp yet: add yours in their maker’s app first, they show up here by themselves."); }
-    if Room.settable: LampSettings { room: root.room; }
-    if Room.scenes.length > 0: SettingRow {
-        text: @tr("Scenes from your Hue app");
-        Selector {
-            width: 220px;
-            label: @tr("Scenes from your Hue app");
-            placeholder: @tr("Choose a scene");
-            options: Room.scenes;
-            current: Room.playing;
-            chosen(index) => { Room.play-scene(index); }
-        }
-    }
-    HorizontalLayout {
-        spacing: 20px;
+    if Room.count == 0: HorizontalLayout {
+        alignment: start;
         LinkButton {
-            text: @tr("Add lamps");
+            text: @tr("Add a lamp");
             clicked => { Room.add(); }
         }
-        Hint {
-            horizontal-stretch: 1;
-            horizontal-alignment: right;
-            vertical-alignment: center;
-            text: Room.follow ? "" : @tr("A color stays, even with RigsApp closed. An effect stops with it.");
-        }
     }
+    Hint { text: Room.follow ? "" : @tr("A color stays, even with Rigsapp closed. An effect stops with it."); }
     PageFoot {
         folds: false;
         can-undo: Room.can-undo;
@@ -501,6 +544,10 @@ component Step inherits Rectangle {
     in property <color> light: Theme.kind-pc;
     // The button to press on it.
     in property <bool> ringed;
+    // It waits for that press.
+    in property <bool> awaited;
+    // Looked for on the network.
+    in property <bool> sought;
     in property <length> side: 178px;
     in property <length> room;
     property <bool> wide: root.room >= 620px;
@@ -536,18 +583,29 @@ component Step inherits Rectangle {
                     border-width: 4px;
                     border-color: Theme.accent;
                 }
-                if root.ringed: Rectangle {
+                if root.ringed && root.awaited: Ripples {
                     x: (parent.width - self.width) / 2;
                     y: parent.height * 100 / 180 - self.height / 2;
-                    width: 98px;
-                    height: 98px;
-                    border-radius: 49px;
-                    border-width: 2.5px;
-                    border-color: Theme.accent.with-alpha(0.45);
+                    width: 84px;
+                    height: 84px;
+                    hue: Theme.accent;
+                    count: 1;
+                    length: 1500ms;
+                    from: 0.84;
+                    to: 1.32;
+                    line: 4px;
+                }
+                if root.sought: Ripples {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 120px;
+                    height: 120px;
+                    hue: Theme.accent;
                 }
             }
         }
-        VerticalLayout {
+        Arrives {
+            across: 20px;
             horizontal-stretch: 1;
             alignment: center;
             spacing: 10px;
@@ -578,6 +636,7 @@ component LinkPage inherits VerticalLayout {
         room: root.room;
         model: root.bridge ? Room.bridge : Room.panels;
         ringed: root.bridge;
+        awaited: true;
         HorizontalLayout {
             alignment: start;
             spacing: 8px;
@@ -593,7 +652,7 @@ component LinkPage inherits VerticalLayout {
             }
         }
         Big { text: root.bridge ? @tr("Press the big round button") : @tr("Hold its power button for 7 seconds"); }
-        Said { text: @tr("That’s how you give your OK. Just once: RigsApp remembers it."); }
+        Said { text: @tr("That’s how you give your OK. Just once: Rigsapp remembers it."); }
         VerticalLayout {
             padding-top: 14px;
             spacing: 8px;
@@ -644,6 +703,7 @@ component LinkPage inherits VerticalLayout {
         room: root.room;
         model: Room.table;
         side: 118px;
+        sought: Room.searching;
         Big { text: Room.searching ? @tr("Looking for your lamps…") : Room.searched ? @tr("No lamp found") : @tr("Link your lamps"); }
         Said {
             text: Room.searching ? @tr("Philips Hue, Nanoleaf, Govee and Elgato, for a few seconds.")
@@ -696,7 +756,7 @@ component LinkPage inherits VerticalLayout {
             icon: "lamp";
             hue: Theme.kind-pc;
             text: one.name;
-            detail: one.problem == "" ? "" : one.problem == "refused" ? @tr("No longer lets RigsApp in") : one.problem == "silent" ? @tr("Doesn’t answer") : @tr("Another device answers in its place");
+            detail: one.problem == "" ? "" : one.problem == "refused" ? @tr("No longer lets Rigsapp in") : one.problem == "silent" ? @tr("Doesn’t answer") : @tr("Another device answers in its place");
             LinkButton {
                 text: @tr("Remove");
                 clicked => { Room.unlink(one.id); }
@@ -757,14 +817,15 @@ component LinkPage inherits VerticalLayout {
             horizontal-stretch: 1;
             horizontal-alignment: right;
             vertical-alignment: center;
-            text: @tr("RigsApp only searches your network when you ask.");
+            text: @tr("Rigsapp only searches your network when you ask.");
         }
     }
 }
 
 export component RoomPage inherits VerticalLayout {
+    callback go(int);
     in property <length> page-width;
-    property <length> room: root.page-width + 16px;
+    property <length> room: root.page-width;
     alignment: start;
     if !Room.adding && Room.linked > 0: RoomView { room: root.room; }
     if Room.adding || Room.linked == 0: LinkPage { room: root.room; }

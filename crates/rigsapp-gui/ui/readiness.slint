@@ -40,7 +40,7 @@ export component CableSetup inherits VerticalLayout {
     }
 }
 
-// A part of RigsApp: ready, or what it needs.
+// A part of Rigsapp: ready, or what it needs.
 component Check inherits SettingTile {
     in property <bool> available;
     in property <bool> caution;
@@ -98,7 +98,7 @@ export component Readiness inherits VerticalLayout {
             available: SetupCheck.checked && !SetupCheck.mapper;
             caution: SetupCheck.checked && SetupCheck.mapper;
             detail: !SetupCheck.checked ? (SetupCheck.busy ? @tr("Checking…") : @tr("Couldn’t check rigsapp-pad.exe. Check your installation."))
-                : SetupCheck.mapper ? @tr("Another controller app is open. Close it before enabling RigsApp.")
+                : SetupCheck.mapper ? @tr("Another controller app is open. Close it before enabling Rigsapp.")
                 : SetupCheck.steam ? @tr("Steam is running. It has priority by default.")
                 : @tr("Steam is closed. It takes over when it starts, unless you change its priority.");
         }

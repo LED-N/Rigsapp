@@ -180,6 +180,10 @@ fn one(
             played
         }
         Step::AppVolume { program, by } => hands.app_volume(&program, by),
+        Step::VolumeTo { program, percent } => hands.volume_to(program.as_deref(), percent),
+        Step::OpenProgram { program } => hands
+            .open(&hands.file_of(&program), "")
+            .map_err(|error| format!("{program} did not open: {error}")),
         Step::Wait { ms } => {
             thread::sleep(Duration::from_millis(ms.into()));
             Ok(())

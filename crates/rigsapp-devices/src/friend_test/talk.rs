@@ -42,7 +42,7 @@ pub fn run(talk: &mut dyn Talk) -> Result<bool, Error> {
     match read(talk, &mut read_all)? {
         Some(found) => converse(found, talk),
         None => {
-            talk.save("RigsApp, stopped by the user before anything was read\n")?;
+            talk.save("Rigsapp, stopped by the user before anything was read\n")?;
             Ok(false)
         }
     }
@@ -397,10 +397,10 @@ impl Test<'_> {
             let name = cooler.model.name;
             let question = pick(
                 format!(
-                    "{name}: to read its speeds and temperature, RigsApp has to talk to it like its own software does, for a short moment. It sets no speed. OK?"
+                    "{name}: to read its speeds and temperature, Rigsapp has to talk to it like its own software does, for a short moment. It sets no speed. OK?"
                 ),
                 format!(
-                    "{name} : pour lire les vitesses et la température, RigsApp doit lui parler comme son logiciel, un \
+                    "{name} : pour lire les vitesses et la température, Rigsapp doit lui parler comme son logiciel, un \
                  court instant. Il ne règle aucune vitesse. D'accord ?"
                 ),
             );
@@ -540,7 +540,7 @@ mod tests {
         let mut hidden = Hidden::default();
         hidden.add("Camille");
         Found {
-            text: "RigsApp\n".to_owned(),
+            text: "Rigsapp\n".to_owned(),
             devices,
             others: Vec::new(),
             asleep: false,

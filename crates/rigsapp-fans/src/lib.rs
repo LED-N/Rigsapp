@@ -26,6 +26,7 @@ pub mod installation;
 pub mod keeper;
 #[cfg(windows)]
 mod machine;
+pub mod memory;
 mod messages;
 #[cfg(windows)]
 mod nvml;

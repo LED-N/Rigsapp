@@ -35,9 +35,12 @@ use crate::open::{
     Family, OpenDevice, OpenKeyboard, Opened, list, locate, open, plugged_devices, same_model, target_spec,
 };
 use crate::paired;
-use crate::profiles::{self, DeviceSettings, MicrophoneSettings, Profile};
+use crate::profiles::{
+    self, DeviceSettings, HeadsetSettings, LightsSettings, MicrophoneSettings, Profile, WebcamSettings,
+};
 use crate::rongyuan::{self, OpenBlockMouse, Target};
 use crate::safeguards::Safeguards;
+use crate::webcam::background::Store;
 use crate::{Error, keyboard, keys, vendor};
 
 /// What happened to one part of a profile.
@@ -64,6 +67,29 @@ pub struct Applied {
     /// The profile's name, as its file has it.
     pub profile: String,
     pub parts: Vec<PartReport>,
+    /// Left to the service.
+    pub room: Room,
+}
+
+/// What a profile sets that only the service can put in place: it plays the equalizer, and has
+/// the devices share their light.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Room {
+    pub headset: Option<HeadsetSettings>,
+    pub lights: Option<LightsSettings>,
+}
+
+impl Room {
+    fn of(profile: &Profile) -> Self {
+        Self {
+            headset: profile.headset.clone(),
+            lights: profile.lights,
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 impl Applied {
@@ -89,6 +115,7 @@ pub fn apply_named(name: &str, store: bool) -> Result<Applied, Error> {
     Ok(Applied {
         profile: listed.name,
         parts,
+        room: Room::of(&profile),
     })
 }
 
@@ -114,6 +141,7 @@ pub fn restore_active(only: Option<&[String]>) -> Result<Option<Applied>, Error>
     Ok(Some(Applied {
         profile: listed.name,
         parts: apply(&lost, false)?,
+        room: Room::default(),
     }))
 }
 
@@ -156,6 +184,7 @@ pub fn apply_for_program(name: &str) -> Result<(Applied, Before), Error> {
     let applied = Applied {
         profile: listed.name,
         parts,
+        room: Room::of(&profile),
     };
     Ok((applied, before))
 }
@@ -238,7 +267,28 @@ fn apply_as(profile: &Profile, how: &mut How<'_>) -> Result<Vec<PartReport>, Err
             outcome: outcome(apply_windows(windows, how)),
         });
     }
+    if let Some(webcam) = &profile.webcam {
+        reports.push(PartReport {
+            part: "Webcam".to_owned(),
+            outcome: outcome(apply_webcam(webcam, how)),
+        });
+    }
     Ok(reports)
+}
+
+/// What is behind the user: the camera module follows within a second.
+fn apply_webcam(wanted: &WebcamSettings, how: &mut How<'_>) -> Result<Vec<String>, Error> {
+    let store = Store::new()?;
+    let now = store.choice();
+    let choice = wanted.over(&now)?;
+    if choice == now {
+        return Ok(vec![format!("background {}: already this one", wanted.background)]);
+    }
+    store.choose(&choice)?;
+    if let How::ForNow(before) = how {
+        before.changed.webcam = Some(WebcamSettings::of(&now));
+    }
+    Ok(vec![format!("background {}", wanted.background)])
 }
 
 /// Pointer, wheel and key repeat: Windows' own settings.

@@ -21,8 +21,10 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use rigsapp_core::habits::Habits;
 use rigsapp_core::light_sync::{Follower, Follows, LitPart, Pattern, Plays, Sync};
 use rigsapp_core::log;
+use rigsapp_core::mix_rules::MixRules;
 use rigsapp_ipc::{
     Battery, Charge, Device, DeviceDetails, EqualizerState, Headset, HeadsetEdit, HeadsetSettings, Levels, Listening,
     Microphone, MicrophoneState, Output, PartOutcome, PartResult, PresetDetails, ReplyBody, RequestBody, SoundOutput,
@@ -111,7 +113,10 @@ fn run(commands: &Receiver<Command>, post: &Post) {
         enabled: true,
         ..Default::default()
     };
-    let profiles = vec!["jeu".to_owned(), "normal".to_owned()];
+    let mut profiles = vec!["Gaming".to_owned(), word("Travail", "Work").to_owned()];
+    if !whole() {
+        profiles.extend(["Stream".to_owned(), word("Nuit", "Night").to_owned()]);
+    }
     let mut presets = Presets {
         chosen: "voice-clean".to_owned(),
         own: Vec::new(),
@@ -170,6 +175,18 @@ fn run(commands: &Receiver<Command>, post: &Post) {
             answering = 1;
         }
         match command {
+            Command::Studio(request) if matches!(*request, RequestBody::SetHabits { .. }) => {
+                if let RequestBody::SetHabits { habits } = *request {
+                    state.habits = habits;
+                    post(Update::State(state.clone()));
+                }
+            }
+            Command::Studio(request) if matches!(*request, RequestBody::SetMixRules { .. }) => {
+                if let RequestBody::SetMixRules { rules } = *request {
+                    state.mix_rules = rules;
+                    post(Update::State(state.clone()));
+                }
+            }
             Command::Studio(request) if matches!(*request, RequestBody::SetEqualizer { .. }) => {
                 if let RequestBody::SetEqualizer {
                     on,
@@ -860,11 +877,18 @@ fn initial_state() -> State {
         microphone: microphone(YETI, "voice-clean"),
         autostart: false,
         taskbar_battery: false,
-        profile: Some("jeu".into()),
+        profile: Some("Gaming".into()),
         game_profile: None,
         batteries: vec![
             battery("G502 X LIGHTSPEED", "mouse", true, 87, Charge::Discharging),
-            battery(DEMO_HEADSET, "headset", true, 64, Charge::Charging),
+            battery(
+                DEMO_HEADSET,
+                "headset",
+                true,
+                64,
+                // Charging, for the page that says so; not on the usual PC of the pictures.
+                if whole() { Charge::Charging } else { Charge::Discharging },
+            ),
             battery("G305", "mouse", true, 12, Charge::Discharging),
             battery("Basilisk V3 Pro", "mouse", true, 12, Charge::Discharging),
             battery("MX Master 4", "mouse", true, 70, Charge::Discharging),
@@ -961,8 +985,17 @@ fn initial_state() -> State {
         sounds_revision: 0,
         sounds_playing: Vec::new(),
         lamps: lamps::Lamps::default().state(),
-        lights: LightsState::default(),
+        lights: lights(&Sync::default(), &[]),
         equalizer: EqualizerState::default(),
+        // As in the pictures of the new design.
+        mix_rules: MixRules {
+            talk_first: true,
+            even: false,
+        },
+        habits: Habits {
+            lamps_off: true,
+            ..Habits::default()
+        },
     }
 }
 
@@ -979,6 +1012,20 @@ fn equalizer(headphones: &str, through: &str) -> EqualizerState {
         through: output(through, SPEAKERS),
         ..EqualizerState::default()
     }
+}
+
+/// A name the made-up user gave, in the language of the window; the tests know the French ones.
+pub fn word(french: &'static str, english: &'static str) -> &'static str {
+    if whole() {
+        french
+    } else {
+        rigsapp_core::language::pick(english, french)
+    }
+}
+
+/// Also what few PCs have: not on the pictures of the new design.
+pub fn whole() -> bool {
+    cfg!(test) && std::env::var("RIGSAPP_PAGE").as_deref() != Ok("new")
 }
 
 /// The made-up devices with lights, as the service would say that they follow.
@@ -1005,7 +1052,7 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         shows: shows.to_vec(),
         needs,
         problem: None,
-        keeps_last: kind == "cooler",
+        keeps_last: false,
     };
     let all = Pattern::ALL;
     let parts = vec![
@@ -1018,9 +1065,10 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         ),
         part("demo-kraken", "NZXT Kraken X63", "cooler", &all, None),
     ];
+    let everything = cfg!(test) && std::env::var("RIGSAPP_LIT").is_ok_and(|lit| lit == "all");
     let mut devices = Vec::new();
     let mut add = |id: &str, name: &str, kind: &str, follows, plays| {
-        let kept = kind == "cooler" && follows != Follows::NeedsFans;
+        let kept = everything && kind == "cooler" && follows != Follows::NeedsFans;
         devices.push(Follower {
             id: id.to_owned(),
             name: name.to_owned(),
@@ -1037,6 +1085,13 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         Follows::Exactly,
         Plays::Drawn,
     );
+    add(
+        "demo-board",
+        "MSI Z370 GAMING PRO CARBON",
+        "motherboard",
+        Follows::Exactly,
+        Plays::Ground,
+    );
     for (name, follows, plays) in [
         ("G733", turning, Plays::Breathes),
         ("SCIMITAR", Follows::Exactly, Plays::Ground),
@@ -1044,7 +1099,7 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         ("QuadCast", Follows::Exactly, Plays::Ground),
         ("DualSense", steady, Plays::Colour),
     ] {
-        if let Some(device) = others.iter().find(|device| device.name.contains(name)) {
+        if let Some(device) = (others.iter()).find(|device| everything && device.name.contains(name)) {
             add(
                 &device.key,
                 &device.name,
@@ -1061,24 +1116,21 @@ fn lights(sync: &Sync, others: &[LogitechDevice]) -> LightsState {
         Follows::Exactly,
         Plays::Ground,
     );
-    add(
-        "demo-hub",
-        "Corsair iCUE LINK",
-        "cooler",
-        Follows::NeedsFans,
-        Plays::Ground,
-    );
-    add(
-        "demo-kept",
-        "Glorious Model O Wireless",
-        "mouse",
-        Follows::Not,
-        Plays::Colour,
-    );
-    // Fewer of them, to see the page as most will: RIGSAPP_LIT=1.
-    #[cfg(test)]
-    if let Some(count) = std::env::var("RIGSAPP_LIT").ok().and_then(|count| count.parse().ok()) {
-        devices.truncate(count);
+    if everything {
+        add(
+            "demo-hub",
+            "Corsair iCUE LINK",
+            "cooler",
+            Follows::NeedsFans,
+            Plays::Ground,
+        );
+        add(
+            "demo-kept",
+            "Glorious Model O Wireless",
+            "mouse",
+            Follows::Not,
+            Plays::Colour,
+        );
     }
     LightsState {
         sync: sync.clone(),

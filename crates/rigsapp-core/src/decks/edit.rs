@@ -99,6 +99,10 @@ pub enum Edit {
         profile: usize,
         page: u16,
     },
+    /// The deck goes dark, or lights up again, now; nothing is kept.
+    Sleep {
+        on: bool,
+    },
     #[serde(other)]
     Unknown,
 }
@@ -270,7 +274,7 @@ impl Edit {
                 profile_in(layout, *profile)?.programs = programs.iter().map(|p| p.trim().to_owned()).collect();
             }
             Self::Show { profile, page } => drop(page_in(layout, *profile, *page)?),
-            Self::Start { .. } | Self::Leave | Self::Unknown => {}
+            Self::Start { .. } | Self::Leave | Self::Sleep { .. } | Self::Unknown => {}
         }
         Ok(())
     }

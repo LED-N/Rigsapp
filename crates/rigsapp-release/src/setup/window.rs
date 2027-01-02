@@ -74,8 +74,8 @@ impl Window {
                         self.say(&Said::Folder(folder.clone()));
                     } else {
                         os::info(pick(
-                            "RigsApp can’t write in this folder. Choose another one.",
-                            "RigsApp ne peut pas écrire dans ce dossier. Choisis-en un autre.",
+                            "Rigsapp can’t write in this folder. Choose another one.",
+                            "Rigsapp ne peut pas écrire dans ce dossier. Choisis-en un autre.",
                         ));
                     }
                 }

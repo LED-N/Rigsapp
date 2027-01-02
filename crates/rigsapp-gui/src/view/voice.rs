@@ -102,16 +102,16 @@ struct Target {
 
 const DIALS: [Dial; 5] = [
     Dial {
-        kind: "noise",
-        low: 0.0,
-        high: 60.0,
-        find: |details| setting(details, "denoise", "max_reduction_db"),
-    },
-    Dial {
         kind: "volume",
         low: -4.0,
         high: 20.0,
         find: |details| setting(details, "compressor", "makeup_db").or_else(|| setting(details, "gain", "gain_db")),
+    },
+    Dial {
+        kind: "noise",
+        low: 0.0,
+        high: 60.0,
+        find: |details| setting(details, "denoise", "max_reduction_db"),
     },
     Dial {
         kind: "bass",
@@ -344,7 +344,7 @@ mod tests {
         for name in ["voice-clean", "broadcast"] {
             let details = builtin(name);
             let kinds: Vec<String> = dials(Some(&details)).iter().map(|dial| dial.kind.to_string()).collect();
-            assert_eq!(kinds, ["noise", "volume", "bass", "clarity", "sibilance"], "{name}");
+            assert_eq!(kinds, ["volume", "noise", "bass", "clarity", "sibilance"], "{name}");
             for kind in kinds {
                 for share in [0.0, 50.0, 100.0] {
                     let after = turned(details.clone(), &kind, share);
@@ -373,7 +373,8 @@ mod tests {
             .position(|effect| effect.kind == "denoise")
             .unwrap();
         details.effects[noise].on = false;
-        assert_eq!(dials(Some(&details))[0].value, 0.0);
+        let dial = dials(Some(&details)).into_iter().find(|dial| dial.kind == "noise");
+        assert_eq!(dial.unwrap().value, 0.0);
         let after = turned(details, "noise", 50.0);
         assert!(after.effects[noise].on);
         let value = |key: &str| {

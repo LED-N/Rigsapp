@@ -130,6 +130,11 @@ impl Chip for Ite {
         self.settable
     }
 
+    fn board_temperature(&self, maker: &str) -> Option<u16> {
+        // Each maker wires them its own way: known on Gigabyte's, on the chip that has the fans.
+        (self.settable && maker.to_lowercase().starts_with("gigabyte")).then_some(0x29)
+    }
+
     fn turning(&self, io: &mut dyn Ports, fan: u8) -> io::Result<Turning> {
         self.first_page(io)?;
         let fan = usize::from(fan);

@@ -1,0 +1,856 @@
+// A device's page in two parts: its drawing, large, and its settings in a column beside it. In a
+// narrow page, only the settings.
+
+import { Come, Cycle, Motion, Stays } from "motion.slint";
+import { Look } from "look.slint";
+import { Glyph } from "glyph.slint";
+import { Theme } from "theme.slint";
+import { Drawings, DrawnModel, ModelDrawing } from "model.slint";
+import { DevicePicture } from "devices.slint";
+import { Desk } from "desk.slint";
+import { DeviceSettingRow, Gear, MeterLevel } from "types.slint";
+import { MeterWatch, PrimaryButton } from "widgets.slint";
+import { Problem } from "problem.slint";
+
+export global Stage {
+    // Over the drawing.
+    out property <length> top: 56px;
+    // From this width on, the drawing is there.
+    out property <length> wide: 760px;
+    // The settings, where what is beside them needs more room than they do.
+    out property <length> aside: 302px;
+    // The same, on the pages of the PC and its lights.
+    out property <length> beside: 284px;
+    // The settings.
+    public pure function column(room: length) -> length {
+        return room < self.wide ? room : clamp(room * 0.47, 400px, 560px);
+    }
+}
+
+// A model's drawing in the middle of the room it is given, never larger than it is good to see.
+export component StagePicture inherits Rectangle {
+    stays := Stays { look: root.drawn.id; right: root.absolute-position.x + root.width; }
+    in property <DrawnModel> drawn;
+    in property <length> tallest: 480px;
+    property <float> shape: max(1, root.drawn.units) / max(1, root.drawn.tall);
+
+    min-width: 0px;
+    horizontal-stretch: 1;
+    height: root.tallest + Stage.top + 10px;
+    if root.drawn.units > 0: ModelDrawing {
+        model: root.drawn;
+        width: min(root.width - 40px, root.tallest * root.shape);
+        shaded: true;
+        x: (root.width - self.width) / 2;
+        y: Stage.top + (1 - Motion.device(0, 620)) * 420px * Motion.from;
+        opacity: min(stays.shown, Motion.device(0, 620) * 1.3);
+    }
+}
+
+// The sound that goes through a device, behind it. It moves only while there is some: no sound, no
+// work.
+export component SoundWaves inherits Rectangle {
+    // From 0 to 1.
+    in property <float> loud;
+    // A voice before it is cleaned.
+    in property <float> rough;
+    in property <color> from: Theme.tint;
+    in property <color> to: Theme.tint;
+    property <float> course: 2;
+    // Follows `loud` at the pace of the timer: an animation would draw at the screen's pace for as
+    // long as somebody speaks.
+    property <float> swell;
+    init => { root.swell = root.loud; }
+
+    Timer {
+        interval: 50ms;
+        running: root.loud > 0.02 || root.swell > 0.02;
+        triggered => {
+            root.course += 0.14;
+            root.swell = root.loud > 0.02 || root.swell > 0.03 ? root.swell + (root.loud - root.swell) * 0.4 : 0;
+        }
+    }
+    Image {
+        width: 100%;
+        height: 100%;
+        source: Drawings.waves(root.course, root.swell, root.rough, root.from, root.to, round(root.width / 1phx), round(root.height / 1phx));
+    }
+}
+
+// Held down: how it is without what was set.
+export component CompareButton {
+    out property <bool> down: touch.pressed;
+    callback held();
+    callback let-go();
+    width: self.preferred-width;
+    height: 33px;
+    accessible-role: button;
+    accessible-label: @tr("Before / after");
+    Rectangle {
+        border-radius: 9px;
+        background: root.down ? Theme.text : touch.has-hover ? Look.lift-more : Look.lift;
+        animate background { duration: Theme.quick; }
+    }
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: "arrows-left-right";
+                side: 17px;
+                hue: root.down ? Theme.on-solid : Theme.text;
+            }
+        }
+        Text {
+            text: root.down ? @tr("Without settings") : @tr("Before / after");
+            font-size: 13.3px;
+            font-weight: 600;
+            color: root.down ? Theme.on-solid : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                root.held();
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.let-go();
+            }
+        }
+    }
+}
+
+// What was just said, as the others hear it and as the user hears themselves: the last seconds,
+// the newest on the right. Still while nobody speaks.
+export component VoiceTrace inherits VerticalLayout {
+    in property <MeterLevel> friends;
+    // How loud the user hears themselves, from 0 to 1.
+    in property <float> own;
+    property <int> count: 56;
+    property <[float]> past: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+    property <int> head;
+    // Steps since the last sound: once it has left the picture, nothing moves.
+    property <int> silent: 99;
+
+    padding-bottom: 14px;
+    init => {
+        MeterWatch.on-screen(9, "output", true);
+    }
+    Timer {
+        interval: 50ms;
+        running: root.friends.level > 0.03 || root.silent < root.count;
+        triggered => {
+            root.silent = root.friends.level > 0.03 ? 0 : root.silent + 1;
+            root.head = mod(root.head + 1, root.count);
+            root.past[root.head] = root.friends.level;
+        }
+    }
+    Rectangle {
+        height: 164px;
+        border-radius: 12px;
+        background: #00000038;
+        accessible-role: image;
+        accessible-label: @tr("What the others hear, and what you hear of yourself");
+        for row in [0, 1]: Rectangle {
+            x: 16px;
+            y: row == 0 ? 14px : 92px;
+            width: parent.width - 32px;
+            height: 60px;
+            Text {
+                x: 0px;
+                text: row == 0 ? @tr("Your friends") : @tr("You");
+                font-size: 13.3px;
+                font-weight: 500;
+                color: Theme.text-soft;
+            }
+            for bar in root.count: Rectangle {
+                property <float> level: root.past[mod(root.head + 1 + bar, root.count)] * (row == 0 ? 1 : root.own);
+                x: parent.width * 0.19 + bar * (parent.width * 0.81 / root.count);
+                y: (parent.height - self.height) / 2;
+                width: 2.4px;
+                height: max(2px, self.level * self.level * 60px);
+                background: row == 0 ? Theme.tint : Theme.text;
+                opacity: 0.35 + 0.65 * bar / root.count;
+            }
+        }
+    }
+}
+
+// A device whose drawing follows what it is, large, with the sound that goes through it.
+export component SoundStage inherits Rectangle {
+    stays := Stays { look: root.around ? "around" : "headset"; right: root.absolute-position.x + root.width; }
+    in property <[Gear]> gear;
+    // Its page, to find it there.
+    in property <int> page;
+    in property <length> tallest: 456px;
+    in property <float> loud;
+    // All around: the places the sound comes from, lit or not.
+    in property <bool> around;
+    in property <bool> lit;
+    // The user can hear it without its settings.
+    in property <bool> comparing;
+    callback held();
+    callback let-go();
+    property <length> middle: root.width / 2;
+    property <length> ring: min(root.width / 2 - 14px, 216px);
+    property <length> centre: root.around ? 84px + root.ring : Stage.top + root.tallest / 2;
+    property <float> arrived: Motion.device(0, 620);
+    // Somebody walks around: where they are, in degrees.
+    property <float> walker: 215;
+    // A film: a helicopter that goes and comes back.
+    in property <bool> film;
+    property <float> flight;
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 606px;
+    Timer {
+        interval: 50ms;
+        running: root.around && root.lit && Motion.awake;
+        triggered => {
+            root.flight = mod(root.flight + 1.43, 360);
+            root.walker = root.film ? mod(270 + 137 * sin(root.flight * 1deg), 360) : mod(root.walker + 2.2, 360);
+        }
+    }
+    pure function near(angle: float) -> float {
+        return max(0, 1 - abs(mod(angle - root.walker + 540, 360) - 180) / 52);
+    }
+    if !root.around: SoundWaves {
+        opacity: stays.shown;
+        x: -24px;
+        y: root.centre - 130px;
+        width: root.width + 40px;
+        height: 300px;
+        loud: root.loud;
+        from: #FFC14A;
+        to: #FF6A55;
+    }
+    if root.around: Rectangle {
+        opacity: stays.shown;
+        x: root.middle - root.ring;
+        y: root.centre - root.ring;
+        width: 2 * root.ring;
+        height: 2 * root.ring;
+        border-radius: root.ring;
+        border-width: 1px;
+        border-color: #FFFFFF26;
+    }
+    if root.around && root.lit: Rectangle {
+        opacity: stays.shown;
+        x: root.middle - self.width / 2;
+        y: root.centre - self.height / 2;
+        width: 1.36 * root.ring;
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: #FFFFFF26;
+    }
+    // In front, on the sides, behind: seven of them, or the two ears.
+    for angle in [-90, -35, -145, 0, 180, 50, 130]: Rectangle {
+        visible: root.around;
+        opacity: stays.shown;
+        property <bool> ear: angle == 0 || angle == 180;
+        property <float> heard: root.lit ? root.near(angle) : self.ear ? 1 : 0;
+        x: root.middle + root.ring * cos(angle * 1deg) - self.width / 2;
+        y: root.centre + root.ring * sin(angle * 1deg) - self.height / 2;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: self.heard > 0.25 ? Theme.tint : Theme.tint.with-alpha(0.22);
+        Rectangle {
+            width: 9px;
+            height: 9px;
+            border-radius: 4.5px;
+            background: parent.heard > 0.25 ? Theme.on-solid : #FFFFFF99;
+        }
+    }
+    for item in root.gear: Rectangle {
+        property <length> tall: root.around ? root.ring * 1.12 : root.tallest;
+        visible: item.page == root.page;
+        x: 0px;
+        y: root.centre - self.tall / 2 + (1 - root.arrived) * 420px * Motion.from;
+        width: root.width;
+        height: self.tall;
+        opacity: min(stays.shown, root.arrived * 1.3);
+        if item.page == root.page: DevicePicture {
+            x: (parent.width - self.width) / 2;
+            width: min(parent.width + 14px, parent.height * self.ratio);
+            height: parent.height;
+            gear: item;
+            free: true;
+            shaded: true;
+        }
+    }
+    if root.around && root.lit: Rectangle {
+        opacity: stays.shown;
+        x: root.middle + root.ring * 0.74 * cos(root.walker * 1deg) - self.width / 2;
+        y: root.centre + root.ring * 0.74 * sin(root.walker * 1deg) - 22px;
+        width: 120px;
+        height: 28px;
+        Text {
+            y: 0px;
+            width: 100%;
+            text: root.film ? @tr("A helicopter") : @tr("Footsteps");
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            y: 17px;
+            width: 11px;
+            height: 11px;
+            border-radius: 5.5px;
+            background: Theme.text;
+        }
+    }
+    if root.comparing: CompareButton {
+        x: (root.width - self.width) / 2;
+        y: 626px;
+        held => { root.held(); }
+        let-go => { root.let-go(); }
+    }
+}
+
+// The microphone: what it hears goes in on one side, what the others hear comes out on the other.
+export component VoiceStage inherits Rectangle {
+    stays := Stays { look: "voice"; right: root.absolute-position.x + root.width; }
+    in property <Gear> gear;
+    in property <MeterLevel> heard;
+    in property <MeterLevel> sent;
+    // Nobody hears it.
+    in property <bool> silent;
+    in property <length> tallest: 485px;
+    // The user can hear it without its settings.
+    in property <bool> comparing;
+    callback held();
+    callback let-go();
+    property <length> middle: root.width / 2 - 9px;
+    property <float> arrived: Motion.device(0, 620);
+    property <length> opening: (root.width + 60px) * Motion.device(350, 1200);
+    property <float> talking: root.heard.level;
+    property <float> speaking: root.sent.level;
+    // Both follow the levels at the pace of the timer: an animation would draw at the screen's
+    // pace for as long as somebody speaks.
+    property <float> before;
+    property <float> after;
+    property <float> time: 1;
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 590px;
+    // The levels are measured while they are seen.
+    init => {
+        MeterWatch.on-screen(1, "input", true);
+        MeterWatch.on-screen(1, "output", true);
+        root.before = root.talking;
+        root.after = root.speaking;
+    }
+    Timer {
+        interval: 40ms;
+        running: root.talking > 0.02 || root.before > 0.02 || root.after > 0.02;
+        triggered => {
+            root.time += 0.04;
+            root.before = root.talking > 0.02 || root.before > 0.03 ? root.before + (root.talking - root.before) * 0.35 : 0;
+            root.after = root.speaking > 0.02 || root.after > 0.03 ? root.after + (root.speaking - root.after) * 0.35 : 0;
+        }
+    }
+    // The voice opens from the microphone.
+    Rectangle {
+        x: root.middle - self.width / 2;
+        y: -15px;
+        width: root.opening;
+        height: 340px;
+        clip: true;
+        Image {
+            x: (parent.width - self.width) / 2;
+            width: root.width + 60px;
+            height: 100%;
+            source: Drawings.voice-sheet(root.time, root.before, root.after, self.width / 2 / 1phx, 1px / 1phx, round(self.width / 1phx), round(self.height / 1phx));
+        }
+    }
+    DevicePicture {
+        x: root.middle - self.width / 2;
+        y: 58px + (1 - root.arrived) * 420px * Motion.from;
+        width: min(parent.width, root.tallest * self.ratio);
+        height: root.tallest;
+        opacity: min(stays.shown, root.arrived * 1.3);
+        gear: root.gear;
+        free: true;
+        shaded: true;
+        silent: root.silent;
+    }
+    Text {
+        x: 0px;
+        y: 319px;
+        width: root.middle - 84px;
+        text: @tr("What it hears");
+        font-size: 13px;
+        font-weight: 500;
+        color: Theme.text-soft;
+        opacity: Motion.device(1100, 400);
+        wrap: word-wrap;
+    }
+    Text {
+        x: root.middle + 84px;
+        y: 319px;
+        width: root.middle - 64px;
+        text: @tr("What your friends hear");
+        font-size: 13px;
+        font-weight: 500;
+        color: Theme.text-soft;
+        opacity: Motion.device(1100, 400);
+        wrap: word-wrap;
+    }
+    if root.comparing: CompareButton {
+        x: root.middle - self.width / 2;
+        y: 626px;
+        held => { root.held(); }
+        let-go => { root.let-go(); }
+    }
+}
+
+// A device, large, and what it is without its settings.
+export component DeviceStage inherits Rectangle {
+    stays := Stays { look: "device"; right: root.absolute-position.x + root.width; }
+    in property <[Gear]> gear;
+    // Its page, to find it there.
+    in property <int> page;
+    in property <length> tallest: 485px;
+    // The user can see it without its settings.
+    in property <bool> comparing;
+    callback held();
+    callback let-go();
+    property <float> arrived: Motion.device(0, 620);
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 590px;
+    for item in root.gear: Rectangle {
+        visible: item.page == root.page;
+        x: -9px;
+        y: 58px + (1 - root.arrived) * 420px * Motion.from;
+        width: root.width;
+        height: root.tallest;
+        opacity: min(stays.shown, root.arrived * 1.3);
+        if item.page == root.page: DevicePicture {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(parent.width - 20px, parent.height * self.ratio);
+            height: self.width / self.ratio;
+            gear: item;
+            free: true;
+            shaded: true;
+        }
+    }
+    if root.comparing: CompareButton {
+        x: (parent.width - self.width) / 2 - 9px;
+        y: 626px;
+        held => { root.held(); }
+        let-go => { root.let-go(); }
+    }
+}
+
+// How a device is linked and what its battery has left, at the end of the line of its sections.
+export component LinkState inherits HorizontalLayout {
+    in property <[Gear]> gear;
+    // Its page, to find it there.
+    in property <int> page;
+    in property <bool> wide: true;
+
+    horizontal-stretch: 0;
+    for item in root.gear: HorizontalLayout {
+        if item.page == root.page && item.wireless: HorizontalLayout {
+            spacing: 18px;
+            padding-right: 12px;
+            if root.wide: Text {
+                text: item.asleep ? @tr("Asleep") : @tr("Wireless");
+                font-size: 14px;
+                color: Look.soft;
+                vertical-alignment: center;
+            }
+            if item.percent >= 0: HorizontalLayout {
+                spacing: 7px;
+                accessible-role: text;
+                accessible-label: @tr("Battery: {}%", item.percent);
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 25px;
+                        height: 12px;
+                        Rectangle {
+                            x: 0px;
+                            width: 22px;
+                            border-radius: 3.5px;
+                            border-width: 1.2px;
+                            border-color: Look.soft;
+                        }
+                        Rectangle {
+                            x: 23px;
+                            y: 4px;
+                            width: 2px;
+                            height: 4px;
+                            background: Look.soft;
+                        }
+                        Rectangle {
+                            x: 2.5px;
+                            y: 2.5px;
+                            width: 17px * item.percent / 100;
+                            height: 7px;
+                            border-radius: 1.5px;
+                            background: Look.charge(item);
+                        }
+                    }
+                }
+                Text {
+                    text: @tr("{}%", item.percent);
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Look.text;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+// What a speed does: the hand makes the same move again and again, the pointer goes further.
+export component ReachStage {
+    in property <int> dpi;
+    in property <DrawnModel> drawn;
+    // Where the hand is in its move: there, a rest, back, a rest.
+    property <float> phase: 0.56;
+    property <float> u: root.phase < 0.15 ? root.ease(root.phase / 0.15) : root.phase < 0.5 ? 1 : root.phase < 0.65 ? 1 - root.ease((root.phase - 0.5) / 0.15) : 0;
+    // A screen 1920 pixels wide.
+    property <length> way: max(20px, (root.width - 40px) * min(1, root.dpi / 1920));
+    property <length> pointer-x: 8px + root.way * root.u;
+    pure function ease(x: float) -> float {
+        return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 590px;
+    accessible-role: image;
+    accessible-label: root.dpi > 1920 ? @tr("Across the whole screen, when the mouse moves 2.5 cm") : @tr("{} pixels on the screen, when the mouse moves 2.5 cm", root.dpi);
+    Timer {
+        interval: 33ms;
+        running: Motion.awake;
+        triggered => { root.phase = mod(root.phase + 33 / 3600, 1); }
+    }
+    Rectangle {
+        x: 0px;
+        y: 158px;
+        width: root.width - 10px;
+        height: 2px;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 0px;
+        y: 157px;
+        width: root.way;
+        height: 3px;
+        background: Theme.tint;
+        animate width { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+    // Where it has just been.
+    for spot in [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]: Rectangle {
+        visible: root.phase < 0.5 && root.u > spot;
+        x: 8px + root.way * spot;
+        y: 124px - 13px * sin(spot * 180deg);
+        width: 3px;
+        height: 3px;
+        background: Theme.text;
+        opacity: max(0, 0.6 - root.phase * 2);
+    }
+    Path {
+        x: root.pointer-x;
+        y: 118px - 13px * sin(root.u * 180deg);
+        width: 20px;
+        height: 30px;
+        viewbox-width: 13;
+        viewbox-height: 19;
+        commands: "M1 1L1 17L4.7 13.6L7.1 19.2L9.6 18.1L7.3 12.7L12.3 12.5Z";
+        fill: #FFFFFF;
+        stroke: #000000;
+        stroke-width: 1px;
+    }
+    Text {
+        y: 170px;
+        width: root.width - 10px;
+        text: @tr("The pointer, for the same move");
+        font-size: 14px;
+        color: Theme.text-soft;
+        overflow: elide;
+    }
+    if root.drawn.units > 0: ModelDrawing {
+        model: root.drawn;
+        shaded: true;
+        width: min(200px, 262px * root.drawn.units / root.drawn.tall);
+        x: 156px - self.width / 2 + 49px * root.u;
+        y: 308px + (1 - Motion.device(0, 620)) * 420px * Motion.from;
+    }
+}
+
+// Instead of the settings of a device that cannot be set now: why, what to do, and that Rigsapp
+// waits for it or what to press.
+export component AwayStage {
+    in property <length> page-width;
+    in property <int> page;
+    // Nothing of this kind is plugged in: how it looks, nearly gone.
+    in property <string> missing;
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    // What went wrong, in the words of the service; empty: nothing did.
+    in property <string> cause;
+    in property <string> action;
+    callback acted();
+
+    property <bool> beside: root.page-width >= 620px;
+    property <length> words: root.beside ? 320px : root.page-width;
+    property <float> here: Motion.device(0, 620);
+
+    height: root.beside ? 620px : 250px + said.preferred-height;
+    // A wide one takes the room of two: it is smaller than where it is alone.
+    Rectangle {
+        x: 0px;
+        y: root.beside ? 40px : 0px;
+        width: root.beside ? root.width - root.words - 40px : root.width;
+        height: root.beside ? 500px : 230px;
+        opacity: min(1, root.here * 1.4) * (root.missing != "" ? 0.35 : 1);
+        picture := DevicePicture {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2 + (1 - root.here) * 120px;
+            height: min(parent.height * 0.94, (parent.width - 20px) / self.ratio);
+            width: self.height * self.ratio;
+            gear: root.missing != "" ? { kind: root.missing, page: root.page } : Desk.shown;
+            free: true;
+            shaded: true;
+            light: Theme.asleep;
+        }
+    }
+    said := VerticalLayout {
+        x: root.beside ? root.width - root.words - 10px : 0px;
+        y: root.beside ? (580px - self.height) / 2 : 242px;
+        width: root.words;
+        height: self.preferred-height;
+        spacing: 12px;
+        accessible-role: groupbox;
+        accessible-label: root.title;
+        Come {
+            HorizontalLayout {
+                alignment: start;
+                Glyph { name: root.icon; side: 30px; hue: Theme.tint; }
+            }
+        }
+        Come {
+            Text {
+                text: root.title;
+                font-size: 26px;
+                font-weight: 650;
+                letter-spacing: -0.4px;
+                color: Look.text;
+                wrap: word-wrap;
+            }
+        }
+        Come {
+            if root.cause == "": Text {
+                text: root.text;
+                font-size: 15px;
+                color: Look.soft;
+                wrap: word-wrap;
+            }
+            if root.cause != "": Problem {
+                text: root.text;
+                cause: root.cause;
+                colour: Look.soft;
+            }
+        }
+        if root.action != "": Come {
+            HorizontalLayout {
+                padding-top: 8px;
+                alignment: start;
+                PrimaryButton {
+                    text: root.action;
+                    clicked => { root.acted(); }
+                }
+            }
+        }
+        if root.action == "": Come {
+            HorizontalLayout {
+                padding-top: 8px;
+                spacing: 9px;
+                VerticalLayout {
+                    alignment: center;
+                    beat := Cycle { length: 1600ms; }
+                    Rectangle {
+                        opacity: 0.625 + 0.375 * cos(beat.at * 360deg);
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: Theme.tint;
+                    }
+                }
+                Text {
+                    text: @tr("Rigsapp is watching for it");
+                    font-size: 13px;
+                    color: Look.quiet;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+}
+
+// Nothing is plugged in: a plug, and its socket.
+export component NothingStage inherits Rectangle {
+    // It shows the gesture, over and over: waits, goes in, stays, comes out.
+    cycle := Cycle { length: 3400ms; }
+    pure function eased(far: float) -> float {
+        return far * far * (3 - 2 * far);
+    }
+    property <float> here: cycle.at < 0.18 ? 0 : cycle.at < 0.45 ? root.eased((cycle.at - 0.18) / 0.27) : cycle.at < 0.72 ? 1 : root.eased((1 - cycle.at) / 0.28);
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 8px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 344px;
+                height: 150px;
+                Rectangle {
+                    x: 264px;
+                    y: 21px;
+                    width: 80px;
+                    height: 107px;
+                    border-radius: 11px;
+                    background: #2A282E;
+                }
+                Rectangle {
+                    x: 264px;
+                    y: 51px;
+                    width: 43px;
+                    height: 48px;
+                    border-radius: 4px;
+                    background: #0E0D10;
+                    Rectangle {
+                        x: 0px;
+                        y: 15px;
+                        width: 38px;
+                        height: 12px;
+                        background: Theme.tint.with-alpha(0.8);
+                    }
+                }
+                Rectangle {
+                    x: round(root.here * 72px / 1phx) * 1phx;
+                    width: 210px;
+                    Rectangle { x: 0px; y: 70px; width: 100px; height: 10px; border-radius: 5px; background: #5A5560; }
+                    Rectangle { x: 171px; y: 56px; width: 39px; height: 38px; border-radius: 3px; background: #C9C6CF; }
+                    Rectangle { x: 185px; y: 63px; width: 7px; height: 7px; background: #6B6772; }
+                    Rectangle { x: 185px; y: 79px; width: 7px; height: 7px; background: #6B6772; }
+                    Rectangle { x: 96px; y: 48px; width: 76px; height: 54px; border-radius: 8px; background: #3A373F; }
+                }
+            }
+        }
+        Text {
+            text: @tr("Plug in a device");
+            font-size: 32px;
+            font-weight: 650;
+            letter-spacing: -0.5px;
+            color: Look.text;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: @tr("Keyboard, mouse, headset, microphone or webcam: it shows up here by itself.");
+            font-size: 15.5px;
+            color: Look.soft;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A page of a program that scrolls at the wheel's pace: by notches or freely, one way or the other.
+export component ScrollStage inherits Rectangle {
+    // Lines a notch; -1: a whole page.
+    in property <int> lines: 3;
+    // What the mouse itself can change: its wheel spins freely, or scrolls backwards.
+    in property <[DeviceSettingRow]> rows;
+    property <bool> free;
+    property <bool> turned;
+    property <float> time;
+    property <length> shift;
+    property <length> notch: root.lines < 0 ? 96px : root.lines * 4px;
+    property <length> around: 280px;
+    pure function paint(index: int) -> color {
+        return index == 0 || index == 5 ? #45C8F5CC : index == 1 || index == 6 ? #3F7FA0CC : index == 2 ? #8BAEFFCC : index == 3 ? #2F5B70CC : #55DE98CC;
+    }
+
+    height: 147px;
+    border-radius: 9px;
+    background: #00000040;
+    clip: true;
+    accessible-role: image;
+    accessible-label: @tr("A page that scrolls at the pace of the wheel");
+    Timer {
+        interval: 33ms;
+        running: Motion.awake && root.lines != 0;
+        triggered => {
+            root.time = mod(root.time + 0.033, 3);
+            if (root.time < 2.4) {
+                root.shift += (root.turned ? -1 : 1) * (root.free ? root.notch * 1.2 * exp(-1.1 * root.time) : mod(root.time * 3, 1) < 0.2 ? root.notch / 2 : 0px);
+            }
+        }
+    }
+    for row in root.rows: Rectangle {
+        property <int> says: row.family == "wheel-mode" ? row.value : row.family == "wheel-invert" && row.on ? 1 : 0;
+        function follow() {
+            if (row.family == "wheel-mode") { root.free = self.says == 1; }
+            if (row.family == "wheel-invert") { root.turned = self.says == 1; }
+        }
+        changed says => { self.follow(); }
+        init => { self.follow(); }
+        width: 0px;
+        height: 0px;
+    }
+    for index in 7: Rectangle {
+        x: 17px;
+        y: mod(index * 40px - root.shift, root.around) - 40px;
+        width: root.width - 50px;
+        height: 30px;
+        Rectangle {
+            x: 0px;
+            width: 37px;
+            border-radius: 4px;
+            background: root.paint(index);
+        }
+        Rectangle {
+            x: 48px;
+            y: 4px;
+            width: 130px + mod(index * 67, 300) * 0.43px;
+            height: 6px;
+            border-radius: 3px;
+            background: #FFFFFF66;
+        }
+        Rectangle {
+            x: 48px;
+            y: 16px;
+            width: 95px + mod(index * 113 + 60, 420) * 0.43px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: #FFFFFF2B;
+        }
+    }
+    Rectangle {
+        x: root.width - 11px;
+        y: 6px + mod(root.shift / 9, root.height - 42px);
+        width: 4px;
+        height: 30px;
+        border-radius: 2px;
+        background: Theme.tint;
+    }
+}

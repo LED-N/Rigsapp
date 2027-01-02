@@ -5,12 +5,9 @@
 // The program fills `MouseMoreEditor` and answers its callbacks. Kept in the mouse like the
 // rest of its page.
 
-import { MouseDrawing } from "drawings.slint";
-import { DrawnModel, ModelDrawing } from "model.slint";
 import { LineEdit } from "field.slint";
-import { Theme } from "theme.slint";
 import { Hint, SettingRow, SliderLine, SwitchRow } from "parts.slint";
-import { MouseDelay, MouseTuning } from "types.slint";
+import { MouseTuning } from "types.slint";
 import { Segments } from "widgets.slint";
 
 export struct MouseMore {
@@ -55,6 +52,7 @@ export component SensorLines inherits VerticalLayout {
 
     if root.more.has-snapping: SwitchRow {
         text: @tr("Angle snapping (straightens your lines)");
+        icon: "ruler"; // icon
         detail: @tr("For drawing or aiming along a line.");
         enabled: root.more.enabled;
         checked: root.more.snapping;
@@ -64,6 +62,7 @@ export component SensorLines inherits VerticalLayout {
     }
     if root.more.has-tuning: SettingRow {
         text: @tr("Lift-off distance (mm)");
+        icon: "arrows-in-line-vertical"; // icon
         enabled: root.more.enabled;
         Segments {
             options: root.tuning.lift-offs;
@@ -77,6 +76,7 @@ export component SensorLines inherits VerticalLayout {
     }
     if root.more.has-tuning: SwitchRow {
         text: @tr("Ripple Control (smoother at high DPI)");
+        icon: "wave-sine"; // icon
         enabled: root.more.enabled;
         checked: root.tuning.ripple;
         toggled(on) => {
@@ -85,6 +85,7 @@ export component SensorLines inherits VerticalLayout {
     }
     if root.more.has-tuning && root.tuning.has-motion-sync: SwitchRow {
         text: @tr("Motion Sync (moves in step with the PC)");
+        icon: "monitor"; // icon
         detail: @tr("Steadier, for a tiny delay.");
         enabled: root.more.enabled;
         checked: root.tuning.motion-sync;
@@ -101,6 +102,7 @@ export component DebounceLine inherits VerticalLayout {
     spacing: 10px;
     SliderLine {
         text: @tr("Ignore accidental double clicks (debounce)");
+        icon: "hand-tap"; // icon
         enabled: MouseMoreEditor.more.enabled;
         minimum: root.tuning.debounce-min;
         maximum: root.tuning.debounce-max;
@@ -116,61 +118,8 @@ export component DebounceLine inherits VerticalLayout {
     }
 }
 
-// One moment of a mouse left alone: less and less of its light.
-component Moment inherits VerticalLayout {
-    in property <DrawnModel> drawn;
-    // From 1, in use, to 0.
-    in property <float> light;
-    in property <string> text;
-
-    spacing: 10px;
-    width: 104px;
-    Rectangle {
-        height: 116px;
-        if root.drawn.units > 0: ModelDrawing {
-            model: root.drawn;
-            height: 100px;
-            width: self.height * root.drawn.units / root.drawn.tall;
-            opacity: 0.3 + 0.7 * root.light;
-        }
-        if root.drawn.units <= 0: MouseDrawing {
-            width: 50px;
-            opacity: 0.3 + 0.7 * root.light;
-        }
-    }
-    Text {
-        text: root.text;
-        font-weight: 600;
-        color: root.light > 0 ? Theme.text : Theme.text-label;
-        horizontal-alignment: center;
-    }
-}
-
-// The time from one to the next, on its line.
-component Until {
-    in property <string> text;
-    in property <brush> colours;
-
-    horizontal-stretch: 1;
-    min-width: 60px;
-    Rectangle {
-        y: 56px;
-        height: 2px;
-        border-radius: 2px;
-        background: root.colours;
-    }
-    Text {
-        y: 32px;
-        width: 100%;
-        text: root.text;
-        color: Theme.text-soft;
-        horizontal-alignment: center;
-    }
-}
-
 // When a wireless mouse left alone rests.
 export component RestLines inherits VerticalLayout {
-    in property <DrawnModel> drawn;
     property <MouseMore> more: MouseMoreEditor.more;
     property <MouseTuning> tuning: MouseMoreEditor.tuning;
 
@@ -178,19 +127,23 @@ export component RestLines inherits VerticalLayout {
         return delay == "radio" ? @tr("Over its receiver: light sleep after") : delay == "radio-deep" ? @tr("Over its receiver: deep sleep after") : delay == "bluetooth" ? @tr("Over Bluetooth: light sleep after") : @tr("Over Bluetooth: deep sleep after");
     }
 
-    spacing: 20px;
-    if root.more.has-sleep: HorizontalLayout {
-        padding-top: 16px;
-        padding-bottom: 12px;
-        spacing: 4px;
-        Moment { drawn: root.drawn; light: 1; text: @tr("You’re playing"); }
-        Until { text: MouseMoreEditor.time(root.more.save-power); colours: @linear-gradient(90deg, Theme.ok, Theme.ok.with-alpha(0.4)); }
-        Moment { drawn: root.drawn; light: 0.35; text: @tr("It dozes off"); }
-        Until { text: MouseMoreEditor.time(root.more.switch-off); colours: @linear-gradient(90deg, Theme.ok.with-alpha(0.4), Theme.line); }
-        Moment { drawn: root.drawn; light: 0; text: @tr("It’s asleep"); }
+    property <int> sleep-at: root.more.save-power == 60 ? 0 : root.more.save-power == 120 ? 1 : root.more.save-power == 600 ? 2 : -1;
+    property <int> off-at: root.more.switch-off == 300 ? 0 : root.more.switch-off == 1800 ? 1 : root.more.switch-off == 3600 ? 2 : -1;
+    if root.more.has-sleep && root.sleep-at >= 0: SettingRow {
+        text: @tr("Falls asleep after");
+        icon: "moon"; // icon
+        enabled: root.more.enabled;
+        Segments {
+            options: [MouseMoreEditor.time(60), MouseMoreEditor.time(120), MouseMoreEditor.time(600)];
+            current: root.sleep-at;
+            enabled: root.more.enabled;
+            label: @tr("Falls asleep after");
+            chosen(index) => { MouseMoreEditor.set-sleep(index == 0 ? 60 : index == 1 ? 120 : 600, root.more.switch-off); }
+        }
     }
-    if root.more.has-sleep: SliderLine {
-        text: @tr("Save battery when idle for");
+    if root.more.has-sleep && root.sleep-at < 0: SliderLine {
+        text: @tr("Falls asleep after");
+        icon: "moon"; // icon
         enabled: root.more.enabled;
         minimum: 10;
         maximum: 1800;
@@ -202,8 +155,21 @@ export component RestLines inherits VerticalLayout {
             MouseMoreEditor.set-sleep(round(seconds), root.more.switch-off);
         }
     }
-    if root.more.has-sleep: SliderLine {
-        text: @tr("Then turn off after");
+    if root.more.has-sleep && root.off-at >= 0: SettingRow {
+        text: @tr("Turns off after");
+        icon: "moon"; // icon
+        enabled: root.more.enabled;
+        Segments {
+            options: [MouseMoreEditor.time(300), MouseMoreEditor.time(1800), MouseMoreEditor.time(3600)];
+            current: root.off-at;
+            enabled: root.more.enabled;
+            label: @tr("Turns off after");
+            chosen(index) => { MouseMoreEditor.set-sleep(root.more.save-power, index == 0 ? 300 : index == 1 ? 1800 : 3600); }
+        }
+    }
+    if root.more.has-sleep && root.off-at < 0: SliderLine {
+        text: @tr("Turns off after");
+        icon: "moon"; // icon
         enabled: root.more.enabled;
         minimum: 60;
         maximum: 7200;
@@ -216,9 +182,9 @@ export component RestLines inherits VerticalLayout {
         }
     }
     if root.more.has-tuning: VerticalLayout {
-        spacing: 20px;
         for delay in root.tuning.delays: SliderLine {
             text: root.delay-text(delay.delay);
+            icon: "moon"; // icon
             enabled: root.more.enabled;
             minimum: 0;
             maximum: root.tuning.delay-max;
@@ -230,9 +196,6 @@ export component RestLines inherits VerticalLayout {
                 MouseMoreEditor.set-delay(delay.delay, round(seconds));
             }
         }
-    }
-    if root.more.has-sleep || root.more.has-tuning: Hint {
-        text: @tr("Move it or click to wake it up.");
     }
 }
 

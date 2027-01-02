@@ -1,14 +1,18 @@
-// The hardware page: whether the PC is well. Every reading and the rest are among the advanced
-// settings; its lights are on their own page (`lamps.slint`).
+// The hardware page: how the PC does now, its parts, what is connected to it and their drivers.
+// Its fans and its lights have pages of their own (`fans.slint`, `case.slint`).
 
 import { LineEdit } from "field.slint";
 import { Theme } from "theme.slint";
-import { LinkButton, SecondaryButton } from "widgets.slint";
-import { Block, Drawers, Hint, PageTitle, Sections, SettingRow } from "parts.slint";
+import { Icon, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
+import { Block, EffectArt, Hint, Sections, SwitchRow } from "parts.slint";
+import { Preferences } from "preferences.slint";
 import { PointerEditor, PointerPart, RepeatPart } from "pointer.slint";
-import { InventoryRow } from "types.slint";
-import { InventoryList } from "devices.slint";
-import { Fact, FactCard, Host, HostPanel, Reading } from "host.slint";
+import { Gear, InventoryRow, LitPlace } from "types.slint";
+import { InventoryList, Kinds } from "devices.slint";
+import { DriverRow, Drivers } from "drivers.slint";
+import { Fans } from "fans.slint";
+import { Course, ExtraFacts, Fact, Host, PartRow, Small, VideoAdapter } from "host.slint";
+import { Come, Motion, WaitingBar } from "motion.slint";
 import { Glyph } from "glyph.slint";
 
 export struct SmartMouse {
@@ -61,24 +65,6 @@ export global Hardware {
     in-out property <int> undone;
 }
 
-component CoolerCells inherits FlexboxLayout {
-    in property <Cooler> reading;
-    spacing-horizontal: 8px;
-    spacing-vertical: 14px;
-    Fact { name: @tr("Coolant"); value: @tr("{} °C", root.reading.temp.to-fixed(1)); }
-    Fact { name: @tr("Fan 1") + ", " + @tr("{}%", root.reading.power-a); value: root.reading.fan-a + " " + @tr("rpm"); }
-    Fact { name: @tr("Fan 2") + ", " + @tr("{}%", root.reading.power-b); value: root.reading.fan-b + " " + @tr("rpm"); }
-    Fact { name: @tr("Pump") + ", " + @tr("{}%", root.reading.power-pump); value: root.reading.pump + " " + @tr("rpm"); }
-}
-
-component CoolerFacts inherits FactCard {
-    in property <Cooler> reading;
-    icon: "drop";
-    hue: Theme.kind-web;
-    title: "Corsair H100i Platinum";
-    CoolerCells { reading: root.reading; }
-}
-
 component MouseDpi inherits Block {
     in property <SmartMouse> mouse;
     title: root.mouse.name;
@@ -108,90 +94,563 @@ component MouseDpi inherits Block {
     }
 }
 
-// Every reading and every other setting, by groups: one open at a time.
-component Every inherits VerticalLayout {
+component GraphicsCourse inherits Course {
+    in property <VideoAdapter> card;
+    name: @tr("Graphics card");
+    load: root.card.load;
+    beside: Host.graphics >= 0 ? @tr("{} °C", Host.graphics) : "";
+    alarming: Host.graphics >= 85;
+    hue: #FFB26B;
+    line: Host.card-course;
+    area: Host.card-area;
+}
+
+// How the PC does now: what works, and what it heats.
+component RightNow inherits VerticalLayout {
     in property <length> room;
-    // From 0; the page opens with all of them put away.
-    property <int> open: Sections.open - 1;
+    property <VideoAdapter> card: Host.cards.length > 0 ? Host.cards[0] : { load: -1, temp: -1, fan: -1, mhz: 0, name: "", capacity: "", power: "" };
+    property <bool> wide: root.room >= 620px;
+    property <bool> hot-card: Host.graphics >= 85;
+    property <bool> hot-liquid: Hardware.coolers.length > 0 && Hardware.coolers[0].temp >= 50;
+
+    property <int> fan: Fans.turning;
 
     alignment: start;
-    spacing: 16px;
-    Drawers {
-        tabs: [
-            { icon: "gauge", hue: Theme.kind-key, there: Host.cpu != "", name: @tr("All readings"), value: "" },
-            { icon: "cursor-click", hue: Theme.kind-web, there: PointerEditor.windows.read, name: @tr("Pointer and keys"), value: "" },
-            { icon: "mouse", hue: Theme.kind-click, there: Hardware.mice.length > 0, name: @tr("Logitech mice"), value: "" },
-        ];
-        open: root.open;
-        chosen(index) => { Sections.open = index + 1; }
-    }
-    if root.open == 0: HostPanel { }
-    for cooler in root.open == 0 ? Hardware.coolers : []: VerticalLayout {
-        CoolerFacts { reading: cooler; }
-    }
-
-    if root.open == 1 && PointerEditor.windows.read: PointerPart { }
-    if root.open == 1 && PointerEditor.windows.read: RepeatPart { }
-
-    for mouse in root.open == 2 ? Hardware.mice : []: MouseDpi { mouse: mouse; }
-
-    VerticalLayout {
-        padding-top: 14px;
+    padding-top: 8px;
+    spacing: 20px;
+    if root.hot-card || root.hot-liquid: HorizontalLayout {
+        alignment: start;
         spacing: 8px;
-        if Hardware.mice-unavailable: Hint { text: @tr("HID++ scan unavailable."); }
-        HorizontalLayout {
-            spacing: 18px;
-            alignment: start;
-            LinkButton {
-                text: Hardware.busy ? @tr("Scanning…") : @tr("Look for devices again");
-                tight: true;
-                clicked => { Hardware.scan(); }
+        Glyph {
+            name: "flame"; // icon
+            hue: Theme.warning;
+        }
+        Text {
+            text: root.hot-card ? @tr("The graphics card is running hot") : @tr("The coolant is hot");
+            color: Theme.warning;
+            vertical-alignment: center;
+        }
+    }
+    HorizontalLayout {
+        spacing: 40px;
+        Course {
+            width: root.wide ? (root.room - 40px) / 2 : root.room;
+            name: @tr("Processor");
+            load: Host.load;
+            beside: Host.processor >= 0 ? @tr("{} °C", Host.processor) : "";
+            alarming: Host.processor >= 90;
+            hue: #8EC5FF;
+            line: Host.course;
+            area: Host.area;
+            tall: root.wide ? 210px : 120px;
+        }
+        if root.wide && Host.cards.length > 0: GraphicsCourse {
+            width: (root.room - 40px) / 2;
+            card: root.card;
+            tall: 210px;
+        }
+    }
+    if !root.wide && Host.cards.length > 0: GraphicsCourse {
+        width: root.room;
+        card: root.card;
+        tall: 120px;
+    }
+    HorizontalLayout {
+        padding-top: root.wide ? 50px : 0px;
+        spacing: root.wide ? 34px : 20px;
+        if Host.total > 0: Small {
+            tight: !root.wide;
+            icon: "stack"; // icon
+            name: @tr("Memory");
+            value: Host.used.to-fixed(1) + " " + @tr("GiB");
+            level: Host.memory / 100;
+        }
+        if root.fan >= 0: Small {
+            tight: !root.wide;
+            icon: "fan";
+            name: @tr("Fans");
+            value: Fans.all[root.fan].rpm + " " + @tr("rpm");
+            level: Fans.all[root.fan].speed / 100;
+        }
+        if root.fan < 0 && Hardware.coolers.length > 0: Small {
+            tight: !root.wide;
+            icon: "fan";
+            name: @tr("Fans");
+            value: Hardware.coolers[0].fan-a + " " + @tr("rpm");
+            level: Hardware.coolers[0].power-a / 100;
+        }
+        if root.fan < 0 && Hardware.coolers.length == 0 && root.card.fan >= 0: Small {
+            tight: !root.wide;
+            icon: "fan";
+            name: @tr("Graphics card fan");
+            value: @tr("{}%", root.card.fan);
+            level: root.card.fan / 100;
+        }
+        if Host.disk > 0: Small {
+            tight: !root.wide;
+            icon: "squares-four"; // icon
+            name: @tr("Disk");
+            value: @tr("{} GiB free", Host.disk-free);
+            level: 1 - Host.disk-free / Host.disk;
+        }
+        if Hardware.coolers.length > 0: Small {
+            tight: !root.wide;
+            icon: "thermometer";
+            name: @tr("Coolant");
+            value: @tr("{} °C", round(Hardware.coolers[0].temp));
+            level: Hardware.coolers[0].temp / 70;
+            alarming: root.hot-liquid;
+        }
+        if root.card.power != "" && (root.room >= 900px ? Hardware.coolers.length == 0 : false): Small {
+            tight: !root.wide;
+            icon: "lightning";
+            name: @tr("Graphics power");
+            value: root.card.power + " W";
+        }
+    }
+}
+
+// Around the part chosen; a click chooses another one.
+component PartSpot {
+    in property <LitPlace> place;
+    in property <bool> chosen;
+    callback clicked();
+    x: root.place.x - 2px;
+    y: root.place.y - 2px;
+    width: root.place.width + 4px;
+    height: root.place.height + 4px;
+    Rectangle {
+        border-radius: 11px;
+        border-width: root.chosen ? 3px : 2px;
+        border-color: root.chosen ? white : touch.has-hover ? #FFFFFF80 : transparent;
+        animate border-color { duration: 140ms; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The PC, open, each part in the colour of its heat.
+component OpenCase inherits Rectangle {
+    in property <length> room;
+    // As in `Parts`.
+    in property <int> part;
+    callback picked(int);
+    property <float> pixels: root.room / 1phx;
+    changed pixels => { Host.arrange(root.room); }
+    init => { Host.arrange(root.room); }
+    height: max(Host.tower-height, root.room * 1.2);
+    accessible-role: image;
+    accessible-label: @tr("The inside of your PC, part by part");
+    Rectangle {
+        x: 0px;
+        y: (1 - Motion.device(0, 620)) * 40px;
+        opacity: min(1, Motion.device(0, 620) * 1.3);
+        Image {
+            x: 0px;
+            y: 0px;
+            width: self.source.width * 1phx;
+            height: self.source.height * 1phx;
+            source: Host.tower;
+        }
+        for spot[index] in Host.spots: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 0px;
+            height: 0px;
+            property <int> stands-for: index == 0 ? 0 : index == 1 ? 10 : index == 2 ? 1 : index == 3 ? 2 : index == 4 ? 4 : -1;
+            if self.stands-for >= 0: PartSpot {
+                place: spot;
+                chosen: root.part == parent.stands-for || (index == 3 && root.part == 4);
+                clicked => { root.picked(parent.stands-for); }
             }
-            if Hardware.lamps.length == 0: LinkButton {
-                text: @tr("Windows lighting settings");
-                tight: true;
-                clicked => { Hardware.lighting-settings(); }
+        }
+    }
+}
+
+// How hot something is, in words.
+component HowHot inherits Text {
+    in property <int> celsius;
+    text: root.celsius < 0 ? "" : root.celsius < 80 ? @tr("Normal temperature") : root.celsius < 90 ? @tr("It’s getting hot") : @tr("Too hot");
+    color: root.celsius < 80 ? Theme.text-soft : Theme.warning;
+    font-size: 13.5px;
+}
+
+component Told inherits Text {
+    in property <bool> first;
+    color: root.first ? Theme.text : Theme.text-soft;
+    font-weight: root.first ? 600 : 400;
+    font-size: 13.5px;
+}
+
+// The PC, open, and what each of its parts says.
+component Parts inherits VerticalLayout {
+    in property <length> room;
+    property <bool> wide: root.room >= 700px;
+    property <length> side: root.wide ? min(400px, root.room * 0.45) : 0px;
+    property <length> list: root.wide ? root.room - root.side - 43px : root.room;
+    // 0 the processor, 1 the memory, 2 the cooling, 3 the other sensors, 4 the fans, 5 the disk,
+    // 6 the motherboard, then the graphics cards.
+    property <int> part;
+    property <int> first-card: 10;
+    property <VideoAdapter> card: root.part >= root.first-card && root.part - root.first-card < Host.cards.length ? Host.cards[root.part - root.first-card] : { load: -1, temp: -1, fan: -1, mhz: 0, name: "", capacity: "", power: "" };
+    property <int> liquid: Hardware.coolers.length > 0 ? round(Hardware.coolers[0].temp) : -1;
+    property <int> celsius: root.part == 0 ? Host.processor : root.part == 1 ? Host.memory-warm : root.part == 2 ? root.liquid : root.part == 5 ? Host.disk-warm : root.part == 6 ? Host.board-warm : root.card.temp;
+    // Its place in `Host.warmth`; -1: its line is a load.
+    property <int> warmed: root.part == 1 ? 0 : root.part == 2 ? 1 : root.part == 5 ? 2 : root.part == 6 ? 3 : -1;
+    // All that colours the drawing, in one: it tells when any of it changes.
+    property <float> told: Host.processor + Host.graphics * 200 + root.liquid * 40000 + Host.memory-warm * 0.01 + Host.board-warm * 0.0001;
+    function tell() {
+        Host.parts(true, Host.processor, Host.graphics, Host.memory-warm, root.liquid, Host.board-warm);
+    }
+    changed told => { root.tell(); }
+    init => { root.tell(); }
+
+    alignment: start;
+    padding-top: 12px;
+    HorizontalLayout {
+        spacing: root.wide ? 43px : 0px;
+        if root.wide: VerticalLayout {
+            width: root.side;
+            alignment: start;
+            OpenCase {
+                room: root.side;
+                part: root.part;
+                picked(part) => { root.part = part; }
+            }
+        }
+        VerticalLayout {
+            width: root.list;
+            alignment: start;
+            PartRow {
+                icon: "cpu";
+                name: @tr("Processor");
+                value: Host.load >= 0 ? @tr("{}%", Host.load) : "…";
+                heat: Host.processor >= 0 ? @tr("{} °C", Host.processor) : "";
+                hue: Host.heat(Host.processor);
+                chosen: root.part == 0;
+                clicked => { root.part = 0; }
+            }
+            for card[index] in Host.cards: PartRow {
+                icon: "monitor"; // icon
+                name: Host.cards.length > 1 ? card.name : @tr("Graphics card");
+                value: card.load >= 0 ? @tr("{}%", card.load) : "";
+                heat: card.temp >= 0 ? @tr("{} °C", card.temp) : "";
+                hue: Host.heat(card.temp);
+                chosen: root.part == root.first-card + index;
+                clicked => { root.part = root.first-card + index; }
+            }
+            if Host.total > 0: PartRow {
+                icon: "stack"; // icon
+                name: @tr("Memory");
+                value: Host.used.to-fixed(1) + " " + @tr("GiB");
+                heat: Host.memory-warm >= 0 ? @tr("{} °C", Host.memory-warm) : "";
+                hue: Host.heat(Host.memory-warm);
+                chosen: root.part == 1;
+                clicked => { root.part = 1; }
+            }
+            if Host.board != "": PartRow {
+                icon: "desktop-tower"; // icon
+                name: @tr("Motherboard");
+                value: Host.board-warm < 0 ? "" : Host.board-warm < 70 ? @tr("motherboard" => "All good") : @tr("It’s getting hot");
+                heat: Host.board-warm >= 0 ? @tr("{} °C", Host.board-warm) : "";
+                hue: Host.heat(Host.board-warm);
+                chosen: root.part == 6;
+                clicked => { root.part = 6; }
+            }
+            if Hardware.coolers.length > 0: PartRow {
+                icon: "drop";
+                name: @tr("Cooling");
+                value: Hardware.coolers[0].pump + " " + @tr("rpm");
+                heat: @tr("{} °C", root.liquid);
+                hue: Host.heat(root.liquid);
+                chosen: root.part == 2;
+                clicked => { root.part = 2; }
+            }
+            if Fans.turning >= 0: PartRow {
+                icon: "fan";
+                name: @tr("Fans");
+                value: Fans.all[Fans.turning].rpm + " " + @tr("rpm");
+                chosen: root.part == 4;
+                clicked => { root.part = 4; }
+            }
+            if Host.disk > 0: PartRow {
+                icon: "floppy-disk"; // icon
+                name: @tr("Disk");
+                value: @tr("{} GiB free", Host.disk-free);
+                heat: Host.disk-warm >= 0 ? @tr("{} °C", Host.disk-warm) : "";
+                hue: Host.heat(Host.disk-warm);
+                chosen: root.part == 5;
+                clicked => { root.part = 5; }
+            }
+            if Host.extra.length > 0: PartRow {
+                icon: "thermometer";
+                name: @tr("More sensors");
+                value: Host.extra.length;
+                chosen: root.part == 3;
+                clicked => { root.part = 3; }
+            }
+            // What the one chosen says.
+            VerticalLayout {
+                padding-top: 18px;
+                spacing: 12px;
+                if root.part == 0 || root.part >= root.first-card || (root.warmed >= 0 && Host.warmth[root.warmed] != ""): graph := Rectangle {
+                    property <string> line: root.part == 0 ? Host.course : root.warmed >= 0 ? Host.warmth[root.warmed] : Host.card-course;
+                    height: 80px;
+                    for step in 4: Rectangle {
+                        y: step * (parent.height - 1px) / 3;
+                        height: 1px;
+                        background: Theme.line;
+                    }
+                    Rectangle {
+                        x: 0px;
+                        width: parent.width * Motion.come(300, 1100);
+                        clip: true;
+                        if graph.line != "": Path {
+                            x: 0px;
+                            width: root.list;
+                            height: 100%;
+                            viewbox-width: 320;
+                            viewbox-height: 100;
+                            fit: fill;
+                            commands: graph.line;
+                            stroke: Host.heat(root.celsius);
+                            stroke-width: 2.2px;
+                            stroke-line-join: round;
+                        }
+                    }
+                }
+                if root.part != 3 && root.part != 4: FlexboxLayout {
+                    spacing-horizontal: 22px;
+                    spacing-vertical: 6px;
+                    if root.part == 0: Told { first: true; text: Host.load >= 0 ? @tr("{}%", Host.load) : "…"; }
+                    if root.part == 0 && Host.pace > 0: Told { text: @tr("{} GHz", Host.pace.to-fixed(1)); }
+                    if root.part == 0 && Host.watts > 0: Told { text: Host.watts + " W"; }
+                    if root.part == 0: Told { text: Host.cpu; }
+                    if root.part >= root.first-card && root.card.load >= 0: Told { first: true; text: @tr("{}%", root.card.load); }
+                    if root.part >= root.first-card: Told { text: root.card.name; }
+                    if root.part >= root.first-card && root.card.mhz > 0: Told { text: @tr("{} MHz", root.card.mhz); }
+                    if root.part >= root.first-card && root.card.power != "": Told { text: root.card.power + " W"; }
+                    if root.part >= root.first-card && root.card.fan >= 0: Told { text: @tr("Fans at {}%", root.card.fan); }
+                    if root.part >= root.first-card && root.card.capacity != "": Told { text: root.card.capacity + " " + @tr("GiB"); }
+                    if root.part == 1: Told { first: true; text: Host.used.to-fixed(1) + " " + @tr("GiB"); }
+                    if root.part == 1: Told { text: @tr("out of {} GiB", round(Host.total)); }
+                    if root.part == 1: Told { text: @tr("{}% in use", Host.memory); }
+                    if root.part == 1 && Host.memory-speed > 0: Told { text: @tr("{} MT/s", Host.memory-speed); }
+                    if root.part == 6: Told { first: true; text: Host.board; }
+                    if root.part == 2: Told { first: true; text: Hardware.coolers[0].pump + " " + @tr("rpm"); }
+                    if root.part == 2: Told { text: @tr("Water at {} °C", Hardware.coolers[0].temp.to-fixed(1)); }
+                    if root.part == 5: Told { first: true; text: @tr("{} GiB free", Host.disk-free); }
+                    if root.part == 5: Told { text: @tr("out of {} GiB", Host.disk); }
+                    if root.celsius >= 0: HowHot { celsius: root.celsius; }
+                }
+                if (root.part == 1 || root.part == 6) && root.celsius < 0 && Fans.helper != "ready": Hint {
+                    text: @tr("To see its temperature, turn on the fan tool on the Fans tab.");
+                }
+                if root.part == 4: FlexboxLayout {
+                    spacing-horizontal: 8px;
+                    spacing-vertical: 14px;
+                    for fan in Fans.all: Fact {
+                        name: Fans.fan-name(fan);
+                        value: fan.rpm >= 0 ? fan.rpm + " " + @tr("rpm") : Fans.speed-text(fan);
+                    }
+                }
+                if root.part == 3: ExtraFacts { }
+            }
+        }
+    }
+}
+
+// The devices, and what Windows does with a mouse and a keyboard.
+component Connected inherits VerticalLayout {
+    in property <[InventoryRow]> inventory;
+    callback open-page(int);
+    alignment: start;
+    spacing: 18px;
+    InventoryList {
+        inventory: root.inventory;
+        open-page(page) => { root.open-page(page); }
+    }
+    if PointerEditor.windows.read: PointerPart { }
+    if PointerEditor.windows.read: RepeatPart { }
+    for mouse in Hardware.mice: MouseDpi { mouse: mouse; }
+    if Hardware.mice-unavailable: Hint { text: @tr("HID++ scan unavailable."); }
+    HorizontalLayout {
+        spacing: 18px;
+        alignment: start;
+        LinkButton {
+            text: Hardware.busy ? @tr("Scanning…") : @tr("Look for devices again");
+            tight: true;
+            clicked => { Hardware.scan(); }
+        }
+        if Hardware.lamps.length == 0: LinkButton {
+            text: @tr("Windows lighting settings");
+            tight: true;
+            clicked => { Hardware.lighting-settings(); }
+        }
+    }
+    if Hardware.lighting-unavailable: Hint {
+        text: @tr("Dynamic Lighting is unavailable on this version of Windows.");
+    }
+}
+
+// The Windows driver of each device, one at a time.
+component DriverLine inherits VerticalLayout {
+    in property <DriverRow> line;
+    in property <length> room;
+    callback install();
+    property <bool> wide: root.room >= 560px;
+    property <bool> bad: root.line.result != "" && root.line.result != "installed" && root.line.result != "restart";
+    Come {
+        Rectangle {
+            height: 73px;
+            Glyph {
+                x: 0px;
+                side: 19px;
+                name: root.line.kind == "graphics" ? "monitor" : Kinds.icon(root.line.kind); // icon
+                hue: Theme.tint;
+            }
+            Text {
+                x: 29px;
+                y: root.wide ? (parent.height - self.height) / 2 : 17px;
+                width: root.wide ? 152px : parent.width - 190px;
+                text: root.line.name != "" ? root.line.name : root.line.kind == "graphics" ? @tr("Graphics card") : Kinds.name(root.line.kind);
+                font-size: 14.3px;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                x: root.wide ? 191px : 29px;
+                y: root.wide ? (parent.height - self.height) / 2 : 39px;
+                width: root.wide ? parent.width - 191px - 160px : parent.width - 190px;
+                text: root.line.result != "" ? Drivers.told(root.line.result, root.line.code) :
+                    root.line.version == "" ? @tr("Windows says nothing about its driver.") :
+                    root.line.provider == "" ? @tr("Version {}", root.line.version) :
+                    @tr("Version {0}, supplied by {1}", root.line.version, root.line.provider);
+                font-size: 13px;
+                color: root.bad ? Theme.warning : Theme.text-soft;
+                wrap: root.bad ? word-wrap : no-wrap;
+                overflow: elide;
+            }
+            if root.line.state == "current": HorizontalLayout {
+                x: parent.width - self.preferred-width;
+                width: self.preferred-width;
+                spacing: 7px;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        width: 16px;
+                        height: 16px;
+                        commands: "M5 12.5l4.5 4.5L19 7.5";
+                        colour: #8FE3B0;
+                    }
+                }
+                Text {
+                    text: @tr("Up to date");
+                    font-size: 14.3px;
+                    font-weight: 600;
+                    color: #8FE3B0;
+                    vertical-alignment: center;
+                }
+            }
+            if root.line.state == "newer" || root.line.state == "installing" || root.line.state == "licence": PrimaryButton {
+                x: parent.width - self.width;
+                width: 148px;
+                height: 37px;
+                text: root.line.state == "installing" ? @tr("Installing…") : root.line.state == "licence" ? @tr("Open Windows") : @tr("Update");
+                enabled: Drivers.busy == "";
+                clicked => { root.install(); }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            // Windows does not say how far it is.
+            if root.line.state == "installing": WaitingBar {
+                y: parent.height - 3px;
+                height: 3px;
+                hue: Theme.tint;
+            }
+        }
+    }
+}
+
+component DriverList inherits Rectangle {
+    in property <length> room;
+    property <bool> wide: root.room >= 700px;
+    property <length> column: root.wide ? root.room - 328px : root.room;
+
+    init => { Drivers.list-all(Preferences.seek-drivers); }
+    FlexboxLayout {
+        width: root.room;
+        spacing-horizontal: 43px;
+        spacing-vertical: 22px;
+        VerticalLayout {
+            width: root.column;
+            alignment: start;
+            for row[index] in Drivers.list: DriverLine {
+                line: row;
+                room: root.column;
+                install => { Drivers.install-for(index); }
+            }
+            if Drivers.list.length == 0: Hint { text: @tr("Nothing is plugged in."); }
+        }
+        VerticalLayout {
+            width: root.wide ? 285px : root.room;
+            alignment: start;
+            spacing: 8px;
+            padding-top: 14px;
+            Text {
+                text: @tr("Drivers come from Windows Update. Windows asks for your permission once, then everything installs with no other window.");
+                font-size: 13px;
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+            SwitchRow {
+                icon: "timer"; // icon
+                hue: Theme.tint;
+                text: @tr("Look by itself");
+                checked: Preferences.seek-drivers;
+                toggled(on) => {
+                    Preferences.set-comfort("drivers", on);
+                    if (on) {
+                        Drivers.list-all(true);
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                LinkButton {
+                    icon: "arrow-counter-clockwise"; // icon
+                    tight: true;
+                    text: Drivers.busy == "checking" ? @tr("Checking…") : Drivers.checked ? @tr("Check again") : @tr("driver" => "Check");
+                    clicked => {
+                        if (Drivers.busy == "") {
+                            Drivers.check();
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 export component HardwarePage inherits VerticalLayout {
-    // There are lights inside the PC to set, on their page.
     in property <[InventoryRow]> inventory;
+    in property <[Gear]> gear;
     in property <length> page-width;
     callback open-page(int);
-    property <length> room: root.page-width + 16px;
-    // Above these a graphics card slows down, and the liquid of a cooler is no longer normal.
-    property <bool> hot-card: Host.graphics >= 85;
-    property <bool> hot-liquid: Hardware.coolers.length > 0 && Hardware.coolers[0].temp >= 50;
-    property <bool> measured: Host.graphics >= 0 || Hardware.coolers.length > 0;
+    property <length> room: root.page-width;
 
     spacing: Theme.page-gap;
-    HorizontalLayout {
-        spacing: 16px;
-        PageTitle {
-            title: @tr("Hardware");
-            detail: @tr("Inside your PC");
-            horizontal-stretch: 1;
-        }
-        if root.measured: HorizontalLayout {
-            horizontal-stretch: 0;
-            spacing: 8px;
-            VerticalLayout {
-                alignment: center;
-                Glyph {
-                    name: root.hot-card || root.hot-liquid ? "flame" : "shield-check"; // icon
-                    hue: root.hot-card || root.hot-liquid ? Theme.warning : Theme.ok;
-                }
-            }
-            Text {
-                text: root.hot-card ? @tr("The graphics card is running hot") : root.hot-liquid ? @tr("The coolant is hot") : @tr("All good, nothing is running hot");
-                color: Theme.text-soft;
-                vertical-alignment: center;
-            }
-        }
-    }
+    alignment: start;
     if Hardware.result != "" && Hardware.result != "done": Text {
         color: Theme.warning;
         wrap: word-wrap;
@@ -204,75 +663,28 @@ export component HardwarePage inherits VerticalLayout {
         color: Theme.warning;
         wrap: word-wrap;
     }
-    if Host.cpu != "": HorizontalLayout {
-        spacing: 12px;
-        if Host.graphics >= 0: Reading {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            icon: "graphics-card";
-            name: @tr("Graphics card");
-            value: @tr("{} °C", Host.graphics);
-            level: Host.graphics / 100;
-            too-much: 0.85;
-            detail: root.hot-card ? @tr("Too hot") : @tr("Normal, up to 84 °C");
-        }
-        if Hardware.coolers.length > 0: Reading {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            icon: "drop";
-            name: @tr("Cooling");
-            value: @tr("{} °C", round(Hardware.coolers[0].temp));
-            level: Hardware.coolers[0].temp / 70;
-            much: 0.64;
-            too-much: 0.71;
-            detail: root.hot-liquid ? @tr("Too hot") : @tr("Normal");
-        }
-        Reading {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            icon: "cpu";
-            name: @tr("Processor");
-            value: Host.load >= 0 ? @tr("{}%", Host.load) : "…";
-            level: Host.load / 100;
-            detail: @tr("In use right now");
-        }
-        if Host.total > 0: Reading {
-            horizontal-stretch: 1;
-            preferred-width: 0px;
-            icon: "memory";
-            name: @tr("Memory");
-            value: Host.used.to-fixed(1) + " " + @tr("GiB");
-            level: Host.memory / 100;
-            much: 0.85;
-            detail: @tr("Out of {}", round(Host.total)) + " " + @tr("GiB");
+    if Sections.open == 0: RightNow { opacity: Motion.shown(); room: root.room; }
+    if Sections.open == 1: Parts { opacity: Motion.shown(); room: root.room; }
+    property <bool> parts: Sections.open == 1;
+    changed parts => {
+        if (!root.parts) {
+            Host.parts(false, -1, -1, -1, -1, -1);
         }
     }
-    SettingRow {
-        icon: "fan";
-        hue: Theme.kind-web;
-        text: @tr("PC fans");
-        detail: @tr("Fans, pumps and water cooling: how fast they spin.");
-        SecondaryButton {
-            text: @tr("Adjust them");
-            clicked => { root.open-page(11); }
-        }
+    // The heat of the processor and the speed of the fans.
+    init => { Fans.refresh(); }
+    Timer {
+        interval: 2s;
+        running: EffectArt.awake && Sections.open < 2;
+        triggered => { Fans.refresh(); }
     }
-    SettingRow {
-        icon: "palette";
-        hue: Theme.kind-media;
-        text: @tr("PC lights");
-        detail: @tr("The colors inside your PC");
-        SecondaryButton {
-            text: @tr("Adjust them");
-            clicked => { root.open-page(14); }
-        }
-    }
-    if Hardware.lighting-unavailable: Hint {
-        text: @tr("Dynamic Lighting is unavailable on this version of Windows.");
-    }
-    if root.inventory.length > 0: InventoryList {
+    if Sections.open == 2: Connected {
+        opacity: Motion.shown();
         inventory: root.inventory;
         open-page(page) => { root.open-page(page); }
     }
-    Every { room: root.room; }
+    if Sections.open == 3: DriverList {
+        opacity: Motion.shown();
+        room: root.room;
+    }
 }

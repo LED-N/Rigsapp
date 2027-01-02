@@ -284,6 +284,31 @@ fn an_ite_fan_is_set_and_given_back() {
 }
 
 #[test]
+fn the_motherboard_says_how_warm_it_is() {
+    let warm = |id, kind, registers: &[(u16, u8)], maker: &str| {
+        let pc = Pc::with(0, id, kind, registers);
+        let celsius = pc.find("").temperature(maker);
+        assert!(pc.untouched(), "looking changes nothing");
+        celsius
+    };
+    let nuvoton = |value| [(0x804F, 0x5C), (0x004F, 0xA3), (0x490, value)];
+    assert_eq!(warm(0xD42B, Way::Banked, &nuvoton(38), ""), Some(38.0));
+    assert_eq!(
+        warm(0xD42B, Way::Banked, &nuvoton(0x80), ""),
+        None,
+        "nothing plugged in"
+    );
+    assert_eq!(warm(0xD592, Way::Paged, &[(0x102, 41)], ""), Some(41.0));
+    assert_eq!(warm(0xC732, Way::Paged, &[(0x102, 41)], ""), None);
+    let ite = [(0x58, 0x90), (0x00, 0x11), (0x29, 36)];
+    assert_eq!(
+        warm(0x8689, Way::Flat, &ite, "Gigabyte Technology Co., Ltd."),
+        Some(36.0)
+    );
+    assert_eq!(warm(0x8689, Way::Flat, &ite, "ASRock"), None);
+}
+
+#[test]
 fn an_unknown_chip_is_left_alone() {
     for (id, kind) in [(0x1234, Way::Banked), (0x8705, Way::Flat)] {
         let pc = Pc::with(0, id, kind, &[]);

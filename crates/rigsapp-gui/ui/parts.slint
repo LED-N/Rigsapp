@@ -2,10 +2,12 @@
 
 import { BrandedName } from "brands.slint";
 import { Theme } from "theme.slint";
+import { Look } from "look.slint";
+import { Come, Fresh, Motion, Pop } from "motion.slint";
 import { Emoji } from "emoji.slint";
 import { Glyph } from "glyph.slint";
 import { DropMenu, MenuRow } from "menu.slint";
-import { Icon, KeyFocus, SecondaryButton, Slider, Switch, Tip } from "widgets.slint";
+import { Icon, KeyFocus, SecondaryButton, Slider, Switch, Tip, PrimaryButton } from "widgets.slint";
 
 // A part of the page: its title, then what it holds, without a frame.
 export component Block inherits VerticalLayout {
@@ -25,13 +27,11 @@ export component Rule inherits Rectangle {
     background: Theme.line;
 }
 
-// A choice among several, as a word: the one that holds is underlined. Also the page's tabs.
+// A choice among several, as a word: the one that holds is filled.
 export component Word {
     in property <string> text;
     in property <bool> chosen;
     in property <bool> enabled: true;
-    // Room between the word and its line.
-    in property <length> drop: 4px;
     callback clicked();
 
     accessible-role: button;
@@ -46,17 +46,20 @@ export component Word {
     }
     forward-focus: focus;
 
-    VerticalLayout {
-        padding-top: 4px;
-        spacing: root.drop;
+    height: 34px;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: root.chosen ? Theme.tint.with-alpha(root.enabled ? 1 : 0.5) : touch.has-hover ? Theme.card-hover : Theme.card;
+        animate background { duration: Theme.quick; }
+    }
+    HorizontalLayout {
+        padding-left: 13px;
+        padding-right: 13px;
         Text {
             text: root.text;
-            font-weight: root.chosen ? 600 : 400;
-            color: !root.enabled ? Theme.text-label : root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
-        }
-        Rectangle {
-            height: 2px;
-            background: root.chosen ? (root.enabled ? Theme.accent : Theme.track) : transparent;
+            font-weight: root.chosen ? 600 : 500;
+            color: root.chosen ? Theme.on-solid : !root.enabled ? Theme.text-label : touch.has-hover ? Theme.text : Theme.text-soft;
+            vertical-alignment: center;
         }
     }
     focus := FocusScope {
@@ -77,17 +80,18 @@ export component Word {
         }
     }
     if focus.has-focus: Rectangle {
-        x: -4px;
-        width: parent.width + 8px;
         border-radius: Theme.radius;
         border-width: 2px;
-        border-color: Theme.accent;
+        border-color: Theme.text;
     }
 }
 
 // A setting on a slider: its words, its value, its slider.
 export component SliderLine inherits VerticalLayout {
+    in property <length> tall: 54px;
     in property <string> text;
+    // Before its name (`icons/`).
+    in property <string> icon;
     // The value as written: `shown` with its unit.
     in property <string> value-text;
     in property <bool> enabled: true;
@@ -103,159 +107,65 @@ export component SliderLine inherits VerticalLayout {
     out property <float> shown: slider.shown;
     callback changed(float);
 
-    spacing: 4px;
-    HorizontalLayout {
-        spacing: 12px;
-        Text {
-            text: root.text;
-            color: root.enabled ? Theme.text : Theme.text-label;
-            horizontal-stretch: 1;
-            wrap: word-wrap;
-        }
-        Text {
-            text: root.value-text;
-            color: Theme.text-soft;
-            horizontal-alignment: right;
-        }
-    }
-    slider := Slider {
-        colours: Theme.effort;
-        coloured: root.coloured;
-        enabled: root.enabled;
-        minimum: root.minimum;
-        maximum: root.maximum;
-        step: root.step;
-        default-value: root.default-value;
-        log: root.log;
-        value: root.value;
-        label: root.text;
-        value-text: root.value-text;
-        changed(value) => {
-            root.changed(value);
-        }
-    }
-}
-
-// A switch with its words, on one line.
-export component SwitchLine inherits HorizontalLayout {
-    in property <string> text;
-    in property <bool> checked;
-    in property <bool> enabled: true;
-    callback toggled(bool);
-
-    spacing: 12px;
-    Text {
-        text: root.text;
-        color: root.enabled ? Theme.text : Theme.text-label;
-        vertical-alignment: center;
-        wrap: word-wrap;
-        horizontal-stretch: 1;
-    }
-    VerticalLayout {
-        alignment: center;
-        Switch {
-            small: true;
-            label: root.text;
-            checked: root.checked;
-            enabled: root.enabled;
-            toggled(on) => {
-                root.toggled(on);
-            }
-        }
-    }
-}
-
-// A choice among a few, with a few words on what it gives: the foot of the one that holds is coloured.
-export component Tile {
-    in property <string> title;
-    in property <string> detail;
-    // Before its name (`icons/`), in this colour.
-    in property <string> icon;
-    in property <color> hue: Theme.accent;
-    in property <bool> chosen;
-    in property <bool> enabled: true;
-    callback clicked();
-
-    accessible-role: button;
-    accessible-label: root.title;
-    accessible-description: root.detail;
-    accessible-checkable: true;
-    accessible-checked: root.chosen;
-    accessible-enabled: root.enabled;
-    accessible-action-default => {
-        if (root.enabled) {
-            root.clicked();
-        }
-    }
-    forward-focus: focus;
-
-    Rectangle {
-        border-radius: Theme.radius;
-        background: root.chosen ? root.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
-        border-width: 1px;
-        border-color: Theme.card-border;
-        animate background { duration: Theme.quick; }
-        // Only its foot is coloured: no frame.
-        Rectangle {
-            visible: root.chosen;
-            y: parent.height - self.height;
-            height: 3px;
-            border-bottom-left-radius: Theme.radius;
-            border-bottom-right-radius: Theme.radius;
-            background: root.hue;
-        }
-    }
-    VerticalLayout {
-        padding: 14px;
-        spacing: 4px;
-        alignment: start;
+    Come {
         HorizontalLayout {
-            spacing: 10px;
-            if root.icon != "": Glyph {
-                name: root.icon;
-                hue: root.hue;
+            min-height: root.tall;
+            padding-top: root.tall < 50px ? 1px : 8px;
+            padding-bottom: root.tall < 50px ? 1px : 8px;
+            spacing: 12px;
+            if root.icon != "": VerticalLayout {
+                alignment: center;
+                Glyph {
+                    side: 20px;
+                    name: root.icon;
+                    hue: root.enabled ? Theme.tint : Theme.kind-none;
+                }
             }
             Text {
-                text: root.title;
-                font-weight: 600;
+                text: root.text;
+                font-size: 15px;
+                font-weight: 500;
                 color: root.enabled ? Theme.text : Theme.text-label;
+                min-width: 76px;
+                preferred-width: 110px;
+                horizontal-stretch: 1.2;
                 vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                alignment: center;
+                min-width: 92px;
+                preferred-width: 193px;
+                max-width: 320px;
+                horizontal-stretch: 0;
+                    slider := Slider {
+                        colours: Theme.effort;
+                        coloured: root.coloured;
+                        enabled: root.enabled;
+                        minimum: root.minimum;
+                        maximum: root.maximum;
+                        step: root.step;
+                        default-value: root.default-value;
+                        log: root.log;
+                        value: root.value;
+                        label: root.text;
+                        value-text: root.value-text;
+                        changed(value) => {
+                            root.changed(value);
+                        }
+                    }
+            }
+            Text {
+                width: max(64px, self.preferred-width);
+                text: root.value-text;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: right;
+                vertical-alignment: center;
             }
         }
-        Text {
-            text: root.detail;
-            font-size: Theme.small-size;
-            color: Theme.text-label;
-            wrap: word-wrap;
-        }
-    }
-    focus := FocusScope {
-        enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            root.clicked();
-        }
-    }
-    if focus.has-focus: Rectangle {
-        x: -3px;
-        y: -3px;
-        width: parent.width + 6px;
-        height: parent.height + 6px;
-        border-radius: Theme.radius;
-        border-width: 2px;
-        border-color: Theme.accent;
+        Rule { }
     }
 }
 
@@ -282,52 +192,49 @@ export component Choice {
     }
     forward-focus: focus;
 
-    Rectangle {
-        border-radius: Theme.radius;
-        border-width: focus.has-focus ? 2px : 1px;
-        border-color: focus.has-focus ? Theme.accent : touch.has-hover ? Theme.control-border : Theme.line;
-        background: root.chosen ? Theme.control-hover : touch.has-hover ? Theme.nav-hover : transparent;
-        clip: true;
-        // As in a row of segments: a lighter ground, a violet line under it.
-        if root.chosen: Rectangle {
-            y: parent.height - 2px;
-            height: 2px;
-            background: root.enabled ? Theme.accent : Theme.track;
-        }
-    }
-    if root.icon != "": Glyph {
-        x: 10px;
-        y: (parent.height - self.height) / 2;
-        name: root.icon;
-        hue: root.enabled ? root.hue : Theme.text-label;
-        side: 20px;
-    }
-    Text {
-        x: root.icon != "" ? 40px : 8px;
-        width: parent.width - self.x - 8px;
-        height: 100%;
-        text: root.text;
-        font-weight: root.chosen ? 600 : 400;
-        color: !root.enabled ? Theme.text-label : root.chosen ? Theme.text : Theme.text-soft;
-        horizontal-alignment: root.icon != "" ? left : center;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    focus := FocusScope {
-        enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
+    Pop {
+        Rectangle {
+            Rectangle {
+                border-radius: Theme.radius;
+                border-width: focus.has-focus ? 2px : 0px;
+                border-color: Theme.text;
+                background: root.chosen ? Theme.tint.with-alpha(root.enabled ? 1 : 0.5) : touch.has-hover ? Theme.card-hover : Theme.card;
             }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            root.clicked();
+            if root.icon != "": Glyph {
+                x: 10px;
+                y: (parent.height - self.height) / 2;
+                name: root.icon;
+                hue: root.chosen ? Theme.on-solid : root.enabled ? root.hue : Theme.text-label;
+                side: 20px;
+            }
+            Text {
+                x: root.icon != "" ? 40px : 8px;
+                width: parent.width - self.x - 8px;
+                height: 100%;
+                text: root.text;
+                font-weight: root.chosen ? 600 : 500;
+                color: root.chosen ? Theme.on-solid : !root.enabled ? Theme.text-label : Theme.text-soft;
+                horizontal-alignment: root.icon != "" ? left : center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                clicked => {
+                    root.clicked();
+                }
+            }
         }
     }
 }
@@ -340,7 +247,7 @@ export component DropButton {
     callback open();
 
     min-width: 120px;
-    height: 32px;
+    height: 34px;
     accessible-role: button;
     accessible-label: root.label;
     accessible-value: root.shown;
@@ -358,17 +265,22 @@ export component DropButton {
 
     Rectangle {
         border-radius: Theme.radius;
-        border-width: 1px;
-        border-color: root.enabled ? Theme.control-border : Theme.line;
-        background: touch.has-hover && root.enabled ? Theme.control-hover : transparent;
+        background: touch.has-hover && root.enabled ? Theme.card : transparent;
     }
+    // What is chosen comes up into its place.
+    fresh := Fresh { value: root.shown; }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 10px;
-        spacing: 10px;
+        padding-left: 8px;
+        spacing: 8px;
+        padding-top: round((1 - fresh.here) * 14px / 1phx) * 1phx;
+        padding-bottom: -self.padding-top;
+        opacity: fresh.here;
         Text {
             text: root.shown;
+            font-size: 15px;
+            font-weight: 600;
             color: root.enabled ? Theme.text : Theme.text-label;
+            horizontal-alignment: right;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
@@ -376,10 +288,10 @@ export component DropButton {
         VerticalLayout {
             alignment: center;
             Icon {
-                width: 14px;
-                height: 14px;
+                width: 17px;
+                height: 17px;
                 commands: "M6 9l6 6 6-6";
-                colour: root.enabled ? Theme.text-soft : Theme.text-label;
+                colour: root.enabled ? Theme.text : Theme.text-label;
             }
         }
     }
@@ -511,7 +423,7 @@ export component Fold {
 }
 
 // The page's name, and what it is about.
-// Beside a device's name: nobody has tried RigsApp with this model yet. What that means shows
+// Beside a device's name: nobody has tried Rigsapp with this model yet. What that means shows
 // under the pointer, and on a click.
 export component UntriedMark {
     in property <string> about;
@@ -572,19 +484,21 @@ export component PageTitle inherits VerticalLayout {
     in property <string> device;
     // Never tried with this model: what the user should know. Empty: it was.
     in property <string> untried;
+    // The top of the window says the name of the page: this one is of a part of it.
+    in property <bool> part;
     property <bool> told;
 
     spacing: 2px;
-    Text {
+    if root.part: Text {
         text: root.title;
         font-size: Theme.page-title-size;
         font-weight: 600;
         color: Theme.text;
     }
-    if root.detail != "": HorizontalLayout {
+    if root.detail != "" && (root.part || root.device == "" || root.untried != ""): HorizontalLayout {
         alignment: start;
         spacing: 14px;
-        BrandedName {
+        if root.part || root.device == "": BrandedName {
             device: root.device;
             text: root.detail;
         }
@@ -614,54 +528,86 @@ export component WordSlider inherits VerticalLayout {
     in property <float> default-value: root.value;
     // For screen readers.
     in property <string> value-text: round(root.value);
-    in property <length> label-width: 130px;
+    // Before its name (`icons/`).
+    in property <string> icon;
     in property <bool> coloured;
     in property <brush> colours: Theme.effort;
+    // In a narrow column.
+    in property <bool> tight;
     callback changed(float);
 
-    padding-top: 10px;
-    spacing: 10px;
-    HorizontalLayout {
-        spacing: 12px;
-        Text {
-            width: root.label-width;
-            text: root.text;
-            font-weight: 600;
-            color: root.enabled ? Theme.text : Theme.text-label;
-            vertical-alignment: center;
-            wrap: word-wrap;
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            Slider {
-                colours: root.colours;
-                coloured: root.coloured;
-                enabled: root.enabled;
-                minimum: root.minimum;
-                maximum: root.maximum;
-                step: root.step;
-                default-value: root.default-value;
-                value: root.value;
-                label: root.text;
-                value-text: root.value-text;
-                changed(value) => {
-                    root.changed(value);
+    property <bool> worded: root.low != "" || root.high != "";
+
+    Come {
+        HorizontalLayout {
+            min-height: 54px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            spacing: 12px;
+            if root.icon != "": VerticalLayout {
+                alignment: center;
+                Glyph {
+                    side: 20px;
+                    name: root.icon;
+                    hue: root.enabled ? Theme.tint : Theme.kind-none;
                 }
             }
-            if root.low != "" || root.high != "": HorizontalLayout {
-                spacing: 12px;
-                Text {
-                    text: root.low;
-                    font-size: Theme.small-size;
-                    color: Theme.text-label;
-                    horizontal-stretch: 1;
+            Text {
+                text: root.text;
+                font-size: 15px;
+                font-weight: 500;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                min-width: 76px;
+                preferred-width: 110px;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                min-width: root.worded ? 110px : 84px;
+                preferred-width: root.worded ? 110px : root.tight ? 84px : 193px;
+                max-width: 420px;
+                horizontal-stretch: root.worded ? 1.6 : 0;
+                Slider {
+                    colours: root.colours;
+                    coloured: root.coloured;
+                    enabled: root.enabled;
+                    minimum: root.minimum;
+                    maximum: root.maximum;
+                    step: root.step;
+                    default-value: root.default-value;
+                    value: root.value;
+                    label: root.text;
+                    value-text: root.value-text;
+                    changed(value) => {
+                        root.changed(value);
+                    }
                 }
-                Text {
-                    text: root.high;
-                    font-size: Theme.small-size;
-                    color: Theme.text-label;
-                    horizontal-alignment: right;
+                if root.worded: HorizontalLayout {
+                    spacing: 12px;
+                    Text {
+                        text: root.low;
+                        font-size: Theme.small-size;
+                        color: Theme.text-label;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.high;
+                        font-size: Theme.small-size;
+                        color: Theme.text-label;
+                        horizontal-alignment: right;
+                    }
                 }
+            }
+            if !root.worded: Text {
+                text: root.value-text;
+                min-width: 46px;
+                font-weight: 600;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                horizontal-alignment: right;
+                vertical-alignment: center;
             }
         }
     }
@@ -670,50 +616,72 @@ export component WordSlider inherits VerticalLayout {
 
 // A setting's name and a few words on it; what sets it goes on the right.
 export component SettingRow inherits VerticalLayout {
+    in property <length> tall: 54px;
     in property <string> text;
+    // More about it, under the pointer.
     in property <string> detail;
+    // Under its name instead, for what has to be read.
+    in property <bool> told;
     in property <bool> enabled: true;
     // Before its name (`icons/`), in this colour.
     in property <string> icon;
     in property <color> hue: Theme.accent;
 
-    padding-top: 10px;
-    spacing: 10px;
-    HorizontalLayout {
-        spacing: root.icon != "" ? 14px : 20px;
-        if root.icon != "": VerticalLayout {
-            alignment: center;
-            Glyph {
-                side: 26px;
-                name: root.icon;
-                hue: root.enabled ? root.hue : Theme.kind-none;
+    Come {
+        HorizontalLayout {
+            min-height: root.tall;
+            padding-top: root.tall < 50px ? 1px : 8px;
+            padding-bottom: root.tall < 50px ? 1px : 8px;
+            spacing: 12px;
+            if root.icon != "": VerticalLayout {
+                alignment: center;
+                Glyph {
+                    side: 20px;
+                    name: root.icon;
+                    hue: root.enabled ? root.hue : Theme.kind-none;
+                }
+            }
+            words := VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                horizontal-stretch: 1;
+                Rectangle {
+                    Text {
+                        width: 100%;
+                        text: root.text;
+                        font-size: 15px;
+                        font-weight: 500;
+                        color: root.enabled ? Theme.text : Theme.text-label;
+                        wrap: word-wrap;
+                    }
+                    if root.detail != "" && !root.told: TouchArea {
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                Tip.show(root.detail, root.absolute-position.x + 180px, root.absolute-position.y + root.height - 2px, false);
+                            } else {
+                                Tip.hide(root.detail);
+                            }
+                        }
+                    }
+                }
+                if root.detail != "" && root.told: Text {
+                    text: root.detail;
+                    font-size: Theme.small-size;
+                    color: Theme.text-label;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                @children
             }
         }
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
-            horizontal-stretch: 1;
-            Text {
-                text: root.text;
-                font-weight: 600;
-                color: root.enabled ? Theme.text : Theme.text-label;
-                wrap: word-wrap;
-            }
-            if root.detail != "": Text {
-                text: root.detail;
-                color: Theme.text-label;
-                wrap: word-wrap;
-            }
-        }
-        VerticalLayout {
-            horizontal-stretch: 0;
-            alignment: center;
-            @children
-        }
+        Rule { }
     }
-    Rule { }
 }
 
+// A switch with its words, on one line.
 export component SwitchRow inherits SettingRow {
     in property <bool> checked;
     callback toggled(bool);
@@ -755,7 +723,22 @@ component SectionCell inherits Rectangle {
     in property <bool> chosen;
     // Only the picture, in a narrow page: the name comes under the pointer.
     in property <bool> bare;
+    // The line of the bar is on its way to it.
+    in property <bool> sliding;
+    // Its place among the others: they come up one after the other.
+    in property <int> turn;
+    property <float> here: Motion.heading(120 + root.turn * 50, 600);
     callback clicked();
+    // Where it is, as it becomes the open one.
+    callback opened(length, length);
+    callback closed(length, length);
+    changed chosen => {
+        if (root.chosen) {
+            root.opened(root.absolute-position.x, root.width);
+        } else {
+            root.closed(root.absolute-position.x, root.width);
+        }
+    }
 
     accessible-role: tab;
     accessible-label: root.entry.name;
@@ -769,24 +752,40 @@ component SectionCell inherits Rectangle {
     HorizontalLayout {
         padding-left: root.bare ? 9px : 0px;
         padding-right: self.padding-left;
-        padding-bottom: 8px;
-        spacing: 9px;
+        padding-top: round((1 - root.here) * 22px / 1phx) * 1phx;
+        padding-bottom: 5px - self.padding-top;
+        opacity: min(1, root.here * 1.3);
+        spacing: 8px;
         if root.entry.icon != "": VerticalLayout {
             alignment: center;
-            Glyph { name: root.entry.icon; hue: root.entry.hue; side: 20px; }
+            Glyph { name: root.entry.icon; hue: root.chosen ? Theme.tint : Look.quiet; side: 18px; }
         }
         if !root.bare: Text {
             text: root.entry.name;
-            font-size: Theme.heading-size;
-            font-weight: root.chosen ? 600 : 400;
-            color: root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
+            font-size: 14.7px;
+            font-weight: root.chosen ? 600 : 500;
+            color: root.chosen || touch.has-hover ? Look.text : Look.quiet;
+            animate color { duration: Look.quick; }
             vertical-alignment: center;
         }
     }
-    if root.chosen || touch.has-hover: Rectangle {
+    if (root.chosen && !root.sliding) || (!root.chosen && touch.has-hover): Rectangle {
         y: parent.height - self.height;
         height: 3px;
         background: root.chosen ? Theme.accent : Theme.track;
+    }
+    // A search led here.
+    if root.chosen && Motion.found: Rectangle {
+        property <float> shine: 0.3;
+        x: -8px;
+        y: 2px;
+        width: parent.width + 16px;
+        height: parent.height - 8px;
+        border-radius: 8px;
+        background: Theme.tint;
+        opacity: self.shine;
+        init => { self.shine = 0; }
+        animate shine { delay: 500ms; duration: 1300ms; }
     }
     focus := FocusScope {
         key-pressed(event) => {
@@ -830,7 +829,19 @@ export component SectionBar {
         return index < root.tabs.length && root.tabs[index].there ? 1 : 0;
     }
     property <int> count: root.one(0) + root.one(1) + root.one(2) + root.one(3) + root.one(4) + root.one(5) + root.one(6) + root.one(7) + root.one(8) + root.one(9) + root.one(10);
-    property <bool> tight: root.width < root.count * 146px;
+    property <bool> tight: root.width < root.count * 112px;
+
+    // The line under the open one, from where it was to where it goes.
+    property <length> from-x;
+    property <length> from-width;
+    property <length> to-x;
+    property <length> to-width;
+    property <bool> sliding: root.from-width > 0px && Motion.time < 340;
+    property <float> slid: Motion.come(0, 340);
+    pure function place(index: int) -> int {
+        return root.tabs[index].id == root.current ? index : 99;
+    }
+    property <int> at: min(min(min(root.place(0), root.place(1)), min(root.place(2), root.place(3))), min(min(root.place(4), root.place(5)), min(root.place(6), min(root.place(7), root.place(8)))));
 
     height: 42px;
     accessible-role: tab-list;
@@ -838,6 +849,13 @@ export component SectionBar {
         y: parent.height - 1px;
         height: 1px;
         background: Theme.line;
+    }
+    if root.sliding: Rectangle {
+        x: root.from-x + (root.to-x - root.from-x) * root.slid;
+        y: parent.height - 3px;
+        width: root.from-width + (root.to-width - root.from-width) * root.slid;
+        height: 3px;
+        background: Theme.accent;
     }
     HorizontalLayout {
         // Out of the bar's own size: how many names show depends on it.
@@ -847,13 +865,29 @@ export component SectionBar {
         for tab[index] in root.tabs: HorizontalLayout {
             // A section this device has not takes no room.
             if tab.there: HorizontalLayout {
-                padding-right: root.tight ? 10px : 32px;
+                padding-right: root.tight ? 10px : 24px;
                 SectionCell {
                     entry: tab;
                     chosen: tab.id == root.current;
                     bare: root.tight && !self.chosen;
+                    sliding: root.sliding;
+                    turn: index;
+                    opened(x, wide) => {
+                        root.to-x = x - root.absolute-position.x;
+                        root.to-width = wide;
+                    }
+                    closed(x, wide) => {
+                        root.from-x = x - root.absolute-position.x;
+                        root.from-width = wide;
+                    }
                     clicked => {
-                        root.chosen(tab.id);
+                        if (tab.id != root.current) {
+                            Motion.found = false;
+                            Motion.keep(root.absolute-position.x, root.absolute-position.y + root.height);
+                            Undoing.stale = true;
+                            Motion.turn(index > root.at ? 1 : -1);
+                            root.chosen(tab.id);
+                        }
                     }
                 }
             }
@@ -861,25 +895,77 @@ export component SectionBar {
     }
 }
 
+// What the page shown can undo: its button at the top of the window, and Ctrl + Z.
+export global Undoing {
+    in-out property <bool> can;
+    // Counts what was asked.
+    in-out property <int> asked;
+    // Another page or section shows: what can be undone is said again once it is there.
+    in-out property <bool> stale;
+    in-out property <int> again;
+    public function go() {
+        if (root.can) {
+            root.asked += 1;
+        }
+    }
+}
+
+// Says what the page can undo, and does it once asked from the top of the window.
+export component Undoes {
+    in property <bool> can;
+    callback undo();
+    property <int> asked: Undoing.asked;
+    property <int> again: Undoing.again;
+    width: 0px;
+    height: 0px;
+    init => {
+        if (root.can) {
+            Undoing.can = true;
+        }
+    }
+    changed can => {
+        if (root.can) {
+            Undoing.can = true;
+        } else {
+            // Another part of the page may still have something.
+            Undoing.stale = true;
+        }
+    }
+    changed again => {
+        if (root.can) {
+            Undoing.can = true;
+        }
+    }
+    changed asked => {
+        if (root.can) {
+            root.undo();
+        }
+    }
+}
+
 // What becomes of the user's changes, and the way back: there only once something changed.
-export component UndoLine inherits HorizontalLayout {
+export component UndoLine inherits VerticalLayout {
     in property <string> note;
     in property <bool> can-undo;
     callback undo();
 
-    min-height: 32px;
-    spacing: 16px;
     horizontal-stretch: 0;
-    if root.note != "" || root.can-undo: Text {
-        text: root.note != "" ? root.note : @tr("Saves automatically.");
-        color: Theme.text-label;
-        vertical-alignment: center;
-    }
-    if root.can-undo: SecondaryButton {
-        text: @tr("Undo my changes");
-        clicked => {
-            root.undo();
+    HorizontalLayout {
+        min-height: 32px;
+        spacing: 16px;
+        if root.note != "" || root.can-undo: Text {
+            text: root.note != "" ? root.note : @tr("Saves automatically.");
+            color: Theme.text-label;
+            vertical-alignment: center;
         }
+        if root.can-undo: SecondaryButton {
+            text: @tr("Undo my changes");
+            clicked => { root.undo(); }
+        }
+    }
+    Undoes {
+        can: root.can-undo;
+        undo => { root.undo(); }
     }
 }
 
@@ -937,9 +1023,7 @@ component DrawerCell inherits Rectangle {
     callback clicked();
 
     border-radius: Theme.radius;
-    background: root.open ? root.entry.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
-    border-width: 1px;
-    border-color: Theme.card-border;
+    background: root.open ? Theme.tint.with-alpha(0.2) : touch.has-hover ? Theme.card-hover : Theme.card;
     animate background { duration: Theme.quick; }
     accessible-role: button;
     accessible-label: root.entry.name;
@@ -947,15 +1031,6 @@ component DrawerCell inherits Rectangle {
     accessible-expandable: true;
     accessible-expanded: root.open;
     accessible-action-default => { root.clicked(); }
-    // Only its foot is coloured: no frame.
-    Rectangle {
-        visible: root.open;
-        y: parent.height - self.height;
-        height: 3px;
-        border-bottom-left-radius: Theme.radius;
-        border-bottom-right-radius: Theme.radius;
-        background: root.entry.hue;
-    }
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 12px;
@@ -965,7 +1040,7 @@ component DrawerCell inherits Rectangle {
             Glyph {
                 side: 26px;
                 name: root.entry.icon;
-                hue: root.entry.hue;
+                hue: Theme.tint;
             }
         }
         VerticalLayout {
@@ -1256,6 +1331,8 @@ export component StripTile {
     in property <color> second: #5EB1FF;
     in property <bool> chosen;
     in property <bool> enabled: true;
+    in property <length> name-size: 13px;
+    out property <bool> has-hover: touch.has-hover;
     // Of the strip.
     in property <length> tall: root.effect != "" ? 48px : 20px;
     callback clicked();
@@ -1272,62 +1349,64 @@ export component StripTile {
         }
     }
     forward-focus: focus;
-    Rectangle {
-        border-radius: Theme.radius;
-        background: root.chosen || touch.has-hover ? Theme.control-hover : Theme.card;
-        border-width: 1px;
-        border-color: Theme.card-border;
-        opacity: root.enabled ? 1 : 0.5;
-        // Only its foot is coloured: no frame.
+    Pop {
         Rectangle {
-            visible: root.chosen;
-            y: parent.height - self.height;
-            height: 3px;
-            border-bottom-left-radius: Theme.radius;
-            border-bottom-right-radius: Theme.radius;
-            background: Theme.accent;
-        }
-        Rectangle {
-            x: 8px;
-            y: 8px;
-            width: parent.width - 16px;
-            height: root.tall;
-            border-radius: 2px;
-            background: root.effect != "" ? transparent : root.strip;
-            clip: true;
-            if root.effect != "": EffectPicture {
-                effect: root.effect;
-                first: root.first;
-                second: root.second;
-                playing: root.enabled && (root.chosen || touch.has-hover);
+            Rectangle {
+                border-radius: Theme.radius;
+                opacity: root.enabled ? 1 : 0.5;
+                // Around the picture: nothing over it.
+                if root.chosen || focus.has-focus || touch.has-hover: Rectangle {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: root.tall + 6px;
+                    border-radius: Theme.radius + 2px;
+                    border-width: 2px;
+                    border-color: focus.has-focus ? Theme.text : root.chosen ? Theme.tint : Theme.text.with-alpha(0.35);
+                }
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    height: root.tall;
+                    border-radius: Theme.radius - 1px;
+                    background: root.effect != "" ? transparent : root.strip;
+                    clip: true;
+                    if root.effect != "": EffectPicture {
+                        effect: root.effect;
+                        first: root.first;
+                        second: root.second;
+                        playing: root.enabled && (root.chosen || touch.has-hover);
+                    }
+                    @children
+                }
+                Text {
+                    x: 0px;
+                    y: root.tall + 8px;
+                    width: parent.width + 6px;
+                    text: root.text;
+                    font-size: root.name-size;
+                    font-weight: root.chosen ? 600 : 500;
+                    color: root.chosen ? Theme.tint : touch.has-hover ? Theme.text : Theme.text-soft;
+                    overflow: elide;
+                }
             }
-            @children
-        }
-        Text {
-            x: 8px;
-            y: root.tall + 14px;
-            width: parent.width - 16px;
-            text: root.text;
-            font-weight: root.chosen ? 600 : 400;
-            color: root.chosen ? Theme.text : Theme.text-soft;
-            overflow: elide;
-        }
-    }
-    focus := FocusScope {
-        enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    reject
+                }
             }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            root.clicked();
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                clicked => {
+                    root.clicked();
+                }
+            }
         }
     }
 }
@@ -1365,81 +1444,74 @@ export component PictureTile {
         }
     }
 
-    Rectangle {
-        border-radius: Theme.radius;
-        background: root.chosen ? root.hue.with-alpha(0.12) : touch.has-hover ? Theme.control-hover : Theme.card;
-        border-width: 1px;
-        border-color: Theme.card-border;
-        animate background { duration: Theme.quick; }
-        opacity: root.enabled ? 1 : 0.5;
-        // Only its foot is coloured: no frame.
+    Pop {
         Rectangle {
-            visible: root.chosen;
-            y: parent.height - self.height;
-            height: 3px;
-            border-bottom-left-radius: Theme.radius;
-            border-bottom-right-radius: Theme.radius;
-            background: root.hue;
-        }
-    }
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: 10px;
-        width: root.side;
-        height: root.side;
-        opacity: root.enabled ? 1 : 0.5;
-        if root.icon != "": Glyph {
-            name: root.icon;
-            hue: root.hue;
-            side: root.side;
-        }
-        if root.emoji != "": Emoji {
-            name: root.emoji;
-            side: root.side;
-        }
-    }
-    Text {
-        x: 4px;
-        y: root.side + 16px;
-        width: parent.width - 8px;
-        text: root.text;
-        font-size: Theme.small-size;
-        font-weight: root.chosen ? 600 : 400;
-        color: !root.enabled ? Theme.text-label : root.chosen ? Theme.text : Theme.text-soft;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    if root.detail != "": Text {
-        x: 4px;
-        y: root.side + 34px;
-        width: parent.width - 8px;
-        text: root.detail;
-        font-size: Theme.small-size;
-        color: Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    focus := FocusScope {
-        enabled: root.enabled;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.ask();
-                return accept;
+            Rectangle {
+                border-radius: Theme.radius;
+                background: root.chosen ? Theme.tint : touch.has-hover ? Theme.card-hover : Theme.card;
+                animate background { duration: Theme.quick; }
+                opacity: root.enabled ? 1 : 0.5;
             }
-            reject
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: 10px;
+                width: root.side;
+                height: root.side;
+                opacity: root.enabled ? 1 : 0.5;
+                if root.icon != "": Glyph {
+                    name: root.icon;
+                    hue: root.chosen ? Theme.on-solid : root.hue;
+                    side: root.side;
+                }
+                if root.emoji != "": Emoji {
+                    name: root.emoji;
+                    side: root.side;
+                }
+            }
+            Text {
+                x: 4px;
+                y: root.side + 16px;
+                width: parent.width - 8px;
+                text: root.text;
+                font-size: Theme.small-size;
+                font-weight: root.chosen ? 600 : 500;
+                color: root.chosen ? Theme.on-solid : !root.enabled ? Theme.text-label : Theme.text-soft;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            if root.detail != "": Text {
+                x: 4px;
+                y: root.side + 34px;
+                width: parent.width - 8px;
+                text: root.detail;
+                font-size: Theme.small-size;
+                color: root.chosen ? Theme.on-solid : Theme.text-label;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.ask();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+                clicked => {
+                    root.ask();
+                }
+            }
+            if focus.has-focus: Rectangle {
+                border-radius: Theme.radius;
+                border-width: 2px;
+                border-color: Theme.accent;
+            }
         }
-    }
-    touch := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            root.ask();
-        }
-    }
-    if focus.has-focus: Rectangle {
-        border-radius: Theme.radius;
-        border-width: 2px;
-        border-color: Theme.accent;
     }
 }
 
@@ -1450,7 +1522,7 @@ export component ListChoice {
     in property <bool> enabled: true;
     callback clicked();
 
-    height: 32px;
+    height: 34px;
     accessible-role: list-item;
     accessible-label: root.text;
     accessible-item-selectable: true;
@@ -1467,24 +1539,25 @@ export component ListChoice {
     }
 
     Rectangle {
-        background: root.chosen ? Theme.card-hover : touch.has-hover ? Theme.nav-hover : transparent;
+        y: 1px;
+        height: parent.height - 2px;
+        border-radius: Theme.radius - 2px;
+        background: root.chosen ? Theme.tint.with-alpha(0.22) : touch.has-hover ? Theme.nav-hover : transparent;
     }
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.line;
-    }
-    if root.chosen: Rectangle {
-        x: 0;
-        width: 3px;
-        background: Theme.accent;
+    if root.chosen: Icon {
+        x: parent.width - 28px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        commands: "M5 12.5l4.5 4.5L19 7.5";
+        colour: Theme.tint;
     }
     Text {
         x: 12px;
-        width: parent.width - 16px;
+        width: parent.width - (root.chosen ? 44px : 20px);
         text: root.text;
-        color: !root.enabled ? Theme.text-label : root.chosen || touch.has-hover ? Theme.text : Theme.text-soft;
-        font-weight: root.chosen ? 600 : 400;
+        color: !root.enabled ? Theme.text-label : root.chosen ? Theme.tint : Theme.text;
+        font-weight: 600;
         vertical-alignment: center;
         overflow: elide;
     }
@@ -1509,5 +1582,80 @@ export component ListChoice {
         border-width: 2px;
         border-color: Theme.accent;
         border-radius: Theme.radius;
+    }
+}
+
+// What Windows has to allow first: why, what it changes, and the button.
+export component Consent inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <string> action;
+    in property <string> note;
+    in property <bool> alarming;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    alignment: start;
+    HorizontalLayout {
+        alignment: start;
+        Glyph {
+            side: 30px;
+            name: root.icon;
+            hue: Theme.tint;
+        }
+    }
+    Rectangle { height: 12px; }
+    Text {
+        text: root.title;
+        font-size: 19px;
+        font-weight: 600;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 8px; }
+    Text {
+        text: root.text;
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
+    Rectangle { height: 14px; }
+    for line in [@tr("Windows asks for your permission only once"), @tr("Everything goes back to how it was if you quit Rigsapp"), @tr("You can take the permission back whenever you want")]: HorizontalLayout {
+        padding-bottom: 9px;
+        spacing: 10px;
+        VerticalLayout {
+            padding-top: 3px;
+            Rectangle {
+                width: 13px;
+                height: 11px;
+                Path {
+                    viewbox-width: 13;
+                    viewbox-height: 11;
+                    commands: "M1 6L4.5 9.5L12 1.5";
+                    stroke: Theme.tint;
+                    stroke-width: 1.6px;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: line;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+    }
+    Rectangle { height: 8px; }
+    PrimaryButton {
+        min-height: 42px;
+        text: root.action;
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+    Rectangle { height: 12px; }
+    Text {
+        text: root.note;
+        font-size: 12.5px;
+        color: root.alarming ? Theme.warning : Theme.text-label;
+        wrap: word-wrap;
     }
 }

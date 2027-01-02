@@ -265,6 +265,7 @@ impl Sizes {
 pub struct Backdrop {
     network: Network,
     sizes: Option<Sizes>,
+    sharp: bool,
 }
 
 impl Default for Backdrop {
@@ -278,7 +279,13 @@ impl Backdrop {
         Self {
             network: Network::load(include_bytes!("../model/person.bin")).expect("embedded, and tested"),
             sizes: None,
+            sharp: false,
         }
+    }
+
+    /// The outline of the person is cut sharp, or soft.
+    pub fn set_sharp(&mut self, sharp: bool) {
+        self.sharp = sharp;
     }
 
     /// `picture`: what [`Effect::Picture`] puts behind, and a number that changes with it.
@@ -301,12 +308,18 @@ impl Backdrop {
             // SAFETY: this processor has AVX2 and FMA.
             unsafe { shrink_wide(sizes, frame) };
             cut_out(&mut self.network, sizes);
+            if self.sharp {
+                sharpen(sizes);
+            }
             // SAFETY: as above.
             unsafe { compose_wide(sizes, frame, effect, picture) };
             return true;
         }
         shrink(sizes, frame);
         cut_out(&mut self.network, sizes);
+        if self.sharp {
+            sharpen(sizes);
+        }
         compose(sizes, frame, effect, picture);
         true
     }
@@ -462,6 +475,15 @@ fn cut_out(network: &mut Network, sizes: &mut Sizes) {
     }
     average(&mut sizes.slope, spare, width, EDGE_REACH);
     average(&mut sizes.base, spare, width, EDGE_REACH);
+}
+
+/// From nobody to the person in a quarter of the way.
+fn sharpen(sizes: &mut Sizes) {
+    const STEEP: f32 = 4.0;
+    for (slope, base) in sizes.slope.iter_mut().zip(&mut sizes.base) {
+        *slope *= STEEP;
+        *base = (*base - 0.5) * STEEP + 0.5;
+    }
 }
 
 /// Replaces each point by the mean of those within `reach`, along both sides.

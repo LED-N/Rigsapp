@@ -11,6 +11,8 @@ export global Desk {
     in property <[DockEntry]> dock;
     // Those of them the home page can show.
     in property <[DockEntry]> plugged;
+    // The one whose page is shown, or the last one shown.
+    in-out property <Gear> shown;
     // The device the home page is about: its `key`.
     in-out property <string> selected;
     // The user's clock; the weekday counts from Sunday, 0.
@@ -21,6 +23,8 @@ export global Desk {
     in property <int> month: 1;
     // A device's key and its id in the device base.
     callback select(string, string);
+    // The device to open first.
+    pure callback landing() -> DockEntry;
     // Its page is open: that one of the controllers, or of the key decks, which share a page.
     callback open-one(int, Gear);
     // A name with each of its words on a line of its own: as wide as its widest word.

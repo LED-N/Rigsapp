@@ -65,7 +65,7 @@ fn wide(text: impl AsRef<OsStr>) -> Vec<u16> {
 }
 fn message(text: &str, flags: u32) -> i32 {
     // SAFETY: the owner is null or our window (one closed meanwhile makes the call fail), both UTF-16 strings live for the modal call and are NUL terminated.
-    unsafe { MessageBoxW(owner(), wide(text).as_ptr(), wide("RigsApp").as_ptr(), flags) }
+    unsafe { MessageBoxW(owner(), wide(text).as_ptr(), wide("Rigsapp").as_ptr(), flags) }
 }
 pub fn ask(text: &str) -> bool {
     message(text, MB_ICONINFORMATION | MB_YESNO) == IDYES
@@ -201,7 +201,7 @@ pub fn choose_folder() -> Result<Option<PathBuf>> {
 
 /// The shortcut on the desktop, when the user asked for one.
 fn on_the_desktop() -> Result<PathBuf> {
-    Ok(known_folder(&FOLDERID_Desktop)?.join("RigsApp.lnk"))
+    Ok(known_folder(&FOLDERID_Desktop)?.join("Rigsapp.lnk"))
 }
 
 fn link(folder: &Path, path: &Path) -> Result<()> {
@@ -241,7 +241,7 @@ pub fn register(folder: &Path, version: &str, desktop: bool) -> Result<()> {
         link(folder, &there)?;
     }
     for (name, value) in [
-        ("DisplayName", "RigsApp".to_owned()),
+        ("DisplayName", "Rigsapp".to_owned()),
         ("DisplayVersion", label(version)),
         ("Publisher", "Rigsapp".to_owned()),
         ("DisplayIcon", folder.join(GUI).display().to_string()),

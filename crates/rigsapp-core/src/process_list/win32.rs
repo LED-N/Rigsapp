@@ -5,7 +5,10 @@
 
 #![allow(unsafe_code)]
 
+use std::ffi::OsString;
 use std::io;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use super::{Process, Usage};
@@ -18,7 +21,8 @@ use windows_sys::Win32::System::Diagnostics::ToolHelp::{
 };
 use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
 use windows_sys::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    GetProcessTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    QueryFullProcessImageNameW, WaitForSingleObject,
 };
 
 /// Every running process.
@@ -78,6 +82,27 @@ pub fn wait_for_exit(id: u32, timeout: Duration) -> io::Result<bool> {
         WAIT_TIMEOUT => Ok(false),
         _ => Err(io::Error::last_os_error()),
     }
+}
+
+/// The file the running process `id` comes from. Asks Windows only that: its memory is never
+/// opened. `None`: it ended, or Windows refuses to say.
+pub fn program_file(id: u32) -> Option<PathBuf> {
+    // SAFETY: plain Win32 call; it returns a handle we now own, or null (checked below).
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id) };
+    if process.is_null() {
+        return None;
+    }
+    let process = OwnedHandle(process);
+    let mut path = [0u16; 1024];
+    let mut length = path.len() as u32;
+    // SAFETY: a valid process handle; `path` is writable for the `length` units given, and Windows
+    // writes back how many it filled.
+    let named =
+        unsafe { QueryFullProcessImageNameW(process.0, PROCESS_NAME_WIN32, path.as_mut_ptr(), &raw mut length) };
+    let path = path
+        .get(..length as usize)
+        .filter(|path| named != 0 && !path.is_empty())?;
+    Some(OsString::from_wide(path).into())
 }
 
 /// What the process `id` uses. `None`: it ended, or is not the user's.

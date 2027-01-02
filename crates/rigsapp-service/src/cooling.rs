@@ -544,6 +544,9 @@ impl<M: Machine> Regulator<M> {
     fn details(&self) -> CoolingDetails {
         CoolingDetails {
             processor_c: self.look.processor_c,
+            processor_w: self.look.processor_w,
+            board_c: self.look.board_c,
+            memory_c: self.look.memory_c,
             graphics_c: self.look.graphics_c,
             helper: match self.look.helper {
                 HelperState::Absent => FanHelper::Absent,

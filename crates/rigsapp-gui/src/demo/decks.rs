@@ -10,6 +10,7 @@ struct DemoDeck {
     layout: Option<Layout>,
     marked: Option<Layout>,
     shown: DeckPlace,
+    asleep: bool,
 }
 
 pub struct DemoDecks {
@@ -99,6 +100,7 @@ impl DemoDecks {
             marked: layout.clone(),
             layout,
             shown: DeckPlace { profile: 0, page: 0 },
+            asleep: false,
         };
         Self {
             decks: vec![deck(plus, Some(set)), deck(mk2, None)],
@@ -136,6 +138,7 @@ impl DemoDecks {
                         page: *page,
                     };
                 }
+                Edit::Sleep { on } => deck.asleep = *on,
                 edit => match edit.apply(deck.layout.as_ref(), deck.info.shape) {
                     Ok(layout) => deck.layout = layout,
                     Err(message) => return ReplyBody::Error { message },
@@ -152,6 +155,7 @@ impl DemoDecks {
         details.deck.clone_from(name);
         details.driven = deck.layout.is_some();
         details.works = details.driven;
+        details.asleep = deck.asleep;
         details.can_undo = deck.layout != deck.marked;
         ReplyBody::Deck(Box::new(details))
     }

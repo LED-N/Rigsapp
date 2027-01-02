@@ -100,7 +100,7 @@ mod tests {
 
     /// A name misspelt in a page would leave a hole there, and a picture no page names would only
     /// make the program larger. The pages name them after `icon:` or `emoji:`, or on a line that
-    /// ends with `// icon` or `// emoji`; the search and the copies name some of theirs in Rust.
+    /// ends with `// icon` or `// emoji`; the search, the copies and the settings Logitech lists name some of theirs in Rust.
     #[test]
     fn the_pages_name_every_picture_and_no_other() {
         let mut named: [Vec<String>; 2] = Default::default();
@@ -122,7 +122,11 @@ mod tests {
                 }
             }
         }
-        let code = [include_str!("search.rs"), include_str!("health_page.rs")];
+        let code = [
+            include_str!("search.rs"),
+            include_str!("health_page.rs"),
+            include_str!("logitech_page.rs"),
+        ];
         let in_code = |name: &str| code.iter().any(|text| text.contains(&format!("\"{name}\"")));
         for (files, names) in [&ICONS as &Files, &EMOJIS].into_iter().zip(&named) {
             for name in names {

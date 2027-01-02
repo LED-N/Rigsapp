@@ -248,6 +248,8 @@ pub struct Lamps {
     shared: Option<Look>,
     /// What each lamp driven by Rigsapp was last told to show.
     playing: BTreeMap<String, LampLight>,
+    /// The PC is going off, and they went with it.
+    off: bool,
 }
 
 impl Lamps {
@@ -263,6 +265,7 @@ impl Lamps {
             links,
             shared: None,
             playing: BTreeMap::new(),
+            off: false,
         }
     }
 
@@ -480,11 +483,15 @@ impl Lamps {
             (live.read, live.retry, live.next, live.image) = (None, None, None, None);
         }
         self.playing.clear();
+        self.off = false;
     }
 
     /// Has each lamp show what was chosen, at this moment of the lights that move. Returns when to
     /// come back; `None`: not before a choice changes.
     pub fn play(&mut self, now: Instant, ms: u64) -> Option<Instant> {
+        if self.off {
+            return None;
+        }
         let choice = &self.kept.choice;
         let shared = choice.follow && self.shared.is_some();
         if !shared && choice.moving.is_empty() && self.kept.before.is_empty() {
@@ -668,8 +675,33 @@ impl Lamps {
         soonest
     }
 
+    /// The PC goes off or sleeps, the lamps with it. What was chosen for them stays: those that
+    /// Rigsapp drives are lit again with the PC.
+    pub fn turn_off(&mut self) {
+        self.off = true;
+        for live in &mut self.links {
+            live.link.stream(&[]);
+        }
+        for lamp in self.lamps() {
+            let lit = lamp.light.on || self.playing.contains_key(&lamp.id);
+            if lamp.reachable && lit {
+                let _ = self.tell(
+                    &lamp.id,
+                    &LampLight {
+                        on: false,
+                        ..lamp.light
+                    },
+                );
+            }
+        }
+    }
+
     /// Rigsapp stops: the lamps it drives show again what they did before. The choices stay.
     pub fn close(&mut self) {
+        if self.off {
+            self.save();
+            return;
+        }
         for lamp in self.kept.before.keys().cloned().collect::<Vec<_>>() {
             let _ = self.give_back(&lamp);
         }

@@ -47,6 +47,7 @@ impl Treatment {
             return adjusted;
         }
         let backdrop = self.backdrop.get_or_insert_default();
+        backdrop.set_sharp(adjust.get(Adjustment::Sharp) != 0);
         backdrop.apply(frame, asked.effect(), asked.picture()) || adjusted
     }
 }

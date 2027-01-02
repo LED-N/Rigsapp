@@ -3,6 +3,11 @@
 import { Theme } from "theme.slint";
 import { DropMenu, MenuLine, MenuRow } from "menu.slint";
 
+// The last key went to a field.
+export global Typing {
+    in-out property <bool> taken;
+}
+
 component TextMenu inherits DropMenu {
     in property <bool> selection;
     in property <bool> filled;
@@ -78,6 +83,10 @@ component Field inherits Rectangle {
             content-width: root.several-lines ? self.width : max(self.width, input.preferred-width + input.text-cursor-width);
             content-height: root.several-lines ? max(self.height, input.preferred-height) : self.height;
             input := TextInput {
+                key-pressed(event) => {
+                    Typing.taken = true;
+                    reject
+                }
                 width: root.several-lines ? view.width : view.content-width;
                 height: view.content-height;
                 enabled: root.enabled;

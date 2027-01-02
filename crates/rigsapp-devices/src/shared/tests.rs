@@ -137,6 +137,7 @@ fn friend() -> Here {
             preset: "Deep".to_owned(),
         }),
         windows: None,
+        ..Profile::default()
     };
     Here {
         profiles: vec![("Night".to_owned(), Some(profile))],

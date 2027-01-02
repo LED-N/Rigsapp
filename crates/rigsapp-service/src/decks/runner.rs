@@ -170,6 +170,16 @@ impl Runner {
         (self.profile, self.page)
     }
 
+    pub fn asleep(&self) -> bool {
+        self.resting
+    }
+
+    /// Dark at once, as with a key that does it, or lit again.
+    pub fn sleep(&mut self, on: bool, now: Instant) {
+        self.resting = on;
+        self.used = now;
+    }
+
     /// The user changed it: what is shown stays, if it is still there.
     pub fn set_layout(&mut self, layout: Layout, now: Instant) {
         let name = self

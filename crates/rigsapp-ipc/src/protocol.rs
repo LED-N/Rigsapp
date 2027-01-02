@@ -26,12 +26,14 @@ use std::collections::BTreeMap;
 use rigsapp_core::actions::{Action, Assigned};
 use rigsapp_core::cooling::{Choice, Choices, Unit};
 use rigsapp_core::decks::{self, Edit, Info, Rest, Shape};
+use rigsapp_core::habits::Habits;
 use rigsapp_core::keyboard_setup::{Part, PcKey, Setup};
 use rigsapp_core::lamps::{Found, Lamp, LampLight, Linked, Linking, Scene};
 use rigsapp_core::light_show::{Colour, Effect, Idle, Reaction, Show};
 use rigsapp_core::light_sync::{Follower, LitPart, OwnLights, Sync};
 use rigsapp_core::macros::{Macro, Play};
 use rigsapp_core::matches::{Game, Look, Looks};
+use rigsapp_core::mix_rules::MixRules;
 use rigsapp_core::onboard_profile::OnboardContent;
 use serde::{Deserialize, Serialize};
 
@@ -132,7 +134,10 @@ use crate::logitech::{DeviceSetting, LogitechDetails, LogitechDevice, LogitechEd
 /// 55: why a part of the PC does not take its light (`problem` of `parts`).
 /// 56: a ready-made look on every device (`scene` of a `look`), and what it needs on a keyboard:
 ///    more `effect`s, and the `glow` of a pressed key.
-pub const PROTOCOL: u32 = 56;
+/// 57: what Rigsapp does by itself in Windows' mixer (`set-mix-rules`, `mix_rules` in the state),
+///    and everywhere else (`set-habits`, `habits`),
+///    hours and more devices in a profile, more temperatures in `cooling`.
+pub const PROTOCOL: u32 = 57;
 
 /// The largest message either side accepts.
 pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -265,6 +270,14 @@ pub enum RequestBody {
         through: String,
         /// In dB, ten of them, the lowest sounds first.
         bands: Vec<i8>,
+    },
+    /// What Rigsapp does by itself in Windows' mixer, from now on ([`State::mix_rules`]).
+    SetMixRules {
+        rules: MixRules,
+    },
+    /// What Rigsapp does by itself, from now on ([`State::habits`]).
+    SetHabits {
+        habits: Habits,
     },
     /// The voice changer: a voice put on over the microphone's preset, whatever the preset,
     /// until taken off (`None`) or the service stops.
@@ -768,6 +781,10 @@ pub struct State {
     pub lamps: LampsState,
     #[serde(default)]
     pub equalizer: EqualizerState,
+    #[serde(default)]
+    pub mix_rules: MixRules,
+    #[serde(default)]
+    pub habits: Habits,
 }
 
 /// The equalizer of the headphones ([`RequestBody::SetEqualizer`]).
@@ -938,6 +955,9 @@ pub struct DeckDetails {
     pub page: decks::Page,
     /// What the deck shows now.
     pub shown: Option<DeckPlace>,
+    /// Dark, until something is pressed.
+    #[serde(default)]
+    pub asleep: bool,
     pub can_undo: bool,
 }
 
@@ -958,6 +978,18 @@ impl DeckDetails {
                 id: page.id,
                 name: page.name.clone(),
                 parent: page.parent,
+                faces: page
+                    .keys
+                    .iter()
+                    .map(|(&key, set)| {
+                        let text = String::new();
+                        let face = decks::Face {
+                            text,
+                            ..set.face.clone()
+                        };
+                        (key, face)
+                    })
+                    .collect(),
             });
             pages.collect()
         };
@@ -997,6 +1029,9 @@ pub struct DeckPage {
     pub id: u16,
     pub name: String,
     pub parent: Option<u16>,
+    /// The keys set there, without what is written on them: for its picture in small.
+    #[serde(default)]
+    pub faces: Vec<(u8, decks::Face)>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1009,6 +1044,14 @@ pub struct DeckPlace {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CoolingDetails {
     pub processor_c: Option<f32>,
+    /// What the processor draws, in watts.
+    #[serde(default)]
+    pub processor_w: Option<f32>,
+    /// The motherboard's own temperature, and the hottest memory module's.
+    #[serde(default)]
+    pub board_c: Option<f32>,
+    #[serde(default)]
+    pub memory_c: Option<f32>,
     pub graphics_c: Option<f32>,
     pub helper: FanHelper,
     pub units: Vec<Unit>,
@@ -2363,6 +2406,11 @@ mod tests {
             sounds_playing: Vec::new(),
             lights: LightsState::default(),
             lamps: LampsState::default(),
+            mix_rules: MixRules {
+                talk_first: true,
+                even: false,
+            },
+            habits: Habits::default(),
             equalizer: EqualizerState {
                 on: true,
                 playing: true,
@@ -2468,6 +2516,18 @@ mod tests {
                 headphones: "{a}".to_owned(),
                 through: "{b}".to_owned(),
                 bands: vec![6, 4, 2, 0, 0, 0, 0, 0, 0, -3],
+            },
+            RequestBody::SetHabits {
+                habits: Habits {
+                    lamps_off: true,
+                    ..Habits::default()
+                },
+            },
+            RequestBody::SetMixRules {
+                rules: MixRules {
+                    talk_first: true,
+                    even: false,
+                },
             },
             RequestBody::SetDisguise {
                 disguise: Some(Disguise {

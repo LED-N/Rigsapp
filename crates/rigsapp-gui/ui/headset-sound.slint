@@ -5,8 +5,9 @@
 // page, the pages of the other brands and the mixer all show these parts.
 
 import { Theme } from "theme.slint";
-import { Slider } from "widgets.slint";
-import { Block, Choice, Folder, Hint, Rule, Selector, SettingRow, StripTile, SwitchRow } from "parts.slint";
+import { LinkButton, Segments } from "widgets.slint";
+import { Come, Motion } from "motion.slint";
+import { Choice, Folder, Hint, Rule, Selector, SettingRow, SliderLine, SwitchRow } from "parts.slint";
 import { Glyph } from "glyph.slint";
 
 export struct HeadsetSoundCard {
@@ -65,8 +66,11 @@ export global HeadsetSound {
 
     public pure function preset-name(preset: int) -> string {
         return preset == 0 ? @tr("equalizer" => "Flat") : preset == 1 ? @tr("equalizer" => "Bass") : preset == 2 ? @tr("equalizer" => "Voices") :
-            preset == 3 ? @tr("equalizer" => "Bright") : preset == 4 ? @tr("equalizer" => "Footsteps") : preset == 5 ? @tr("equalizer" => "Soft") : @tr("equalizer" => "Custom");
+            preset == 3 ? @tr("equalizer" => "Bright") : preset == 4 ? @tr("equalizer" => "Footsteps") : preset == 5 ? @tr("equalizer" => "Soft") :
+            preset == 6 ? @tr("equalizer" => "Games") : preset == 7 ? @tr("equalizer" => "Music") : preset == 8 ? @tr("equalizer" => "Films") : @tr("equalizer" => "Custom");
     }
+    // What they listen to, as the page's picture shows it: 0 a game, 1 a film.
+    in-out property <int> scene;
     public pure function decibels(gain: int) -> string {
         return gain > 0 ? "+" + gain : gain < 0 ? "−" + (-gain) : "0";
     }
@@ -76,71 +80,21 @@ export global HeadsetSound {
 
 // ---- Surround
 
-// The headphones seen from above, and where the sound comes from.
-component Around inherits Rectangle {
-    in property <bool> all;
-
-    property <length> middle: self.width / 2;
-    property <length> centre: self.height / 2;
-    property <length> reach: 34px;
-    if root.all: Rectangle {
-        x: root.middle - root.reach;
-        y: root.centre - root.reach;
-        width: 2 * root.reach;
-        height: 2 * root.reach;
-        border-radius: root.reach;
-        border-width: 1px;
-        border-color: Theme.kind-web.with-alpha(0.35);
-    }
-    Glyph {
-        x: root.middle - 13px;
-        y: root.centre - 13px;
-        side: 26px;
-        name: "headphones"; // icon
-        hue: root.all ? Theme.kind-web : Theme.text-soft;
-    }
-    for angle in root.all ? [0deg, 45deg, 90deg, 135deg, 180deg, 225deg, 270deg, 315deg] : [0deg, 180deg]: Rectangle {
-        property <length> away: root.all ? root.reach : 24px;
-        x: root.middle + self.away * cos(angle) - self.width / 2;
-        y: root.centre + self.away * sin(angle) - self.height / 2;
-        width: 8px;
-        height: 8px;
-        border-radius: 4px;
-        background: root.all ? Theme.kind-web : Theme.text-soft;
-    }
-}
-
 export component SurroundPart inherits VerticalLayout {
     property <HeadsetSoundCard> card: HeadsetSound.card;
-
     if root.card.surround >= 0: VerticalLayout {
-        padding-top: 10px;
-        padding-bottom: 12px;
-        spacing: 12px;
-        VerticalLayout {
-            spacing: 3px;
-            Text {
-                text: @tr("Surround sound");
-                font-weight: 600;
-                color: Theme.text;
-            }
-            Hint {
-                text: @tr("Films and games made for several speakers sound all around you. Music and stereo games barely change.");
-            }
-        }
         HorizontalLayout {
-            spacing: 10px;
-            StripTile {
+            spacing: 8px;
+            Choice {
                 horizontal-stretch: 1;
-                tall: 84px;
+                height: 52px;
                 text: @tr("Left and right");
                 chosen: root.card.surround == 0;
                 clicked => { HeadsetSound.set-surround(0); }
-                Around { }
             }
-            StripTile {
+            Choice {
                 horizontal-stretch: 1;
-                tall: 84px;
+                height: 52px;
                 text: @tr("All around");
                 chosen: root.card.surround > 0;
                 clicked => {
@@ -148,75 +102,104 @@ export component SurroundPart inherits VerticalLayout {
                         HeadsetSound.set-surround(1);
                     }
                 }
-                Around { all: true; }
             }
         }
-        // By whom, when these headphones have a choice.
-        if root.card.surround > 0 && (root.card.dolby || root.card.dts || root.card.surround > 1): HorizontalLayout {
+        VerticalLayout {
+            padding-top: 12px;
             spacing: 8px;
-            Choice {
-                horizontal-stretch: 1;
-                text: "Windows Sonic";
-                chosen: root.card.surround == 1;
-                clicked => { HeadsetSound.set-surround(1); }
+            if root.card.surround > 0 && root.card.on: Text {
+                text: @tr("The equalizer is on: until you turn it off, you hear left and right only.");
+                color: Theme.warning;
+                wrap: word-wrap;
             }
-            if root.card.dolby: Choice {
-                horizontal-stretch: 1;
-                text: "Dolby Atmos";
-                chosen: root.card.surround == 2;
-                clicked => { HeadsetSound.set-surround(2); }
-            }
-            if root.card.dts: Choice {
-                horizontal-stretch: 1;
-                text: "DTS Headphone:X";
-                chosen: root.card.surround == 3;
-                clicked => { HeadsetSound.set-surround(3); }
+            if root.card.surround-refused: Text {
+                text: @tr("Windows didn’t accept this choice.");
+                color: Theme.warning;
+                wrap: word-wrap;
             }
         }
-        if root.card.surround > 0 && root.card.on: Text {
-            text: @tr("The equalizer is on: until you turn it off, you hear left and right only.");
-            color: Theme.warning;
-            wrap: word-wrap;
+        Rule { }
+        // The same choice, said by what they do.
+        SettingRow {
+            icon: "ear"; // icon
+            text: @tr("I’m listening to");
+            Segments {
+                label: @tr("I’m listening to");
+                options: [@tr("A game"), @tr("A film"), @tr("Music")];
+                current: root.card.surround == 0 ? 2 : HeadsetSound.scene;
+                chosen(scene) => {
+                    HeadsetSound.scene = min(scene, 1);
+                    if (scene == 2) {
+                        HeadsetSound.set-surround(0);
+                    } else if (root.card.surround == 0) {
+                        HeadsetSound.set-surround(1);
+                    }
+                }
+            }
         }
-        if root.card.surround-refused: Text {
-            text: @tr("Windows didn’t accept this choice.");
-            color: Theme.warning;
-            wrap: word-wrap;
+        if root.card.surround > 0: SettingRow {
+            icon: "headphones"; // icon
+            text: @tr("surround" => "With");
+            detail: @tr("Films and games made for several speakers sound all around you. Music and stereo games barely change.");
+            Rectangle {
+                property <[int]> kinds: root.card.dolby && root.card.dts ? [1, 2, 3] : root.card.dolby ? [1, 2] : root.card.dts ? [1, 3] : [1];
+                width: 200px;
+                Selector {
+                    width: 100%;
+                    label: @tr("surround" => "With");
+                    options: root.card.dolby && root.card.dts ? ["Windows Sonic", "Dolby Atmos", "DTS Headphone:X"] : root.card.dolby ? ["Windows Sonic", "Dolby Atmos"] : root.card.dts ? ["Windows Sonic", "DTS Headphone:X"] : ["Windows Sonic"];
+                    current: root.card.surround == 1 ? 0 : root.card.surround == 2 && root.card.dolby ? 1 : root.card.surround == 3 && root.card.dts ? (root.card.dolby ? 2 : 1) : -1;
+                    chosen(index) => { HeadsetSound.set-surround(parent.kinds[index]); }
+                }
+            }
         }
     }
-    if root.card.surround >= 0: Rule { }
 }
 
 // ---- Equalizer
 
 // One band: dragged up and down anywhere in its column, or moved with the arrows.
-component Band inherits Rectangle {
+export component Band inherits Rectangle {
+    // Its column is filled up to its value.
+    in property <bool> filled: true;
+    in property <string> name: @tr("{} Hz", root.hertz);
     in property <int> index;
     in property <int> gain;
     in property <string> hertz;
     in property <bool> enabled;
     // Of its travel: 12 dB at the top, as many below at the foot.
     in property <length> tall;
+    // The ends of its travel, and its value as written.
+    in property <int> least: -12;
+    in property <int> most: 12;
+    in property <int> step: 1;
+    in property <string> level: HeadsetSound.decibels(root.gain);
+    property <float> part: root.wanted;
+    // A ready-made sound takes every band to its place; the hand is followed at once.
+    animate part { duration: touch.pressed || !Motion.awake ? 0ms : 300ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    property <float> wanted: (root.gain - root.least) / max(1, root.most - root.least);
+    callback set(int);
 
     function ask(gain: int) {
-        HeadsetSound.set-band(root.index, clamp(gain, -12, 12));
+        root.set(clamp(gain, root.least, root.most));
     }
     accessible-role: slider;
-    accessible-label: @tr("{} Hz", root.hertz);
-    accessible-value: @tr("{} dB", root.gain);
-    accessible-value-minimum: -12;
-    accessible-value-maximum: 12;
-    accessible-value-step: 1;
+    accessible-label: root.name;
+    accessible-value: root.level;
+    accessible-value-minimum: root.least;
+    accessible-value-maximum: root.most;
+    accessible-value-step: root.step;
     accessible-enabled: root.enabled;
-    accessible-action-increment => { root.ask(root.gain + 1); }
-    accessible-action-decrement => { root.ask(root.gain - 1); }
+    accessible-action-increment => { root.ask(root.gain + root.step); }
+    accessible-action-decrement => { root.ask(root.gain - root.step); }
     forward-focus: focus;
 
     Text {
         y: 0;
         width: 100%;
         height: 20px;
-        text: HeadsetSound.decibels(root.gain);
+        visible: root.gain != 0 && (touch.has-hover || touch.pressed || focus.has-focus);
+        text: root.level;
         font-size: Theme.small-size;
         font-weight: root.gain == 0 ? 400 : 600;
         color: root.gain == 0 || !root.enabled ? Theme.text-label : Theme.text;
@@ -225,20 +208,26 @@ component Band inherits Rectangle {
     Rectangle {
         y: 20px;
         height: root.tall;
-        // From flat to its gain.
         Rectangle {
-            y: root.gain > 0 ? parent.height * (12 - root.gain) / 24 : parent.height / 2;
-            width: 2px;
-            height: parent.height * abs(root.gain) / 24;
-            background: root.enabled ? Theme.kind-media.with-alpha(0.7) : Theme.kind-none;
+            width: 1px;
+            background: Theme.line;
+        }
+        // From the foot to its gain.
+        if root.filled: Rectangle {
+            property <float> come: Motion.come(160 + root.index * 45, 620);
+            y: parent.height * (1 - self.come * root.part);
+            width: 12px;
+            height: parent.height - self.y;
+            border-radius: 2px;
+            background: Theme.tint.with-alpha(root.enabled ? 0.55 : 0.3);
         }
         Rectangle {
-            property <length> side: touch.pressed || touch.has-hover || focus.has-focus ? 16px : 12px;
-            y: parent.height * (12 - root.gain) / 24 - self.height / 2;
+            property <length> side: touch.pressed || touch.has-hover || focus.has-focus ? 19px : 16px;
+            y: parent.height * (1 - root.part) - self.height / 2;
             width: self.side;
             height: self.side;
             border-radius: self.side / 2;
-            background: root.enabled ? Theme.text : Theme.kind-none;
+            background: Theme.text;
             border-width: focus.has-focus ? 2px : 0px;
             border-color: Theme.accent;
         }
@@ -256,11 +245,11 @@ component Band inherits Rectangle {
         enabled: root.enabled;
         key-pressed(event) => {
             if (event.text == Key.UpArrow || event.text == Key.RightArrow) {
-                root.ask(root.gain + 1);
+                root.ask(root.gain + root.step);
                 return accept;
             }
             if (event.text == Key.DownArrow || event.text == Key.LeftArrow) {
-                root.ask(root.gain - 1);
+                root.ask(root.gain - root.step);
                 return accept;
             }
             reject
@@ -270,7 +259,7 @@ component Band inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: ns-resize;
         function follow() {
-            root.ask(round(12 - 24 * (self.mouse-y - 20px) / root.tall));
+            root.ask(round(root.most - (root.most - root.least) * (self.mouse-y - 20px) / root.tall));
         }
         pointer-event(event) => {
             if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
@@ -282,13 +271,14 @@ component Band inherits Rectangle {
                 self.follow();
             }
         }
-        double-clicked => { root.ask(0); }
+        double-clicked => { root.ask(round((root.least + root.most) / 2)); }
     }
 }
 
 component BandGraph inherits Rectangle {
     in property <bool> enabled;
-    property <length> tall: 190px;
+    callback moved();
+    property <length> tall: 200px;
     property <length> gutter: 34px;
     property <length> column: (self.width - self.gutter) / 10;
     // The path is asked in whole units: no decimal comma in it.
@@ -306,12 +296,13 @@ component BandGraph inherits Rectangle {
             y: parent.level;
             width: root.width - root.gutter;
             height: 1px;
-            background: gain == 0 ? Theme.kind-none.with-alpha(0.6) : Theme.line;
+            background: Theme.line;
         }
         Text {
+            visible: gain == 12 || gain == 0 || gain == -12;
             x: 0;
             y: parent.level - 9px;
-            width: 26px;
+            width: 24px;
             height: 18px;
             text: HeadsetSound.decibels(gain);
             font-size: Theme.small-size;
@@ -328,9 +319,9 @@ component BandGraph inherits Rectangle {
         viewbox-width: root.across;
         viewbox-height: root.tall / 1px;
         commands: HeadsetSound.curve(HeadsetSound.revision, root.across, root.tall / 1px, filled);
-        fill: filled && root.enabled ? Theme.kind-media.with-alpha(0.1) : transparent;
-        stroke: filled ? transparent : root.enabled ? Theme.kind-media : Theme.kind-none;
-        stroke-width: filled ? 0px : 2px;
+        fill: filled ? Theme.tint.with-alpha(0.07) : transparent;
+        stroke: filled ? transparent : Theme.tint.with-alpha(root.enabled ? 1 : 0.5);
+        stroke-width: filled ? 0px : 2.4px;
         stroke-line-join: round;
     }
     for gain[index] in HeadsetSound.bands: Band {
@@ -342,6 +333,10 @@ component BandGraph inherits Rectangle {
         gain: gain;
         hertz: HeadsetSound.hertz[index];
         enabled: root.enabled;
+        set(gain) => {
+            HeadsetSound.set-band(index, gain);
+            root.moved();
+        }
     }
 }
 
@@ -350,29 +345,83 @@ export component EqualizerPart inherits VerticalLayout {
     property <HeadsetSoundCard> card: HeadsetSound.card;
     property <bool> offered: root.card.found && HeadsetSound.ways.length > 0;
     property <bool> ways-shown: false;
-    property <int> columns: root.room >= 560px ? 6 : 3;
-    property <length> tile: (root.room - (root.columns - 1) * 8px) / root.columns;
 
-    spacing: 6px;
-    SwitchRow {
-        text: @tr("Equalizer");
-        // The delay stays under the eyes: nobody leaves it on in a fast game without knowing.
-        detail: @tr("Everything you hear arrives about 40 ms later. Turn it off for fast games.");
-        checked: root.card.on;
-        enabled: root.offered || root.card.on;
-        toggled(on) => { HeadsetSound.set-on(on); }
+    pure function place(presets: [int], preset: int) -> int {
+        return presets[0] == preset ? 0 : presets[1] == preset ? 1 : presets[2] == preset ? 2 : presets[3] == preset ? 3 : presets.length > 4 && presets[4] == preset ? 4 : -1;
     }
-    // Where it is heard, before anything else: the other output is RigsApp's business.
-    if root.card.found: HorizontalLayout {
+    function choose(preset: int) {
+        HeadsetSound.set-preset(preset);
+        if (preset > 0) {
+            root.play();
+        } else if (root.card.on) {
+            HeadsetSound.set-on(false);
+        }
+    }
+    // Flat and off are the same for the ear: nobody has to turn it on. Any other sound does.
+    function play() {
+        if (!root.card.on && root.offered) {
+            HeadsetSound.set-on(true);
+        }
+    }
+    spacing: 8px;
+    Come {
+        HorizontalLayout {
+            height: 30px;
+            Text {
+                text: @tr("Equalizer");
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            LinkButton {
+                text: @tr("Back to flat");
+                icon: "arrow-counter-clockwise";
+                clicked => {
+                    HeadsetSound.set-preset(0);
+                    if (root.card.on) {
+                        HeadsetSound.set-on(false);
+                    }
+                }
+            }
+        }
+    }
+    Come {
+        BandGraph {
+            enabled: root.offered || root.card.on;
+            moved => { root.play(); }
+        }
+    }
+    // What they listen to, then what they want more of.
+    for line in [0, 1]: Come {
+        Segments {
+            property <[int]> presets: line == 0 ? [6, 7, 8, 4, 2] : [0, 1, 3, 5];
+            even: true;
+            height: 38px;
+            label: @tr("Equalizer");
+            enabled: root.offered || root.card.on;
+            options: line == 0 ? [HeadsetSound.preset-name(6), HeadsetSound.preset-name(7), HeadsetSound.preset-name(8), HeadsetSound.preset-name(4), HeadsetSound.preset-name(2)] : [HeadsetSound.preset-name(0), HeadsetSound.preset-name(1), HeadsetSound.preset-name(3), HeadsetSound.preset-name(5)];
+            current: root.place(self.presets, root.card.preset);
+            chosen(at) => {
+                root.choose(self.presets[at]);
+            }
+        }
+    }
+    // The delay stays under the eyes: nobody leaves it on in a fast game without knowing.
+    if root.card.on: Hint {
+        text: @tr("Everything you hear arrives about 40 ms later. Turn it off for fast games.");
+    }
+    // Where it is heard, before anything else: the other output is Rigsapp's business.
+    if root.card.found && root.card.on: HorizontalLayout {
         padding-top: 4px;
-        padding-bottom: 6px;
         spacing: 12px;
         VerticalLayout {
             alignment: center;
             Glyph {
                 side: 24px;
                 name: "headphones"; // icon
-                hue: root.card.on ? Theme.kind-media : Theme.text-soft;
+                hue: root.card.on ? Theme.tint : Theme.text-soft;
             }
         }
         VerticalLayout {
@@ -388,7 +437,7 @@ export component EqualizerPart inherits VerticalLayout {
                 text: @tr("Windows shows “{}” as muted. That’s normal, leave it that way.", root.card.through);
             }
             if root.card.through != "" && !root.card.alone: Text {
-                text: @tr("“{}” plays too: Windows won’t let RigsApp silence it. If speakers are plugged in, turn them off with their own button.", root.card.through);
+                text: @tr("“{}” plays too: Windows won’t let Rigsapp silence it. If speakers are plugged in, turn them off with their own button.", root.card.through);
                 color: Theme.warning;
                 wrap: word-wrap;
             }
@@ -414,35 +463,7 @@ export component EqualizerPart inherits VerticalLayout {
     if !root.card.on && root.card.other != "": Hint {
         text: @tr("It’s on for {}. Turning it on here moves it.", root.card.other);
     }
-    Rectangle { height: 2px; }
-    Rectangle {
-        height: root.columns == 6 ? 84px : 168px;
-        for preset in 6: StripTile {
-            x: mod(preset, root.columns) * (root.tile + 8px);
-            y: floor(preset / root.columns) * 84px;
-            width: root.tile;
-            tall: 36px;
-            text: HeadsetSound.preset-name(preset);
-            chosen: root.card.preset == preset;
-            enabled: root.card.on;
-            clicked => { HeadsetSound.set-preset(preset); }
-            Path {
-                width: 100%;
-                height: 100%;
-                viewbox-width: self.width / 1px;
-                viewbox-height: self.height / 1px;
-                commands: HeadsetSound.preset-curve(preset, self.width / 1px, self.height / 1px);
-                stroke: root.card.on ? Theme.kind-media : Theme.kind-none;
-                stroke-width: 2px;
-            }
-        }
-    }
-    VerticalLayout {
-        padding-top: 14px;
-        BandGraph { enabled: root.card.on; }
-    }
-    if root.offered && HeadsetSound.ways.length > 1: VerticalLayout {
-        padding-top: 14px;
+    if root.offered && HeadsetSound.ways.length > 1 && root.card.on: VerticalLayout {
         Folder {
             icon: "speaker-high"; // icon
             hue: Theme.kind-none;
@@ -452,7 +473,7 @@ export component EqualizerPart inherits VerticalLayout {
             fold => { root.ways-shown = !root.ways-shown; }
             if root.ways-shown: SettingRow {
                 text: @tr("The output kept silent");
-                detail: @tr("RigsApp needs a second output of this PC, which stays silent. If you hear nothing, try another one.");
+                detail: @tr("Rigsapp needs a second output of this PC, which stays silent. If you hear nothing, try another one.");
                 Selector {
                     width: min(250px, root.room * 0.45);
                     options: HeadsetSound.ways;
@@ -467,41 +488,22 @@ export component EqualizerPart inherits VerticalLayout {
 
 // ---- The user's own voice
 
-component VoiceLevel inherits HorizontalLayout {
+component VoiceLevel inherits SliderLine {
     in property <string> label;
     in property <int> level;
     in property <int> least;
-    callback changed(int);
 
-    spacing: 10px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    Text {
-        text: @tr("Volume");
-        color: Theme.text-label;
-        vertical-alignment: center;
-    }
-    level := Slider {
-        horizontal-stretch: 1;
-        minimum: root.least;
-        maximum: 100;
-        step: 1;
-        default-value: 50;
-        value: root.level;
-        label: root.label;
-        value-text: @tr("{}%", round(self.shown));
-        changed(level) => { root.changed(round(level)); }
-    }
-    Text {
-        min-width: 38px;
-        text: @tr("{}%", round(level.shown));
-        color: Theme.text-soft;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-    }
+    icon: "speaker-low"; // icon
+    text: root.label;
+    minimum: root.least;
+    maximum: 100;
+    step: 1;
+    default-value: 50;
+    value: root.level;
+    value-text: @tr("{}%", round(self.shown));
 }
 
-// The microphone RigsApp manages, heard in the headphones.
+// The microphone Rigsapp manages, heard in the headphones.
 export component OwnVoicePart inherits VerticalLayout {
     in property <string> microphone;
     in property <bool> microphone-on;
@@ -510,25 +512,27 @@ export component OwnVoicePart inherits VerticalLayout {
     in property <string> problem;
     callback changed(bool, int);
 
-    SwitchRow {
-        text: @tr("Hear my {}", root.microphone);
-        detail: root.on && root.problem == "" && !root.microphone-on ? @tr("Your microphone is off. Turn it on to hear yourself.") : @tr("Your own voice in your headset, as loud as you like.");
-        checked: root.on;
-        toggled(on) => { root.changed(on, root.volume); }
+    // At 0: not at all.
+    SliderLine {
+        icon: "microphone"; // icon
+        text: @tr("Hear myself");
+        minimum: 0;
+        maximum: 100;
+        default-value: 0;
+        value: root.on ? root.volume : 0;
+        value-text: @tr("{}%", round(self.shown));
+        changed(volume) => { root.changed(volume >= 3, max(5, round(volume))); }
     }
     if root.on && root.problem != "": Text {
         text: root.problem;
         color: Theme.warning;
         wrap: word-wrap;
     }
-    if root.on: VoiceLevel {
-        label: @tr("Sidetone volume (my own voice)");
-        level: root.volume;
-        least: 5;
-        changed(volume) => { root.changed(true, volume); }
+    if root.on && root.problem == "" && !root.microphone-on: Text {
+        text: @tr("Your microphone is off. Turn it on to hear yourself.");
+        color: Theme.warning;
+        wrap: word-wrap;
     }
-    if root.on: Rule { }
-    Rectangle { height: 14px; }
 }
 
 // The headset's own microphone in its ears, at the level Windows keeps for it.
@@ -536,6 +540,7 @@ export component SidetonePart inherits VerticalLayout {
     property <HeadsetSoundCard> card: HeadsetSound.card;
 
     if root.card.sidetone >= 0: SwitchRow {
+        icon: "ear"; // icon
         text: @tr("Hear the headset’s microphone");
         detail: @tr("Played by the headset itself, with no delay.");
         checked: !root.card.sidetone-muted;
@@ -544,7 +549,6 @@ export component SidetonePart inherits VerticalLayout {
     if root.card.sidetone >= 0 && !root.card.sidetone-muted: VoiceLevel {
         label: @tr("Sidetone volume (my own voice)");
         level: root.card.sidetone;
-        changed(level) => { HeadsetSound.set-sidetone(level, false); }
+        changed(level) => { HeadsetSound.set-sidetone(round(level), false); }
     }
-    if root.card.sidetone >= 0 && !root.card.sidetone-muted: Rule { }
 }

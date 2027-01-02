@@ -20,12 +20,14 @@ use slint::{Color, ComponentHandle, Model, SharedString, Timer, TimerMode};
 
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
-use crate::lit_scene::{Drawn, Layout, LitScene, drawing};
+use crate::lit_scene::{LitScene, drawing};
 use crate::my_looks::MyLooks;
-use crate::view::stage;
-use crate::{AppWindow, Controller, LightSync, LitDevice, LitPlace, LookTile, scene_art};
+use crate::rig::{self, Part, Piece};
+use crate::{AppWindow, Controller, LightSync, LitDevice, LitPlace, LookTile, Paint, case_page, scene_art};
 
 pub const PAGE: i32 = 13;
+/// Those that show the scene.
+pub(crate) const PAGES: [i32; 2] = [PAGE, case_page::PAGE];
 
 /// Between two changes sent.
 pub(crate) const PACE: Duration = Duration::from_millis(150);
@@ -34,6 +36,8 @@ pub(crate) const PACE: Duration = Duration::from_millis(150);
 const ECHOES: [Echo; 4] = [Echo::Fade, Echo::Glow, Echo::Line, Echo::Ripple];
 /// Of a press asked for on a scene that has none any more.
 const PRESS_LASTS: u32 = 800;
+/// How much of a rainbow the whole scene shows.
+const ACROSS: f32 = 0.45;
 
 /// What the page knows of the lights.
 #[derive(Default)]
@@ -120,17 +124,38 @@ impl LightsView {
         self.opened.as_ref().is_some_and(|opened| opened != self.sync())
     }
 
-    /// The devices on the scene: those that can follow.
+    /// The devices on the scene: those that can follow, and the PC.
     fn staged(&self) -> impl Iterator<Item = &Follower> {
-        self.state.devices.iter().filter(|device| device.follows.can())
+        (self.state.devices.iter()).filter(|device| device.follows.can() || is_inside(device))
+    }
+
+    /// What stands for each of them: the first of the coolers has the fans at the front, the
+    /// motherboard all the rest.
+    fn pieces(&self) -> Vec<Piece> {
+        let first = |kind: &str| self.staged().position(|device| device.kind.as_deref() == Some(kind));
+        let (board, cooler) = (first("motherboard"), first("cooler"));
+        (self.staged().enumerate())
+            .map(|(at, device)| {
+                if Some(at) == board {
+                    Piece::Case(if cooler.is_some() { Part::Board } else { Part::Whole })
+                } else if Some(at) == cooler {
+                    Piece::Case(Part::Front)
+                } else if is_inside(device) {
+                    Piece::Nothing
+                } else {
+                    Piece::Model(drawing(&device.id, device.kind.as_deref(), &device.name))
+                }
+            })
+            .collect()
     }
 
     /// What each of them shows now.
     fn shown(&self) -> Vec<Shown> {
         let Sync { on, look, left_out } = self.sync();
         self.staged()
-            .map(|device| Shown {
-                lit: *on && !left_out.contains(&device.id),
+            .zip(self.scene.places().iter().map(Some).chain(std::iter::repeat(None)))
+            .map(|(device, place)| Shown {
+                lit: *on && device.follows.can() && !left_out.contains(&device.id),
                 pattern: match device.follows {
                     Follows::Nearly(pattern) if !is_pictured(device, look) => pattern,
                     _ => look.pattern,
@@ -138,7 +163,11 @@ impl LightsView {
                 colour: look.colour,
                 period_ms: look.period_ms,
                 brightness: f32::from(look.brightness) / 100.0,
-                span: (0.0, 1.0),
+                // One rainbow over all of them.
+                span: place.map_or((0.0, 1.0), |place| {
+                    let over = ACROSS / self.scene.width.max(1.0);
+                    (place.x * over, place.width * over)
+                }),
                 scene: (look.scene).filter(|_| {
                     matches!(device.follows, Follows::Exactly | Follows::Nearly(Pattern::Wave))
                         || is_pictured(device, look)
@@ -222,16 +251,27 @@ impl LightsView {
             }
             .into(),
             keeps_last: device.keeps_last,
+            alone: (self.state.devices.iter())
+                .filter(|one| one.kind == device.kind)
+                .count()
+                == 1,
             place: LitPlace::default(),
         };
         let mut rows: Vec<LitDevice> = self.state.devices.iter().map(row).collect();
+        for (device, place) in self.staged().zip(self.scene.places()) {
+            if let Some(row) = rows.iter_mut().find(|row| row.id == device.id.as_str()) {
+                row.place = place.clone();
+            }
+        }
         // Those that cannot follow last.
         rows.sort_by_key(|row| matches!(row.instead.as_str(), "fans" | "helper" | "never"));
-        for (row, place) in rows.iter_mut().zip(self.scene.places()) {
-            row.place = place;
-        }
         rows
     }
+}
+
+/// It is in the PC.
+fn is_inside(device: &Follower) -> bool {
+    matches!(device.kind.as_deref(), Some("motherboard" | "cooler"))
 }
 
 /// A keyboard that shows the look, or the rainbow, as a still picture: a colour for each key.
@@ -302,6 +342,30 @@ impl Controller {
         self.show_lights();
     }
 
+    /// These devices share the light from now on, or no longer.
+    fn follow(&mut self, which: impl Fn(&Follower) -> bool, on: bool) {
+        let can = || self.lights.state.devices.iter().filter(|device| device.follows.can());
+        let all: Vec<String> = can().map(|device| device.id.clone()).collect();
+        let these: Vec<String> = can()
+            .filter(|device| which(device))
+            .map(|device| device.id.clone())
+            .collect();
+        self.change_lights(|sync| {
+            if !sync.on && on {
+                // The first ones: the others stay as they are.
+                sync.left_out.extend(all);
+                sync.on = true;
+            }
+            for device in these {
+                if on {
+                    sync.left_out.remove(&device);
+                } else {
+                    sync.left_out.insert(device);
+                }
+            }
+        });
+    }
+
     pub(crate) fn lights_changed(&mut self, state: LightsState) {
         if self.lights.state != state {
             self.lights.receive(state);
@@ -334,22 +398,25 @@ impl Controller {
         });
     }
 
-    fn show_lights(&mut self) {
+    pub(crate) fn show_lights(&mut self) {
         let Some(window) = self.window.upgrade() else {
             return;
         };
         let page = window.global::<LightSync>();
-        if window.get_page() == PAGE {
-            let drawn = (self.lights.staged())
-                .map(|device| Drawn {
-                    id: device.id.clone(),
-                    model: drawing(&device.id, device.kind.as_deref(), &device.name),
-                    share: 1.0,
-                })
-                .collect();
-            if let Some(height) = self.lights.scene.lay_out(&window, drawn, Layout::Desk(stage::USUAL)) {
+        let open = window.get_page();
+        if PAGES.contains(&open) {
+            let mut pieces = self.lights.pieces();
+            pieces.extend(self.room_piece());
+            let mut names: Vec<String> = pieces.iter().map(Piece::name).collect();
+            names.push(open.to_string());
+            let build = |paint: &Paint<'_>, scale: f32| rig::build(paint, &pieces, scale, open == PAGE);
+            if let Some(height) = self.lights.scene.lay_out(&window, names, build) {
                 page.set_scene_height(height);
+                page.set_cased(pieces.iter().any(|piece| matches!(piece, Piece::Case(_))));
             }
+            let lamps = (pieces.last()).filter(|last| matches!(last, Piece::Lamps(..)));
+            let place = lamps.and_then(|_| self.lights.scene.places().last().cloned());
+            page.set_lamps(place.unwrap_or_default());
         }
         let view = &mut self.lights;
         let Sync { on, look, .. } = view.sync();
@@ -366,15 +433,14 @@ impl Controller {
         page.set_colour(Color::from_rgb_u8(red, green, blue));
         page.set_speed(speed_of(period_ms));
         page.set_brightness(brightness.into());
-        let ready = scene.and_then(|scene| SCENES.iter().position(|one| one == scene.scene()));
         let open = view.open();
         page.set_look_id(scene.map_or("", |scene| scene.scene().id).into());
         page.set_look_open(open.map_or(-1, |at| at as i32));
         page.set_look_name(open.map_or("", |at| view.mine.list()[at].name.as_str()).into());
-        page.set_look_changed(match (open, ready) {
+        page.set_look_changed(match (open, scene) {
             (Some(at), _) => !view.mine.list()[at].is(look),
-            (None, Some(at)) => {
-                let own = Look::of_scene(&SCENES[at], brightness);
+            (None, Some(known)) => {
+                let own = Look::of_scene(known.scene(), brightness);
                 (own.scene, own.period_ms) != (scene, period_ms)
             }
             (None, None) => false,
@@ -396,6 +462,10 @@ impl Controller {
         update_list(page.get_mine(), view.mine(), |list| page.set_mine(list));
         page.set_can_undo(view.can_undo());
         page.set_error(view.error.as_str().into());
+        let follows = |device: &&Follower| !view.sync().left_out.contains(&device.id);
+        let mut can = (view.state.devices.iter()).filter(|device| device.follows.can());
+        page.set_everyone(can.clone().all(|device| follows(&device)));
+        page.set_case_follows(can.any(|device| is_inside(device) && follows(&device)));
         update_list(page.get_devices(), view.rows(), |list| page.set_devices(list));
         view.revision = view.revision.wrapping_add(1);
         page.set_revision(view.revision);
@@ -406,12 +476,12 @@ impl Controller {
 
     fn lights_seen(&self) -> bool {
         let view = &self.levels_view;
-        view.page == PAGE && view.focused && !view.minimized
+        PAGES.contains(&view.page) && view.focused && !view.minimized
     }
 
     /// Paints the scene, and goes on while something on it moves and can be seen.
     pub(crate) fn play_lights(&mut self) {
-        if self.levels_view.page != PAGE {
+        if !PAGES.contains(&self.levels_view.page) {
             self.lights.scene.leave();
             return;
         }
@@ -432,7 +502,19 @@ impl Controller {
 
     /// `false`: nothing moves any more.
     fn paint_lights(&mut self, time: Duration, since: Duration) -> bool {
-        let shown = self.lights.shown();
+        let mut shown = self.lights.shown();
+        if self.levels_view.page == case_page::PAGE {
+            // Each part of the PC may have a light of its own.
+            for (device, shown) in self.lights.staged().zip(&mut shown) {
+                if let Some(own) = (!shown.lit).then(|| self.case.own_light(&device.id)).flatten() {
+                    *shown = Shown {
+                        span: shown.span,
+                        ..own
+                    };
+                }
+            }
+        }
+        shown.extend(self.room.seen_together());
         let (Some(window), Some(picture)) = (self.window.upgrade(), self.lights.scene.paint(&shown, time, since))
         else {
             return false;
@@ -574,13 +656,13 @@ pub fn connect(window: &AppWindow) {
         change(|sync| sync.look.brightness = percent.round().clamp(least, most) as u8);
     });
     page.on_set_follows(|device, on| {
-        change(|sync| {
-            if on {
-                sync.left_out.remove(device.as_str());
-            } else {
-                sync.left_out.insert(device.into());
-            }
-        });
+        crate::with_controller(|controller| controller.follow(|one| one.id == device.as_str(), on));
+    });
+    page.on_set_case_follows(|on| {
+        crate::with_controller(|controller| controller.follow(is_inside, on));
+    });
+    page.on_set_lamps_follow(|on| {
+        crate::with_controller(|controller| controller.follow_lamps(on));
     });
     page.on_arrange(|width| {
         // Slint may ask while the controller updates the window.

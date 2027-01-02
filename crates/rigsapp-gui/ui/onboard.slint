@@ -11,7 +11,7 @@ import { Glyph } from "glyph.slint";
 import { KeyShortcut, LightStop, OnboardCard, OnboardStrip } from "types.slint";
 import { IconButton, LinkButton, SecondaryButton, Segments } from "widgets.slint";
 import { MouseText } from "mouse.slint";
-import { Arrow, Block, Choice, Folder, PictureTile, Rule, SliderLine, StripTile, SwitchLine, Word } from "parts.slint";
+import { Arrow, Block, Folder, PictureTile, Rule, SliderLine, StripTile, SwitchRow, Word } from "parts.slint";
 import { ColourRow, ColourScale } from "lighting.slint";
 import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
 import { KeyboardEditor } from "keymap.slint";
@@ -66,7 +66,7 @@ export global OnboardEditor {
     }
 
     public pure function effect-about(effect: string) -> string {
-        return effect == "still" ? @tr("Each key keeps its own color.") : effect == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : effect == "pulse" ? @tr("The keys fade in and out together.") : effect == "fade" ? @tr("The keys all shift from one color to the next.") : effect == "wave" ? @tr("The colors sweep across the keyboard.") : effect == "rain" ? @tr("Drops of light run across the keyboard.") : effect == "reactive" ? @tr("The key you press lights up, then fades.") : effect == "ripple" ? @tr("A ripple spreads from the key you press.") : @tr("RigsApp doesn’t recognize this profile’s effect. It stays until you choose another one.");
+        return effect == "still" ? @tr("Each key keeps its own color.") : effect == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : effect == "pulse" ? @tr("The keys fade in and out together.") : effect == "fade" ? @tr("The keys all shift from one color to the next.") : effect == "wave" ? @tr("The colors sweep across the keyboard.") : effect == "rain" ? @tr("Drops of light run across the keyboard.") : effect == "reactive" ? @tr("The key you press lights up, then fades.") : effect == "ripple" ? @tr("A ripple spreads from the key you press.") : @tr("Rigsapp doesn’t recognize this profile’s effect. It stays until you choose another one.");
     }
 }
 
@@ -132,7 +132,7 @@ export component OnboardHeader inherits VerticalLayout {
         }
     }
     if root.card.read: Note {
-        text: @tr("What the keyboard does without RigsApp, on another PC or a console. Its keys and competition mode always come from here, its lighting only when RigsApp is closed.");
+        text: @tr("What the keyboard does without Rigsapp, on another PC or a console. Its keys and competition mode always come from here, its lighting only when Rigsapp is closed.");
     }
     if root.card.read && root.card.vendor-app != "": Text {
         text: @tr("{} is running. Quit it before saving to the keyboard.", root.card.vendor-app);
@@ -240,7 +240,7 @@ component EffectPart inherits Block {
         }
     }
     if root.card.effect != "" && root.card.effect != "still": Note {
-        text: @tr("The drawing gives you an idea. The keyboard plays the effect once it’s saved and RigsApp is closed.");
+        text: @tr("The drawing gives you an idea. The keyboard plays the effect once it’s saved and Rigsapp is closed.");
     }
 }
 
@@ -413,7 +413,7 @@ component ActionPart inherits Block {
                         }
                     }
                     Note {
-                        text: @tr("They work without RigsApp. Only for macros made of keys and played once. After editing a macro, assign it to the key again.");
+                        text: @tr("They work without Rigsapp. Only for macros made of keys and played once. After editing a macro, assign it to the key again.");
                     }
                 }
                 PcActions {
@@ -475,7 +475,7 @@ component OffPart inherits Block {
     Note {
         text: @tr("The keyboard’s competition key turns this mode on and off. Disabled keys do nothing, and the keyboard shows a single color.");
     }
-    SwitchLine {
+    SwitchRow {
         text: root.card.actionable == 0 ? @tr("Select keys on the drawing first.") : root.card.actionable == 1 ? @tr("{} does nothing in this mode", root.card.key-name) : @tr("The {} selected keys do nothing in this mode", root.card.actionable);
         checked: root.card.chosen-off;
         enabled: root.card.actionable > 0;
@@ -554,7 +554,7 @@ export component OnboardPanel inherits VerticalLayout {
     if !root.wide && root.part == 2 && root.known: OffPart { }
     if !root.wide && root.part == 2 && root.known: CompetitionColour { }
     if root.part == 2 && !root.known: Note {
-        text: @tr("RigsApp doesn’t know how this keyboard stores its competition mode, so it stays as it is.");
+        text: @tr("Rigsapp doesn’t know how this keyboard stores its competition mode, so it stays as it is.");
     }
     if root.part == 1 && LibraryEditor.open: Rule { }
     if root.part == 1 && LibraryEditor.open: LibraryPanel {
@@ -580,7 +580,7 @@ export component OnboardFooter inherits VerticalLayout {
             horizontal-stretch: 1;
             preferred-width: 0px;
             Text {
-                text: root.card.busy == "writing" ? @tr("Saving to the keyboard… Keep it plugged in.") : root.card.changed ? @tr("Not saved to the keyboard yet. Leaving this page discards these changes.") : root.card.done == "stored" ? @tr("Saved to the keyboard and double-checked.") : root.card.done == "restored" ? @tr("This profile is back to how it was before RigsApp.") : @tr("Nothing has changed in this profile.");
+                text: root.card.busy == "writing" ? @tr("Saving to the keyboard… Keep it plugged in.") : root.card.changed ? @tr("Not saved to the keyboard yet. Leaving this page discards these changes.") : root.card.done == "stored" ? @tr("Saved to the keyboard and double-checked.") : root.card.done == "restored" ? @tr("This profile is back to how it was before Rigsapp.") : @tr("Nothing has changed in this profile.");
                 color: root.card.changed ? Theme.text : Theme.text-label;
                 wrap: word-wrap;
             }
@@ -610,7 +610,7 @@ export component OnboardFooter inherits VerticalLayout {
         alignment: start;
         spacing: 24px;
         if root.card.restorable && root.free && root.card.vendor-app == "": LinkButton {
-            text: @tr("Restore profile {} to how it was before RigsApp", root.card.profile);
+            text: @tr("Restore profile {} to how it was before Rigsapp", root.card.profile);
             tight: true;
             clicked => {
                 OnboardEditor.restore();
@@ -625,6 +625,6 @@ export component OnboardFooter inherits VerticalLayout {
         }
     }
     Note {
-        text: @tr("Before each save, RigsApp puts a copy of all four profiles in the backups folder.");
+        text: @tr("Before each save, Rigsapp puts a copy of all four profiles in the backups folder.");
     }
 }

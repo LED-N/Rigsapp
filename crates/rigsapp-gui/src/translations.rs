@@ -160,7 +160,7 @@ fn the_english_is_english_and_the_name_is_right() {
     let mut wrong: Vec<String> = asked()
         .iter()
         .filter(|((_, english), _)| {
-            english.contains("Rigsapp")
+            english.contains("RigsApp")
                 || english.contains(|letter| accents.contains(letter))
                 // French spaces its colons and question marks.
                 || [" :", " ?", " !", " %", "\u{A0}"].iter().any(|sign| english.contains(sign))
@@ -170,7 +170,7 @@ fn the_english_is_english_and_the_name_is_right() {
     wrong.extend(
         translated()
             .iter()
-            .filter(|(_, french)| french.contains("Rigsapp"))
+            .filter(|(_, french)| french.contains("RigsApp"))
             .map(|(_, french)| format!("{french:?}")),
     );
     none(&wrong, "to correct");
@@ -225,6 +225,7 @@ fn no_sentence_of_the_window_skips_the_translation() {
 
 /// Names, the same in every language.
 const NAMES: &[&str] = &[
+    "CABLE Output",
     "Corsair H100i Platinum",
     "DTS Headphone:X",
     "Dolby Atmos",
@@ -235,7 +236,7 @@ const NAMES: &[&str] = &[
     "Steam Controller 2026",
     "Windows Sonic",
     "Xbox / Windows",
-    "RigsApp speaks English",
+    "Rigsapp speaks English",
 ];
 
 /// The notifications, and the questions of the setup, are made in Rust: each is given by

@@ -52,13 +52,13 @@ const LOOK_PACE: Duration = MIRROR_PACE;
 /// The same while the screen shows nothing new.
 const STILL_LOOK_PACE: Duration = Duration::from_millis(125);
 /// The rows in the order they are looked at: far apart, so that a change is soon seen.
-const LOOK_ORDER: [usize; MIRROR_ROWS] = [0, 4, 2, 6, 1, 5, 3, 7];
+pub const LOOK_ORDER: [usize; MIRROR_ROWS] = [0, 4, 2, 6, 1, 5, 3, 7];
 /// A colour that changed by less is nothing new: a text cursor, a clock.
 const STILL: u8 = 6;
 /// A sound output or a screen that cannot be read is tried again after this.
 const SENSE_RETRY: Duration = Duration::from_secs(5);
 /// How much of the way to the screen's new colours each picture goes: no flicker.
-const MIRROR_SHARE: f32 = 0.4;
+pub const MIRROR_SHARE: f32 = 0.4;
 
 /// A whole lighting for a keyboard.
 #[derive(Debug, Clone, PartialEq, Eq)]

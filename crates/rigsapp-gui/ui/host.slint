@@ -1,8 +1,9 @@
 // What runs inside this PC: a few readings in plain words, and all of them.
 
 import { Theme } from "theme.slint";
-import { Hint } from "parts.slint";
 import { Glyph } from "glyph.slint";
+import { Motion, Pop } from "motion.slint";
+import { LitPlace } from "types.slint";
 
 export struct VideoAdapter {
     name: string,
@@ -11,6 +12,8 @@ export struct VideoAdapter {
     load: int,
     temp: int,
     fan: int,
+    // How fast it works; 0: not known.
+    mhz: int,
     power: string,
 }
 
@@ -23,7 +26,10 @@ export struct SensorValue {
 export global Host {
     in-out property <string> cpu;
     in-out property <int> load: -1;
-    in-out property <[int]> history;
+    // The last minute of the processor, and of the graphics card that works most: the commands of
+    // a line, empty before two readings.
+    in-out property <string> course;
+    in-out property <string> card-course;
     in-out property <int> memory: -1;
     // In GiB.
     in-out property <float> used;
@@ -32,102 +38,261 @@ export global Host {
     in-out property <[SensorValue]> extra;
     // The warmest graphics card; -1: none says.
     in-out property <int> graphics: -1;
+    // The processor, once something says; -1: nothing does.
+    in-out property <int> processor: -1;
+    // Windows' drive, in GiB; 0: not known.
+    in-out property <int> disk;
+    in-out property <int> disk-free;
+    // Temperatures; -1: nothing says.
+    in-out property <int> disk-warm: -1;
+    in-out property <int> memory-warm: -1;
+    in-out property <int> board-warm: -1;
+    // What the processor draws, in watts; 0: not known.
+    in-out property <int> watts;
+    // How fast it works, in GHz; 0: not known.
+    in-out property <float> pace;
+    // The memory's speed, in MT/s; 0: not known.
+    in-out property <int> memory-speed;
+    // The motherboard's name.
+    in-out property <string> board;
+    // The last minute of these temperatures, as the two lines above: the memory, the cooling,
+    // the disk, the motherboard.
+    in-out property <[string]> warmth;
+    // What is under the two lines.
+    in-out property <image> area;
+    in-out property <image> card-area;
+    // The open PC, each part in the colour of its heat, and where they are: the processor, the
+    // graphics card, the memory, the fans at the front, the one at the back.
+    in-out property <image> tower;
+    in-out property <length> tower-height;
+    in-out property <[LitPlace]> spots;
+    // The room it has.
+    callback arrange(length);
+    // The heat of the processor, the graphics card, the memory, the cooling and the motherboard,
+    // while this is seen.
+    callback parts(bool, int, int, int, int, int);
+    // The colour of a heat; below 0: not known.
+    pure callback heat(int) -> color;
     // The home page is seen, or no longer: it shows two of these.
     callback glance(bool);
 }
 
-// One reading on a dial: how high it stands, in the colour of it.
-export component Reading {
+// A load over the last minute, large: what it is now, and how it went.
+export component Course inherits VerticalLayout {
+    in property <string> name;
+    // In percent; below 0: not known.
+    in property <int> load;
+    in property <image> area;
+    in property <string> beside;
+    in property <bool> alarming;
+    in property <color> hue;
+    // In a drawing 320 wide and 100 tall, as `outline` in `hardware_page.rs`.
+    in property <string> line;
+    in property <length> tall: 210px;
+
+    accessible-role: text;
+    accessible-label: root.name + ", " + @tr("{}%", root.load) + (root.beside != "" ? ", " + root.beside : "");
+    Text {
+        height: 24px;
+        text: root.name;
+        font-size: 17.3px;
+        font-weight: 600;
+        color: Theme.text;
+        overflow: elide;
+    }
+    HorizontalLayout {
+        height: 61px;
+        Text {
+            // It counts up.
+            text: root.load >= 0 ? @tr("{}%", round(root.load * Motion.come(0, 800))) : "…";
+            font-size: 52px;
+            font-weight: 700;
+            letter-spacing: -2px;
+            vertical-alignment: center;
+            color: Theme.text;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.beside;
+            font-size: 15.6px;
+            font-weight: 600;
+            vertical-alignment: center;
+            color: root.alarming ? Theme.danger : Theme.text-soft;
+        }
+    }
+    Rectangle { height: 22px; }
+    Rectangle {
+        height: root.tall;
+        for step in 5: Rectangle {
+            y: step * (parent.height - 1px) / 4;
+            height: 1px;
+            background: Theme.line;
+        }
+        // Drawn from the left to the right.
+        drawn := Rectangle {
+            x: 0px;
+            y: -2px;
+            width: parent.width * Motion.come(250, 1200);
+            height: parent.height + 4px;
+            clip: true;
+            if root.line != "": Image {
+                x: 0px;
+                y: 2px;
+                width: root.width;
+                height: root.tall;
+                image-fit: fill;
+                source: root.area;
+            }
+            if root.line != "": Path {
+                x: 0px;
+                y: 2px;
+                width: root.width;
+                height: root.tall;
+                viewbox-width: 320;
+                viewbox-height: 100;
+                fit: fill;
+                commands: root.line;
+                stroke: root.hue;
+                stroke-width: 2.5px;
+                stroke-line-join: round;
+            }
+        }
+    }
+}
+
+// A smaller reading, and how high it stands.
+export component Small inherits VerticalLayout {
     in property <string> icon;
     in property <string> name;
     in property <string> value;
-    in property <string> detail;
-    // From 0 to 1; below 0: not known yet.
-    in property <float> level;
-    // From here it is a lot, then too much.
-    in property <float> much: 0.75;
-    in property <float> too-much: 2;
-    property <float> shown: clamp(root.level, 0, 1);
-    property <color> hue: root.level >= root.too-much ? Theme.danger : root.level >= root.much ? Theme.warning : root.level >= root.much * 0.6 ? Theme.kind-key : Theme.kind-click;
-    // Its two ends, open at the bottom: 270 degrees.
-    pure function x-of(part: float) -> int {
-        return round(500 + 440 * cos((135 + 270 * part) * 1deg));
-    }
-    pure function y-of(part: float) -> int {
-        return round(500 + 440 * sin((135 + 270 * part) * 1deg));
-    }
+    // From 0 to 1; below 0: nothing to compare it to.
+    in property <float> level: -1;
+    in property <bool> alarming;
+    // Less room: smaller figures.
+    in property <bool> tight;
 
-    height: 178px;
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    min-width: 0px;
     accessible-role: text;
-    accessible-label: root.name + ", " + root.value + ", " + root.detail;
+    accessible-label: root.name + ", " + root.value;
+    Pop {
     Rectangle {
-        border-radius: Theme.radius;
-        background: Theme.card;
-        border-width: 1px;
-        border-color: Theme.card-border;
+        height: 1px;
+        background: Theme.line;
     }
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: 16px;
-        width: 112px;
-        height: 112px;
-        Path {
-            width: 100%;
-            height: 100%;
-            viewbox-width: 1000;
-            viewbox-height: 1000;
-            stroke: Theme.switch-off;
-            stroke-width: 7px;
-            stroke-line-cap: round;
-            commands: "M " + root.x-of(0) + " " + root.y-of(0) + " A 440 440 0 1 1 " + root.x-of(1) + " " + root.y-of(1);
-        }
-        if root.shown > 0.004: Path {
-            width: 100%;
-            height: 100%;
-            viewbox-width: 1000;
-            viewbox-height: 1000;
-            stroke: root.hue;
-            stroke-width: 7px;
-            stroke-line-cap: round;
-            commands: "M " + root.x-of(0) + " " + root.y-of(0) + " A 440 440 0 " + (root.shown > 0.66 ? 1 : 0) + " 1 " + root.x-of(root.shown) + " " + root.y-of(root.shown);
+    Rectangle { height: 14px; }
+    HorizontalLayout {
+        height: 22px;
+        spacing: 9px;
+        Glyph {
+            side: 18px;
+            name: root.icon;
+            hue: Theme.tint;
         }
         Text {
-            y: 38px;
-            width: 100%;
-            text: root.value;
-            font-size: root.value.character-count > 6 ? Theme.heading-size : Theme.title-size;
-            height: 28px;
+            text: root.name;
+            color: Theme.text;
             vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    Text {
+        text: root.value;
+        height: 42px;
+        font-size: root.tight ? 20px : 27.8px;
+        font-weight: 700;
+        letter-spacing: -0.9px;
+        color: root.alarming ? Theme.danger : Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Rectangle { height: 10px; }
+    Rectangle {
+        height: 4px;
+        border-radius: 2px;
+        background: root.level >= 0 ? #FFFFFF38 : transparent;
+        Rectangle {
+            x: 0px;
+            width: parent.width * clamp(root.level, 0, 1) * Motion.come(300, 900);
+            border-radius: 2px;
+            background: root.alarming ? Theme.danger : Theme.tint;
+        }
+    }
+    }
+}
+
+// A part of the PC, in a list.
+export component PartRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> name;
+    in property <string> value;
+    in property <string> heat;
+    in property <color> hue: Theme.tint;
+    in property <bool> chosen;
+    callback clicked();
+
+    height: 50px;
+    border-radius: 9px;
+    background: root.chosen ? Theme.tint.with-alpha(0.22) : touch.has-hover ? Theme.nav-hover : transparent;
+    border-width: root.chosen || focus.has-focus ? 1.5px : 0px;
+    border-color: focus.has-focus ? Theme.text : Theme.tint;
+    accessible-role: button;
+    accessible-label: root.name + ", " + root.value + (root.heat != "" ? ", " + root.heat : "");
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 20px;
+                name: root.icon;
+                hue: root.chosen ? Theme.tint : Theme.text-soft;
+            }
+        }
+        Text {
+            text: root.name;
             font-weight: 600;
-            color: root.level >= root.too-much ? Theme.danger : Theme.text;
-            horizontal-alignment: center;
+            color: Theme.text;
+            font-size: 14.3px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
         }
-        Glyph {
-            x: (parent.width - self.width) / 2;
-            y: 84px;
-            name: root.icon;
-            hue: root.hue;
+        Text {
+            font-size: 14.3px;
+            font-weight: 500;
+            text: root.value;
+            color: Theme.text-soft;
+            vertical-alignment: center;
+        }
+        Text {
+            width: 54px;
+            font-size: 14.3px;
+            text: root.heat;
+            font-weight: 700;
+            color: root.hue;
+            horizontal-alignment: right;
+            vertical-alignment: center;
         }
     }
-    Text {
-        x: 6px;
-        y: 132px;
-        width: parent.width - 12px;
-        text: root.name;
-        font-weight: 600;
-        color: Theme.text;
-        horizontal-alignment: center;
-        overflow: elide;
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
     }
-    Text {
-        x: 6px;
-        y: 151px;
-        width: parent.width - 12px;
-        text: root.detail;
-        font-size: Theme.small-size;
-        color: root.level >= root.too-much ? Theme.danger : Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
     }
 }
 
@@ -153,96 +318,11 @@ export component Fact inherits VerticalLayout {
     }
 }
 
-// A part of the PC and all it says.
-export component FactCard inherits Rectangle {
-    in property <string> icon;
-    in property <color> hue;
-    in property <string> title;
-    in property <string> detail;
-
-    border-radius: Theme.radius;
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.card-border;
-    HorizontalLayout {
-        padding: 16px;
-        spacing: 16px;
-        VerticalLayout {
-            alignment: start;
-            Glyph {
-                side: 30px;
-                name: root.icon;
-                hue: root.hue;
-            }
-        }
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 12px;
-            VerticalLayout {
-                spacing: 2px;
-                Text {
-                    text: root.title;
-                    font-size: Theme.heading-size;
-                    font-weight: 600;
-                    color: Theme.text;
-                    overflow: elide;
-                }
-                if root.detail != "": Hint { text: root.detail; }
-            }
-            @children
-        }
-    }
-}
-
-component CardFacts inherits FlexboxLayout {
-    in property <VideoAdapter> gpu;
-    spacing-horizontal: 8px;
-    spacing-vertical: 14px;
-    if root.gpu.temp >= 0: Fact { name: @tr("Temperature"); value: @tr("{} °C", root.gpu.temp); }
-    if root.gpu.load >= 0: Fact { name: @tr("Activity"); value: @tr("{}%", root.gpu.load); }
-    if root.gpu.fan >= 0: Fact { name: @tr("Fan target"); value: @tr("{}%", root.gpu.fan); }
-    if root.gpu.power != "": Fact { name: @tr("Power"); value: root.gpu.power + " W"; }
-    if root.gpu.capacity != "": Fact { name: @tr("Its own memory"); value: root.gpu.capacity + " " + @tr("GiB"); }
-}
-
-component ExtraFacts inherits FlexboxLayout {
+export component ExtraFacts inherits FlexboxLayout {
     spacing-horizontal: 8px;
     spacing-vertical: 14px;
     for extra in Host.extra: Fact {
         name: extra.name;
         value: extra.value + " " + (extra.fan ? @tr("rpm") : "°C");
-    }
-}
-
-export component HostPanel inherits VerticalLayout {
-    spacing: 10px;
-    FactCard {
-        icon: "cpu";
-        hue: Theme.kind-click;
-        title: Host.cpu;
-        detail: @tr("Activity over the last minute.");
-        Rectangle {
-            height: 48px;
-            for sample[i] in Host.history: Rectangle {
-                x: i * parent.width / 32;
-                width: max(1px, parent.width / 32 - 3px);
-                height: max(2px, parent.height * sample / 100);
-                y: parent.height - self.height;
-                border-radius: 1px;
-                background: sample < 0 ? Theme.switch-off : sample >= 75 ? Theme.warning : sample >= 45 ? Theme.kind-key : Theme.kind-click;
-            }
-        }
-    }
-    for gpu in Host.cards: FactCard {
-        icon: "graphics-card";
-        hue: Theme.kind-key;
-        title: gpu.name;
-        CardFacts { gpu: gpu; }
-    }
-    if Host.extra.length > 0: FactCard {
-        icon: "thermometer";
-        hue: Theme.kind-device;
-        title: @tr("More sensors");
-        ExtraFacts { }
     }
 }

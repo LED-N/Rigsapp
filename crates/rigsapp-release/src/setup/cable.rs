@@ -42,10 +42,10 @@ pub fn with_the_rest() {
     if let Err(problem) = add(false) {
         os::error(&pick(
             format!(
-                "The virtual microphone wasn’t installed. RigsApp keeps installing; you can try again from the Microphone page.\n\n{problem}"
+                "The virtual microphone wasn’t installed. Rigsapp keeps installing; you can try again from the Microphone page.\n\n{problem}"
             ),
             format!(
-                "Le micro virtuel n’a pas été installé. L’installation de RigsApp continue ; tu pourras réessayer depuis la page Micro.\n\n{problem}"
+                "Le micro virtuel n’a pas été installé. L’installation de Rigsapp continue ; tu pourras réessayer depuis la page Micro.\n\n{problem}"
             ),
         ));
     }

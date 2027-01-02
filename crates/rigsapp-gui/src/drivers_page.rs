@@ -1,4 +1,5 @@
-//! The driver card at the foot of each device's page (`ui/drivers.slint`).
+//! The driver card at the foot of each device's page (`ui/drivers.slint`), and the list of them
+//! all on the hardware page.
 //!
 //! The window asks Windows itself, on threads that end with their answer: nothing runs while
 //! the user asks for nothing. One look at Windows Update answers for every device: it is kept
@@ -9,11 +10,11 @@ use std::cell::RefCell;
 
 use rigsapp_core::log;
 use rigsapp_devices::drivers::{self, DriverId, DriverNode, Offer, Outcome, Problem, Target};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use crate::hardware_page::update_list;
 use crate::view::Home;
-use crate::{AppWindow, DriverOffer, Drivers, Overview, Webcam, with_controller};
+use crate::{AppWindow, DriverOffer, DriverRow, Drivers, Overview, Webcam, with_controller};
 
 const MOUSE: i32 = 2;
 const KEYBOARD: i32 = 3;
@@ -39,6 +40,16 @@ struct Desk {
     busy: Busy,
     /// How the last action ended, for the device it was made on.
     ended: Option<(Vec<Target>, Ended)>,
+    /// Every device of the list: its page, its kind, its name and how Windows finds it.
+    list: Vec<Listed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Listed {
+    page: i32,
+    kind: String,
+    name: String,
+    targets: Vec<Target>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +96,34 @@ pub fn connect(window: &AppWindow) {
                 show(&window, page);
             }
         });
+    });
+    let weak = window.as_weak();
+    page.on_list_all(move |seek| {
+        let weak = weak.clone();
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+            if let Some(window) = weak.upgrade() {
+                list_all(&window, seek);
+            }
+        });
+    });
+    let weak = window.as_weak();
+    page.on_install_for(move |index| {
+        let Some(window) = weak.upgrade() else { return };
+        let licence = DESK.with_borrow_mut(|desk| {
+            let listed = usize::try_from(index).ok().and_then(|index| desk.list.get(index))?;
+            let (page, targets) = (listed.page, listed.targets.clone());
+            (desk.busy == Busy::No).then(|| {
+                desk.page = page;
+                desk.targets = targets;
+                desk.page_offers().iter().any(|offer| offer.licence)
+            })
+        });
+        let card = window.global::<Drivers>();
+        match licence {
+            Some(true) => card.invoke_open_windows_update(),
+            Some(false) => card.invoke_install(),
+            None => {}
+        }
     });
     let weak = window.as_weak();
     page.on_check(move || {
@@ -181,15 +220,76 @@ fn install(_: &[DriverId]) -> Ended {
     Ended::NotStarted
 }
 
+fn camera(window: &AppWindow) -> slint::SharedString {
+    let webcam = window.global::<Webcam>();
+    usize::try_from(webcam.get_selected())
+        .ok()
+        .and_then(|index| webcam.get_cameras().row_data(index))
+        .unwrap_or_default()
+}
+
+/// The graphics card, then every device that has a page; and, when `seek`, what Windows Update
+/// has for them, asked once.
+fn list_all(window: &AppWindow, seek: bool) {
+    let demo = window.get_demo();
+    let mut list = vec![Listed {
+        page: 0,
+        kind: "graphics".to_owned(),
+        name: String::new(),
+        targets: vec![Target::Class("Display")],
+    }];
+    with_controller(|controller| {
+        let camera = camera(window);
+        let headset = window.global::<Overview>().get_headset();
+        let gear: Vec<_> = controller
+            .gear
+            .iter()
+            .filter(|gear: &crate::Gear| gear.page > 0 && !gear.kind.is_empty())
+            // The pictures of the new design show a usual PC.
+            .filter(|gear| !demo || crate::demo::whole() || [1, 2, 3, 9, 10].contains(&gear.page))
+            .collect();
+        for one in &gear {
+            let several = gear.iter().filter(|other| other.kind == one.kind).count() > 1;
+            // A page is about one of them at a time.
+            if list.iter().any(|known| known.page == one.page) {
+                continue;
+            }
+            list.push(Listed {
+                page: one.page,
+                kind: one.kind.to_string(),
+                name: if several { one.name.to_string() } else { String::new() },
+                targets: if demo {
+                    vec![Target::Usb(0, one.page as u16)]
+                } else {
+                    targets_of(one.page, &controller.home, &headset, &camera)
+                },
+            });
+        }
+    });
+    let asks = DESK.with_borrow_mut(|desk| {
+        if demo {
+            desk.nodes = list.iter().map(|listed| demo_node(listed.page)).collect();
+        }
+        desk.list = list;
+        seek && desk.offers.is_none() && desk.busy == Busy::No
+    });
+    display(window);
+    if asks {
+        window.global::<Drivers>().invoke_check();
+    }
+    if !demo {
+        work(window, read_nodes, |window, nodes| {
+            DESK.with_borrow_mut(|desk| desk.nodes = nodes);
+            display(window);
+        });
+    }
+}
+
 /// The page or its device changed: which one it is, then its driver as Windows has it now.
 fn show(window: &AppWindow, page: i32) {
     let mut targets = Vec::new();
     with_controller(|controller| {
-        let webcam = window.global::<Webcam>();
-        let camera = usize::try_from(webcam.get_selected())
-            .ok()
-            .and_then(|index| slint::Model::row_data(&webcam.get_cameras(), index))
-            .unwrap_or_default();
+        let camera = camera(window);
         targets = targets_of(
             page,
             &controller.home,
@@ -320,6 +420,46 @@ fn installed(window: &AppWindow, wanted: &[DriverId], ended: Ended, nodes: Optio
 }
 
 impl Desk {
+    /// What the list says of a device.
+    fn row(&self, listed: &Listed) -> DriverRow {
+        let device = drivers::device(&self.nodes, &listed.targets);
+        let driver = drivers::shown(&device);
+        let offers = drivers::offers(&device, self.offers.as_deref().unwrap_or_default());
+        let state = if self.busy == Busy::Installing && self.targets == listed.targets {
+            "installing"
+        } else if offers.iter().any(|offer| offer.licence) {
+            "licence"
+        } else if !offers.is_empty() {
+            "newer"
+        } else if self.offers.is_some() && driver.is_some() {
+            "current"
+        } else {
+            ""
+        };
+        let ended = self.ended.as_ref().filter(|(targets, _)| *targets == listed.targets);
+        let (result, code) = ended.map_or(("", None), |(_, ended)| words(*ended));
+        DriverRow {
+            page: listed.page,
+            kind: listed.kind.as_str().into(),
+            name: listed.name.as_str().into(),
+            version: driver.map(|driver| driver.version.as_str()).unwrap_or_default().into(),
+            provider: driver
+                .map(|driver| {
+                    if drivers::generic(driver) {
+                        "Windows"
+                    } else {
+                        driver.provider.trim()
+                    }
+                })
+                .unwrap_or_default()
+                .into(),
+            state: state.into(),
+            // Once up to date, its version says it all.
+            result: if result == "installed" { "" } else { result }.into(),
+            code: code.map(|code| format!("0x{code:08X}")).unwrap_or_default().into(),
+        }
+    }
+
     fn device(&self) -> Vec<&DriverNode> {
         drivers::device(&self.nodes, &self.targets)
     }
@@ -395,6 +535,8 @@ fn display(window: &AppWindow) {
             .filter(|(targets, _)| *targets == desk.targets)
             .map(|(_, ended)| *ended);
         let (result, code) = ended.map_or(("", None), words);
+        let rows = desk.list.iter().map(|listed| desk.row(listed)).collect();
+        update_list(card.get_list(), rows, |list| card.set_list(list));
         card.set_result(result.into());
         card.set_code(code.map(|code| format!("0x{code:08X}")).unwrap_or_default().into());
     });
@@ -419,14 +561,19 @@ fn words(ended: Ended) -> (&'static str, Option<u32>) {
 
 /// The demo's devices: the mouse has its maker's driver, and a newer one waits for it.
 fn demo_node(page: i32) -> DriverNode {
-    let mouse = page == MOUSE;
+    let (provider, version, date) = match page {
+        0 => ("NVIDIA", "32.0.15.6636", 20_410),
+        MOUSE => ("Logitech", "1.1.84.7627", 20_511),
+        _ => ("Microsoft", "10.0.26100.10248", 13_320),
+    };
     DriverNode {
         instance: format!(r"USB\VID_0000&PID_{page:04X}\DEMO"),
         ids: vec![format!(r"USB\VID_0000&PID_{page:04X}")],
+        class: if page == 0 { "Display" } else { "USB" }.to_owned(),
         driver: Some(drivers::InstalledDriver {
-            provider: if mouse { "Logitech" } else { "Microsoft" }.to_owned(),
-            version: if mouse { "1.1.84.7627" } else { "10.0.26100.10248" }.to_owned(),
-            date: Some(if mouse { 20_511 } else { 13_320 }),
+            provider: provider.to_owned(),
+            version: version.to_owned(),
+            date: Some(date),
             inf: "demo.inf".to_owned(),
         }),
         ..DriverNode::default()

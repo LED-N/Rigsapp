@@ -6,22 +6,33 @@
 // drawing, with an invented sound and an invented screen, while the page can be seen.
 
 import { Theme } from "theme.slint";
-import { ClipCard, KeyboardCard, LightCard, LightPreset, LightStop, LightStrip } from "types.slint";
-import { LinkButton, Segments, Slider, Switch } from "widgets.slint";
+import { KeptLook, ClipCard, KeyboardCard, LightCard, LightPreset, LightStop, LightStrip } from "types.slint";
+import { LinkButton, Slider, Switch } from "widgets.slint";
 import { ColourField, ColourPicker } from "mouse.slint";
-import { Block, KeyboardEditor, KeyboardText, Word } from "keymap.slint";
+import { Block, KeyboardEditor, KeyboardText } from "keymap.slint";
 import { Problem } from "problem.slint";
-import { Glyph } from "glyph.slint";
 import { MatchEditor, MatchOthers, MatchParts } from "matches.slint";
-import { Arrow, Choice, Drawers, EffectPicture, PictureTile, StripTile, SwitchLine } from "parts.slint";
+import { Arrow, Choice, Drawers, EffectPicture, PictureTile, StripTile, SwitchRow } from "parts.slint";
 
 export global LightEditor {
     in property <LightCard> light;
     in property <[LightPreset]> presets;
     in property <[LightStop]> stops;
     in property <ClipCard> clip;
+    // The lightings the user kept; the number changes with them.
+    in property <[KeptLook]> kept;
+    in-out property <int> kept-revision;
+    // The one that is on; -1: none.
+    in property <int> kept-on: -1;
+    in property <string> kept-name;
 
     callback show-layer(int);
+    callback use-kept(int);
+    // The whole keyboard as it is, under this name.
+    callback keep(string);
+    callback rename-kept(int, string);
+    callback delete-kept(int);
+    pure callback kept-picture(int, int) -> image;
     callback use-preset(string);
     // An effect by its kind; "still": the keys' own colours.
     callback set-motion(string);
@@ -58,7 +69,7 @@ export global LightEditor {
     }
 
     public pure function preset-name(preset: string) -> string {
-        return preset == "rainbow" ? @tr("Rainbow") : preset == "rainbow-split" ? @tr("Rolling rainbow") : preset == "prism" ? @tr("Prism") : preset == "drain" ? @tr("Whirlpool") : preset == "disco" ? @tr("Disco") : preset == "highway" ? @tr("Green flash") : preset == "haze" ? @tr("Purple haze") : preset == "radioactive" ? @tr("Radioactive") : preset == "alarm" ? @tr("Alarm") : preset == "ice" ? @tr("Ice") : preset == "sun" ? @tr("Sun") : preset == "dusk" ? @tr("Dusk") : preset == "spectrum" ? @tr("PC sound") : preset == "mirror" ? @tr("Screen colors") : @tr("Orange");
+        return preset == "rainbow" ? @tr("Rainbow") : preset == "tide" ? @tr("Wave") : preset == "embers" ? @tr("Embers") : preset == "aurora" ? @tr("lighting look" => "Aurora") : preset == "rainbow-split" ? @tr("Rolling rainbow") : preset == "prism" ? @tr("Prism") : preset == "drain" ? @tr("Whirlpool") : preset == "disco" ? @tr("Disco") : preset == "highway" ? @tr("Green flash") : preset == "haze" ? @tr("Purple haze") : preset == "radioactive" ? @tr("Radioactive") : preset == "alarm" ? @tr("Alarm") : preset == "ice" ? @tr("Ice") : preset == "sun" ? @tr("Sun") : preset == "dusk" ? @tr("Dusk") : preset == "spectrum" ? @tr("PC sound") : preset == "mirror" ? @tr("Screen colors") : @tr("Orange");
     }
 
     public pure function motion-name(motion: string) -> string {
@@ -66,7 +77,7 @@ export global LightEditor {
     }
 
     public pure function motion-about(motion: string) -> string {
-        return motion == "still" ? @tr("Each key keeps its own color.") : motion == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : motion == "breathing" ? @tr("The keys fade in and out together, one color after another.") : motion == "fade" ? @tr("The keys all shift from one color to the next.") : motion == "wave" ? @tr("The colors sweep across the keyboard.") : motion == "circle" ? @tr("The colors spread out from the middle in circles.") : motion == "spiral" ? @tr("The colors spin around the middle.") : motion == "stars" ? @tr("Keys light up at random; the first color is the background.") : motion == "fire" ? @tr("Flames rise from the bottom row.") : motion == "smoke" ? @tr("The colors drift slowly, like clouds.") : motion == "rain" ? @tr("Drops fall down the keyboard; the first color is the background.") : motion == "storm" ? @tr("Slow clouds, and lightning in the last color.") : motion == "fireworks" ? @tr("Bursts of light here and there; the first color is the background.") : motion == "bulbs" ? @tr("Each key takes one of the colors, then the next.") : motion == "scanner" ? @tr("A bar of light goes from one side to the other.") : motion == "spectrum" ? @tr("The keys follow what your PC is playing: bass on the left, treble on the right. RigsApp only listens while this effect is on and records nothing.") : @tr("Each key takes the color of its part of the screen. RigsApp keeps no images. Some full-screen games and protected videos stay black.");
+        return motion == "still" ? @tr("Each key keeps its own color.") : motion == "gradient" ? @tr("The colors spread across the keyboard and stay put.") : motion == "breathing" ? @tr("The keys fade in and out together, one color after another.") : motion == "fade" ? @tr("The keys all shift from one color to the next.") : motion == "wave" ? @tr("The colors sweep across the keyboard.") : motion == "circle" ? @tr("The colors spread out from the middle in circles.") : motion == "spiral" ? @tr("The colors spin around the middle.") : motion == "stars" ? @tr("Keys light up at random; the first color is the background.") : motion == "fire" ? @tr("Flames rise from the bottom row.") : motion == "smoke" ? @tr("The colors drift slowly, like clouds.") : motion == "rain" ? @tr("Drops fall down the keyboard; the first color is the background.") : motion == "storm" ? @tr("Slow clouds, and lightning in the last color.") : motion == "fireworks" ? @tr("Bursts of light here and there; the first color is the background.") : motion == "bulbs" ? @tr("Each key takes one of the colors, then the next.") : motion == "scanner" ? @tr("A bar of light goes from one side to the other.") : motion == "spectrum" ? @tr("The keys follow what your PC is playing: bass on the left, treble on the right. Rigsapp only listens while this effect is on and records nothing.") : @tr("Each key takes the color of its part of the screen. Rigsapp keeps no images. Some full-screen games and protected videos stay black.");
     }
 
     // What the whole keyboard shows, in a few words.
@@ -589,7 +600,7 @@ component ColoursBlock inherits Block {
 }
 
 // The two columns of an effect, one under the other on a narrow page.
-component EffectEditor inherits VerticalLayout {
+export component EffectEditor inherits VerticalLayout {
     in property <bool> enabled;
     in property <bool> still;
     in property <bool> wide;
@@ -663,7 +674,7 @@ component ReactionEditor inherits VerticalLayout {
             }
         }
         Note {
-            text: KeyboardEditor.keyboard.plays-alone ? @tr("The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile.") : root.light.echo == "none" ? @tr("Added on top of the background. RigsApp doesn’t read your keys while this is off.") : @tr("RigsApp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off.");
+            text: KeyboardEditor.keyboard.plays-alone ? @tr("The keyboard does this by itself: Rigsapp doesn’t read your keys. The other keys stay dark meanwhile.") : root.light.echo == "none" ? @tr("Added on top of the background. Rigsapp doesn’t read your keys while this is off.") : @tr("Rigsapp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off.");
         }
     }
     if root.light.echo != "none" && root.wide: HorizontalLayout {
@@ -813,10 +824,10 @@ component Swatch {
         }
     }
     forward-focus: focus;
-    if root.chosen || focus.has-focus: Rectangle {
+    if root.chosen || focus.has-focus || touch.has-hover: Rectangle {
         border-radius: Theme.radius + 1px;
         border-width: 2px;
-        border-color: focus.has-focus ? Theme.accent : Theme.text;
+        border-color: focus.has-focus ? Theme.accent : root.chosen ? Theme.text : Theme.text.with-alpha(0.4);
     }
     Rectangle {
         x: 4px;
@@ -837,7 +848,7 @@ component Swatch {
             reject
         }
     }
-    TouchArea {
+    touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
@@ -872,7 +883,8 @@ export component ColourRow inherits VerticalLayout {
             color: Theme.text;
         }
         HorizontalLayout {
-            spacing: 6px;
+            // All of them on one line, in the narrowest column too.
+            spacing: root.room < 340px ? 2px : 6px;
             for swatch in [
                 { colour: #FFFFFF, name: @tr("White") },
                 { colour: #FF1E1E, name: @tr("Red") },
@@ -938,7 +950,7 @@ component ClipLook inherits VerticalLayout {
     in property <bool> strong: true;
 
     spacing: 12px;
-    if root.fill: SwitchLine {
+    if root.fill: SwitchRow {
         text: @tr("Fill the keyboard, even if the edges are cut off");
         checked: !LightEditor.clip.whole;
         enabled: root.enabled;
@@ -946,7 +958,7 @@ component ClipLook inherits VerticalLayout {
             LightEditor.set-clip-whole(!on);
         }
     }
-    if root.strong: SwitchLine {
+    if root.strong: SwitchRow {
         text: @tr("Stronger colors");
         checked: LightEditor.clip.vivid;
         enabled: root.enabled;
@@ -1006,7 +1018,7 @@ component ClipRow inherits VerticalLayout {
         }
     }
     if root.film.problem != "" || root.film.gone: Problem {
-        text: root.film.problem != "" ? @tr("Windows can’t read this file. Try a JPEG or PNG photo, a GIF or an MP4 video.") : @tr("RigsApp can’t find this photo or video anymore. Choose its file again.");
+        text: root.film.problem != "" ? @tr("Windows can’t read this file. Try a JPEG or PNG photo, a GIF or an MP4 video.") : @tr("Rigsapp can’t find this photo or video anymore. Choose its file again.");
         cause: root.film.problem;
     }
     if root.film.playing && !root.film.gone: HorizontalLayout {
@@ -1187,7 +1199,7 @@ export component LightPanel inherits VerticalLayout {
         }
         if root.keeping: VerticalLayout {
             spacing: 12px;
-            SwitchLine {
+            SwitchRow {
                 text: @tr("Try the lighting without saving it");
                 checked: root.keyboard.ram;
                 toggled(on) => {
@@ -1195,7 +1207,7 @@ export component LightPanel inherits VerticalLayout {
                 }
             }
             if !root.keyboard.effects && root.keyboard.stores: Note {
-                text: root.keyboard.brightness < 0 ? @tr("RigsApp hasn’t set the brightness yet. The keyboard is still at the level set with its own brightness key.") : @tr("The keyboard’s own brightness key also changes this without telling RigsApp, so the value shown here may be off.");
+                text: root.keyboard.brightness < 0 ? @tr("Rigsapp hasn’t set the brightness yet. The keyboard is still at the level set with its own brightness key.") : @tr("The keyboard’s own brightness key also changes this without telling Rigsapp, so the value shown here may be off.");
             }
             HorizontalLayout {
                 spacing: 24px;

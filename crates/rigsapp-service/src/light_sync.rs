@@ -66,6 +66,12 @@ impl LightSync {
         Ok(true)
     }
 
+    /// Until the next start, or until the user chooses: every device shows the same light, or
+    /// each its own.
+    pub fn set_for_now(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.sync.on, on) != on
+    }
+
     /// The user lights this device by itself: it no longer follows. `false`: it did not.
     pub fn leave_out(&mut self, device: &str) -> bool {
         if self.sync.look_of(device).is_none() {

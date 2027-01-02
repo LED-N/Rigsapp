@@ -1,0 +1,135 @@
+// Tiles shared by the pages of the mouse and the keyboard.
+
+import { Glyph } from "glyph.slint";
+import { Theme } from "theme.slint";
+
+// A kind of action: its picture over its name.
+export component ActionKind inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    // For screen readers, when the name is a short one.
+    in property <string> told: root.text;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // It only leads to more of them.
+    in property <bool> quiet;
+    callback clicked();
+
+    border-radius: Theme.radius;
+    background: root.chosen ? Theme.tint : touch.has-hover ? Theme.card-hover : Theme.card;
+    opacity: root.enabled ? 1 : 0.5;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.told;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.ask(); }
+    forward-focus: focus;
+    function ask() {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    Glyph {
+        x: 12px;
+        y: 11px;
+        name: root.icon;
+        side: 21px;
+        hue: root.chosen ? Theme.on-solid : root.quiet ? Theme.text-soft : Theme.text;
+    }
+    Text {
+        x: 12px;
+        y: 41px;
+        width: parent.width - 16px;
+        text: root.text;
+        font-size: 13.3px;
+        font-weight: root.chosen ? 600 : 500;
+        color: root.chosen ? Theme.on-solid : root.quiet ? Theme.text-soft : Theme.text;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.ask();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.ask(); }
+    }
+    if focus.has-focus: Rectangle {
+        border-radius: Theme.radius;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+}
+
+// One of the profiles a device keeps: its number, large.
+export component MemoryTile inherits Rectangle {
+    in property <int> number;
+    in property <string> text;
+    in property <bool> used;
+    // What it holds, in a word or two.
+    in property <string> detail: root.used ? @tr("profile" => "in use") : "";
+    in property <bool> chosen;
+    callback clicked();
+
+    border-radius: Theme.radius;
+    background: root.chosen ? Theme.tint.with-alpha(0.26) : touch.has-hover ? Theme.card-hover : Theme.card;
+    border-width: root.chosen || focus.has-focus ? 1.5px : 0px;
+    border-color: focus.has-focus ? Theme.text : Theme.tint;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.used ? @tr("profile" => "in use") : "";
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Text {
+        x: 11px;
+        y: 10px;
+        text: root.number;
+        font-size: 24px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        x: 11px;
+        y: 50px;
+        width: parent.width - 16px;
+        text: root.text;
+        font-size: 12.8px;
+        font-weight: 600;
+        color: Theme.text;
+        overflow: elide;
+    }
+    Text {
+        x: 11px;
+        y: 69px;
+        width: parent.width - 16px;
+        text: root.detail;
+        font-size: 12px;
+        color: Theme.text-soft;
+        overflow: elide;
+    }
+    focus := FocusScope {
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

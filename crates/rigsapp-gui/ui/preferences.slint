@@ -1,19 +1,34 @@
 // The settings of Rigsapp itself.
 
 import { BackdropSettings } from "background.slint";
-import { AboutSlint } from "std-widgets.slint";
+import { AboutSlint, ScrollView } from "std-widgets.slint";
 import { CableSetup, Readiness, SetupCheck } from "readiness.slint";
-import { Delivery, UpdateDetails, UpdateNews, VersionLine } from "updates.slint";
+import { Delivery, UpdateDetails, UpdateIssue } from "updates.slint";
+import { Backdrop } from "backdrop.slint";
+import { Glyph } from "glyph.slint";
 import { CopiesDetails, HealthDetails } from "health.slint";
+import { Habits } from "habits.slint";
 import { Theme } from "theme.slint";
-import { LinkButton, SecondaryButton } from "widgets.slint";
-import { Room } from "room.slint";
+import { Arrives, Motion } from "motion.slint";
+import { Icon, IconButton, KeyFocus, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
 import { Welcome } from "welcome-start.slint";
-import { Drawers, Hint, PageFoot, PageTitle, Selector, SettingTile } from "parts.slint";
+import { Hint, Selector, SettingRow, SwitchRow } from "parts.slint";
 
 export global Preferences {
-    // The group open under the settings; -1: none.
+    // The settings are over the page.
+    in-out property <bool> shown;
+    // What they show: -1 the usual ones, 0 how Rigsapp does, 1 the copies, 2 its versions and
+    // files, 3 the background, 4 what it is made of, 5 what helps.
     in-out property <int> open: -1;
+    // The effects and the pages move; the volumes are under the menu.
+    in-out property <bool> animations: true;
+    in-out property <bool> menu-volumes: true;
+    // The picture (`icons/`) of a profile of this name.
+    pure callback profile-sign(string) -> string;
+    // Newer drivers are looked for when their tab opens.
+    in-out property <bool> seek-drivers: true;
+    // "animations" or "volumes".
+    callback set-comfort(string, bool);
     in-out property <bool> start;
     in-out property <bool> taskbar-battery;
     // Same as Windows, English, French.
@@ -33,29 +48,13 @@ component Trouble inherits Hint {
     color: Theme.warning;
 }
 
-// A folder of RigsApp's, to open in Explorer.
-component FolderTile inherits SettingTile {
-    callback opened();
-
-    hue: Theme.kind-pc;
-    HorizontalLayout {
-        padding-top: 8px;
-        alignment: start;
-        SecondaryButton {
-            text: @tr("folder" => "Open");
-            enabled: root.enabled;
-            clicked => { root.opened(); }
-        }
-    }
-}
-
 component About inherits VerticalLayout {
     in property <string> version;
     property <bool> licences;
 
     spacing: 12px;
     Text {
-        text: @tr("About RigsApp") + " " + root.version;
+        text: @tr("About Rigsapp") + " " + root.version;
         font-size: Theme.heading-size;
         font-weight: 600;
         color: Theme.text;
@@ -65,7 +64,7 @@ component About inherits VerticalLayout {
         AboutSlint { }
     }
     Hint { text: @tr("Built with Slint. Controller support includes code adapted from SteamlessController and ViGEmClient."); }
-    Hint { text: @tr("The makers’ logos belong to them and only show who made a device. RigsApp isn’t affiliated with any of them."); }
+    Hint { text: @tr("The makers’ logos belong to them and only show who made a device. Rigsapp isn’t affiliated with any of them."); }
     HorizontalLayout {
         alignment: start;
         LinkButton {
@@ -80,232 +79,543 @@ component About inherits VerticalLayout {
     }
 }
 
-export component PreferencesPage inherits VerticalLayout {
+
+// A line that opens something else.
+component Door inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <string> detail;
+    in property <string> value;
+    in property <color> value-hue: Theme.text;
+    callback clicked();
+
+    height: 54px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-description: root.value;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Rectangle {
+        x: -10px;
+        width: parent.width + 20px;
+        border-radius: Theme.radius;
+        background: touch.has-hover || focus.has-focus ? Theme.nav-hover : transparent;
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 20px;
+                name: root.icon;
+                hue: Theme.tint;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text {
+                text: root.text;
+                font-size: 15px;
+                font-weight: 500;
+                color: Theme.text;
+                overflow: elide;
+            }
+            if root.detail != "": Text {
+                text: root.detail;
+                font-size: 13px;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: root.value;
+            font-weight: 600;
+            color: root.value-hue;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                width: 14px;
+                height: 14px;
+                commands: "M9 6l6 6-6 6";
+                colour: Theme.text-soft;
+            }
+        }
+    }
+    focus := KeyFocus { pressed => { root.clicked(); } }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component FootLink inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: 34px;
+    border-radius: Theme.radius;
+    background: (touch.has-hover && root.enabled) || focus.has-focus ? Theme.nav-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 18px;
+                name: root.icon;
+                hue: root.enabled ? Theme.tint : Theme.kind-none;
+            }
+        }
+        Text {
+            text: root.text;
+            font-weight: 600;
+            color: root.enabled ? Theme.text : Theme.text-label;
+            vertical-alignment: center;
+        }
+    }
+    focus := KeyFocus {
+        enabled: root.enabled;
+        pressed => { root.clicked(); }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The version, and the newer one if there is one.
+component VersionCard inherits Rectangle {
+    in property <string> version;
+    property <bool> waiting: Delivery.online && Delivery.ready != "";
+    border-radius: Theme.radius;
+    background: Theme.tint.with-alpha(0.14);
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout {
+            alignment: center;
+            Glyph {
+                side: 24px;
+                name: root.waiting ? "cloud-arrow-down" : "check-circle"; // icon
+                hue: Theme.tint;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.waiting ? @tr("Rigsapp {} is ready", Delivery.ready) : "Rigsapp " + root.version;
+                font-size: Theme.heading-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.waiting ? @tr("It takes a minute and keeps your settings. Your voice cuts out for a few seconds.") : !Delivery.online ? @tr("Updates are off.") : Delivery.automatic ? @tr("Looks for updates every 3 hours") : @tr("Doesn’t look for updates by itself");
+                font-size: 13px;
+                color: Theme.text-soft;
+                wrap: word-wrap;
+            }
+        }
+        if Delivery.online: VerticalLayout {
+            alignment: center;
+            PrimaryButton {
+                text: root.waiting ? (Delivery.busy ? @tr("Installing…") : @tr("Install")) : Delivery.busy ? @tr("Checking…") : @tr("Look for updates");
+                enabled: !Delivery.busy;
+                clicked => { Delivery.action(root.waiting ? "apply" : "check"); }
+            }
+        }
+    }
+}
+
+// The report asked for at the foot: it is there, or not.
+component Report inherits VerticalLayout {
+    if Preferences.result == "failed": Trouble { text: @tr("Couldn’t save the report."); }
+    if Preferences.result == "saved": SettingRow {
+        icon: "file-text";
+        text: @tr("Your report is ready");
+        detail: @tr("Have a look before you send it: it holds the versions, your devices and what Rigsapp wrote in its logs.");
+        HorizontalLayout {
+            spacing: 14px;
+            LinkButton {
+                text: @tr("Show the file");
+                clicked => { Preferences.folder("show-report"); }
+            }
+            SecondaryButton {
+                text: @tr("Read it");
+                clicked => { Preferences.folder("read-report"); }
+            }
+        }
+    }
+}
+
+component Usual inherits VerticalLayout {
     in property <string> version;
     in property <bool> connected;
-    in property <bool> demo;
-    in property <int> count;
-    in property <length> page-width;
-    property <bool> wide: root.page-width >= 720px;
-    // The tiles, side by side.
-    property <int> columns: root.page-width >= 940px ? 3 : root.wide ? 2 : 1;
-    property <bool> about;
-    callback open-page(int);
 
-    spacing: Theme.page-gap;
-    HorizontalLayout {
-        spacing: 16px;
-        PageTitle {
-            title: @tr("Settings");
-            horizontal-stretch: 1;
-        }
-        VersionLine { version: root.version; }
+    spacing: 4px;
+    VersionCard { version: root.version; }
+    if Delivery.issue != "" && !(Delivery.issue == "ok" && Delivery.ready != ""): VerticalLayout {
+        padding-top: 6px;
+        UpdateIssue { }
     }
-    if Delivery.issue != "" || (Delivery.online && Delivery.ready != ""): UpdateNews { }
-    BackdropSettings { page-width: root.page-width; }
-    GridLayout {
-        spacing: 12px;
-        SettingTile {
-            row: floor(0 / root.columns);
-            col: mod(0, root.columns);
-            icon: "windows-logo";
-            hue: Theme.kind-web;
-            title: @tr("Start with Windows");
-            detail: @tr("Your settings are back as soon as your PC is on.");
-            switched: true;
-            checked: Preferences.start;
-            lit: Preferences.start;
-            enabled: root.connected && !Preferences.changing;
-            toggled(on) => { Preferences.autostart(on); }
+    SwitchRow {
+        icon: "power";
+        text: @tr("Start with Windows");
+        detail: @tr("Your settings are back as soon as your PC is on.");
+        checked: Preferences.start;
+        enabled: root.connected && !Preferences.changing;
+        toggled(on) => { Preferences.autostart(on); }
+    }
+    SwitchRow {
+        icon: "battery-high";
+        text: @tr("Batteries in the taskbar");
+        detail: @tr("Battery level of your wireless devices, next to the clock.");
+        checked: Preferences.taskbar-battery;
+        enabled: root.connected && !Preferences.changing;
+        toggled(on) => { Preferences.taskbar(on); }
+    }
+    SwitchRow {
+        icon: "user-square";
+        text: @tr("Change profile by itself");
+        detail: @tr("With your games and programs, or at its hour.");
+        checked: Habits.profiles-alone;
+        enabled: root.connected;
+        toggled(on) => {
+            Habits.profiles-alone = on;
+            Habits.changed();
         }
-        SettingTile {
-            row: floor(1 / root.columns);
-            col: mod(1, root.columns);
-            icon: "battery-high";
-            hue: Theme.kind-key;
-            title: @tr("Batteries in the taskbar");
-            detail: @tr("Battery level of your wireless devices, next to the clock.");
-            switched: true;
-            checked: Preferences.taskbar-battery;
-            lit: Preferences.taskbar-battery;
-            enabled: root.connected && !Preferences.changing;
-            toggled(on) => { Preferences.taskbar(on); }
-        }
-        SettingTile {
-            row: floor(2 / root.columns);
-            col: mod(2, root.columns);
-            icon: "globe";
-            hue: Theme.kind-click;
-            title: @tr("Language");
-            detail: @tr("Of the window, the menu next to the clock and the notifications.");
-            VerticalLayout {
-                padding-top: 6px;
-                Selector {
-                    label: @tr("Language");
-                    // Each language in its own words: found by whoever reads only that one.
-                    options: [@tr("Same as Windows"), "English", "Français"];
-                    current: Preferences.language;
-                    chosen(index) => { Preferences.speak(index); }
-                }
-            }
-        }
-        SettingTile {
-            row: floor(3 / root.columns);
-            col: mod(3, root.columns);
-            icon: "microphone";
-            hue: Theme.kind-media;
-            title: @tr("Virtual microphone");
-            detail: SetupCheck.cable ? @tr("In your voice apps and games, choose “CABLE Output” as the microphone.") : @tr("It carries your voice, with its effects, to your voice apps and games.");
-            lit: root.connected && SetupCheck.cable;
-            if root.connected && (SetupCheck.cable || !SetupCheck.installer): Text {
-                text: SetupCheck.cable ? @tr("Ready") : @tr("Not installed");
-                font-weight: 600;
-                color: SetupCheck.cable ? Theme.ok : Theme.text-soft;
-            }
-            if root.connected && !SetupCheck.cable && SetupCheck.installer: CableSetup { }
-        }
-        SettingTile {
-            row: floor(4 / root.columns);
-            col: mod(4, root.columns);
-            icon: "lamp";
-            hue: Theme.kind-pc;
-            title: @tr("Connected lamps");
-            detail: @tr("Philips Hue, Nanoleaf, Govee and Elgato, with the same light as your devices or their own.");
-            lit: Room.linked > 0;
-            HorizontalLayout {
-                padding-top: 8px;
-                alignment: start;
-                SecondaryButton {
-                    text: Room.linked > 0 ? @tr("Open my lamps") : @tr("Add lamps");
-                    enabled: root.connected;
-                    clicked => { root.open-page(15); }
-                }
-            }
-        }
-        SettingTile {
-            row: floor(5 / root.columns);
-            col: mod(5, root.columns);
-            icon: "lifebuoy";
-            hue: Theme.kind-macro;
-            title: @tr("Something not working?");
-            detail: @tr("One file to send to whoever helps you, without your name or any serial numbers. It stays on this PC until you send it.");
-            HorizontalLayout {
-                padding-top: 8px;
-                spacing: 18px;
-                alignment: start;
-                SecondaryButton {
-                    text: Preferences.exporting ? @tr("Creating…") : @tr("Create report");
-                    enabled: root.connected && !root.demo && !Preferences.exporting;
-                    clicked => { Preferences.diagnostic(); }
-                }
-                if SetupCheck.guide: LinkButton {
-                    text: @tr("Read the guide");
-                    clicked => { SetupCheck.read(); }
-                }
-            }
+    }
+    SwitchRow {
+        icon: "wave-sine";
+        text: @tr("Animations");
+        detail: @tr("The effects and the pages move.");
+        checked: Preferences.animations;
+        toggled(on) => { Preferences.set-comfort("animations", on); }
+    }
+    SwitchRow {
+        icon: "faders";
+        text: @tr("Volumes in the menu");
+        detail: @tr("The columns under Mixer.");
+        checked: Preferences.menu-volumes;
+        toggled(on) => { Preferences.set-comfort("volumes", on); }
+    }
+    Door {
+        icon: "palette";
+        text: @tr("Background");
+        value: Backdrop.kind == "mountains" ? @tr("Landscape") : Backdrop.kind == "wallpaper" ? @tr("My wallpaper") : Backdrop.kind == "picture" ? @tr("My own picture") : Backdrop.kind == "plain" ? @tr("Plain") : Backdrop.kind == "black" ? @tr("Black") : @tr("Device color");
+        clicked => { Preferences.open = 3; }
+    }
+    SettingRow {
+        icon: "globe";
+        text: @tr("Language");
+        Selector {
+            width: 190px;
+            label: @tr("Language");
+            // Each language in its own words: found by whoever reads only that one.
+            options: [@tr("Same as Windows"), "English", "Français"];
+            current: Preferences.language;
+            chosen(index) => { Preferences.speak(index); }
         }
     }
     if Preferences.result == "startup": Trouble { text: @tr("Couldn’t change this. Check the connection to the service."); }
     if Preferences.result == "taskbar": Trouble { text: @tr("Couldn’t change the taskbar display. Check the connection to the service."); }
     if Preferences.result == "language": Trouble { text: @tr("Couldn’t save the language."); }
-    if Preferences.result == "saved": SettingTile {
-        icon: "file-text";
-        hue: Theme.kind-macro;
-        title: @tr("Your report is ready");
-        detail: @tr("Have a look before you send it: it holds the versions, your devices and what RigsApp wrote in its logs.");
-        HorizontalLayout {
-            padding-top: 8px;
-            spacing: 18px;
-            alignment: start;
-            SecondaryButton {
-                text: @tr("Read it");
-                clicked => { Preferences.folder("read-report"); }
-            }
-            LinkButton {
-                text: @tr("Show the file");
-                clicked => { Preferences.folder("show-report"); }
-            }
+    Report { }
+}
+
+component Help inherits VerticalLayout {
+    in property <string> version;
+    in property <bool> connected;
+    Door {
+        icon: "microphone";
+        text: @tr("Virtual microphone");
+        detail: SetupCheck.cable ? @tr("In your voice apps, choose “CABLE Output” as the microphone.") : "";
+        value: SetupCheck.cable ? @tr("Ready") : @tr("Not installed");
+        value-hue: SetupCheck.cable ? Theme.ok : Theme.text-soft;
+        clicked => {
+            Preferences.open = 0;
         }
     }
-    if Preferences.result == "failed": Trouble { text: @tr("Couldn’t save the report."); }
+    Door {
+        icon: "heartbeat";
+        text: @tr("Health");
+        detail: @tr("Memory and state");
+        clicked => { Preferences.open = 0; }
+    }
+    Door {
+        icon: "arrow-counter-clockwise";
+        text: @tr("Copies");
+        detail: @tr("Of all your settings");
+        clicked => { Preferences.open = 1; }
+    }
+    Door {
+        icon: "folder";
+        text: @tr("Versions and files");
+        clicked => { Preferences.open = 2; }
+    }
+    if SetupCheck.guide: Door {
+        icon: "question";
+        text: @tr("Read the guide");
+        clicked => { SetupCheck.read(); }
+    }
+    if root.connected: Door {
+        icon: "sparkle";
+        text: @tr("Show the first steps again");
+        clicked => {
+            Preferences.shown = false;
+            Welcome.start();
+        }
+    }
+    Door {
+        icon: "stack";
+        text: @tr("About and licenses");
+        clicked => { Preferences.open = 4; }
+    }
+    Report { }
+}
+
+component Files inherits VerticalLayout {
+    in property <bool> demo;
+    UpdateDetails { }
+    SettingRow {
+        icon: "gear";
+        text: @tr("Settings folder");
+        detail: @tr("Profiles, voices, macros: they belong to your Windows account.");
+        SecondaryButton {
+            text: @tr("folder" => "Open");
+            enabled: !root.demo;
+            clicked => { Preferences.folder("config"); }
+        }
+    }
+    SettingRow {
+        icon: "floppy-disk";
+        text: @tr("Backups");
+        detail: @tr("What your devices held before Rigsapp changed it. They stay on this PC.");
+        SecondaryButton {
+            text: @tr("folder" => "Open");
+            enabled: !root.demo;
+            clicked => { Preferences.folder("backups"); }
+        }
+    }
+    SettingRow {
+        icon: "lifebuoy";
+        text: @tr("Reports");
+        detail: @tr("Those you created to get help.");
+        SecondaryButton {
+            text: @tr("folder" => "Open");
+            enabled: !root.demo;
+            clicked => { Preferences.folder("diagnostics"); }
+        }
+    }
+}
+
+component State inherits VerticalLayout {
+    in property <bool> connected;
+    spacing: 20px;
+    HealthDetails { wide: true; }
+    if root.connected && !SetupCheck.cable && SetupCheck.installer: CableSetup { }
     VerticalLayout {
-        spacing: 16px;
-        Drawers {
-            tabs: [
-                { icon: "heartbeat", hue: Theme.kind-web, there: true, name: @tr("Health"), value: @tr("Memory and state") },
-                { icon: "arrow-counter-clockwise", hue: Theme.kind-macro, there: true, name: @tr("Copies"), value: @tr("Of all your settings") },
-                { icon: "folder", hue: Theme.kind-pc, there: true, name: @tr("Versions and files"), value: "RigsApp " + root.version },
-            ];
-            open: Preferences.open;
-            chosen(index) => { Preferences.open = index; }
+        spacing: 10px;
+        Text {
+            text: @tr("What works on this PC");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
         }
-        if Preferences.open == 0: VerticalLayout {
-            spacing: 20px;
-            HealthDetails { wide: root.wide; }
-            VerticalLayout {
-                spacing: 10px;
+        Readiness {
+            connected: root.connected;
+            wide: false;
+        }
+    }
+}
+
+// The settings of Rigsapp, small, over the page; a click outside or Escape closes them.
+export component PreferencesPanel {
+    in property <string> version;
+    in property <bool> connected;
+    in property <bool> demo;
+    // To a page, for what is there.
+    callback send();
+    callback receive();
+    property <int> part: Preferences.open;
+    property <length> inner: min(592px, root.width - 40px) - 48px;
+
+    function back() {
+        if (Preferences.open < 0) {
+            Preferences.shown = false;
+        } else {
+            Preferences.open = Preferences.open == 3 || Preferences.open == 5 ? -1 : 5;
+        }
+    }
+    init => {
+        keys.focus();
+    }
+    changed part => { scroll.content-y = 0px; }
+    Rectangle {
+        background: Theme.veil;
+        TouchArea {
+            clicked => { Preferences.shown = false; }
+        }
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.back();
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        property <float> here;
+        init => { self.here = 1; }
+        animate here { duration: Motion.awake ? 240ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        opacity: self.here;
+        x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
+        // In whole points of the screen: between two of them, a line of what was there before would stay.
+        y: round((max(20px, (parent.height - self.height) / 2) + (1 - self.here) * 18px) / 1phx) * 1phx;
+        width: root.inner + 48px;
+        height: head.height + scroll.height + foot.height;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.control-border;
+        background: Theme.panel;
+        accessible-role: groupbox;
+        accessible-label: @tr("Settings");
+        // Nothing under it answers.
+        TouchArea { }
+        head := Rectangle {
+            y: 0px;
+            height: 62px;
+            HorizontalLayout {
+                padding-left: root.part < 0 ? 24px : 14px;
+                padding-right: 14px;
+                spacing: 6px;
+                if root.part >= 0: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        commands: "M15 6l-6 6 6 6";
+                        label: @tr("Back");
+                        clicked => { root.back(); }
+                    }
+                }
                 Text {
-                    text: @tr("What works on this PC");
-                    font-size: Theme.heading-size;
-                    font-weight: 600;
+                    horizontal-stretch: 1;
+                    text: root.part == 0 ? @tr("Health") : root.part == 1 ? @tr("Copies") : root.part == 2 ? @tr("Versions and files") : root.part == 3 ? @tr("Background") : root.part == 4 ? @tr("About and licenses") : root.part == 5 ? @tr("Help") : @tr("Settings");
+                    font-size: 22px;
+                    font-weight: 700;
                     color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
-                Readiness {
-                    connected: root.connected;
-                    wide: root.wide;
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        commands: "M6 6l12 12M18 6L6 18";
+                        label: @tr("Close");
+                        clicked => { Preferences.shown = false; }
+                    }
+                }
+            }
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+        scroll := ScrollView {
+            x: 0px;
+            y: head.height;
+            width: parent.width;
+            height: min(body.preferred-height, root.height - 40px - head.height - foot.height);
+            content-width: self.width;
+            content-height: body.preferred-height;
+            body := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: scroll.width;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                Arrives {
+                    value: root.part;
+                    quiet: true;
+                    across: root.part < 0 ? -24px : 24px;
+                    if root.part == -1: Usual {
+                        version: root.version;
+                        connected: root.connected;
+                    }
+                    if root.part == 0: State { connected: root.connected; }
+                    if root.part == 1: CopiesDetails { demo: root.demo; }
+                    if root.part == 2: Files { demo: root.demo; }
+                    if root.part == 3: BackdropSettings { page-width: root.inner; }
+                    if root.part == 4: About { version: root.version; }
+                    if root.part == 5: Help {
+                        version: root.version;
+                        connected: root.connected;
+                    }
                 }
             }
         }
-        if Preferences.open == 1: CopiesDetails { demo: root.demo; }
-        if Preferences.open == 2: VerticalLayout {
-            spacing: 12px;
-            UpdateDetails { wide: root.wide; }
-            GridLayout {
-                spacing: 12px;
-                FolderTile {
-                    row: 0;
-                    col: 0;
-                    icon: "gear";
-                    title: @tr("Settings folder");
-                    detail: @tr("Profiles, voices, macros: they belong to your Windows account.");
-                    enabled: !root.demo;
-                    opened => { Preferences.folder("config"); }
+        foot := Rectangle {
+            y: head.height + scroll.height;
+            height: root.part < 0 ? 58px : 0px;
+            visible: root.part < 0;
+            Rectangle {
+                y: 0px;
+                height: 1px;
+                background: Theme.line;
+            }
+            if root.part < 0: HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: 4px;
+                FootLink {
+                    icon: "arrow-fat-up";
+                    text: @tr("Export");
+                    enabled: root.connected;
+                    clicked => { root.send(); }
                 }
-                FolderTile {
-                    row: root.wide ? 0 : 1;
-                    col: root.wide ? 1 : 0;
-                    icon: "floppy-disk";
-                    title: @tr("Backups");
-                    detail: @tr("What your devices held before RigsApp changed it. They stay on this PC.");
-                    enabled: !root.demo;
-                    opened => { Preferences.folder("backups"); }
+                FootLink {
+                    icon: "arrow-fat-down";
+                    text: @tr("Import");
+                    enabled: root.connected;
+                    clicked => { root.receive(); }
                 }
-                FolderTile {
-                    row: root.wide ? 0 : 2;
-                    col: root.wide ? 2 : 0;
+                FootLink {
+                    icon: "file-text";
+                    text: Preferences.exporting ? @tr("Creating…") : @tr("Create report");
+                    enabled: root.connected && !root.demo && !Preferences.exporting;
+                    clicked => { Preferences.diagnostic(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                FootLink {
                     icon: "lifebuoy";
-                    title: @tr("Reports");
-                    detail: @tr("Those you created to get help.");
-                    enabled: !root.demo;
-                    opened => { Preferences.folder("diagnostics"); }
+                    text: @tr("Help");
+                    clicked => { Preferences.open = 5; }
                 }
             }
         }
     }
-    PageFoot {
-        ruled: false;
-        folds: false;
-        undoes: false;
-        if root.connected: LinkButton {
-            text: @tr("Show the first steps again");
-            tight: true;
-            clicked => { Welcome.start(); }
-        }
-        LinkButton {
-            text: @tr("About and licenses");
-            tight: true;
-            clicked => { root.about = !root.about; }
-        }
-    }
-    if root.about: About { version: root.version; }
 }

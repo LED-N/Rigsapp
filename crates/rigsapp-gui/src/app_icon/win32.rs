@@ -1,45 +1,19 @@
-//! FFI: the file a running program comes from, and the icon in that file. Asks Windows only who
-//! the program is (`PROCESS_QUERY_LIMITED_INFORMATION`): its memory is never opened, nor is the
-//! file run.
+//! FFI: the icon in a program's file, which is never run.
 
 #![allow(unsafe_code)]
 
-use std::ffi::OsString;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::path::{Path, PathBuf};
+use std::os::windows::ffi::OsStrExt;
+use std::path::Path;
 use std::ptr::null_mut;
 
-use windows_sys::Win32::Foundation::{CloseHandle, MAX_PATH};
+use windows_sys::Win32::Foundation::MAX_PATH;
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDIBits,
     HBITMAP,
 };
-use windows_sys::Win32::System::Threading::{
-    OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-};
 use windows_sys::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO, PrivateExtractIconsW};
 
 type Pixels = Vec<[u8; 4]>;
-
-/// `None`: it ended, or Windows refuses to say.
-pub fn program_file(process_id: u32) -> Option<PathBuf> {
-    // SAFETY: plain values; the handle is checked, and closed below.
-    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, process_id) };
-    if process.is_null() {
-        return None;
-    }
-    let mut path = [0u16; 1024];
-    let mut length = path.len() as u32;
-    // SAFETY: `process` is open; `path` is writable for the `length` units given, and Windows
-    // writes back how many it filled.
-    let named = unsafe { QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, path.as_mut_ptr(), &raw mut length) };
-    // SAFETY: opened above, closed once.
-    unsafe { CloseHandle(process) };
-    let path = path
-        .get(..length as usize)
-        .filter(|path| named != 0 && !path.is_empty())?;
-    Some(OsString::from_wide(path).into())
-}
 
 /// The first icon of a file, `side` pixels wide: its pixels and its mask, as Windows stores them,
 /// from the top.

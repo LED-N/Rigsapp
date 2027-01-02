@@ -1,4 +1,4 @@
-// How RigsApp itself is doing, and the copies of its settings.
+// How Rigsapp itself is doing, and the copies of its settings.
 import { Theme } from "theme.slint";
 import { Glyph } from "glyph.slint";
 import { LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
@@ -22,7 +22,7 @@ export struct HealthActive {
 
 export global Health {
     in property <[HealthProgram]> programs;
-    // What RigsApp does now.
+    // What Rigsapp does now.
     in property <[HealthActive]> active;
     // The settings files that could not be read, set aside.
     in property <[string]> damaged;
@@ -48,7 +48,7 @@ export global SettingsCopies {
     callback restore(string);
 }
 
-// One of RigsApp's programs: what it takes from the PC.
+// One of Rigsapp's programs: what it takes from the PC.
 component ProgramTile inherits Rectangle {
     in property <HealthProgram> program;
 
@@ -189,7 +189,7 @@ export component HealthDetails inherits VerticalLayout {
                     color: Theme.text;
                     wrap: word-wrap;
                 }
-                Hint { text: @tr("RigsApp went on with the last good version and kept the damaged files. If something is missing, put a copy of your settings back."); }
+                Hint { text: @tr("Rigsapp went on with the last good version and kept the damaged files. If something is missing, put a copy of your settings back."); }
                 for file in Health.damaged: Text {
                     text: file;
                     font-size: Theme.small-size;
@@ -266,7 +266,7 @@ export component CopiesDetails inherits VerticalLayout {
     HorizontalLayout {
         spacing: 20px;
         Hint {
-            text: @tr("RigsApp copies all your settings once a week and before each update. Your sounds aren’t copied: they never change.");
+            text: @tr("Rigsapp copies all your settings once a week and before each update. Your sounds aren’t copied: they never change.");
             horizontal-stretch: 1;
             vertical-alignment: center;
         }
@@ -286,7 +286,7 @@ export component CopiesDetails inherits VerticalLayout {
         color: SettingsCopies.result == "copied" ? Theme.ok : Theme.warning;
         wrap: word-wrap;
     }
-    if SettingsCopies.copies.length == 0: Hint { text: @tr("No copy yet: the first one is made a minute or two after RigsApp starts."); }
+    if SettingsCopies.copies.length == 0: Hint { text: @tr("No copy yet: the first one is made a minute or two after Rigsapp starts."); }
     if root.asked != "": Rectangle {
         border-radius: Theme.radius;
         background: Theme.card;
@@ -305,7 +305,7 @@ export component CopiesDetails inherits VerticalLayout {
                     color: Theme.text;
                     wrap: word-wrap;
                 }
-                Hint { text: @tr("Today’s settings are copied first, so you can change your mind. RigsApp closes, then opens again. Your voice cuts out for a few seconds."); }
+                Hint { text: @tr("Today’s settings are copied first, so you can change your mind. Rigsapp closes, then opens again. Your voice cuts out for a few seconds."); }
             }
             VerticalLayout {
                 alignment: center;

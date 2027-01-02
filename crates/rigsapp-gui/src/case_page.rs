@@ -7,7 +7,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::time::Duration;
 
 use rigsapp_core::light_show::Colour;
 use rigsapp_core::light_sync::{
@@ -23,9 +22,8 @@ use slint::{Color, ComponentHandle, ModelRc, SharedString, Timer, TimerMode, Vec
 use crate::hardware_page::update_list;
 use crate::light_stage::Shown;
 use crate::lights_page::{PACE, period_of, speed_of};
-use crate::lit_scene::{Drawn, Layout, LitScene, drawing};
 use crate::view::gear::model_name;
-use crate::{AppWindow, CaseLights, CasePart, Controller, Fans, LightLook, LitPlace};
+use crate::{AppWindow, CaseLights, CasePart, Controller, Fans, LightLook};
 
 pub const PAGE: i32 = 14;
 
@@ -34,10 +32,6 @@ const MAX_ANSWERS: u64 = 16 * 1024;
 
 /// The tile after those of the patterns.
 const DARK: i32 = 4;
-/// How much larger than several rows of devices a single row is drawn.
-const LARGE: f32 = 2.3;
-/// What goes in a case is drawn smaller than one.
-const INSIDE: f32 = 0.7;
 
 pub struct CaseView {
     parts: Vec<LitPart>,
@@ -60,7 +54,6 @@ pub struct CaseView {
     /// Where `changed` is kept; `None`: nowhere (the demo).
     answers: Option<PathBuf>,
     pace: Timer,
-    scene: LitScene,
 }
 
 impl Default for CaseView {
@@ -81,7 +74,6 @@ impl Default for CaseView {
             changed: BTreeMap::new(),
             answers: None,
             pace: Timer::default(),
-            scene: LitScene::default(),
         }
     }
 }
@@ -270,9 +262,8 @@ impl CaseView {
     }
 
     fn rows(&self) -> Vec<CasePart> {
-        let places = self.scene.places().map(Some).chain(std::iter::repeat(None));
-        (self.parts.iter().zip(places))
-            .map(|(part, place)| CasePart {
+        (self.parts.iter())
+            .map(|part| CasePart {
                 id: part.id.as_str().into(),
                 name: model_name(&part.name).into(),
                 motherboard: part.kind == "motherboard",
@@ -301,9 +292,14 @@ impl CaseView {
                 },
                 asks: self.asks(part),
                 sockets_only: part.kind == "motherboard" && has_no_light_of_its_own(&part.name),
-                place: place.unwrap_or_else(LitPlace::default),
             })
             .collect()
+    }
+
+    /// What a part shows, when it has a light of its own.
+    pub fn own_light(&self, id: &str) -> Option<Shown> {
+        let at = self.parts.iter().position(|part| part.id == id)?;
+        Some(self.shown().swap_remove(at))
     }
 
     fn shown(&self) -> Vec<Shown> {
@@ -349,6 +345,7 @@ impl Controller {
         }
         self.look_inside();
         self.show_case();
+        self.show_lights();
     }
 
     /// Once per opening of this page or of the fans': what is there that no part tells of.
@@ -485,18 +482,6 @@ impl Controller {
         let page = window.global::<CaseLights>();
         let view = &mut self.case;
         page.set_offered(!view.parts.is_empty());
-        if window.get_page() == PAGE {
-            let drawn = (view.parts.iter())
-                .map(|part| Drawn {
-                    id: part.id.clone(),
-                    model: drawing(&part.id, Some(&part.kind), &part.name),
-                    share: if part.kind == "motherboard" { 1.0 } else { INSIDE },
-                })
-                .collect();
-            if let Some(height) = view.scene.lay_out(&window, drawn, Layout::Desk(LARGE)) {
-                page.set_scene_height(height);
-            }
-        }
         page.set_look(view.card());
         page.set_rainbow(view.set().any(|part| part.shows.contains(&Pattern::Wave)));
         page.set_settable(view.set().next().is_some());
@@ -509,37 +494,6 @@ impl Controller {
         page.set_can_undo(view.can_undo());
         page.set_error(view.error.as_str().into());
         update_list(page.get_parts(), view.rows(), |list| page.set_parts(list));
-        self.play_case();
-    }
-
-    /// Paints the parts, and goes on while one of them moves and can be seen.
-    pub(crate) fn play_case(&mut self) {
-        let seen = &self.levels_view;
-        if seen.page != PAGE {
-            self.case.scene.leave();
-        } else if !seen.focused || seen.minimized {
-            let (time, since) = self.case.scene.pause(self.case.look.period_ms);
-            self.paint_case(time, since);
-        } else if self.case.scene.start(Self::next_case) {
-            self.next_case();
-        }
-    }
-
-    fn next_case(&mut self) {
-        let (time, since) = self.case.scene.tick();
-        if !self.paint_case(time, since) {
-            self.case.scene.stop();
-        }
-    }
-
-    /// `false`: nothing moves any more.
-    fn paint_case(&mut self, time: Duration, since: Duration) -> bool {
-        let shown = self.case.shown();
-        let (Some(window), Some(picture)) = (self.window.upgrade(), self.case.scene.paint(&shown, time, since)) else {
-            return false;
-        };
-        window.global::<CaseLights>().set_scene(picture);
-        true
     }
 }
 
@@ -552,9 +506,16 @@ pub fn connect(window: &AppWindow) {
     let page = window.global::<CaseLights>();
     page.on_choose(|part| {
         crate::with_controller(|controller| {
-            let view = &mut controller.case;
-            let again = view.only.as_deref() == Some(part.as_str());
-            view.only = (!again).then(|| part.into());
+            controller.case.only = (!part.is_empty()).then(|| part.into());
+            controller.show_case();
+        });
+    });
+    page.on_spread(|| {
+        crate::with_controller(|controller| {
+            let look = controller.case.look;
+            let only = controller.case.only.take();
+            controller.change_case(|view| view.with_look(|other| *other = look));
+            controller.case.only = only;
             controller.show_case();
         });
     });
@@ -597,15 +558,6 @@ pub fn connect(window: &AppWindow) {
     });
     page.on_try_again(|part| {
         crate::with_controller(|controller| controller.answer_case(&part, None));
-    });
-    page.on_arrange(|width| {
-        // Slint may ask while the controller updates the window.
-        Timer::single_shot(Duration::ZERO, move || {
-            crate::with_controller(|controller| {
-                controller.case.scene.width = width;
-                controller.show_case();
-            });
-        });
     });
     page.on_undo(|| crate::with_controller(Controller::undo_case));
 }

@@ -72,6 +72,21 @@ pub struct LibraryView {
     draft: Option<Draft>,
 }
 
+/// Its kind (`PcAction.kind`), and what it opens, writes, plays or applies.
+fn kind_of(action: &Action) -> (&'static str, &str) {
+    match action {
+        Action::Open { target, .. } => ("open", target.as_str()),
+        Action::Text { text } => ("text", text.lines().next().unwrap_or_default()),
+        Action::PlayMacro { name } => ("macro", name.as_str()),
+        Action::ToggleMicrophone => ("microphone", ""),
+        Action::ChangeVoice { voice } => ("voice", voice.as_str()),
+        // Its ID: the page has its name.
+        Action::PlaySound { sound } => ("sound", sound.as_str()),
+        Action::StopSounds => ("stop-sounds", ""),
+        Action::ApplyProfile { name } => ("profile", name.as_str()),
+    }
+}
+
 impl LibraryView {
     pub fn receive(&mut self, library: Library) {
         self.library = library;
@@ -86,17 +101,7 @@ impl LibraryView {
             .actions
             .iter()
             .map(|one| {
-                let (kind, detail) = match &one.action {
-                    Action::Open { target, .. } => ("open", target.as_str()),
-                    Action::Text { text } => ("text", text.lines().next().unwrap_or_default()),
-                    Action::PlayMacro { name } => ("macro", name.as_str()),
-                    Action::ToggleMicrophone => ("microphone", ""),
-                    Action::ChangeVoice { voice } => ("voice", voice.as_str()),
-                    // Its ID: the page has its name.
-                    Action::PlaySound { sound } => ("sound", sound.as_str()),
-                    Action::StopSounds => ("stop-sounds", ""),
-                    Action::ApplyProfile { name } => ("profile", name.as_str()),
-                };
+                let (kind, detail) = kind_of(&one.action);
                 PcAction {
                     name: one.name.as_str().into(),
                     kind: kind.into(),
@@ -105,6 +110,11 @@ impl LibraryView {
                 }
             })
             .collect()
+    }
+
+    /// What an action does, in a word (`PcAction.kind`).
+    pub fn kind(&self, name: &str) -> &'static str {
+        self.action(name).map_or("", |action| kind_of(action).0)
     }
 
     pub fn action(&self, name: &str) -> Option<&Action> {

@@ -1,5 +1,6 @@
 //! Made-up connected lamps for `--demo`: they do as they are told, as the service would have them.
 
+use super::word;
 use rigsapp_core::lamps::{Brand, Found, Glow, LINK_SECONDS, Lamp, LampLight, Linked, Linking, Scene, Shape};
 use rigsapp_core::light_show::Colour;
 use rigsapp_ipc::{LampsDetails, LampsState, ReplyBody, RequestBody};
@@ -21,12 +22,12 @@ fn light(on: bool, brightness: u8, glow: Glow) -> LampLight {
     LampLight { on, brightness, glow }
 }
 
-fn lamp(id: &str, name: &str, room: &str, shape: Shape, light: LampLight) -> Lamp {
+fn lamp(id: &str, name: &str, shape: Shape, light: LampLight) -> Lamp {
     let strip = shape == Shape::Strip;
     Lamp {
         id: format!("hue-demo/{id}"),
         name: name.to_owned(),
-        room: Some(room.to_owned()),
+        room: Some(word("Bureau", "Desk").to_owned()),
         shape,
         light,
         reachable: true,
@@ -55,26 +56,24 @@ fn lamps() -> Vec<Lamp> {
     let warm = |on, brightness| light(on, brightness, Glow::White { kelvin: 2400 });
     let colour = |brightness, colour| light(true, brightness, Glow::Colour(Colour(colour)));
     vec![
-        lamp("1", "Suspension", "Salon", Shape::Bulb, warm(true, 80)),
-        lamp("2", "Bande LED", "Chambre", Shape::Strip, colour(70, [112, 60, 255])),
-        lamp("3", "Plafonnier", "Chambre", Shape::Ceiling, warm(false, 100)),
+        lamp("1", word("Bureau", "Desk"), Shape::Table, warm(true, 80)),
+        lamp("2", word("Plafond", "Ceiling"), Shape::Ceiling, warm(true, 60)),
         lamp(
-            "4",
-            "Lampe de chevet",
-            "Chambre",
-            Shape::Table,
-            colour(60, [255, 96, 32]),
+            "3",
+            word("Bande derrière l’écran", "Behind the screen"),
+            Shape::Strip,
+            colour(90, [112, 200, 60]),
         ),
-        lamp("5", "Lampadaire", "Salon", Shape::Floor, warm(true, 45)),
+        lamp("4", word("Chevet", "Bedside"), Shape::Table, warm(false, 35)),
     ]
 }
 
 fn scenes() -> Vec<Scene> {
     [
-        ("Salon", "Détente"),
-        ("Salon", "Lecture"),
-        ("Chambre", "Veilleuse"),
-        ("Chambre", "Aurore"),
+        (word("Bureau", "Desk"), word("Détente", "Relax")),
+        (word("Bureau", "Desk"), word("Lecture", "Reading")),
+        (word("Bureau", "Desk"), word("Veilleuse", "Nightlight")),
+        (word("Bureau", "Desk"), word("Aurore", "Aurora")),
     ]
     .into_iter()
     .enumerate()
@@ -236,7 +235,7 @@ impl Lamps {
             let panels = new.brand == Brand::Nanoleaf;
             let shape = if panels { Shape::Panels } else { Shape::Bar };
             let glow = Glow::Colour(Colour([0, 210, 255]));
-            let mut lamp = lamp("1", &new.name, "", shape, light(true, 80, glow));
+            let mut lamp = lamp("1", &new.name, shape, light(true, 80, glow));
             (lamp.id, lamp.room) = (format!("{}/1", new.id), None);
             lamp.points = 6;
             self.all.lamps.push(lamp);

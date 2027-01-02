@@ -8,6 +8,7 @@
 //! first seen. A change shows at once, then goes to the device; the page then shows what the
 //! device says. The methods are the controller's (see `keyboard_page.rs`).
 
+use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
@@ -17,7 +18,7 @@ use rigsapp_ipc::{
     LogitechDevice, LogitechEdit, MouseEdit, RAZER_BUTTONS, RAZER_HYPERSHIFT, RAZER_KEYS, ReplyBody, RequestBody,
     STEELSERIES_BUTTONS, SettingKind, SettingValue, THUMB_WHEEL, WHEEL_MODE, game_key, game_key_of,
 };
-use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use slint::{Color, ComponentHandle, Model, ModelExt, ModelRc, SharedString, VecModel};
 
 use crate::keys::{Capture, Captured, KeyNames};
 use crate::view::device_buttons::{ButtonMap, button_map};
@@ -86,6 +87,10 @@ const FIRST: [&str; 45] = [
     "under-light",
 ];
 const EQUALIZER: &str = "equalizer";
+/// How far the pointer goes for the speed of the hand, where the user draws it.
+const SPEED_CURVE: &str = "speed-curve";
+/// Which acceleration it follows, that one or a ready-made one.
+const SPEED_KIND: &str = "dynamic-sensitivity";
 /// Not shown at once by a device whose lights have their own choices above.
 const LIGHT_EFFECT: &str = "light-effect";
 /// Shown at once only by the mice with no other DPI: elsewhere, `dpi` is enough.
@@ -94,6 +99,8 @@ const DPI_STEP: &str = "dpi-step";
 const CHANGE_HOST: &str = "change-host";
 /// What a colour or a turn is when the effect shown has none.
 const DEFAULT_COLOUR: Color = Color::from_rgb_u8(255, 255, 255);
+/// A key that does something else, on the drawing.
+const CHANGED: Color = Color::from_rgb_u8(0x8F, 0xB0, 0xFF);
 const DEFAULT_PERIOD_MS: i32 = 5000;
 
 /// Ctrl, Shift, Alt, Windows, as a key action holds them.
@@ -259,12 +266,84 @@ fn rank(setting: &DeviceSetting) -> Option<usize> {
     FIRST.iter().position(|first| *first == family)
 }
 
+/// The picture before a setting's name: the first of these its family holds.
+const ICONS: [(&str, &str); 62] = [
+    ("backlight-time", "hourglass"),
+    ("colour", "palette"),
+    ("with-sound", "music-notes"),
+    ("with-vibration", "vibrate"),
+    ("light-speed", "gauge"),
+    ("brightness", "sun"),
+    ("backlight", "sun-dim"),
+    ("vibration", "vibrate"),
+    ("haptic", "vibrate"),
+    ("rumble", "vibrate"),
+    ("battery", "battery-high"),
+    ("eco", "leaf"),
+    ("sleep", "moon"),
+    ("auto-off", "moon"),
+    ("wake", "sun"),
+    ("dock", "power"),
+    ("microphone-muted", "microphone-slash"),
+    ("microphone", "microphone"),
+    ("sidetone", "ear"),
+    ("noise", "ear"),
+    ("equalizer", "faders"),
+    ("playback", "speaker-x"),
+    ("voice", "megaphone"),
+    ("mix", "sliders-horizontal"),
+    ("rate", "lightning"),
+    ("report", "lightning"),
+    ("dpi", "gauge"),
+    ("sensitivity", "gauge"),
+    ("speed", "gauge"),
+    ("force", "gauge"),
+    ("strength", "gauge"),
+    ("curve", "wave-sine"),
+    ("invert", "arrows-left-right"),
+    ("swap", "arrows-left-right"),
+    ("output", "joystick"),
+    ("square", "frame-corners"),
+    ("start", "arrows-in-line-vertical"),
+    ("end", "arrows-out-cardinal"),
+    ("height", "ruler"),
+    ("lift", "ruler"),
+    ("surface", "ruler"),
+    ("disable", "prohibit"),
+    ("turbo", "lightning"),
+    ("rapid", "lightning"),
+    ("quick", "lightning"),
+    ("motion", "arrows-out-cardinal"),
+    ("rotation", "arrow-counter-clockwise"),
+    ("calibration", "check-circle"),
+    ("light", "lightbulb"),
+    ("screen", "monitor"),
+    ("profile", "user-square"),
+    ("host", "desktop-tower"),
+    ("os", "desktop-tower"),
+    ("wheel", "mouse"),
+    ("reel", "mouse"),
+    ("click", "cursor-click"),
+    ("snapping", "ruler"),
+    ("button", "game-controller"),
+    ("stick", "joystick"),
+    ("trigger", "hand-tap"),
+    ("dpad", "game-controller"),
+    ("key", "keyboard"),
+];
+
+fn icon(family: &str) -> &'static str {
+    let held = ICONS.iter().find(|(word, _)| family.contains(word));
+    held.map_or("sliders-horizontal", |(_, icon)| icon)
+}
+
 fn row(from: &str, setting: &DeviceSetting) -> Option<DeviceSettingRow> {
     let (family, number) = family(&setting.setting);
     let mut row = DeviceSettingRow {
         from: from.into(),
         setting: setting.setting.as_str().into(),
         family: family.into(),
+        icon: icon(family).into(),
         number,
         detail: i32::try_from(setting.detail).unwrap_or(0),
         ..DeviceSettingRow::default()
@@ -276,6 +355,7 @@ fn row(from: &str, setting: &DeviceSetting) -> Option<DeviceSettingRow> {
         }
         SettingKind::Choice { values, value } => {
             row.kind = "choice".into();
+            row.place = values.iter().position(|one| one == value).map_or(-1, |at| at as i32);
             row.values = ModelRc::new(VecModel::from(values.clone()));
             row.value = *value;
         }
@@ -337,9 +417,11 @@ pub enum Place {
     Triggers,
     Vibration,
     Motion,
+    /// What a headset does of the noise around.
+    Noise,
 }
 
-const PLACES: usize = 14;
+const PLACES: usize = 15;
 
 /// The sections of a controller with a left and a right side.
 const SIDED: [Place; 3] = [Place::Sticks, Place::Triggers, Place::Vibration];
@@ -378,6 +460,7 @@ impl Place {
             }
             _ if sound && starts(&["tap-"]) => Self::Buttons,
             _ if sound && starts(&["sidetone", "microphone-"]) => Self::Voice,
+            _ if kind == "headset" && (starts(&["noise-"]) || family == "transparency") => Self::Noise,
             // Whatever is not known yet is never left out: here, and at the end of each kind.
             _ if sound => Self::Sound,
             _ if kind == "keyboard" => {
@@ -434,6 +517,9 @@ struct SortedRows {
     rest: [Vec<DeviceSettingRow>; PLACES],
     /// The bands of the headset's own equalizer.
     equalizer: Vec<DeviceSettingRow>,
+    /// The points of a mouse's own acceleration.
+    speed_curve: Vec<DeviceSettingRow>,
+    speed_kind: Vec<DeviceSettingRow>,
     /// What the buttons of a controller do.
     buttons: Vec<DeviceSettingRow>,
 }
@@ -472,6 +558,8 @@ fn sorted<'a>(
         {
             Some(rank) => ranked.push((rank, row)),
             None if row.family == EQUALIZER => sorted.equalizer.push(row),
+            None if row.family == SPEED_CURVE => sorted.speed_curve.push(row),
+            None if row.family == SPEED_KIND => sorted.speed_kind.push(row),
             None => sorted.rest[Place::of(kind, &row) as usize].push(row),
         }
     }
@@ -734,6 +822,74 @@ fn light_card(lighting: &DeviceLighting) -> DeviceLightCard {
     card
 }
 
+/// The colours an effect gives the keys drawn, `ms` after it began. Those of a colour stay.
+fn light_keys(keys: &mut [KeyCap], card: &DeviceLightCard, ms: u64) {
+    if card.effect == "fixed" {
+        return;
+    }
+    let turn = if card.paced { card.period.max(1000) as u64 } else { 0 };
+    let (across, down) = (card.width.max(1.0), card.height.max(1.0));
+    let (columns, rows) = (across.ceil() as usize * 2, down.ceil() as usize * 2);
+    let Some(picture) =
+        crate::effect_art::on_keys(&card.effect, card.colour, &card.direction, (columns, rows), ms, turn)
+    else {
+        return;
+    };
+    let bright = if card.paced {
+        card.brightness as f32 / 100.0
+    } else {
+        1.0
+    };
+    for cap in keys {
+        let at = |place: f32, of: f32, count: usize| ((place / of * count as f32) as usize).min(count - 1);
+        let column = at(cap.x + cap.w / 2.0, across, columns);
+        let row = at(cap.y + cap.h / 2.0, down, rows);
+        let [red, green, blue] = picture[row * columns + column].map(|part| (f32::from(part) * bright) as u8);
+        (cap.colour, cap.lit) = (Color::from_rgb_u8(red, green, blue), true);
+    }
+}
+
+/// How high the curve through `gains` is at `along` (0 to 1), each gain in the middle of its column.
+fn height_at(gains: &[f32], along: f32) -> Option<f32> {
+    let last = gains.len().checked_sub(1)?;
+    let place = (along * gains.len() as f32 - 0.5).clamp(0.0, last as f32);
+    let (from, part) = (place as usize, place.fract());
+    let soft = part * part * (3.0 - 2.0 * part);
+    let (a, b) = (gains.get(from)?, gains.get((from + 1).min(last))?);
+    Some(a + (b - a) * soft)
+}
+
+/// What the rows are at, 0 to 1 of their own travel; the view follows them.
+fn gains_of(rows: &ModelRc<DeviceSettingRow>) -> Vec<f32> {
+    rows.model_tracker().track_row_count_changes();
+    let rows = (0..rows.row_count()).filter_map(|at| rows.row_data_tracked(at));
+    rows.map(|row| (row.value - row.minimum) as f32 / (row.maximum - row.minimum).max(1) as f32)
+        .collect()
+}
+
+/// The curve through the bands of a headset's own equalizer, in a view of `across` by `down`: each in the
+/// middle of its column.
+fn bands_curve(gains: &[f32], across: f32, down: f32, filled: bool) -> String {
+    use std::fmt::Write;
+
+    const STEPS: u8 = 96;
+    let mut path = String::new();
+    for step in 0..=STEPS {
+        let along = f32::from(step) / f32::from(STEPS);
+        let Some(height) = height_at(gains, along) else {
+            return path;
+        };
+        let y = down * (1.0 - height).clamp(0.02, 0.98);
+        let letter = if step == 0 { 'M' } else { 'L' };
+        let _ = write!(path, "{letter}{:.1} {y:.1}", along * across);
+    }
+    if filled {
+        let middle = down / 2.0;
+        let _ = write!(path, "L{across:.1} {middle:.1}L0 {middle:.1}Z");
+    }
+    path
+}
+
 /// The part of a job each way stands for.
 fn part<'a>(job: &'a mut ControlJob, way: &str) -> &'a mut Option<ButtonAction> {
     match way {
@@ -781,6 +937,8 @@ pub struct LogitechPages {
     /// The keyboard drawn with its colours, and the keys chosen on it.
     board: KeyboardView,
     chosen: Chosen,
+    /// How far its effect has gone on the drawing, in ms.
+    light_time: u64,
     /// The colours shown before an effect: they come back with "Colours".
     colours: Option<DeviceLight>,
     /// The keyboard drawn to set its keys one by one, and those chosen on it.
@@ -794,6 +952,8 @@ pub struct LogitechPages {
     sections: [Rc<VecModel<DeviceSettingRow>>; PLACES],
     rest: [Rc<VecModel<DeviceSettingRow>>; PLACES],
     equalizer: Rc<VecModel<DeviceSettingRow>>,
+    speed_curve: Rc<VecModel<DeviceSettingRow>>,
+    speed_kind: Rc<VecModel<DeviceSettingRow>>,
     /// The controllers with settings of their own, and what the buttons of the one shown do.
     pads: Rc<VecModel<OwnPadName>>,
     pad_tiles: Rc<VecModel<PadTile>>,
@@ -810,6 +970,8 @@ pub struct LogitechPages {
     tile: Option<String>,
     /// The controllers page shows what Rigsapp does for the games instead.
     through_rigsapp: bool,
+    /// The sections each controller has had since it was read, one bit for each [`Place`].
+    pad_sections: RefCell<HashMap<String, i32>>,
     controls: Rc<VecModel<DeviceControlRow>>,
     /// What the buttons of a mouse that keeps them itself can do.
     jobs: Rc<VecModel<SharedString>>,
@@ -831,6 +993,8 @@ impl LogitechPages {
         editor.set_rest(lists(&self.rest));
         editor.set_own_jobs(ModelRc::from(self.jobs.clone()));
         editor.set_equalizer(ModelRc::from(self.equalizer.clone()));
+        editor.set_speed_curve(ModelRc::from(self.speed_curve.clone()));
+        editor.set_speed_kind(ModelRc::from(self.speed_kind.clone()));
         editor.set_pads(ModelRc::from(self.pads.clone()));
         editor.set_pad_buttons(ModelRc::from(self.pad_buttons.clone()));
         editor.set_pad_tiles(ModelRc::from(self.pad_tiles.clone()));
@@ -977,7 +1141,7 @@ impl Controller {
                 show_rows(list, rows);
             }
         }
-        let (at, loose) = pad_settings::places(&settings.buttons);
+        let (at, loose) = pad_settings::places(&settings.buttons, self.pad_shows_under());
         set_if_changed(&pages.pad_at, at);
         set_if_changed(&pages.pad_loose, loose);
         let count = settings.buttons.len();
@@ -988,6 +1152,13 @@ impl Controller {
         let changed = settings.buttons.iter().position(|row| row.value != 0);
         let first = changed.or((count > 0).then_some(0));
         editor.set_pad_button(first.and_then(|row| i32::try_from(row).ok()).unwrap_or(-1));
+    }
+
+    /// The drawing of the controller chosen shows the buttons that are under it.
+    fn pad_shows_under(&self) -> bool {
+        let tiles = self.home.pad_tiles();
+        let tile = tiles.get(self.pad_tile(&tiles));
+        tile.is_some_and(|tile| crate::pad_places::shows_under(&tile.gear.model))
     }
 
     /// The controllers that have settings of their own, on the page of all of them.
@@ -1013,6 +1184,35 @@ impl Controller {
         sync_rows(&self.logitech.pad_tiles, tiles);
     }
 
+    /// The sections that the settings of the controller chosen fill, whichever of them shows.
+    /// Before they are read, those such a controller usually has.
+    fn show_pad_sections(&self, editor: &LogitechEditor<'_>) {
+        let tiles = self.home.pad_tiles();
+        let tile = tiles.get(self.pad_tile(&tiles));
+        let usual = |places: &[Place]| places.iter().fold(0, |all, place| all | 1 << *place as usize);
+        let sections = |place: Option<i32>, usual: i32| {
+            let device = place
+                .and_then(|place| usize::try_from(place).ok())
+                .and_then(|place| self.home.pads().nth(place));
+            device.map_or(0, |device| {
+                self.logitech
+                    .pad_sections
+                    .borrow()
+                    .get(&device.key)
+                    .copied()
+                    .unwrap_or(usual)
+            })
+        };
+        editor.set_pad_own(sections(
+            tile.map(|tile| tile.own),
+            usual(&[Place::Buttons, Place::Sticks, Place::Triggers]),
+        ));
+        editor.set_pad_forgets(sections(
+            tile.map(|tile| tile.forgets),
+            usual(&[Place::Lights, Place::Triggers, Place::Vibration]),
+        ));
+    }
+
     /// The device of a page of these, as the user knows it.
     pub(crate) fn device_of_page(&self) -> Option<String> {
         let device = self.logitech_shown(self.levels_view.page)?;
@@ -1026,7 +1226,7 @@ impl Controller {
         Some(tile.gear.device.to_string())
     }
 
-    /// What RigsApp does with controllers for the games.
+    /// What Rigsapp does with controllers for the games.
     pub(crate) fn pad_through_rigsapp(&mut self) {
         self.choose_pad(-1);
     }
@@ -1035,7 +1235,7 @@ impl Controller {
         self.logitech.page.settings()
     }
 
-    /// The settings the controller shown keeps itself; `None`: what is shown is what RigsApp
+    /// The settings the controller shown keeps itself; `None`: what is shown is what Rigsapp
     /// gives to games, or this one is not read yet.
     pub(crate) fn own_pad_settings(&self) -> Option<impl Iterator<Item = &DeviceSetting>> {
         let device = self.logitech_shown(gamepad_page::PAGE)?;
@@ -1345,6 +1545,7 @@ impl Controller {
                 card.mixed = chosen.any(|other| other != (press, rapid));
             }
         }
+        let mapping = window.global::<LogitechEditor>().get_mapping();
         let mut keys = pages.key_board.keys(&pages.key_board_chosen);
         for cap in &mut keys {
             let Ok(key) = cap.key.parse::<u8>() else { continue };
@@ -1356,7 +1557,15 @@ impl Controller {
             if let Some(one) = depth {
                 cap.hue = crate::view::setup::depth_hue(f32::from(one.press) / 10.0);
             }
-            cap.note = key_note(depth, changed, french).into();
+            if mapping {
+                (cap.hue, cap.colour) = Default::default();
+                if changed {
+                    (cap.hue, cap.colour) = (CHANGED, CHANGED);
+                }
+            } else if depth.is_some() {
+                cap.colour = cap.hue;
+            }
+            cap.note = key_note(depth.filter(|_| !mapping), changed, french).into();
         }
         sync_rows(&pages.board_keys, keys);
         sync_rows(&pages.board_groups, pages.key_board.groups(&pages.key_board_chosen));
@@ -1388,9 +1597,41 @@ impl Controller {
         if before.effects.iter().eq(card.effects.iter()) {
             card.effects = before.effects;
         }
-        sync_rows(&pages.keys, pages.board.keys(&pages.chosen));
+        let mut keys = pages.board.keys(&pages.chosen);
+        light_keys(&mut keys, &card, pages.light_time);
+        sync_rows(&pages.keys, keys);
         sync_rows(&pages.groups, pages.board.groups(&pages.chosen));
         editor.set_light(card);
+    }
+
+    /// The first button is there to start with; a keyboard's keys are chosen on its drawing.
+    fn start_with_a_button(&mut self) {
+        let device = self.logitech_shown(self.levels_view.page);
+        let kind = crate::view::gear::kind_of(device.and_then(|device| device.kind.as_deref()));
+        let on_keys = kind == "gamepad"
+            || self
+                .logitech
+                .page
+                .controls()
+                .any(|known| key_of(known.control).is_some());
+        let pages = &mut self.logitech;
+        if pages.control.is_some() || on_keys {
+            return;
+        }
+        let first = pages.page.controls().next().map(|known| known.control);
+        pages.control = first;
+        pages.way = if first == Some(THUMB_WHEEL) { "right" } else { "press" }.to_owned();
+    }
+
+    /// The effect goes on, on the drawing.
+    fn play_device_light(&mut self, ms: i32) {
+        let Some(window) = self.window.upgrade() else { return };
+        let pages = &mut self.logitech;
+        pages.light_time = (pages.light_time + u64::try_from(ms).unwrap_or(0)) % 86_400_000;
+        let card = window.global::<LogitechEditor>().get_light();
+        let mut keys: Vec<KeyCap> = pages.keys.iter().collect();
+        light_keys(&mut keys, &card, pages.light_time);
+        sync_rows(&pages.keys, keys);
     }
 
     fn choose_way(&mut self, way: &str) {
@@ -1470,6 +1711,7 @@ impl Controller {
         let Some(window) = self.window.upgrade() else {
             return;
         };
+        self.start_with_a_button();
         self.show_device_light(&window);
         self.show_key_board(&window);
         let editor = window.global::<LogitechEditor>();
@@ -1480,7 +1722,12 @@ impl Controller {
         let settings = pages.page.settings().map(|setting| ("device", setting));
         let own_lights = pages.page.lighting().is_some();
         let mut settings = sorted(kind, own_lights, settings);
+        let mut read = None;
         if kind == "gamepad" {
+            let held = |place: &usize| !(settings.first[*place].is_empty() && settings.rest[*place].is_empty());
+            let buttons = i32::from(!settings.buttons.is_empty());
+            let sections = (0..PLACES).filter(held).fold(buttons, |all, place| all | 1 << place);
+            read = (sections != 0).then(|| (pages.page.key.clone(), sections));
             self.show_pad_settings(&editor, &mut settings);
         }
         let lights = &settings.first[Place::Lights as usize];
@@ -1492,8 +1739,12 @@ impl Controller {
             show_rows(list, rows);
         }
         let mut own = pages.page.settings();
+        let holds = |setting: &str| setting.starts_with("disable-windows") || setting.starts_with("game-mode");
+        editor.set_blocks_windows(pages.page.settings().any(|setting| holds(&setting.setting)));
         editor.set_own_equalizer(own.any(|setting| setting.setting.starts_with(EQUALIZER)));
         show_rows(&pages.equalizer, settings.equalizer);
+        show_rows(&pages.speed_curve, settings.speed_curve);
+        show_rows(&pages.speed_kind, settings.speed_kind);
         // 0: as on a new controller, whatever the maker.
         let own = settings.buttons.iter().filter(|row| row.value == 0).count();
         let changed_buttons = settings.buttons.len() - own;
@@ -1558,6 +1809,10 @@ impl Controller {
             read_only: pages.page.details.as_ref().is_some_and(|details| details.read_only),
             of_key: chosen.is_some_and(|known| key_of(known.control).is_some()),
             tilts: pages.page.controls().any(|known| known.control == RAZER_TILT),
+            station: pages
+                .page
+                .settings()
+                .any(|setting| setting.setting.starts_with("station-")),
             name: crate::view::gear::model_name(device.map_or("", |device| device.name.as_str())).into(),
             kind: kind.into(),
             connected: device.is_some_and(|device| device.connected),
@@ -1577,7 +1832,13 @@ impl Controller {
             job: job.into(),
             action,
             capturing: self.capture.is_some(),
-            drawing: map.drawing.into(),
+            drawing: match device {
+                Some(device) if kind != "mouse" => {
+                    let model = crate::drawings::named(kind, &format!("{} {}", device.maker, device.name));
+                    model.map_or("", |model| model.id).into()
+                }
+                _ => map.drawing.into(),
+            },
             top_rows: map.top_rows,
             left_rows: map.left_rows,
             unplaced: map.unplaced,
@@ -1600,6 +1861,10 @@ impl Controller {
         }
         editor.set_mouse_enabled(!self.mouse_ram && self.mouse.card(true, false).profile_valid);
         editor.set_mouse_untested(mouse.is_some_and(|details| details.untested));
+        if let Some((key, sections)) = read {
+            self.logitech.pad_sections.borrow_mut().insert(key, sections);
+        }
+        self.show_pad_sections(&editor);
     }
 }
 
@@ -1627,6 +1892,19 @@ pub fn connect(window: &crate::AppWindow) {
             with_controller(|c| c.choose_light(light));
         }
     });
+    editor.on_flatten(|| {
+        with_controller(|c| {
+            let rows: Vec<_> = c.logitech.equalizer.iter().filter(|row| row.value != 0).collect();
+            for row in rows {
+                c.set_device_setting(&row.from, &row.setting, SettingValue::Number(0));
+            }
+        });
+    });
+    editor.on_play_light(|ms| with_controller(|c| c.play_device_light(ms)));
+    editor.on_curve(|rows, across, down, filled| {
+        bands_curve(&gains_of(&rows), across as f32, down as f32, filled).into()
+    });
+    editor.on_curve_at(|rows, along| (1.0 - height_at(&gains_of(&rows), along).unwrap_or(0.5)).clamp(0.02, 0.98));
     editor.on_colour_keys(|colour| with_controller(|c| c.colour_keys(&hex_of(colour))));
     editor.on_type_key_colour(|text| {
         with_controller(|c| {

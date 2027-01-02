@@ -1,8 +1,7 @@
 import { Theme } from "theme.slint";
 import { WhatsNew } from "news.slint";
-import { AppLogo } from "brands.slint";
-import { Banner, LinkButton, PrimaryButton, SecondaryButton, Switch } from "widgets.slint";
-import { Hint, SettingTile } from "parts.slint";
+import { Banner, SecondaryButton } from "widgets.slint";
+import { SettingRow, SwitchRow } from "parts.slint";
 
 export global Delivery {
     // Updates come from the internet: this copy was installed, and has a source.
@@ -26,201 +25,66 @@ export global Delivery {
     callback action(string);
 }
 // How the last check or change went.
-component UpdateIssue inherits Text {
-    color: Delivery.issue == "ok" ? Theme.ok : Delivery.issue == "none" ? Theme.text-soft : Theme.warning;
-    wrap: word-wrap;
-    text: Delivery.issue == "ok" ? @tr("RigsApp is up to date.") :
-        Delivery.issue == "none" ? @tr("No update can be downloaded for now. RigsApp works as usual: try again another day.") :
+global Outcome {
+    out property <string> text: Delivery.issue == "ok" ? @tr("Rigsapp is up to date.") :
+        Delivery.issue == "none" ? @tr("No update can be downloaded for now. Rigsapp works as usual: try again another day.") :
         Delivery.issue == "install" ? @tr("That didn’t work. The version you had is still there.") :
         @tr("The check didn’t work. Make sure you’re connected to the internet, then try again later. Nothing has changed on this PC.");
 }
 
-// Beside the page's title: the version, and looking for a newer one.
-export component VersionLine inherits HorizontalLayout {
-    in property <string> version;
-
-    alignment: end;
-    spacing: 18px;
-    Text {
-        text: "RigsApp " + root.version;
-        color: Theme.text-soft;
-        vertical-alignment: center;
-    }
-    if Delivery.online: HorizontalLayout {
-        spacing: 10px;
-        Text {
-            text: @tr("Look for updates");
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        VerticalLayout {
-            alignment: center;
-            Switch {
-                label: @tr("Look for updates");
-                checked: Delivery.automatic;
-                enabled: !Delivery.busy;
-                toggled(on) => { Delivery.save(Delivery.server, on); }
-            }
-        }
-    }
-    if Delivery.online && Delivery.ready == "": VerticalLayout {
-        alignment: center;
-        SecondaryButton {
-            text: Delivery.busy ? @tr("Checking…") : @tr("Check now");
-            enabled: !Delivery.busy;
-            clicked => { Delivery.action("check"); }
-        }
-    }
+export component UpdateIssue inherits Text {
+    color: Delivery.issue == "ok" ? Theme.ok : Delivery.issue == "none" ? Theme.text-soft : Theme.warning;
+    wrap: word-wrap;
+    text: Outcome.text;
 }
 
-// What the last check found: a newer version, and one click to install it. Nothing otherwise.
-export component UpdateNews inherits VerticalLayout {
-    property <bool> waiting: Delivery.online && Delivery.ready != "";
-
-    spacing: 10px;
-    if Delivery.issue != "" && !(Delivery.issue == "ok" && root.waiting): UpdateIssue { }
-    if root.waiting: Rectangle {
-        background: Theme.card;
-        border-radius: Theme.radius;
-        border-width: 1px;
-        border-color: Theme.accent;
-        HorizontalLayout {
-            padding: Theme.tile-padding;
-            spacing: 16px;
-            VerticalLayout {
-                alignment: center;
-                AppLogo { size: 40px; }
-            }
-            VerticalLayout {
-                horizontal-stretch: 1;
-                alignment: center;
-                spacing: 2px;
-                Text {
-                    text: @tr("RigsApp {} is ready", Delivery.ready);
-                    font-size: Theme.heading-size;
-                    font-weight: 600;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                }
-                Hint { text: @tr("It takes a minute and keeps your settings. Your voice cuts out for a few seconds."); }
-            }
-            VerticalLayout {
-                alignment: center;
-                PrimaryButton {
-                    text: Delivery.busy ? @tr("Installing…") : @tr("Install");
-                    enabled: !Delivery.busy;
-                    clicked => { Delivery.action("apply"); }
-                }
-            }
-        }
-    }
-}
-
-// The same, above the home page: one line, and it can wait.
+// The same, over every page: one line, and it can wait.
 export component UpdateOffer inherits Banner {
-    tone: "news";
-    HorizontalLayout {
-        padding: 12px;
-        padding-left: 18px;
-        spacing: 16px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: center;
-            spacing: 2px;
-            Text {
-                text: @tr("RigsApp {} is ready", Delivery.ready);
-                color: Theme.text;
-                font-weight: 600;
-                wrap: word-wrap;
-            }
-            if Delivery.issue != "install": Hint {
-                color: Theme.text-soft;
-                text: @tr("It takes a minute and keeps your settings. Your voice cuts out for a few seconds.");
-            }
-            if Delivery.issue == "install": UpdateIssue { }
-        }
-        if !Delivery.busy: VerticalLayout {
-            alignment: center;
-            LinkButton {
-                text: @tr("Later");
-                clicked => { Delivery.postponed = Delivery.ready; }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            // Not filled: the page has its own main button.
-            SecondaryButton {
-                text: Delivery.busy ? @tr("Installing…") : @tr("Install");
-                enabled: !Delivery.busy;
-                clicked => { Delivery.action("apply"); }
-            }
-        }
-    }
+    tone: Delivery.issue == "install" ? "alert" : "news";
+    title: @tr("Rigsapp {} is ready", Delivery.ready);
+    working: Delivery.busy;
+    text: Delivery.issue == "install" ? Outcome.text : @tr("It takes a minute and keeps your settings. Your voice cuts out for a few seconds.");
+    action: Delivery.busy ? @tr("Installing…") : @tr("Install");
+    enabled: !Delivery.busy;
+    closes: Delivery.busy ? "" : @tr("Later");
+    acted => { Delivery.action("apply"); }
+    closed => { Delivery.postponed = Delivery.ready; }
 }
 
-export component UpdateDetails inherits GridLayout {
-    in property <bool> wide;
-
-    spacing: 12px;
-    SettingTile {
-        row: 0;
-        col: 0;
+export component UpdateDetails inherits VerticalLayout {
+    SettingRow {
         icon: "stack";
-        hue: Theme.kind-click;
-        title: @tr("Installed version: {}", Delivery.installed);
-        detail: Delivery.online ? @tr("It knows {} models (list #{}).", Delivery.count, Delivery.catalog) : @tr("Offline mode. Open a newer installer to update this PC.");        if WhatsNew.known: HorizontalLayout {
-            padding-top: 8px;
-            alignment: start;
-            SecondaryButton {
-                text: @tr("What’s new");
-                clicked => { WhatsNew.show(); }
-            }
+        text: @tr("Installed version: {}", Delivery.installed);
+        detail: Delivery.online ? @tr("It knows {} models (list #{}).", Delivery.count, Delivery.catalog) : @tr("Offline mode. Open a newer installer to update this PC.");
+        if WhatsNew.known: SecondaryButton {
+            text: @tr("What’s new");
+            clicked => { WhatsNew.show(); }
         }
     }
-    if Delivery.previous != "": SettingTile {
-        row: root.wide ? 0 : 1;
-        col: root.wide ? 1 : 0;
-        icon: "arrow-counter-clockwise";
-        hue: Theme.kind-macro;
-        title: @tr("Go back to the previous version");
-        detail: @tr("RigsApp {}, still on this PC.", Delivery.previous);
-        HorizontalLayout {
-            padding-top: 8px;
-            alignment: start;
-            SecondaryButton {
-                text: @tr("Go back");
-                enabled: !Delivery.busy;
-                clicked => { Delivery.action("rollback"); }
-            }
+    if Delivery.previous != "": SettingRow {
+        icon: "arrow-u-up-left";
+        text: @tr("Go back to the previous version");
+        detail: @tr("Rigsapp {}, still on this PC.", Delivery.previous);
+        SecondaryButton {
+            text: @tr("Go back");
+            enabled: !Delivery.busy;
+            clicked => { Delivery.action("rollback"); }
         }
     }
-    if Delivery.supported: SettingTile {
-        row: root.wide ? 1 : 2;
-        col: 0;
-        colspan: root.wide ? 2 : 1;
+    if Delivery.online: SwitchRow {
+        icon: "clock";
+        text: @tr("Look for updates by itself");
+        detail: @tr("Every 3 hours. Nothing is installed without you.");
+        checked: Delivery.automatic;
+        enabled: !Delivery.busy;
+        toggled(on) => { Delivery.save(Delivery.server, on); }
+    }
+    if Delivery.supported: SwitchRow {
         icon: "globe";
-        hue: Theme.kind-web;
-        title: @tr("Where updates come from");
-        detail: @tr("Only from RigsApp’s page on GitHub. When off, RigsApp never looks for them.");
-        HorizontalLayout {
-            padding-top: 8px;
-            spacing: 10px;
-            alignment: start;
-            VerticalLayout {
-                alignment: center;
-                Switch {
-                    label: @tr("Look for updates on the internet");
-                    checked: Delivery.server != "";
-                    enabled: !Delivery.busy;
-                    toggled(on) => { Delivery.save(on ? "official" : "", on); }
-                }
-            }
-            Text {
-                text: @tr("Look for updates on the internet");
-                color: Theme.text;
-                vertical-alignment: center;
-                wrap: word-wrap;
-            }
-        }
+        text: @tr("Look for updates on the internet");
+        detail: @tr("Only from Rigsapp’s page on GitHub. When off, Rigsapp never looks for them.");
+        checked: Delivery.server != "";
+        enabled: !Delivery.busy;
+        toggled(on) => { Delivery.save(on ? "official" : "", on); }
     }
 }

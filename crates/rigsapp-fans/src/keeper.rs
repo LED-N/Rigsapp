@@ -30,6 +30,18 @@ pub trait Machine {
     fn processor_c(&mut self) -> Option<f32>;
     /// The hottest graphics card whose fans can be set.
     fn graphics_c(&mut self) -> Option<f32>;
+    /// What the processor draws, in watts, since this was last asked.
+    fn processor_w(&mut self) -> Option<f32> {
+        None
+    }
+    /// The motherboard's own temperature, if it says it.
+    fn board_c(&mut self) -> Option<f32> {
+        None
+    }
+    /// The hottest memory module.
+    fn memory_c(&mut self) -> Option<f32> {
+        None
+    }
     /// `driven` and `stalled` are filled in by the keeper.
     fn fans(&mut self) -> Vec<Fan>;
     fn set(&mut self, fan: &str, speed: u8) -> Result<(), String>;
@@ -296,6 +308,9 @@ impl<M: Machine> Keeper<M> {
         Reply {
             version: VERSION,
             processor_c: self.machine.processor_c(),
+            processor_w: self.machine.processor_w(),
+            board_c: self.machine.board_c(),
+            memory_c: self.machine.memory_c(),
             fans,
             too_hot: self.too_hot || self.graphics_too_hot,
             problem: problem.or_else(|| self.machine.problem()),

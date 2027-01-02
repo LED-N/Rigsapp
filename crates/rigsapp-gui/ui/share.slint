@@ -2,7 +2,7 @@
 
 import { Theme } from "theme.slint";
 import { Icon, LinkButton, PrimaryButton, SecondaryButton } from "widgets.slint";
-import { Hint, PageTitle, Rule } from "parts.slint";
+import { Hint, PageTitle } from "parts.slint";
 import { MouseText } from "mouse.slint";
 import { Gear, KeyCap } from "types.slint";
 import { DevicePicture } from "devices.slint";
@@ -73,6 +73,7 @@ export global Share {
     in-out property <int> can-undo;
     callback open();
     callback send();
+    callback send-profile(string);
     callback receive();
     callback toggle(int, bool);
     callback accept();
@@ -130,7 +131,7 @@ export global ShareText {
     }
 
     pure public function issue(code: string) -> string {
-        return code == "too-large" ? @tr("This file is too large to be RigsApp settings.") : code == "other" ? @tr("This file doesn’t contain RigsApp settings, or it’s damaged.") : code == "newer" ? @tr("This file comes from a newer version of RigsApp. Update yours, then open it again.") : code == "unreadable" ? @tr("This file couldn’t be read.") : code == "nothing-here" ? @tr("You don’t have any settings of your own to send yet.") : code == "service" ? @tr("The RigsApp service isn’t responding. Try again in a moment.") : code == "changed" ? @tr("Your settings changed in the meantime. Check the list again, then add them.") : code == "write" ? @tr("The file couldn’t be saved there.") : code == "keep" ? @tr("Nothing was added: your current settings couldn’t be backed up.") : code;
+        return code == "too-large" ? @tr("This file is too large to be Rigsapp settings.") : code == "other" ? @tr("This file doesn’t contain Rigsapp settings, or it’s damaged.") : code == "newer" ? @tr("This file comes from a newer version of Rigsapp. Update yours, then open it again.") : code == "unreadable" ? @tr("This file couldn’t be read.") : code == "nothing-here" ? @tr("You don’t have any settings of your own to send yet.") : code == "service" ? @tr("The Rigsapp service isn’t responding. Try again in a moment.") : code == "changed" ? @tr("Your settings changed in the meantime. Check the list again, then add them.") : code == "write" ? @tr("The file couldn’t be saved there.") : code == "keep" ? @tr("Nothing was added: your current settings couldn’t be backed up.") : code;
     }
 }
 
@@ -480,65 +481,10 @@ component ActTile inherits Pick {
     }
 }
 
-// The devices of someone, side by side on a desk.
-component Rig inherits Rectangle {
-    in property <[Gear]> rig;
-    in property <color> around: transparent;
-    height: 170px;
-    background: Shades.desk;
-    border-radius: Theme.radius;
-    HorizontalLayout {
-        padding: 22px;
-        padding-top: 26px;
-        spacing: 18px;
-        for gear in root.rig: DevicePicture {
-            horizontal-stretch: 0;
-            width: (parent.width - 80px) * (gear.kind == "keyboard" ? 0.62 : gear.kind == "headset" ? 0.24 : 0.14);
-            free: true;
-            gear: gear;
-            around: root.around;
-        }
-    }
-}
-
-component Way inherits VerticalLayout {
-    in property <string> title;
-    in property <string> detail;
-    spacing: 14px;
-    alignment: start;
-    @children
-    VerticalLayout {
-        spacing: 3px;
-        Text {
-            text: root.title;
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            color: Theme.text;
-        }
-        Text {
-            text: root.detail;
-            color: Theme.text-soft;
-            wrap: word-wrap;
-        }
-    }
-}
-
 // At the foot of the profiles.
+// What the last exchange with a friend did; the exchange itself starts from the tiles of the page.
 export component ShareLines inherits VerticalLayout {
-    in property <length> page-width;
-    in property <bool> connected;
-    property <length> half: (root.page-width - 24px) / 2;
-
-    spacing: 14px;
-    Rule { }
-    Text {
-        height: 36px;
-        text: @tr("Share with a friend");
-        font-size: Theme.title-size;
-        font-weight: 600;
-        color: Theme.text;
-        vertical-alignment: center;
-    }
+    spacing: 10px;
     if Share.issue != "": Issue { code: Share.issue; }
     if Share.done != "": HorizontalLayout {
         alignment: start;
@@ -570,51 +516,12 @@ export component ShareLines inherits VerticalLayout {
         color: Theme.warning;
         wrap: word-wrap;
     }
-    HorizontalLayout {
+    if Share.can-undo > 0 && Share.done != "taken": HorizontalLayout {
         alignment: start;
-        spacing: 24px;
-        Way {
-            width: root.half;
-            title: @tr("Send my settings");
-            detail: @tr("One file with what you choose. No serial numbers, nothing about your PC’s folders.");
-            Rig { rig: Share.rig; }
-        }
-        Way {
-            width: root.half;
-            title: @tr("A friend’s settings");
-            detail: @tr("You see everything in the file before anything changes.");
-            Rig {
-                rig: [{ kind: "headset", page: 1 }, { kind: "keyboard", page: 1 }, { kind: "mouse", page: 1 }];
-                around: Theme.accent;
-            }
-        }
-    }
-    HorizontalLayout {
-        alignment: start;
-        spacing: 24px;
-        HorizontalLayout {
-            width: root.half;
-            alignment: start;
-            SecondaryButton {
-                text: Share.busy == "reading" ? @tr("Reading…") : @tr("Choose what to send…");
-                enabled: root.connected && Share.busy == "";
-                clicked => { Share.send(); }
-            }
-        }
-        HorizontalLayout {
-            width: root.half;
-            alignment: start;
-            spacing: 18px;
-            SecondaryButton {
-                text: @tr("Open their file…");
-                enabled: root.connected && Share.busy == "";
-                clicked => { Share.receive(); }
-            }
-            if Share.can-undo > 0 && Share.done != "taken": LinkButton {
-                text: @tr("Remove the last ones received ({})", Share.can-undo);
-                tight: true;
-                clicked => { Share.undo(); }
-            }
+        LinkButton {
+            text: @tr("Remove the last ones received ({})", Share.can-undo);
+            tight: true;
+            clicked => { Share.undo(); }
         }
     }
 }
@@ -641,7 +548,7 @@ export component SharePage inherits VerticalLayout {
     in property <bool> connected;
     property <bool> sends: Share.view == "send";
     // The page has no scroll bar beside it.
-    property <length> room: root.page-width + 16px;
+    property <length> room: root.page-width;
     property <int> along: root.room >= 760px ? 2 : 1;
     property <length> half: floor((root.room - (root.along - 1) * 16px) / root.along / 1px) * 1px;
     // Those after the large one.
@@ -652,6 +559,7 @@ export component SharePage inherits VerticalLayout {
         spacing: 16px;
         PageTitle {
             horizontal-stretch: 1;
+            part: true;
             title: root.sends ? @tr("Send my settings") : @tr("A friend’s settings");
             detail: root.sends ? @tr("Choose what goes in the file") : Share.file;
         }

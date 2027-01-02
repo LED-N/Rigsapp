@@ -4,6 +4,12 @@
 import { DeviceSettingRow } from "types.slint";
 
 export global PadText {
+    // How a trigger feels, in a word.
+    public pure function feel(value: int) -> string {
+        return value == 0 ? @tr("trigger" => "Free") : value == 1 ? @tr("trigger" => "Firm") : value == 2 ? @tr("trigger" => "Burst")
+            : value == 3 ? @tr("trigger" => "Gun") : value == 4 ? @tr("trigger" => "Stop") : @tr("trigger" => "Engine");
+    }
+
     public pure function setting(row: DeviceSettingRow) -> string {
         return row.family == "button" ? root.button(row.part)
             : row.family == "turbo" ? @tr("Turbo while held: {}", root.button(row.part))
@@ -136,7 +142,7 @@ export global PadText {
             : row.family == "trigger-hair" ? @tr("For shooting faster. Not for driving games.")
             : row.family == "profile" ? @tr("Each profile has its own settings.")
             : row.family == "profile-fn" ? @tr("To play with it, press Fn and this button on the controller.")
-            : row.family == "profile-to-make" ? @tr("Create one first on a PlayStation 5 or with Sony’s app. RigsApp can then edit it.")
+            : row.family == "profile-to-make" ? @tr("Create one first on a PlayStation 5 or with Sony’s app. Rigsapp can then edit it.")
             : row.family == "profile-none" ? @tr("What you choose here goes in the first one.")
             : row.family == "report-rate" ? @tr("Higher: faster response, but uses more battery.")
             : row.family == "swap-abxy" ? @tr("Like a Nintendo controller.")

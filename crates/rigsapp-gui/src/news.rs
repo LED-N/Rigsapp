@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use slint::{Global, ModelRc, SharedString, VecModel};
 use std::io;
 
-use crate::{AppWindow, NewsOfVersion, WhatsNew};
+use crate::{AppWindow, KeyboardEditor, NewsNote, NewsOfVersion, WhatsNew};
 
 const NOTES: &str = include_str!("../../../docs/releases/news.json");
 const FILE: &str = "news.json";
@@ -24,6 +24,24 @@ struct Kept {
 struct Note {
     en: String,
     fr: String,
+    /// What it is about, for its picture and its button (`NotePicture`).
+    #[serde(default)]
+    about: String,
+}
+
+/// What a sentence is about, then what it says: "Gigabyte motherboards: a rainbow" in two lines.
+fn parted(text: &str) -> (String, String) {
+    let cut = [": ", ". "]
+        .iter()
+        .filter_map(|mark| text.find(mark).map(|at| (at, at + mark.len())))
+        .find(|(at, _)| (1..=90).contains(at));
+    let Some((end, start)) = cut else {
+        return (text.trim_end_matches('.').to_owned(), String::new());
+    };
+    let (title, rest) = (text[..end].trim_end(), &text[start..]);
+    let mut letters = rest.chars();
+    let first = letters.next().map(|letter| letter.to_uppercase().to_string());
+    (title.to_owned(), first.unwrap_or_default() + letters.as_str())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -92,22 +110,32 @@ fn keep() {
 }
 
 fn open(window: &AppWindow, news: Vec<News>) {
-    let texts = |notes: Vec<Note>| -> ModelRc<SharedString> {
-        let texts: Vec<_> = notes
+    let notes = |notes: Vec<Note>, whole: bool| -> ModelRc<NewsNote> {
+        let notes: Vec<_> = notes
             .into_iter()
-            .map(|note| language::pick(note.en, note.fr).into())
+            .map(|note| {
+                let text = language::pick(note.en, note.fr);
+                let (title, text) = if whole { (text, String::new()) } else { parted(&text) };
+                NewsNote {
+                    title: title.into(),
+                    text: text.into(),
+                    about: note.about.into(),
+                }
+            })
             .collect();
-        ModelRc::new(VecModel::from(texts))
+        ModelRc::new(VecModel::from(notes))
     };
     let rows: Vec<_> = news
         .into_iter()
         .map(|news| NewsOfVersion {
             version: distribution::label(&news.version).into(),
-            new: texts(news.new),
-            fixed: texts(news.fixed),
+            new: notes(news.new, false),
+            fixed: notes(news.fixed, true),
         })
         .collect();
     let shown = WhatsNew::get(window);
+    let names: Vec<SharedString> = rows.iter().map(|news| news.version.clone()).collect();
+    shown.set_names(ModelRc::new(VecModel::from(names)));
     shown.set_versions(ModelRc::new(VecModel::from(rows)));
     shown.set_open(true);
 }
@@ -130,6 +158,17 @@ pub fn connect(window: &AppWindow, first: bool) {
             keep();
         }
     });
+    let ui = slint::ComponentHandle::as_weak(window);
+    shown.on_look(move |about| {
+        let Some(window) = ui.upgrade() else { return };
+        WhatsNew::get(&window).invoke_close();
+        window.set_page(match about.as_str() {
+            "looks" | "sorted" if KeyboardEditor::get(&window).get_keyboard().read => 3,
+            "case" => 14,
+            "updates" => 5,
+            _ => 13,
+        });
+    });
     if window.get_demo() {
         return;
     }
@@ -146,21 +185,30 @@ pub fn connect(window: &AppWindow, first: bool) {
 /// Made-up news of two versions, for the previews.
 #[cfg(test)]
 pub fn show_sample(window: &AppWindow) {
-    let note = |en: &str, fr: &str| Note {
+    let note = |about: &str, en: &str, fr: &str| Note {
         en: en.into(),
         fr: fr.into(),
+        about: about.into(),
     };
     let looks = note(
+        "looks",
         "Thirty ready-made looks on the Lights page: one click, and every lit device follows.",
         "Trente ambiances toutes faites sur la page Lumières : un clic, et tous tes appareils éclairés suivent.",
     );
     let sound = note(
+        "headset",
         "The sound of a wireless headset no longer crackles while its page is open.",
         "Le son d’un casque sans fil ne grésille plus quand sa page est ouverte.",
     );
     let mouse = note(
+        "mouse",
         "Attack Shark X3 Pro: its settings show up and can be changed.",
         "Attack Shark X3 Pro : ses réglages s’affichent et peuvent être changés.",
+    );
+    let case = note(
+        "case",
+        "Gigabyte motherboards: a real rainbow that turns, and looks, on the lights plugged into the 5 V headers.",
+        "Cartes mères Gigabyte : un vrai arc-en-ciel qui tourne, et les ambiances, sur les lumières branchées aux prises 5 V.",
     );
     let of = |version: &str, new: &[&Note], fixed: &[&Note]| News {
         version: version.into(),
@@ -170,7 +218,7 @@ pub fn show_sample(window: &AppWindow) {
     open(
         window,
         vec![
-            of("0.1.3", &[&looks], &[&sound, &mouse]),
+            of("0.1.3", &[&looks, &case, &mouse], &[&sound, &mouse]),
             of("0.1.2", &[&looks, &looks], &[&sound, &mouse, &sound]),
         ],
     );
@@ -218,6 +266,21 @@ mod tests {
     }
 
     #[test]
+    fn a_note_is_cut_after_what_it_is_about() {
+        let parts = |text| {
+            let (title, text) = parted(text);
+            format!("{title}|{text}")
+        };
+        assert_eq!(parts("Headset: its page is quiet."), "Headset|Its page is quiet.");
+        assert_eq!(parts("Casque\u{a0}: élégant."), "Casque|Élégant.");
+        assert_eq!(
+            parts("It looks by itself. Then it tells you."),
+            "It looks by itself|Then it tells you."
+        );
+        assert_eq!(parts("One sentence."), "One sentence|");
+    }
+
+    #[test]
     fn going_back_does_not_bring_news_again() {
         assert_eq!(seen_until(missing(), "0.1.3").version, "0.1.3");
         assert_eq!(seen_until(at("0.1.2"), "0.1.3").version, "0.1.3");
@@ -244,6 +307,12 @@ mod tests {
         for news in &news {
             assert!(!news.new.is_empty() || !news.fixed.is_empty(), "{}", news.version);
             for note in news.new.iter().chain(&news.fixed) {
+                let known = "looks sorted case lights updates mouse keyboard headset microphone";
+                assert!(
+                    known.split(' ').any(|about| about == note.about) || note.about.is_empty(),
+                    "{}",
+                    note.about
+                );
                 for text in [&note.en, &note.fr] {
                     let length = text.trim().chars().count();
                     assert!((1..=160).contains(&length), "{length} characters: {text}");

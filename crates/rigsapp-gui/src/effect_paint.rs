@@ -20,6 +20,8 @@ pub enum Kind {
     Wheel,
     Comet,
     Stars,
+    /// Small squares, each of its own colour for a while.
+    Keys,
     Spectrum,
     Mirror,
     Fire,
@@ -133,9 +135,7 @@ impl Paint {
             }),
             Kind::Gradient => Box::new(move |x, y| {
                 let (dx, dy) = way(self.angle);
-                let at = 0.5 + (x - middle) / wide * dx + (y - 0.5) * dy;
-                let light = 0.86 + 0.14 * (x * 2.6 + y * 4.0 + (x * 1.7).sin() * 1.3).sin();
-                scale(self.along(at), light)
+                self.along(0.5 + (x - middle) / wide * dx + (y - 0.5) * (dy + 0.12 * dx))
             }),
             Kind::Breathing => {
                 // A round for each colour.
@@ -159,13 +159,16 @@ impl Paint {
             }),
             Kind::Wave => {
                 let (dx, dy) = way(self.angle);
-                let long = if dy.abs() > 0.5 { 1.6 } else { wide.max(1.0) };
-                Box::new(move |x, y| {
-                    let bend = 0.16 * (y * 5.0 + x * 1.3 + time * 0.9).sin();
-                    let at = (x * dx + y * dy + bend) / long - turn;
-                    silk(self.around(at), x * dx.abs().max(0.3) + y * 0.4, y, time * 0.8)
-                })
+                let long = if dy.abs() > 0.5 { 1.6 } else { wide.max(1.0) * 1.35 };
+                // Plain colours, leaning a little: what the keys show, side by side.
+                Box::new(move |x, y| self.around((x * dx + y * dy + 0.22 * y * dx) / long - turn))
             }
+            Kind::Keys => Box::new(move |x, y| {
+                let place = (x * 7.0).floor() * 7.0 + (y * 7.0).floor() * 31.0;
+                let own = time * 1.6 + hash(place, 1.0) * 9.0;
+                let colour = self.bright((hash(place, own.floor() + 3.0) * 97.0) as usize);
+                scale(colour, 1.0 - own.fract() * 0.75)
+            }),
             Kind::Circle => Box::new(move |x, y| {
                 let far = (x - middle).hypot(y - 0.5);
                 let wave = far * 0.85 - turn;

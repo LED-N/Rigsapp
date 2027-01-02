@@ -7,6 +7,7 @@
 
 import { Glyph } from "glyph.slint";
 import { Theme } from "theme.slint";
+import { Motion, Pop, WaitingBar } from "motion.slint";
 import { MeterLevel } from "types.slint";
 
 // A 24 × 24 line icon: SVG path commands, stroked in `colour`.
@@ -35,8 +36,8 @@ export component Switch {
 
     property <length> inset: 3px;
 
-    width: 30px;
-    height: 16px;
+    width: root.small ? 36px : 41px;
+    height: root.small ? 20px : 24px;
     accessible-role: switch;
     accessible-label: root.label;
     accessible-checked: root.checked;
@@ -54,19 +55,18 @@ export component Switch {
 
     Rectangle {
         border-radius: self.height / 2;
-        background: root.checked ? Theme.primary : transparent;
-        border-width: root.checked ? 0px : 1px;
-        border-color: Theme.control-border;
+        background: root.checked ? Theme.primary : Theme.track;
         opacity: root.enabled ? 1 : 0.5;
-        animate background { duration: Theme.quick; }
+        animate background { duration: 200ms; }
         Rectangle {
-            width: root.height - 2 * root.inset;
-            height: self.width;
-            border-radius: self.width / 2;
+            // Held, it stretches under the finger.
+            width: root.height - 2 * root.inset + (touch.pressed ? 4px : 0px);
+            height: root.height - 2 * root.inset;
+            border-radius: self.height / 2;
             y: root.inset;
             x: root.checked ? parent.width - self.width - root.inset : root.inset;
-            background: root.checked ? Theme.on-solid : Theme.text-soft;
-            animate x { duration: Theme.quick; easing: ease-out; }
+            background: root.checked ? Theme.on-solid : Theme.solid;
+            animate x, width { duration: 260ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
         }
     }
 
@@ -81,7 +81,7 @@ export component Switch {
         }
     }
 
-    TouchArea {
+    touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
@@ -103,6 +103,8 @@ export component Switch {
 // The filled button: one a page at most.
 export component PrimaryButton {
     in property <string> text;
+    // Before it (`icons/`).
+    in property <string> icon;
     in property <bool> enabled: true;
     callback clicked();
 
@@ -113,16 +115,22 @@ export component PrimaryButton {
         root.clicked();
     }
     forward-focus: focus;
-    min-height: 30px;
+    min-height: 36px;
 
     background := Rectangle {
         border-radius: Theme.radius;
-        background: !root.enabled ? Theme.switch-off : touch.has-hover ? Theme.solid-hover : Theme.solid;
+        background: !root.enabled ? Theme.switch-off : touch.has-hover ? Theme.primary-hover : Theme.primary;
         animate background { duration: Theme.quick; }
     }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: root.icon != "" ? center : stretch;
+        spacing: 9px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph { name: root.icon; side: 19px; hue: root.enabled ? Theme.on-solid : Theme.text-label; }
+        }
         Text {
             text: root.text;
             color: root.enabled ? Theme.on-solid : Theme.text-label;
@@ -159,7 +167,7 @@ export component PrimaryButton {
     }
 }
 
-// A quiet button with a frame, for what is not the main action of a page.
+// A quiet button, for what is not the main action of a page.
 export component SecondaryButton {
     in property <string> text;
     in property <bool> enabled: true;
@@ -176,18 +184,16 @@ export component SecondaryButton {
         root.clicked();
     }
     forward-focus: focus;
-    min-height: 30px;
+    min-height: 34px;
 
     Rectangle {
         border-radius: Theme.radius;
-        border-width: 1px;
-        border-color: root.enabled ? Theme.control-border : Theme.line;
-        background: touch.has-hover && root.enabled ? Theme.control-hover : root.over-picture ? Theme.ground.with-alpha(0.8) : transparent;
+        background: root.over-picture ? Theme.ground.with-alpha(touch.has-hover ? 0.95 : 0.8) : touch.has-hover && root.enabled ? Theme.card-hover : Theme.card;
         animate background { duration: Theme.quick; }
     }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
         spacing: root.icon == "" ? 0px : 8px;
         if root.icon != "": VerticalLayout {
             alignment: center;
@@ -199,6 +205,7 @@ export component SecondaryButton {
         }
         Text {
             text: root.text;
+            font-weight: 500;
             color: root.enabled ? Theme.text : Theme.text-label;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -296,13 +303,17 @@ export component LevelMeter {
 // Text that acts as a link (to another page of the window).
 export component LinkButton {
     in property <string> text;
+    // For screen readers, when the name is a short one.
+    in property <string> label: root.text;
     in property <length> font-size: Theme.text-size;
     // Without its own room around it (inside a line of text).
     in property <bool> tight;
+    // Before it (`icons/`): then it is written like a setting, not in the page's colour.
+    in property <string> icon;
     callback clicked();
 
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.label;
     accessible-action-default => {
         root.clicked();
     }
@@ -313,16 +324,22 @@ export component LinkButton {
         padding-bottom: root.tight ? 0 : 6px;
         padding-left: root.tight ? 0 : 4px;
         padding-right: root.tight ? 0 : 4px;
+        spacing: 8px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: root.icon;
+                side: 18px;
+                hue: touch.has-hover ? Theme.text : Theme.text-label;
+            }
+        }
         VerticalLayout {
             alignment: center;
             Text {
                 text: root.text;
                 font-size: root.font-size;
-                color: touch.has-hover ? Theme.solid-hover : Theme.text;
-            }
-            Rectangle {
-                height: 1px;
-                background: touch.has-hover ? Theme.solid-hover : Theme.accent;
+                font-weight: 500;
+                color: touch.has-hover ? Theme.solid-hover : root.icon != "" ? Theme.text-soft : Theme.accent;
             }
         }
     }
@@ -433,6 +450,7 @@ export component IconButton {
     in property <string> label;
     in property <bool> enabled: true;
     in property <color> colour: Theme.text-soft;
+    out property <bool> has-hover: touch.has-hover;
     callback clicked();
 
     width: 26px;
@@ -502,16 +520,46 @@ export component Segments {
     in property <string> label;
     callback chosen(int);
 
-    height: 32px;
+    height: 34px;
     accessible-role: tab-list;
     accessible-label: root.label;
 
-    HorizontalLayout {
+    property <length> at;
+    property <length> wide;
+    Rectangle {
+        x: 0px;
+        width: root.even ? root.width : row.preferred-width;
+        border-radius: Theme.radius;
+        background: Theme.card;
+    }
+    // It slides to what was pressed.
+    Rectangle {
+        visible: root.wide > 0px && root.current >= 0 && root.current < root.options.length;
+        x: root.at;
+        y: 3px;
+        width: root.wide;
+        height: root.height - 6px;
+        border-radius: Theme.radius - 2px;
+        background: Theme.tint;
+        opacity: root.enabled ? 1 : 0.5;
+        animate x, width { duration: 320ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    }
+    row := HorizontalLayout {
         alignment: root.even ? stretch : start;
-        spacing: root.even ? 0px : 22px;
+        padding: 3px;
         for option[index] in root.options: cell := Rectangle {
             property <bool> on: index == root.current;
             horizontal-stretch: root.even ? 1 : 0;
+            function settle() {
+                if (self.on) {
+                    root.at = self.x;
+                    root.wide = self.width;
+                }
+            }
+            changed on => { self.settle(); }
+            changed x => { self.settle(); }
+            changed width => { self.settle(); }
+            init => { self.settle(); }
             accessible-role: tab;
             accessible-label: option;
             accessible-item-selected: self.on;
@@ -523,31 +571,24 @@ export component Segments {
             }
             forward-focus: focus;
             HorizontalLayout {
-                padding-left: root.even ? 6px : 1px;
-                padding-right: root.even ? 6px : 1px;
+                padding-left: root.even ? 4px : root.options.length > 4 ? 8px : 12px;
+                padding-right: self.padding-left;
                 Text {
                     text: option;
-                    color: !root.enabled ? Theme.text-label : cell.on || touch.has-hover ? Theme.text : Theme.text-soft;
-                    font-weight: cell.on ? 600 : 400;
+                    color: cell.on ? Theme.on-solid : !root.enabled ? Theme.text-label : touch.has-hover ? Theme.text : Theme.text-soft;
+                    font-weight: cell.on ? 600 : 500;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     overflow: elide;
                 }
             }
             if index == root.marked: Rectangle {
-                x: parent.width - (root.even ? 9px : 0px);
+                x: parent.width - 8px;
                 y: 4px;
                 width: 5px;
                 height: 5px;
                 border-radius: 3px;
-                background: Theme.ok;
-            }
-            if cell.on: Rectangle {
-                x: (parent.width - self.width) / 2;
-                y: parent.height - 3px;
-                width: root.even ? min(parent.width - 12px, 44px) : parent.width;
-                height: 2px;
-                background: root.enabled ? Theme.accent : Theme.track;
+                background: cell.on ? Theme.on-solid : Theme.ok;
             }
             focus := FocusScope {
                 enabled: root.enabled;
@@ -568,29 +609,10 @@ export component Segments {
             }
             if focus.has-focus: Rectangle {
                 border-width: 2px;
-                border-color: Theme.accent;
+                border-color: Theme.text;
                 border-radius: Theme.radius;
             }
         }
-    }
-}
-
-// A battery, or any level, as a small bar.
-export component Gauge {
-    // 0 to 100.
-    in property <int> percent;
-    in property <color> tint: Theme.ok;
-    width: 22px;
-    height: 6px;
-    Rectangle {
-        border-radius: 1px;
-        background: Theme.switch-off;
-    }
-    Rectangle {
-        x: 0;
-        width: max(2px, root.width * clamp(root.percent, 0, 100) / 100);
-        border-radius: 1px;
-        background: root.tint;
     }
 }
 
@@ -603,57 +625,93 @@ export component CardFrame inherits Rectangle {
     accessible-role: groupbox;
 }
 
-// The frame of a card that opens a page when clicked (a device of the base, the microphone).
-// The controls inside it (a switch) take their own clicks.
-export component ClickableCard inherits Rectangle {
-    // What opening it does, for screen readers ("Set up the mouse G502 HERO").
-    in property <string> label;
-    callback clicked();
-
-    border-radius: Theme.card-radius;
-    background: touch.has-hover ? Theme.card-hover : Theme.card;
-    border-width: 1px;
-    border-color: focus.has-focus || touch.has-hover ? Theme.accent : Theme.card-border;
-    animate background, border-color { duration: Theme.quick; }
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-action-default => {
-        root.clicked();
-    }
-    forward-focus: focus;
-
-    focus := FocusScope {
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                root.clicked();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-    @children
-}
-
 // A band across the page, for what needs attention ("the service stopped").
+// A bar over the page: what happened, what it means, and the one thing to do about it.
 export component Banner inherits Rectangle {
-    // "alert" (yellow), "error" (red), "success" (green), "news" (violet), anything else: neutral.
+    // "alert", "error", "success" or "news".
     in property <string> tone: "alert";
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.card-border;
-    Rectangle {
-        x: 0;
-        width: 3px;
-        background: root.tone == "error" ? Theme.danger : root.tone == "success" ? Theme.ok : root.tone == "alert" ? Theme.warning : root.tone == "news" ? Theme.accent : Theme.control-border;
-    }
+    in property <string> icon: root.tone == "success" ? "check-circle" : root.tone == "news" ? "cloud-arrow-down" : "warning"; // icon
+    in property <string> title;
+    // Under it; empty: nothing.
+    in property <string> text;
+    in property <string> action;
+    in property <bool> enabled: true;
+    // It can be put away.
+    in property <string> closes;
+    // What it asked for is being done.
+    in property <bool> working;
+    callback acted();
+    callback closed();
+    property <color> hue: root.tone == "error" ? Theme.danger : root.tone == "success" ? Theme.ok : root.tone == "alert" ? Theme.warning : Theme.tint;
+
+    // It comes down into its place.
+    property <float> here;
+    init => { root.here = 1; }
+    animate here { duration: Motion.awake ? 420ms : 0ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    property <length> above: round((1 - root.here) * 18px / 1phx) * 1phx;
+    opacity: root.here;
     accessible-role: banner;
-    @children
+    accessible-label: root.title;
+    VerticalLayout {
+        padding-top: -root.above;
+        padding-bottom: root.above;
+        Rectangle {
+            border-radius: 10px;
+            background: root.hue.mix(#1B1A1E, 0.27);
+            HorizontalLayout {
+                min-height: 48px;
+                padding-left: 16px;
+                padding-right: root.closes != "" ? 8px : 12px;
+                padding-top: 7px;
+                padding-bottom: 7px;
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    Glyph { name: root.icon; side: 20px; hue: root.hue; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text {
+                        text: root.title;
+                        color: #FFFFFF;
+                        font-size: 14px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    if root.text != "": Text {
+                        text: root.text;
+                        color: #DAD5D2;
+                        font-size: 12.7px;
+                        wrap: word-wrap;
+                    }
+                    @children
+                }
+                if root.working: VerticalLayout {
+                    alignment: center;
+                    WaitingBar { width: 200px; height: 6px; hue: root.hue; }
+                }
+                if root.action != "": VerticalLayout {
+                    alignment: center;
+                    PrimaryButton {
+                        text: root.action;
+                        enabled: root.enabled;
+                        min-height: 32px;
+                        clicked => { root.acted(); }
+                    }
+                }
+                if root.closes != "": VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        commands: "M6 6l12 12M18 6L6 18";
+                        label: root.closes;
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Numbers as the page shows them. Slint writes the decimal separator of the translation in use
@@ -732,10 +790,15 @@ export component Slider {
     // Where the hand is while it holds the thumb.
     property <float> held;
     property <length> thumb: 16px;
+    // It fills as its page opens.
+    property <float> wait;
+    property <int> run: Motion.run;
+    changed run => { root.wait = Motion.turn-of(root.absolute-position.y) + 60; }
+    property <float> drawn: root.position * (root.dragging ? 1 : Motion.come(root.wait, 900));
     // 0 at the minimum, 1 at the maximum.
     out property <float> position: root.position-of(root.shown);
 
-    min-width: 120px;
+    min-width: 80px;
     height: 22px;
     accessible-role: slider;
     accessible-label: root.label;
@@ -806,7 +869,7 @@ export component Slider {
         visible: !root.coloured && !root.thick;
         x: 0px;
         y: (root.height - self.height) / 2;
-        width: root.position <= 0 ? 0px : root.thumb / 2 + (root.width - root.thumb) * root.position;
+        width: root.drawn <= 0 ? 0px : root.thumb / 2 + (root.width - root.thumb) * root.drawn;
         height: 4px;
         border-radius: 2px;
         background: root.enabled ? Theme.primary : Theme.switch-off;
@@ -814,7 +877,7 @@ export component Slider {
     if root.thick: Rectangle {
         x: 0px;
         y: (root.height - self.height) / 2;
-        width: root.position <= 0 ? 0px : root.thumb / 2 + (root.width - root.thumb) * root.position;
+        width: root.drawn <= 0 ? 0px : root.thumb / 2 + (root.width - root.thumb) * root.drawn;
         height: 12px;
         border-radius: 3px;
         background: root.playing < 0 ? root.bar : root.bar.with-alpha(0.36);
@@ -829,17 +892,7 @@ export component Slider {
         }
     }
     Rectangle {
-        // At an end of the track, it would only look like a stop.
-        visible: root.default-value > root.minimum && root.default-value < root.maximum;
-        x: root.thumb / 2 + (root.width - root.thumb) * root.position-of(root.default-value) - self.width / 2;
-        y: (root.height - self.height) / 2;
-        width: 2px;
-        height: 10px;
-        background: Theme.text-label;
-        opacity: 0.6;
-    }
-    Rectangle {
-        x: (root.width - root.thumb) * root.position;
+        x: (root.width - root.thumb) * root.drawn;
         y: (root.height - self.height) / 2;
         width: root.thumb;
         height: self.width;

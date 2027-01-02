@@ -75,7 +75,7 @@ fn split(id: &str) -> (&str, String) {
     ("", id.to_owned())
 }
 
-/// The buttons that have a place on the drawing, in the order of `PadPlaces` (`pad-map.slint`),
+/// The buttons that have a place on the drawing, in the order of `pad_places.rs`,
 /// under each of their names.
 const PLACES: [&[&str]; 19] = [
     &["lt"],
@@ -99,18 +99,19 @@ const PLACES: [&[&str]; 19] = [
     &["r4", "pr", "paddle-right"],
 ];
 
-/// Those that the drawing shows without a label.
-const UNLABELLED: [&str; 6] = ["x", "square", "view", "share", "menu", "home"];
-
-/// The row of each place of the drawing, -1 without any; the rows that need a line of their own.
-pub fn places(buttons: &[DeviceSettingRow]) -> (Vec<i32>, Vec<i32>) {
+/// The row of each place of the drawing, -1 without any; the rows this drawing does not show,
+/// those under the controller among them unless `under`.
+pub fn places(buttons: &[DeviceSettingRow], under: bool) -> (Vec<i32>, Vec<i32>) {
     let number = |row: usize| i32::try_from(row).unwrap_or(-1);
     let find = |name: &&str| buttons.iter().position(|row| row.part == **name);
     let at: Vec<i32> = (PLACES.iter())
         .map(|names| names.iter().find_map(&find).map_or(-1, number))
         .collect();
-    let labelled = |row: usize| at.contains(&number(row)) && !UNLABELLED.contains(&buttons[row].part.as_str());
-    let loose = (0..buttons.len()).filter(|row| !labelled(*row)).map(number).collect();
+    let drawn = if under { at.len() } else { at.len() - 2 };
+    let loose = (0..buttons.len())
+        .map(number)
+        .filter(|row| !at[..drawn].contains(row))
+        .collect();
     (at, loose)
 }
 
@@ -184,10 +185,11 @@ mod tests {
     #[test]
     fn a_button_is_on_the_drawing_or_in_the_list() {
         let buttons = ["cross", "square", "paddle-left", "m3"].map(|name| row(name, "button", 0));
-        let (at, loose) = places(&buttons);
+        let (at, loose) = places(&buttons, true);
         assert_eq!((at.len(), at[11], at[12], at[17], at[0]), (19, 0, 1, 2, -1));
-        // The drawing says nothing of the last one, and has no label for the square.
-        assert_eq!(loose, [1, 3]);
+        // The drawing says nothing of the last one; some do not show what is under them.
+        assert_eq!(loose, [3]);
+        assert_eq!(places(&buttons, false).1, [2, 3]);
     }
 
     #[test]

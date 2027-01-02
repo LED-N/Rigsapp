@@ -227,6 +227,8 @@ mod tests {
             lights: crate::protocol::LightsState::default(),
             lamps: crate::protocol::LampsState::default(),
             equalizer: crate::protocol::EqualizerState::default(),
+            mix_rules: rigsapp_core::mix_rules::MixRules::default(),
+            habits: rigsapp_core::habits::Habits::default(),
         }
     }
 

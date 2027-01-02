@@ -2,12 +2,14 @@
 //! pressed key does. Their names are the interface's business, and are Rigsapp's own: no film,
 //! no game, no brand.
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use super::presets::one;
+use super::presets::{RAINBOW, one};
+use super::senses::{Felt, feel};
 use super::{Colour, Echo, Effect, Layer, MAX_STOPS, Moment, Motion, PERIODS, Point, Preset, Reaction, Show, Stage};
 
 /// Keys set apart: ids of keys or of groups of the device base; those a keyboard does not have
@@ -211,6 +213,8 @@ impl Painted {
 /// See [`Painted::canvas`].
 pub struct Canvas {
     effect: Effect,
+    /// Asked once for all its lights.
+    felt: OnceCell<Felt>,
     stage: Stage,
 }
 
@@ -218,6 +222,7 @@ impl Canvas {
     pub fn new(effect: Effect, (width, height): (f32, f32)) -> Self {
         Self {
             effect,
+            felt: OnceCell::new(),
             stage: Stage {
                 show: Show::default(),
                 points: Vec::new(),
@@ -237,8 +242,11 @@ impl Canvas {
 
     /// The light numbered `light`, at `point`, `ms` after the lights began.
     pub fn at(&self, light: usize, point: Point, ms: u64) -> Colour {
+        let felt = self.felt.get_or_init(|| feel(self.effect.motion, ms));
         let moment = Moment {
             time: Duration::from_millis(ms),
+            sound: felt.sound,
+            mirrored: felt.mirrored.as_ref().map(|colours| colours.as_slice()),
             ..Moment::default()
         };
         self.stage.effect_on(&self.effect, light, point, &moment)
@@ -255,7 +263,7 @@ impl Canvas {
 }
 
 pub fn scene(id: &str) -> Option<&'static Scene> {
-    SCENES.iter().find(|scene| scene.id == id)
+    SCENES.iter().chain(SIMPLE).find(|scene| scene.id == id)
 }
 
 const fn look(motion: Motion, stops: &'static [(u8, u32)], period_ms: u32, angle: u16, size: u16) -> Preset {
@@ -676,4 +684,71 @@ pub const SCENES: &[Scene] = &[
         ],
         press: (Echo::Line, WHITE, 600),
     },
+];
+
+/// Those without a picture of their own: the plain movements, and what follows the PC.
+pub const SIMPLE: &[Scene] = &[
+    whole(
+        "whirl",
+        look(Motion::Spiral, RAINBOW, 4_000, 0, 120),
+        (Echo::Glow, WHITE, 700),
+    ),
+    whole(
+        "disco",
+        look(
+            Motion::Stars,
+            &[
+                (0, 0x000000),
+                (17, 0xFF0000),
+                (34, 0xFFC800),
+                (51, 0x00FF50),
+                (68, 0x0078FF),
+                (85, 0xB400FF),
+                (100, 0xFF0096),
+            ],
+            1_000,
+            0,
+            85,
+        ),
+        (Echo::Ripple, WHITE, 700),
+    ),
+    whole(
+        "shower",
+        look(
+            Motion::Rain,
+            &[(0, 0x000A1E), (50, 0x00B4FF), (100, 0xB4E6FF)],
+            1_800,
+            90,
+            70,
+        ),
+        (Echo::Ripple, 0xB4E6FF, 900),
+    ),
+    whole(
+        "stars",
+        look(
+            Motion::Stars,
+            &[(0, 0x000208), (50, 0xFFFFFF), (100, 0x40A0FF)],
+            2_400,
+            0,
+            35,
+        ),
+        (Echo::Glow, WHITE, 900),
+    ),
+    whole(
+        "pc-sound",
+        look(
+            Motion::Spectrum,
+            &[(0, 0x00FF50), (50, 0xFFD000), (100, 0xFF1040)],
+            4_000,
+            270,
+            100,
+        ),
+        (Echo::Glow, WHITE, 700),
+    ),
+    // The colour is for the devices that only have one.
+    whole(
+        "pc-screen",
+        look(Motion::Mirror, &[(0, 0x5AA0FF)], 4_000, 0, 100),
+        (Echo::Glow, WHITE, 700),
+    ),
 ];

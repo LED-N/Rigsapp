@@ -8,7 +8,7 @@ import { Plain, Problem } from "problem.slint";
 import { Theme } from "theme.slint";
 import { LineEdit } from "field.slint";
 import { Icon, IconButton, LinkButton, SecondaryButton } from "widgets.slint";
-import { Rule, SwitchRow, WordSlider } from "parts.slint";
+import { Rule, SettingRow, SwitchRow, WordSlider } from "parts.slint";
 
 export struct SoundRow {
     id: string,
@@ -30,6 +30,8 @@ export struct SoundRow {
     playing: bool,
     // How much of it was heard, from 0 to 1.
     progress: float,
+    // What it looks like, as the commands of a path 42 wide and 10 high.
+    shape: string,
 }
 
 export struct SoundIcon {
@@ -49,6 +51,8 @@ export global SoundsEditor {
     // The user hears them too, how loud (50: as they are).
     in property <bool> hear;
     in property <int> hear-volume: 50;
+    // Over the volume of each, for everybody.
+    in property <int> all-volume: 100;
     in property <string> stop-shortcut;
     in property <bool> stop-taken;
     // The next key is the shortcut of: 1 the chosen sound, 2 "stop everything"; 0: no one's.
@@ -85,6 +89,7 @@ export global SoundsEditor {
     callback forget-shortcut(bool);
     callback set-hear(bool);
     callback set-hear-volume(int);
+    callback set-all-volume(int);
 
     public pure function refusal(why: string, what: string) -> string {
         return why == "needs-ctrl-or-alt" ? @tr("This key is used for typing or playing. Add Alt, or Ctrl and Shift. Number pad keys work on their own.") : why == "used-by-programs" ? @tr("Every program already uses this shortcut. Try Alt, or Ctrl and Shift.") : why == "alt-gr" ? @tr("Ctrl and Alt together type characters. Try Alt alone, or Ctrl and Shift.") : why == "not-a-shortcut" ? @tr("This key can’t be a shortcut.") : why == "taken-by-a-sound" ? @tr("Another of your sounds already has this shortcut.") : why == "taken-by-a-program" ? @tr("Another program already uses this shortcut.") : SoundsEditor.file-refusal(why, what);
@@ -99,57 +104,79 @@ component Warning inherits Text {
     wrap: word-wrap;
 }
 
-// The colour of a sound comes from its icon.
-global SoundHues {
-    property <[color]> hues: [Theme.kind-device, Theme.kind-media, Theme.kind-pc, Theme.kind-key, Theme.kind-click, Theme.kind-macro, Theme.kind-web];
-    public pure function of(sound: SoundRow) -> color {
-        return root.hues[mod(sound.place, 7)];
-    }
-}
-
-// The icon of a sound, what a click does instead, its name and its shortcut.
+// What a sound looks like, then its icon, its name and its shortcut.
 component SoundFace {
     in property <SoundRow> sound;
     // The pointer is on it: a click plays it.
     in property <bool> ready;
 
-    if !root.ready && !root.sound.playing: Image {
+    for part in [0, 1]: Rectangle {
+        // What was heard of it, over the rest.
+        visible: part == 0 || root.sound.playing;
         x: 12px;
-        y: 12px;
-        width: 28px;
-        height: 28px;
-        source: root.sound.picture;
-        colorize: SoundHues.of(root.sound);
+        y: 16px;
+        width: (parent.width - 24px) * (part == 0 ? 1 : root.sound.progress);
+        height: 30px;
+        clip: true;
+        Path {
+            x: 0px;
+            width: root.width - 24px;
+            height: 30px;
+            viewbox-width: 42;
+            viewbox-height: 10;
+            commands: root.sound.shape;
+            stroke: part == 0 ? #FFFFFF60 : Theme.tint;
+            stroke-width: 1.7px;
+        }
     }
-    if root.ready || root.sound.playing: Icon {
-        x: 12px;
-        y: 12px;
-        width: 28px;
-        height: 28px;
-        commands: root.sound.playing ? "M6 6h12v12H6z" : "M8 5l11 7-11 7z";
-        colour: SoundHues.of(root.sound);
-    }
-    VerticalLayout {
-        x: 12px;
-        y: 44px;
-        width: parent.width - 24px;
-        height: parent.height - 54px;
-        alignment: end;
-        spacing: 3px;
-        name := Text {
-            // Two lines at most.
-            max-height: 36px;
-            text: root.sound.name;
-            font-weight: 600;
-            color: Theme.text;
-            wrap: word-wrap;
-            overflow: elide;
+    HorizontalLayout {
+        y: 58px;
+        height: 26px;
+        padding-left: 10px;
+        padding-right: 7px;
+        spacing: 5px;
+        VerticalLayout {
+            alignment: center;
+            if !root.ready && !root.sound.playing: Image {
+                width: 18px;
+                height: 18px;
+                source: root.sound.picture;
+                colorize: Theme.tint;
+            }
+            if root.ready || root.sound.playing: Icon {
+                width: 18px;
+                height: 18px;
+                commands: root.sound.playing ? "M6 6h12v12H6z" : "M8 5l11 7-11 7z";
+                colour: Theme.tint;
+            }
         }
         Text {
-            text: root.sound.taken ? @tr("{}: already used", root.sound.shortcut) : root.sound.shortcut != "" ? root.sound.shortcut : root.sound.length;
-            font-size: Theme.small-size;
-            color: root.sound.taken ? Theme.warning : Theme.text-label;
+            horizontal-stretch: 1;
+            text: root.sound.name;
+            font-size: 13.3px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
             overflow: elide;
+        }
+        if root.sound.shortcut != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                height: 22px;
+                border-radius: 5px;
+                background: #FFFFFF14;
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 5px;
+                    Text {
+                        text: root.sound.shortcut;
+                        font-size: 11px;
+                        font-weight: 500;
+                        color: root.sound.taken ? Theme.warning : Theme.text-soft;
+                        vertical-alignment: center;
+                    }
+                }
+            }
         }
     }
 }
@@ -178,19 +205,11 @@ component SoundTile {
     }
 
     frame := Rectangle {
-        border-radius: Theme.radius;
-        border-width: 1px;
-        border-color: focus.has-focus ? Theme.accent : root.chosen ? Theme.control-border : Theme.card-border;
-        background: root.sound.playing ? SoundHues.of(root.sound).with-alpha(0.14) : touch.has-hover ? Theme.control-hover : Theme.card;
+        border-radius: 9px;
+        border-width: focus.has-focus || root.chosen ? 1.5px : 0px;
+        border-color: focus.has-focus ? Theme.text : Theme.tint;
+        background: root.sound.playing || touch.has-hover ? Theme.card-hover : Theme.card;
         clip: true;
-        // How far it is.
-        if root.sound.playing: Rectangle {
-            x: 0px;
-            y: parent.height - self.height;
-            width: parent.width * root.sound.progress;
-            height: 3px;
-            background: SoundHues.of(root.sound);
-        }
     }
     focus := FocusScope {
         key-pressed(event) => {
@@ -234,9 +253,11 @@ component SoundTile {
         sound: root.sound;
         ready: touch.has-hover && !root.moving;
     }
-    IconButton {
-        x: parent.width - self.width - 6px;
-        y: 8px;
+    // What it can be set to comes with the pointer.
+    setup := IconButton {
+        visible: touch.has-hover || self.has-hover || root.chosen;
+        x: parent.width - self.width - 4px;
+        y: 4px;
         commands: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4";
         label: @tr("Set up {}", root.sound.name);
         colour: root.chosen ? Theme.accent : Theme.text-soft;
@@ -248,6 +269,7 @@ component SoundTile {
 
 // The shortcut of a sound, or of "stop everything": a click, then the keys.
 component ShortcutRow inherits VerticalLayout {
+    in property <string> icon: "keyboard"; // icon
     in property <string> text;
     in property <string> detail;
     in property <bool> alert;
@@ -255,40 +277,35 @@ component ShortcutRow inherits VerticalLayout {
     in property <string> shortcut;
     property <bool> waiting: SoundsEditor.waiting == root.whose;
 
-    padding-top: 10px;
-    spacing: 8px;
-    Text {
+    SettingRow {
+        icon: root.icon;
         text: root.text;
-        font-weight: 600;
-        color: Theme.text;
-        wrap: word-wrap;
-    }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: start;
-        SecondaryButton {
-            text: root.waiting ? @tr("Press the keys… (Esc to cancel)") : root.shortcut != "" ? root.shortcut : @tr("Choose a shortcut");
-            clicked => {
-                SoundsEditor.capture(root.waiting ? 0 : root.whose);
-            }
-        }
-        if root.shortcut != "" && !root.waiting: VerticalLayout {
-            alignment: center;
-            IconButton {
-                commands: "M6 6l12 12M18 6L6 18";
-                label: @tr("Remove the shortcut");
+        HorizontalLayout {
+            spacing: 4px;
+            SecondaryButton {
+                text: root.waiting ? @tr("Press the keys… (Esc to cancel)") : root.shortcut != "" ? root.shortcut : @tr("Choose a shortcut");
                 clicked => {
-                    SoundsEditor.forget-shortcut(root.whose == 2);
+                    SoundsEditor.capture(root.waiting ? 0 : root.whose);
+                }
+            }
+            if root.shortcut != "" && !root.waiting: VerticalLayout {
+                alignment: center;
+                IconButton {
+                    commands: "M6 6l12 12M18 6L6 18";
+                    label: @tr("Remove the shortcut");
+                    clicked => {
+                        SoundsEditor.forget-shortcut(root.whose == 2);
+                    }
                 }
             }
         }
     }
     if root.detail != "": Text {
         text: root.detail;
+        font-size: Theme.small-size;
         color: root.alert ? Theme.warning : Theme.text-label;
         wrap: word-wrap;
     }
-    Rule { }
 }
 
 component IconChoices {
@@ -383,9 +400,7 @@ component SoundSettings inherits VerticalLayout {
     }
     WordSlider {
         text: @tr("Volume");
-        label-width: 70px;
-        low: @tr("Quieter");
-        high: @tr("Louder");
+        icon: "speaker-high"; // icon
         minimum: 0;
         maximum: 200;
         step: 5;
@@ -397,6 +412,7 @@ component SoundSettings inherits VerticalLayout {
         }
     }
     SwitchRow {
+        icon: "arrow-counter-clockwise"; // icon
         text: @tr("Play on a loop");
         detail: @tr("Until you stop it.");
         checked: root.sound.looped;
@@ -455,13 +471,20 @@ component SoundSettings inherits VerticalLayout {
 // What holds for every sound.
 component BoardSettings inherits VerticalLayout {
     alignment: start;
-    Text {
-        text: @tr("For all my sounds");
-        font-weight: 600;
-        font-size: Theme.heading-size;
-        color: Theme.text;
+    Rule { }
+    WordSlider {
+        text: @tr("Volume of my sounds");
+        icon: "speaker-high"; // icon
+        step: 5;
+        default-value: 100;
+        value: SoundsEditor.all-volume;
+        value-text: @tr("{}%", SoundsEditor.all-volume);
+        changed(value) => {
+            SoundsEditor.set-all-volume(round(value));
+        }
     }
     SwitchRow {
+        icon: "headphones"; // icon
         text: @tr("Hear them in my headset too");
         detail: @tr("If you share your whole screen with sound, others may hear them twice. Turn this off, or share a single window.");
         checked: SoundsEditor.hear;
@@ -469,11 +492,10 @@ component BoardSettings inherits VerticalLayout {
             SoundsEditor.set-hear(on);
         }
     }
-    if SoundsEditor.hear: WordSlider {
-        text: @tr("Volume");
-        label-width: 70px;
-        low: @tr("Quieter");
-        high: @tr("Louder");
+    WordSlider {
+        enabled: SoundsEditor.hear;
+        text: @tr("Volume in my headset");
+        icon: "speaker-high"; // icon
         step: 5;
         default-value: 50;
         value: SoundsEditor.hear-volume;
@@ -483,7 +505,8 @@ component BoardSettings inherits VerticalLayout {
         }
     }
     ShortcutRow {
-        text: @tr("Shortcut to stop everything");
+        icon: "prohibit"; // icon
+        text: @tr("Stop everything with");
         detail: SoundsEditor.stop-taken ? @tr("Another program uses it. Choose a different one.") : "";
         alert: SoundsEditor.stop-taken;
         whose: 2;
@@ -493,8 +516,8 @@ component BoardSettings inherits VerticalLayout {
 
 component SoundGrid {
     in property <int> columns;
-    property <length> gap: 10px;
-    property <length> tall: 108px;
+    property <length> gap: 8px;
+    property <length> tall: 97px;
     property <length> cell: (root.width - (root.columns - 1) * root.gap) / root.columns;
     // The sound being dragged (its place, -1: none), where the pointer is, and the place it is over.
     property <int> held: -1;
@@ -567,12 +590,11 @@ component SoundGrid {
 }
 
 export component SoundsPanel inherits VerticalLayout {
-    in property <bool> wide;
     // The microphone runs: the others hear the sounds.
     in property <bool> running;
     property <bool> help;
 
-    spacing: 14px;
+    spacing: 10px;
     // Only while something plays; the program looks whether anyone can see it.
     Timer {
         interval: 50ms;
@@ -582,57 +604,36 @@ export component SoundsPanel inherits VerticalLayout {
         }
     }
     HorizontalLayout {
-        spacing: 12px;
-        VerticalLayout {
+        spacing: 16px;
+        padding-top: 8px;
+        Text {
             horizontal-stretch: 1;
-            spacing: 2px;
-            Text {
-                text: @tr("Your sounds, in your microphone");
-                font-size: Theme.heading-size;
-                font-weight: 600;
-                color: Theme.text;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                Text {
-                    text: @tr("One click and everyone hears it.");
-                    color: Theme.text-label;
-                    overflow: elide;
-                }
-                LinkButton {
-                    text: root.help ? @tr("Close") : @tr("Can’t they hear anything?");
-                    tight: true;
-                    clicked => {
-                        root.help = !root.help;
-                    }
-                }
-            }
+            text: @tr("One click, and everyone hears it");
+            font-size: 17px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
         }
-        if SoundsEditor.playing: VerticalLayout {
-            alignment: center;
-            SecondaryButton {
-                text: @tr("Stop everything");
-                clicked => {
-                    SoundsEditor.stop-all();
-                }
-            }
+        if SoundsEditor.playing: LinkButton {
+            icon: "stop"; // icon
+            text: @tr("Stop everything");
+            font-size: 13.3px;
+            tight: true;
+            clicked => { SoundsEditor.stop-all(); }
         }
-        VerticalLayout {
-            alignment: center;
-            SecondaryButton {
-                text: SoundsEditor.adding > 0 ? @tr("Adding…") : @tr("Add a sound");
-                enabled: SoundsEditor.read && SoundsEditor.problem == "";
-                clicked => {
+        LinkButton {
+            icon: "music-notes"; // icon
+            text: SoundsEditor.adding > 0 ? @tr("Adding…") : @tr("sound" => "Add");
+            label: @tr("Add a sound");
+            font-size: 13.3px;
+            tight: true;
+            clicked => {
+                if (SoundsEditor.read && SoundsEditor.problem == "") {
                     SoundsEditor.add();
                 }
             }
         }
-    }
-    if root.help: Text {
-        text: @tr("In the program you’re talking in (a call, a game, a stream), open the sound settings and choose “CABLE Output” as the microphone.");
-        color: Theme.text-soft;
-        wrap: word-wrap;
     }
     if SoundsEditor.problem != "": Problem {
         text: @tr("Your sounds can’t be read: {}", Plain.say(SoundsEditor.problem));
@@ -649,38 +650,34 @@ export component SoundsPanel inherits VerticalLayout {
         cause: SoundsEditor.error;
     }
     if SoundsEditor.read && SoundsEditor.sounds.length == 0: Text {
-        text: @tr("No sounds yet. Add an MP3, a WAV or even a video, or drop the file here. RigsApp keeps a copy of the sound, 3 minutes max.");
+        text: @tr("No sounds yet. Add an MP3, a WAV or even a video, or drop the file here. Rigsapp keeps a copy of the sound, 3 minutes max.");
         color: Theme.text-soft;
         wrap: word-wrap;
     }
-    if SoundsEditor.sounds.length > 0 && root.wide: HorizontalLayout {
-        spacing: 28px;
-        VerticalLayout {
-            horizontal-stretch: 1;
-            alignment: start;
-            spacing: 12px;
-            SoundGrid {
-                columns: self.width >= 540px ? 3 : 2;
-            }
-            Text {
-                text: @tr("Drag a sound to move it.");
-                font-size: Theme.small-size;
-                color: Theme.text-label;
-            }
-        }
-        VerticalLayout {
-            width: 300px;
-            alignment: start;
-            if SoundsEditor.chosen.id != "": SoundSettings { }
-            if SoundsEditor.chosen.id == "": BoardSettings { }
-        }
-    }
-    if SoundsEditor.sounds.length > 0 && !root.wide: VerticalLayout {
+    if SoundsEditor.sounds.length > 0: VerticalLayout {
         spacing: 14px;
         SoundGrid {
-            columns: 2;
+            columns: self.width >= 400px ? 3 : 2;
         }
         if SoundsEditor.chosen.id != "": SoundSettings { }
         if SoundsEditor.chosen.id == "": BoardSettings { }
+    }
+    if SoundsEditor.sounds.length > 1 || root.help: VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: root.help ? @tr("In the program you’re talking in (a call, a game, a stream), open the sound settings and choose “CABLE Output” as the microphone.") : @tr("Drag a sound to move it.");
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                text: root.help ? @tr("Close") : @tr("Can’t they hear anything?");
+                font-size: Theme.small-size;
+                tight: true;
+                clicked => { root.help = !root.help; }
+            }
+        }
     }
 }

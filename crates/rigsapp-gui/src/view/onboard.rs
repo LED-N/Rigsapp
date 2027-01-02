@@ -13,7 +13,7 @@ use rigsapp_core::onboard_profile::{
 use rigsapp_ipc::{OnboardDetails, ReplyBody, RequestBody};
 use slint::{Color, SharedString};
 
-use super::keyboard::{Chosen, is_light};
+use super::keyboard::Chosen;
 use super::setup::{Names, action};
 use crate::keys::modifier_bit;
 use crate::{KeyCap, KeyShortcut, LightStop, MouseAction, OnboardCard, OnboardStrip};
@@ -679,7 +679,6 @@ impl OnboardView {
             }
             cap.colour = shown(colour);
             cap.lit = colour != Colour::BLACK;
-            cap.dark_text = cap.lit && is_light(cap.colour);
             cap.note = note;
         }
     }

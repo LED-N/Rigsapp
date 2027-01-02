@@ -1,0 +1,32 @@
+// The top of the pages about the PC itself: its parts (8), and its fans (11).
+
+import { Theme } from "theme.slint";
+import { SectionBar, Sections } from "parts.slint";
+
+export component HardwareHead inherits Rectangle {
+    in property <int> page;
+    // A page, and one of its sections.
+    callback go(int, int);
+    // Above the sections of page 8.
+    property <int> fans: 100;
+
+    height: 42px;
+    SectionBar {
+        width: 100%;
+        tabs: [
+            { id: 0, icon: "gauge", hue: Theme.tint, there: true, name: @tr("Right now"), value: "" },
+            { id: 1, icon: "cpu", hue: Theme.tint, there: true, name: @tr("Parts"), value: "" },
+            { id: root.fans, icon: "fan", hue: Theme.tint, there: true, name: @tr("Fans"), value: "" },
+            { id: 3, icon: "windows-logo", hue: Theme.tint, there: true, name: @tr("Drivers"), value: "" },
+            { id: 2, icon: "usb", hue: Theme.tint, there: true, name: @tr("Connected"), value: "" },
+        ];
+        current: root.page == 11 ? root.fans : Sections.open;
+        chosen(id) => {
+            if (id == root.fans) {
+                root.go(11, 0);
+            } else {
+                root.go(8, id);
+            }
+        }
+    }
+}

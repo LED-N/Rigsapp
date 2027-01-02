@@ -1,5 +1,5 @@
 //! A part of a video file as a clip for the keys, read by Windows itself (Media Foundation):
-//! what it can play, RigsApp can read, and no decoder ships with the app. The sound is left out.
+//! what it can play, Rigsapp can read, and no decoder ships with the app. The sound is left out.
 //!
 //! FFI module: one of the few places allowed to use `unsafe` (principle 3).
 

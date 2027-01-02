@@ -10,6 +10,7 @@ use rigsapp_backdrop::{Adjust, Adjustment};
 use rigsapp_core::storage;
 use serde::{Deserialize, Serialize};
 
+use super::background::{Choice, Kind};
 use super::{Reading, Setting, Settings, same};
 
 const FILE: &str = "webcam-presets.json";
@@ -24,11 +25,14 @@ pub struct Preset {
     pub settings: Settings,
     /// `Adjustment::id`, and its value; those left out change nothing.
     adjust: BTreeMap<String, i32>,
+    /// What is behind the person; none in those kept before Rigsapp 0.1.4: it stays as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    background: Option<Choice>,
 }
 
 impl Preset {
     /// The camera as it is now.
-    pub fn of(readings: &[Reading], adjust: &Adjust) -> Self {
+    pub fn of(readings: &[Reading], adjust: &Adjust, background: &Choice) -> Self {
         let setting = |reading: &Reading| Setting {
             value: reading.value,
             auto: reading.auto,
@@ -36,7 +40,22 @@ impl Preset {
         Self {
             settings: readings.iter().map(|one| (one.control, setting(one))).collect(),
             adjust: adjust.changes().map(|(id, value)| (id.to_owned(), value)).collect(),
+            background: Some(background.clone()),
         }
+    }
+
+    /// `now` with the background of this preset; `None`: it has none. The user's picture is the
+    /// last one they chose, whatever it was then.
+    pub fn background(&self, now: &Choice) -> Option<Choice> {
+        let kept = self.background.as_ref()?;
+        let mut background = now.clone();
+        background.kind = kept.kind;
+        match kept.kind {
+            Kind::Blur => background.strength = kept.strength.clamp(1, 100),
+            Kind::Wall => background.wall.clone_from(&kept.wall),
+            Kind::Off | Kind::Own => {}
+        }
+        Some(background)
     }
 
     pub fn adjust(&self) -> Adjust {
@@ -50,8 +69,9 @@ impl Preset {
     }
 
     /// Whether the camera is set so.
-    pub fn is_now(&self, readings: &[Reading], adjust: &Adjust) -> bool {
+    pub fn is_now(&self, readings: &[Reading], adjust: &Adjust, background: &Choice) -> bool {
         self.adjust() == *adjust
+            && self.background(background).is_none_or(|kept| kept == *background)
             && readings.iter().all(|reading| {
                 let setting = self.settings.get(&reading.control);
                 setting.is_none_or(|setting| same(reading, *setting))
@@ -131,14 +151,14 @@ mod tests {
         set(&mut camera, Control::Exposure, -7);
         set(&mut camera, Control::Contrast, 90);
         adjust.set(Adjustment::Zoom, 150);
-        let preset = Preset::of(&camera.readings, &adjust);
-        assert!(preset.is_now(&camera.readings, &adjust));
-        assert!(!preset.is_now(&camera.readings, &Adjust::default()));
+        let preset = Preset::of(&camera.readings, &adjust, &Choice::default());
+        assert!(preset.is_now(&camera.readings, &adjust, &Choice::default()));
+        assert!(!preset.is_now(&camera.readings, &Adjust::default(), &Choice::default()));
         set(&mut camera, Control::Contrast, 20);
-        assert!(!preset.is_now(&camera.readings, &adjust));
+        assert!(!preset.is_now(&camera.readings, &adjust, &Choice::default()));
         let readings = read(&mut camera).unwrap();
         apply(&mut camera, &readings, &preset.settings);
-        assert!(preset.is_now(&camera.readings, &preset.adjust()));
+        assert!(preset.is_now(&camera.readings, &preset.adjust(), &Choice::default()));
     }
 
     #[test]
@@ -148,7 +168,7 @@ mod tests {
         let mut presets = Presets::load(&path).unwrap();
         let mut adjust = Adjust::default();
         adjust.set(Adjustment::Tint, 12);
-        let preset = Preset::of(&Simulated::default().readings, &adjust);
+        let preset = Preset::of(&Simulated::default().readings, &adjust, &Choice::default());
         assert_eq!(
             presets.add("one", "  Soirée   jeu ", preset.clone()).unwrap(),
             "Soirée jeu"
@@ -169,5 +189,26 @@ mod tests {
         presets.remove("one", "Soirée jeu");
         assert_eq!(presets.of("one").count(), MOST - 1);
         std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_preset_keeps_its_background() {
+        let (readings, adjust) = (Simulated::default().readings, Adjust::default());
+        let choice = |kind, strength, wall: &str| Choice {
+            kind,
+            strength,
+            wall: wall.to_owned(),
+            own: "me.png".to_owned(),
+        };
+        let blurred = Preset::of(&readings, &adjust, &choice(Kind::Blur, 80, "charcoal"));
+        let now = choice(Kind::Wall, 30, "sand");
+        assert!(!blurred.is_now(&readings, &adjust, &now));
+        let given = blurred.background(&now).unwrap();
+        assert_eq!(given, choice(Kind::Blur, 80, "sand"));
+        assert!(blurred.is_now(&readings, &adjust, &given));
+        // Kept by an older version: whatever is behind stays.
+        let old: Preset = serde_json::from_str(r#"{"settings":{},"adjust":{}}"#).unwrap();
+        assert_eq!(old.background(&now), None);
+        assert!(old.is_now(&readings, &adjust, &now));
     }
 }

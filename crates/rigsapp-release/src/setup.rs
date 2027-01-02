@@ -106,8 +106,8 @@ fn activate(
     if answered.is_none()
         && existing.is_some()
         && !os::confirm(pick(
-            "RigsApp is about to restart. Your microphone will cut out for a moment, even during a call. Continue now?",
-            "RigsApp va redémarrer. Ton micro sera coupé un instant, même pendant un appel. Continuer maintenant ?",
+            "Rigsapp is about to restart. Your microphone will cut out for a moment, even during a call. Continue now?",
+            "Rigsapp va redémarrer. Ton micro sera coupé un instant, même pendant un appel. Continuer maintenant ?",
         ))
     {
         return Ok(());
@@ -197,8 +197,8 @@ fn install(root: PathBuf, bytes: &[u8]) -> Result<()> {
     };
     let Some(next) = next else {
         os::info(pick(
-            "A newer version of RigsApp is already on this PC, so nothing was changed.\n\nTo install this one anyway, uninstall RigsApp in the installed apps of Windows, then open this file again. Choose No when asked about erasing your settings: you will find them again.",
-            "Une version plus récente de RigsApp est déjà sur ce PC : rien n’a été changé.\n\nPour installer celle-ci quand même, désinstalle RigsApp dans les applications installées de Windows, puis ouvre ce fichier de nouveau. Réponds Non quand on te propose d’effacer tes réglages : tu les retrouveras.",
+            "A newer version of Rigsapp is already on this PC, so nothing was changed.\n\nTo install this one anyway, uninstall Rigsapp in the installed apps of Windows, then open this file again. Choose No when asked about erasing your settings: you will find them again.",
+            "Une version plus récente de Rigsapp est déjà sur ce PC : rien n’a été changé.\n\nPour installer celle-ci quand même, désinstalle Rigsapp dans les applications installées de Windows, puis ouvre ce fichier de nouveau. Réponds Non quand on te propose d’effacer tes réglages : tu les retrouveras.",
         ));
         return Ok(());
     };
@@ -251,8 +251,8 @@ fn rollback(root: &Path) -> Result<()> {
     let next = plan(Some(&old), &previous, true)?;
     let named = distribution::label(&previous);
     if os::confirm(&pick(
-        format!("Go back to RigsApp {named} for this Windows account? Your profiles will be kept."),
-        format!("Revenir à RigsApp {named} ? Tes profils sont gardés."),
+        format!("Go back to Rigsapp {named} for this Windows account? Your profiles will be kept."),
+        format!("Revenir à Rigsapp {named} ? Tes profils sont gardés."),
     )) {
         let copies = Copies::of_the_user().map_or_else(|_| Vec::new(), |copies| copies.list());
         // What that version left when it was replaced.
@@ -261,8 +261,8 @@ fn rollback(root: &Path) -> Result<()> {
             .find(|copy| copy.why == Why::Update && copy.version == previous)
             .filter(|_| {
                 os::ask(pick(
-                    "Put back your settings from before the update too?\n\nChoose No to keep today’s settings. Either way, RigsApp keeps a copy of them.",
-                    "Remettre aussi tes réglages d’avant la mise à jour ?\n\nRéponds Non pour garder ceux d’aujourd’hui. Dans les deux cas, RigsApp en garde une copie.",
+                    "Put back your settings from before the update too?\n\nChoose No to keep today’s settings. Either way, Rigsapp keeps a copy of them.",
+                    "Remettre aussi tes réglages d’avant la mise à jour ?\n\nRéponds Non pour garder ceux d’aujourd’hui. Dans les deux cas, Rigsapp en garde une copie.",
                 ))
             });
         activate(
@@ -343,8 +343,8 @@ fn uninstall(root: &Path) -> Result<()> {
     )?;
     package::verify_file(&own, &stamp)?;
     if !os::confirm(pick(
-        "Uninstall RigsApp? The voice effects will stop. Your settings, profiles and backups will be kept.",
-        "Désinstaller RigsApp ? Les effets sur ta voix s’arrêtent. Tes réglages, profils et sauvegardes sont gardés.",
+        "Uninstall Rigsapp? The voice effects will stop. Your settings, profiles and backups will be kept.",
+        "Désinstaller Rigsapp ? Les effets sur ta voix s’arrêtent. Tes réglages, profils et sauvegardes sont gardés.",
     )) {
         return Ok(());
     }
@@ -384,19 +384,19 @@ fn uninstall(root: &Path) -> Result<()> {
         let _ = camera::ask(&["off"]);
         if camera::installed() {
             text.push_str(
-                pick("\n\nThe webcam effects are still installed because permission wasn’t given. To remove them, reinstall RigsApp, then click “Restore the webcam” on the Webcam page.", "\n\nLes effets de la webcam restent installés, puisque l’autorisation n’a pas été donnée. Pour les retirer, réinstalle RigsApp puis clique sur « Remettre la webcam comme avant » dans la page Webcam."),
+                pick("\n\nThe webcam effects are still installed because permission wasn’t given. To remove them, reinstall Rigsapp, then click “Restore the webcam” on the Webcam page.", "\n\nLes effets de la webcam restent installés, puisque l’autorisation n’a pas été donnée. Pour les retirer, réinstalle Rigsapp puis clique sur « Remettre la webcam comme avant » dans la page Webcam."),
             );
         }
     }
     if fans::installed() {
         os::info(pick(
-            "Control of the PC’s fans will also be removed: they go back to how they ran before RigsApp. Windows will ask for your permission.",
-            "Le réglage des ventilateurs du PC va aussi être retiré : ils tournent de nouveau comme avant RigsApp. Windows te demandera une autorisation.",
+            "Control of the PC’s fans will also be removed: they go back to how they ran before Rigsapp. Windows will ask for your permission.",
+            "Le réglage des ventilateurs du PC va aussi être retiré : ils tournent de nouveau comme avant Rigsapp. Windows te demandera une autorisation.",
         ));
         let _ = fans::ask(&["off"]);
         if fans::installed() {
             text.push_str(
-                pick("\n\nFan control is still installed because permission wasn’t given. It no longer changes anything without RigsApp. To remove it, reinstall RigsApp, then click “Remove” on the Fans page.", "\n\nLe réglage des ventilateurs reste installé, puisque l’autorisation n’a pas été donnée. Il ne change plus rien sans RigsApp. Pour le retirer, réinstalle RigsApp puis clique sur « Retirer » dans la page Ventilateurs."),
+                pick("\n\nFan control is still installed because permission wasn’t given. It no longer changes anything without Rigsapp. To remove it, reinstall Rigsapp, then click “Remove” on the Fans page.", "\n\nLe réglage des ventilateurs reste installé, puisque l’autorisation n’a pas été donnée. Il ne change plus rien sans Rigsapp. Pour le retirer, réinstalle Rigsapp puis clique sur « Retirer » dans la page Ventilateurs."),
             );
         }
     }
@@ -406,23 +406,23 @@ fn uninstall(root: &Path) -> Result<()> {
         );
     }
     let erase = os::confirm(pick(
-        "Also erase your settings, profiles, macros, sounds and device backups from this PC?\n\nThis can’t be undone. Choose No if you might reinstall RigsApp.",
-        "Effacer aussi tes réglages, profils, macros, sons et sauvegardes d’appareils de ce PC ?\n\nC’est définitif. Réponds Non si tu penses réinstaller RigsApp un jour.",
+        "Also erase your settings, profiles, macros, sounds and device backups from this PC?\n\nThis can’t be undone. Choose No if you might reinstall Rigsapp.",
+        "Effacer aussi tes réglages, profils, macros, sons et sauvegardes d’appareils de ce PC ?\n\nC’est définitif. Réponds Non si tu penses réinstaller Rigsapp un jour.",
     ));
     let outcome = match erase.then(erase_settings) {
         None => pick(
-            "RigsApp has been uninstalled. Your profiles and backups have been kept.",
-            "RigsApp est désinstallé. Tes profils et tes sauvegardes sont gardés.",
+            "Rigsapp has been uninstalled. Your profiles and backups have been kept.",
+            "Rigsapp est désinstallé. Tes profils et tes sauvegardes sont gardés.",
         )
         .to_owned(),
         Some(Ok(())) => pick(
-            "RigsApp has been uninstalled and your settings erased.",
-            "RigsApp a été désinstallé et tes réglages sont effacés.",
+            "Rigsapp has been uninstalled and your settings erased.",
+            "Rigsapp a été désinstallé et tes réglages sont effacés.",
         )
         .to_owned(),
         Some(Err(problem)) => pick(
-            format!("RigsApp has been uninstalled, but some of your settings couldn’t be erased: {problem}"),
-            format!("RigsApp a été désinstallé, mais une partie de tes réglages n’a pas pu être effacée : {problem}"),
+            format!("Rigsapp has been uninstalled, but some of your settings couldn’t be erased: {problem}"),
+            format!("Rigsapp a été désinstallé, mais une partie de tes réglages n’a pas pu être effacée : {problem}"),
         ),
     };
     let outcome = outcome + &text;
@@ -483,8 +483,8 @@ pub fn run(args: &[&str]) -> Result<()> {
 
 pub fn failure(problem: &str) {
     os::error(&pick(
-        format!("Something went wrong. Close any other copy of RigsApp, then try again.\n\n{problem}"),
-        format!("L’opération n’a pas abouti. Ferme les autres copies de RigsApp, puis réessaie.\n\n{problem}"),
+        format!("Something went wrong. Close any other copy of Rigsapp, then try again.\n\n{problem}"),
+        format!("L’opération n’a pas abouti. Ferme les autres copies de Rigsapp, puis réessaie.\n\n{problem}"),
     ))
 }
 #[cfg(test)]

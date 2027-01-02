@@ -1,7 +1,7 @@
 //! The profiles that Sony's DualSense Edge keeps, by its cable: one for each of Fn + square, cross
 //! and circle. What Fn + triangle gives is the controller's own, never changed. It has no
 //! collection of its own: its profiles go through feature reports of the gamepad one, which
-//! RigsApp reads already.
+//! Rigsapp reads already.
 //!
 //! A profile is three reports, sealed together by a CRC-32: one that does not match is a format
 //! Rigsapp does not know, and nothing is written.

@@ -96,6 +96,11 @@ const fn as_added() -> u8 {
     100
 }
 
+/// An older Rigsapp, which does not know it, still reads a file without it.
+fn untouched(percent: &u8) -> bool {
+    *percent == as_added()
+}
+
 const fn yes() -> bool {
     true
 }
@@ -115,6 +120,9 @@ pub struct Board {
     /// How loud, in percent: 50 is the sound as the others get it.
     #[serde(default = "half")]
     pub hear_volume: u8,
+    /// Over the volume of each sound, for the others as for the user, in percent.
+    #[serde(default = "as_added", skip_serializing_if = "untouched")]
+    pub all_volume: u8,
     /// Stops every sound.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop: Option<Trigger>,
@@ -126,6 +134,7 @@ impl Default for Board {
             sounds: Vec::new(),
             hear: yes(),
             hear_volume: half(),
+            all_volume: as_added(),
             stop: None,
         }
     }
@@ -168,6 +177,10 @@ pub enum Edit {
         on: bool,
     },
     HearVolume {
+        percent: u8,
+    },
+    /// Of every sound at once.
+    AllVolume {
         percent: u8,
     },
     StopShortcut {
@@ -425,6 +438,7 @@ impl Board {
             }
             Edit::Hear { on } => self.hear = on,
             Edit::HearVolume { percent } => self.hear_volume = percent.min(100),
+            Edit::AllVolume { percent } => self.all_volume = percent.min(100),
             Edit::StopShortcut { shortcut } => self.stop = self.free(shortcut, None)?,
             Edit::Unknown => return Err(Refused::Other),
         }

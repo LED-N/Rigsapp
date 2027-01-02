@@ -23,6 +23,9 @@ const KEPT: usize = 64;
 /// (`Shades.keycap`).
 const LETTER_LUMINANCE: f32 = 0.46;
 
+/// A shadow has no detail: drawn this wide, whatever the device's size.
+const SHADE_WIDTH: i32 = 120;
+
 #[derive(PartialEq, Eq, Hash)]
 struct Key {
     id: String,
@@ -57,6 +60,16 @@ pub fn connect(window: &AppWindow) {
             Some(contour(&picture, thickness))
         })
     });
+    let shaded = window.as_weak();
+    drawings.on_shade(move |id| {
+        let Some(window) = shaded.upgrade() else {
+            return Image::default();
+        };
+        kept(&format!("{id}/shade"), SHADE_WIDTH, None, || {
+            let picture = from_svg(&model(&window.global::<Paint>(), &id, SHADE_WIDTH, Color::default())?)?;
+            Some(shade(&picture))
+        })
+    });
     let weak = window.as_weak();
     drawings.on_letter(letter);
     let lit_window = window.as_weak();
@@ -72,6 +85,8 @@ pub fn connect(window: &AppWindow) {
             .unwrap_or_default()
     });
     drawings.on_names(|id, keys, columns, rows| keyboards::names(&id, &keys, [columns, rows]));
+    drawings.on_foot(|id| keyboards::foot(&id));
+    drawings.on_spot(|id, keys, columns, rows, x, y| keyboards::spot(&id, &keys, [columns, rows], [x, y]));
     drawings.on_keys(move |keys, columns, rows, width, pixels| {
         weak.upgrade()
             .and_then(|window| {
@@ -433,6 +448,44 @@ fn colour(what: &str, colour: Color) -> String {
     let opacity = f32::from(colour.alpha()) / 255.0;
     let name = if what == "stop" { "stop-color" } else { what };
     format!("{name}=\"#{red:02X}{green:02X}{blue:02X}\" {what}-opacity=\"{opacity}\"")
+}
+
+/// The soft shadow of what a picture shows: with its margins, 0.16 of the drawing's width on each
+/// side (`ModelDrawing.shaded`).
+fn shade(picture: &SharedPixelBuffer<Rgba8Pixel>) -> SharedPixelBuffer<Rgba8Pixel> {
+    let (width, height) = (picture.width() as usize, picture.height() as usize);
+    let added = (width as f32 / (1.0 + 2.0 * MARGIN) * (0.16 - MARGIN)).round() as usize;
+    let (across, down) = (width + 2 * added, height + 2 * added);
+    let mut dark = vec![0.0_f32; across * down];
+    for (at, pixel) in picture.as_slice().iter().enumerate() {
+        dark[(at / width + added) * across + at % width + added] = f32::from(pixel.a) / 255.0;
+    }
+    // Three boxes make a bell.
+    let reach = (added / 3).max(1);
+    for _ in 0..3 {
+        for (lines, length, step, next) in [(down, across, 1, across), (across, down, across, 1)] {
+            for line in 0..lines {
+                let from = line * next;
+                let own: Vec<f32> = (0..length).map(|at| dark[from + at * step]).collect();
+                let mut sum: f32 = own.iter().take(reach).sum();
+                for at in 0..length {
+                    sum += own.get(at + reach).copied().unwrap_or(0.0);
+                    if at > reach {
+                        sum -= own[at - reach - 1];
+                    }
+                    dark[from + at * step] = sum / (2 * reach + 1) as f32;
+                }
+            }
+        }
+    }
+    let mut shadow = SharedPixelBuffer::new(across as u32, down as u32);
+    for (pixel, dark) in shadow.make_mut_slice().iter_mut().zip(dark) {
+        *pixel = Rgba8Pixel {
+            a: (dark.clamp(0.0, 1.0) * 255.0 * 0.42) as u8,
+            ..Rgba8Pixel::default()
+        };
+    }
+    shadow
 }
 
 /// The line around what a picture shows, `thickness` pixels wide, white: the window colours it.

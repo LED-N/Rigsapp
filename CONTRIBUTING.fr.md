@@ -1,4 +1,4 @@
-# Contribuer à RigsApp
+# Contribuer à Rigsapp
 
 [English](CONTRIBUTING.md)
 

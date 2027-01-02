@@ -4,17 +4,25 @@
 
 use std::time::Duration;
 
-use rigsapp_core::light_show::{Colour, Effect, Motion, preset, usual};
+use rigsapp_core::light_show::{Colour, Effect, Motion, Painted, Point, preset, usual};
+use rigsapp_core::light_sync::Look;
 use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::effect_paint::{Kind, Paint};
-use crate::{AppWindow, EffectArt};
+use crate::{AppWindow, EffectArt, scene_art};
 
 pub fn connect(window: &AppWindow) {
     window
         .global::<EffectArt>()
         .on_picture(|effect, first, second, width, height, time| {
             let time = u64::try_from(time).ok().map(Duration::from_millis);
+            let size = (width.clamp(0, 600).unsigned_abs(), height.clamp(0, 200).unsigned_abs());
+            if matches!(effect.as_str(), "rainbow" | "preset:rainbow" | "wave") {
+                return rainbow(size, time.unwrap_or_default());
+            }
+            if let Some(scene) = scene_art::asked(&effect) {
+                return strip(&scene, size, time);
+            }
             picture(
                 &paint(&effect, [colour(first), colour(second)]),
                 width.clamp(0, 2_000).unsigned_abs(),
@@ -25,8 +33,107 @@ pub fn connect(window: &AppWindow) {
     window.global::<EffectArt>().on_numbered(|value| numbered(value).into());
 }
 
+/// A look as the devices show it, in so many squares that run into each other.
+fn strip(scene: &Painted, (width, height): (u32, u32), time: Option<Duration>) -> Image {
+    const ACROSS: usize = 48;
+    const DOWN: usize = 10;
+    if width == 0 || height == 0 {
+        return Image::default();
+    }
+    let size = ((ACROSS - 1) as f32, (DOWN - 1) as f32);
+    let period = Look::of_scene(scene.scene(), 100).period_ms;
+    let canvas = scene.canvas(period.into(), |colour| colour, size);
+    let ms = canvas.still_ms() + time.unwrap_or_default().as_millis() as u64;
+    let squares: Vec<[f32; 3]> = (0..ACROSS * DOWN)
+        .map(|at| {
+            let point = Point {
+                x: (at % ACROSS) as f32,
+                y: (at / ACROSS) as f32,
+            };
+            canvas.at(at, point, ms).0.map(f32::from)
+        })
+        .collect();
+    rounded(width, height, |x, y| {
+        let place = |at: u32, of: u32, count: usize| {
+            let place = at as f32 / (of - 1).max(1) as f32 * (count - 1) as f32;
+            let first = (place as usize).min(count - 2);
+            (first, place - first as f32)
+        };
+        let ((column, right), (row, below)) = (place(x, width, ACROSS), place(y, height, DOWN));
+        let at = |down: usize, part: usize| {
+            let here = (row + down) * ACROSS + column;
+            squares[here][part] * (1.0 - right) + squares[here + 1][part] * right
+        };
+        std::array::from_fn(|part| (at(0, part) * (1.0 - below) + at(1, part) * below) as u8)
+    })
+}
+
+/// Half of a rainbow, as soft as on the drawings (`light_stage.rs`).
+fn rainbow((width, height): (u32, u32), time: Duration) -> Image {
+    if width == 0 || height == 0 {
+        return Image::default();
+    }
+    rounded(width, height, |x, y| {
+        let (across, down) = (x as f32 / width as f32, y as f32 / height as f32);
+        let turn = (0.5 - across * 0.45 - down * 0.06 + time.as_secs_f32() * 0.09).rem_euclid(1.0) * 6.0;
+        [0.0, 2.0, 4.0].map(|middle: f32| {
+            let far = (turn - middle).abs();
+            (88.0 + 160.0 * (2.0 - far.min(6.0 - far)).clamp(0.0, 1.0)) as u8
+        })
+    })
+}
+
+/// A picture whose corners are round.
+fn rounded(width: u32, height: u32, colour: impl Fn(u32, u32) -> [u8; 3]) -> Image {
+    let mut picture = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
+    let radius = (height as f32 * 0.1).clamp(3.0, 9.0);
+    // How far a pixel is into a corner's square, along one side.
+    let into = |at: u32, of: u32| (radius - (at.min(of - 1 - at) as f32 + 0.5)).max(0.0);
+    for (at, pixel) in picture.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (at as u32 % width, at as u32 / width);
+        let inside = (radius + 0.5 - into(x, width).hypot(into(y, height))).clamp(0.0, 1.0);
+        let [red, green, blue] = colour(x, y);
+        *pixel = Rgba8Pixel::new(red, green, blue, (inside * 255.0) as u8);
+    }
+    Image::from_rgba8(picture)
+}
+
 fn colour(colour: slint::Color) -> Colour {
     Colour([colour.red(), colour.green(), colour.blue()])
+}
+
+/// What an effect a device plays by itself gives each of so many points, `ms` after it began;
+/// `None`: nobody knows. `turn`: how long one round lasts, in ms; 0: as usual.
+pub fn on_keys(
+    effect: &str,
+    first: slint::Color,
+    direction: &str,
+    (across, down): (usize, usize),
+    ms: u64,
+    turn: u64,
+) -> Option<Vec<[u8; 3]>> {
+    let effect = match effect {
+        "off" | "breathing" | "cycle" | "wave" | "starlight" | "rain" => effect,
+        // Keys here and there, as somebody types.
+        "reactive" | "ripple" => "starlight",
+        _ => return None,
+    };
+    let mut paint = paint(effect, [colour(first), Colour::BLACK]);
+    if turn > 0 {
+        paint.period = turn as f32 / 1000.0;
+    }
+    if effect == "wave" {
+        paint.angle = match direction {
+            "left" => 180.0,
+            "up" => 270.0,
+            "down" => 90.0,
+            _ => 0.0,
+        };
+        if direction == "outwards" {
+            paint.kind = Kind::Circle;
+        }
+    }
+    Some(paint.picture(across, down, ms as f32 / 1000.0))
 }
 
 fn paint(effect: &str, [first, second]: [Colour; 2]) -> Paint {
@@ -90,6 +197,27 @@ fn paint(effect: &str, [first, second]: [Colour; 2]) -> Paint {
 }
 
 /// An effect of the engine, with its own colours and speed.
+/// The picture of an effect that does not move.
+pub fn still(effect: &Effect) -> Image {
+    picture(&of(effect), 120, 54, Some(Duration::ZERO))
+}
+
+/// Still colours, side by side.
+pub fn colours(colours: &[Colour]) -> Image {
+    let last = colours.len().saturating_sub(1).max(1) as f32;
+    let paint = Paint {
+        kind: if colours.is_empty() { Kind::Off } else { Kind::Gradient },
+        stops: (0u8..)
+            .zip(colours)
+            .map(|(at, &Colour(colour))| (f32::from(at) / last, colour))
+            .collect(),
+        period: 4.0,
+        angle: 0.0,
+        reverse: false,
+    };
+    picture(&paint, 120, 54, None)
+}
+
 fn of(effect: &Effect) -> Paint {
     let kind = match effect.motion {
         Motion::Gradient => Kind::Gradient,
@@ -98,6 +226,8 @@ fn of(effect: &Effect) -> Paint {
         Motion::Wave => Kind::Wave,
         Motion::Circle => Kind::Circle,
         Motion::Spiral => Kind::Spiral,
+        // Every colour at once: the keys themselves, as they light up.
+        Motion::Stars if effect.stops.len() > 4 => Kind::Keys,
         Motion::Stars => Kind::Stars,
         Motion::Spectrum => Kind::Spectrum,
         Motion::Mirror | Motion::Clip => Kind::Mirror,
@@ -146,17 +276,8 @@ fn picture(paint: &Paint, width: u32, height: u32, time: Option<Duration>) -> Im
         return Image::default();
     }
     let time = begins(paint) + time.unwrap_or_default().as_secs_f32();
-    let mut picture = SharedPixelBuffer::<Rgba8Pixel>::new(width, height);
     let pixels = paint.picture(width as usize, height as usize, time);
-    let radius = (height as f32 * 0.1).clamp(3.0, 9.0);
-    // How far a pixel is into a corner's square, along one side.
-    let into = |at: u32, of: u32| (radius - (at.min(of - 1 - at) as f32 + 0.5)).max(0.0);
-    for (at, (pixel, [red, green, blue])) in picture.make_mut_slice().iter_mut().zip(pixels).enumerate() {
-        let (x, y) = (at as u32 % width, at as u32 / width);
-        let inside = (radius + 0.5 - into(x, width).hypot(into(y, height))).clamp(0.0, 1.0);
-        *pixel = Rgba8Pixel::new(red, green, blue, (inside * 255.0) as u8);
-    }
-    Image::from_rgba8(picture)
+    rounded(width, height, |x, y| pixels[(y * width + x) as usize])
 }
 
 /// The effects some makers only number (`LogitechText.effect`), as near as their names tell; empty:

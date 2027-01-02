@@ -3,14 +3,16 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use rigsapp_core::device_db::DeviceDb;
 use rigsapp_devices::apply::{self, Applied, Outcome, PartReport};
 use rigsapp_devices::keyboard;
+use rigsapp_devices::lighting;
 use rigsapp_devices::open::Family;
-use rigsapp_devices::profiles;
+use rigsapp_devices::profiles::{self, Profile};
 use rigsapp_ipc::pipe::ClientId;
 use rigsapp_ipc::protocol::{PartOutcome, PartResult, ReplyBody};
 
 use crate::app::{Notice, Wake};
 use crate::devices::DeviceQueue;
 use crate::log;
+use crate::room::Step;
 use crate::words::{self, pick};
 
 /// Who asked for a profile.
@@ -79,6 +81,10 @@ pub enum Shows {
 pub struct ProfilesMenu {
     /// The profiles' names, sorted.
     pub names: Vec<String>,
+    /// For each of them, the colours it puts on the devices, from left to right.
+    pub lights: Vec<Vec<[u8; 3]>>,
+    /// For each of them, the games it is applied for by itself.
+    pub games: Vec<Vec<String>>,
     pub active: Option<String>,
     /// The profiles cannot be listed: why.
     pub error: Option<String>,
@@ -196,8 +202,8 @@ impl Profiles {
 
     /// What the devices' thread finished since the last call: the replies to send, and what
     /// to tell the user (the menu's choices and the restores; a client shows its own result),
-    /// and what the devices show since.
-    pub fn take_finished(&self) -> (Vec<Reply>, Vec<Notice>, Shows) {
+    /// and what the devices show since. `room`: what the profiles set of it.
+    pub fn take_finished(&self, room: &mut Vec<Step>) -> (Vec<Reply>, Vec<Notice>, Shows) {
         let mut replies = Vec::new();
         let mut notices = Vec::new();
         let mut shows = Shows::AsBefore;
@@ -210,11 +216,14 @@ impl Profiles {
                         Asker::Client(client, _) => format!("client {}", client.0),
                     };
                     match &result {
-                        Ok(applied) => log::line(format_args!(
-                            "Profile {} applied (from {by}): {}.",
-                            applied.profile,
-                            summary(applied)
-                        )),
+                        Ok(applied) => {
+                            room.push(Step::Keep(applied.room.clone()));
+                            log::line(format_args!(
+                                "Profile {} applied (from {by}): {}.",
+                                applied.profile,
+                                summary(applied)
+                            ));
+                        }
                         Err(error) => log::line(format_args!("Profile {name} not applied (from {by}): {error}")),
                     }
                     match asker {
@@ -284,14 +293,49 @@ impl Profiles {
     }
 }
 
+/// The colours of the first keyboard a profile lights: those of what moves on most of its keys,
+/// or those it stands still with.
+fn lights(profile: &Profile) -> Vec<[u8; 3]> {
+    const MOST: usize = 8;
+    let moving = profile
+        .devices
+        .values()
+        .filter_map(|device| device.effects.layers.iter().max_by_key(|layer| layer.keys.len()));
+    let still = || {
+        let device = profile.devices.values().find(|device| !device.colours.is_empty())?;
+        let mut colours: Vec<[u8; 3]> = Vec::new();
+        for (_, colour) in &device.colours {
+            if let Some(colour) = lighting::rgb(colour).filter(|colour| !colours.contains(colour)) {
+                colours.push(colour);
+            }
+        }
+        Some(colours)
+    };
+    let mut colours: Vec<[u8; 3]> = moving
+        .map(|layer| layer.effect.stops.iter().map(|stop| stop.colour.0).collect())
+        .find(|colours: &Vec<_>| !colours.is_empty())
+        .or_else(still)
+        .unwrap_or_default();
+    colours.truncate(MOST);
+    colours
+}
+
 /// The "Profiles" submenu, as the files are now.
 pub fn menu() -> ProfilesMenu {
     match profiles::list() {
-        Ok(listed) => ProfilesMenu {
-            names: listed.into_iter().map(|listed| listed.name).collect(),
-            active: active(),
-            error: None,
-        },
+        Ok(listed) => {
+            let mut menu = ProfilesMenu {
+                active: active(),
+                ..ProfilesMenu::default()
+            };
+            for one in listed {
+                let profile = one.profile.unwrap_or_default();
+                menu.lights.push(lights(&profile));
+                menu.games.push(profile.programs);
+                menu.names.push(one.name);
+            }
+            menu
+        }
         Err(error) => ProfilesMenu {
             error: Some(error.to_string()),
             ..ProfilesMenu::default()
@@ -412,6 +456,7 @@ mod tests {
 
     fn applied() -> Applied {
         Applied {
+            room: rigsapp_devices::apply::Room::default(),
             profile: "jeu".to_owned(),
             parts: vec![
                 apply::PartReport {
@@ -428,6 +473,14 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn a_profile_shows_the_colours_it_puts_on_the_keys() {
+        let of = |text: &str| lights(&Profile::parse(text).expect("a profile"));
+        assert!(of("").is_empty());
+        let still = of("[device.k70]\ncolours = [[\"all\", \"202020\"], [\"z\", \"FF0000\"], [\"q\", \"FF0000\"]]");
+        assert_eq!(still, [[0x20; 3], [0xFF, 0, 0]]);
     }
 
     #[test]
@@ -478,7 +531,7 @@ mod tests {
         let menu = ProfilesMenu {
             names: vec!["FPS".to_owned(), "work".to_owned()],
             active: Some("fps".to_owned()),
-            error: None,
+            ..ProfilesMenu::default()
         };
         assert!(menu.is_active("FPS"));
         assert!(!menu.is_active("work"));

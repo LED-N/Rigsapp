@@ -1,6 +1,6 @@
 //! What the menu is painted on: smooth shapes, the icons (`icons/*.svg`, of the same family as
-//! those of Rigsapp's window) and the devices' pictures, in memory. No Win32 and no text: that
-//! is Windows' (`win32.rs`).
+//! those of Rigsapp's window), the devices' pictures and the outlines of the letters
+//! (`letters.rs`), in memory. No Win32.
 
 use rigsapp_core::device_pictures::Picture;
 
@@ -9,6 +9,8 @@ pub type Colour = [u8; 3];
 
 /// Lines a pixel is cut in to smooth an edge; along a line it is exact.
 const CUTS: u32 = 5;
+/// The same for letters, whose thin lines show every step.
+const LETTER_CUTS: u32 = 12;
 /// The side of the icons' own drawing.
 const ICON_UNITS: f32 = 256.0;
 
@@ -35,9 +37,10 @@ impl Area {
     }
 }
 
-type Point = (f32, f32);
+pub type Point = (f32, f32);
 
 /// Rows from the top, four bytes per pixel (blue, green, red, unused), as Windows' bitmaps.
+#[derive(Clone)]
 pub struct Canvas {
     width: i32,
     height: i32,
@@ -98,27 +101,41 @@ impl Canvas {
 
     /// The inside of closed shapes, one path: where they turn against one another, a hole.
     fn fill(&mut self, shapes: &[Vec<Point>], colour: Colour, opacity: f32) {
+        self.fill_finely(shapes, colour, opacity, CUTS);
+    }
+
+    /// The outlines of letters.
+    pub fn letters(&mut self, shapes: &[Vec<Point>], colour: Colour, opacity: f32) {
+        self.fill_finely(shapes, colour, opacity, LETTER_CUTS);
+    }
+
+    fn fill_finely(&mut self, shapes: &[Vec<Point>], colour: Colour, opacity: f32, cuts: u32) {
         let points = || shapes.iter().flatten();
         let low = points().map(|p| p.1).fold(f32::INFINITY, f32::min);
         let high = points().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
+        let left = points().map(|p| p.0).fold(f32::INFINITY, f32::min);
+        let right = points().map(|p| p.0).fold(f32::NEG_INFINITY, f32::max);
         if low >= high {
             return;
         }
         let first = (low.floor() as i32).max(0);
         let last = (high.ceil() as i32).min(self.height);
-        let mut covered = vec![0.0_f32; self.width as usize];
+        // Only the columns they may cover.
+        let start = (left.floor() as i32).clamp(0, self.width);
+        let end = (right.ceil() as i32).clamp(start, self.width);
+        let mut covered = vec![0.0_f32; (end - start) as usize];
         let mut crossings: Vec<(f32, i32)> = Vec::new();
         for y in first..last {
             covered.fill(0.0);
-            for cut in 0..CUTS {
-                let at = y as f32 + (cut as f32 + 0.5) / CUTS as f32;
+            for cut in 0..cuts {
+                let at = y as f32 + (cut as f32 + 0.5) / cuts as f32;
                 crossings.clear();
                 for shape in shapes {
                     let next = shape.iter().cycle().skip(1);
                     for (&(x1, y1), &(x2, y2)) in shape.iter().zip(next) {
                         if (y1 <= at) != (y2 <= at) {
                             let x = x1 + (at - y1) / (y2 - y1) * (x2 - x1);
-                            crossings.push((x, if y1 < y2 { 1 } else { -1 }));
+                            crossings.push((x - start as f32, if y1 < y2 { 1 } else { -1 }));
                         }
                     }
                 }
@@ -127,14 +144,60 @@ impl Canvas {
                 for pair in crossings.windows(2) {
                     turns += pair[0].1;
                     if turns != 0 {
-                        cover(&mut covered, pair[0].0, pair[1].0);
+                        cover(&mut covered, pair[0].0, pair[1].0, cuts);
                     }
                 }
             }
-            for (x, &part) in covered.iter().enumerate() {
+            for (x, &part) in (start..).zip(&covered) {
                 if part > 0.0 {
-                    self.mix(x as i32, y, colour, opacity * part);
+                    self.mix(x, y, colour, opacity * part);
                 }
+            }
+        }
+    }
+
+    /// A line `thick` pixels wide through these points, which go from left to right.
+    pub fn line(&mut self, points: &[Point], thick: f32, colour: Colour) {
+        // Measured up and down, a slope is as thick as the rest.
+        let edge = |side: f32| {
+            points.iter().enumerate().map(move |(at, &(x, y))| {
+                let (before, after) = (points[at.saturating_sub(1)], points[(at + 1).min(points.len() - 1)]);
+                let slope = (after.1 - before.1) / (after.0 - before.0).max(0.001);
+                (x, y + side * thick / 2.0 * (1.0 + slope * slope).sqrt())
+            })
+        };
+        let shape: Vec<Point> = edge(-1.0).chain(edge(1.0).rev()).collect();
+        self.fill_finely(&[shape], colour, 1.0, LETTER_CUTS);
+    }
+
+    /// A rounded rectangle whose colours go from left to right.
+    pub fn strip(&mut self, area: Area, radius: f32, colours: &[Colour]) {
+        let Some((&first, &last)) = colours.first().zip(colours.last()) else {
+            return;
+        };
+        let mut shape = Self::new(area.width, area.height, [0; 3]);
+        let whole = Area { x: 0, y: 0, ..area };
+        shape.block(whole, radius, [0xFF; 3], 1.0);
+        for x in 0..area.width {
+            let along = (x as f32 + 0.5) / area.width as f32 * (colours.len() - 1) as f32;
+            let at = along as usize;
+            let (from, to) = (
+                colours.get(at).copied().unwrap_or(first),
+                colours.get(at + 1).copied().unwrap_or(last),
+            );
+            let colour = between(from, to, along - at as f32);
+            for y in 0..area.height {
+                let seen = shape.bgra[((y * area.width + x) * 4) as usize];
+                self.mix(area.x + x, area.y + y, colour, f32::from(seen) / 255.0);
+            }
+        }
+    }
+
+    /// All of it below `top` back towards `colour`: `seen` of it is left.
+    pub fn fade(&mut self, top: i32, colour: Colour, seen: f32) {
+        for y in top.max(0)..self.height {
+            for x in 0..self.width {
+                self.mix(x, y, colour, 1.0 - seen);
             }
         }
     }
@@ -152,27 +215,6 @@ impl Canvas {
                 *point = (x as f32 + point.0 * scale, y as f32 + point.1 * scale);
             }
             self.fill(&shapes, colour, opacity * own);
-        }
-    }
-
-    /// A light in the middle of `area`, gone at its edges.
-    pub fn glow(&mut self, area: Area, colour: Colour, opacity: f32) {
-        let half = (area.width as f32 / 2.0, area.height as f32 / 2.0);
-        for y in 0..area.height {
-            for x in 0..area.width {
-                let across = (x as f32 + 0.5 - half.0) / half.0.max(1.0);
-                let down = (y as f32 + 0.5 - half.1) / half.1.max(1.0);
-                let left = (1.0 - (across * across + down * down)).max(0.0);
-                self.mix(area.x + x, area.y + y, colour, opacity * left * left);
-            }
-        }
-    }
-
-    /// A square image whose colours are not premultiplied (`icon.rs`), at its own size.
-    pub fn straight(&mut self, rgba: &[u8], side: i32, left: i32, top: i32) {
-        for (at, pixel) in (0..).zip(rgba.chunks_exact(4)) {
-            let colour = [pixel[0], pixel[1], pixel[2]];
-            self.mix(left + at % side, top + at / side, colour, f32::from(pixel[3]) / 255.0);
         }
     }
 
@@ -206,8 +248,14 @@ impl Canvas {
     }
 }
 
+/// `part` of the way from `from` to `to`.
+pub fn between(from: Colour, to: Colour, part: f32) -> Colour {
+    let mix = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * part).round() as u8;
+    [mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])]
+}
+
 /// Adds the part of each pixel between `from` and `to`, for one cut.
-fn cover(covered: &mut [f32], from: f32, to: f32) {
+fn cover(covered: &mut [f32], from: f32, to: f32, cuts: u32) {
     let from = from.max(0.0);
     let to = to.min(covered.len() as f32);
     if to <= from {
@@ -217,7 +265,7 @@ fn cover(covered: &mut [f32], from: f32, to: f32) {
     let last = (to.ceil() as usize).min(covered.len());
     for (at, part) in covered[first..last].iter_mut().enumerate() {
         let pixel = (first + at) as f32;
-        *part += (to.min(pixel + 1.0) - from.max(pixel)) / CUTS as f32;
+        *part += (to.min(pixel + 1.0) - from.max(pixel)) / cuts as f32;
     }
 }
 

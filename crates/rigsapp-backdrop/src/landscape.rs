@@ -50,6 +50,8 @@ impl Colours {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scene {
     Mountains(Colours),
+    /// The colour of the device shown, behind its page: a wall lit from its top left.
+    Wall(Wall),
     Plain,
     /// One dark colour, everywhere.
     Black,
@@ -59,6 +61,13 @@ pub enum Scene {
         height: u32,
         pixels: Vec<u8>,
     },
+}
+
+/// A wall and the light on it: red, green and blue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Wall {
+    pub paint: [u8; 3],
+    pub light: [u8; 3],
 }
 
 /// Which page it is behind.
@@ -569,6 +578,11 @@ fn drawn(scene: &Scene, behind: Behind, width: usize, height: usize) -> Canvas {
     match scene {
         Scene::Mountains(colours) if behind == Behind::Page => mountains(&palette(*colours).deeper(), width, height),
         Scene::Mountains(colours) => mountains(&palette(*colours), width, height),
+        Scene::Wall(of) => Canvas {
+            width,
+            height,
+            pixels: vec![of.paint.map(f32::from); width * height],
+        },
         Scene::Plain => plain(width, height),
         Scene::Black => Canvas {
             width,
@@ -662,6 +676,9 @@ pub fn paint(scene: &Scene, behind: Behind, width: u32, height: u32, scale: f32)
     if *scene == Scene::Black {
         // The very same everywhere: no grain.
         return BLACK.map(|channel| channel as u8).repeat(width * height);
+    }
+    if let Scene::Wall(of) = scene {
+        return wall(*of, width, height, scale);
     }
     match behind {
         Behind::Home => home(scene, width, height, scale),
@@ -784,6 +801,34 @@ fn home(scene: &Scene, width: usize, height: usize, scale: f32) -> Vec<u8> {
         for x in 0..width {
             let x = (x as f32 + 0.5) / scale;
             grain.put(mix(seen(x, y), INK, dark(&strengths, x, y)), &mut out);
+        }
+    }
+    out
+}
+
+/// What the far end of a wall fades into.
+const SHADE: Rgb = [21.0, 20.0, 22.0];
+
+fn wall(Wall { paint, light }: Wall, width: usize, height: usize, scale: f32) -> Vec<u8> {
+    let paint = paint.map(f32::from);
+    let lit = mix(paint, light.map(f32::from), 0.15);
+    let dark = mix(SHADE, paint, 0.42);
+    let (wide, high) = (width as f32 / scale, height as f32 / scale);
+    // Beyond the middle of a window of the usual size, it is half way to the dark.
+    let (reach, drop) = (1500.0_f32.max(wide * 1.27), 1060.0_f32.max(high * 1.32));
+    let mut grain = Grain(Chance(4244));
+    let mut out = Vec::with_capacity(width * height * 3);
+    for y in 0..height {
+        let down = ((y as f32 + 0.5) / scale + 0.06 * high) / drop;
+        for x in 0..width {
+            let across = ((x as f32 + 0.5) / scale - 0.2 * wide) / reach;
+            let far = across.hypot(down).min(1.0) * 2.0;
+            let colour = if far < 1.0 {
+                mix(lit, paint, far)
+            } else {
+                mix(paint, dark, far - 1.0)
+            };
+            grain.put(colour, &mut out);
         }
     }
     out

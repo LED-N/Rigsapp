@@ -6,10 +6,10 @@ use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, Image, Timer, TimerMode};
 
-use crate::light_stage::{Device, FRAME, Painter, Shown};
+use crate::light_stage::{FRAME, Painter, Shown};
+use crate::rig::{self, Rig};
 use crate::view::gear::kind_of;
-use crate::view::stage::{self, Stage};
-use crate::{AppWindow, Controller, LitPlace, Paint, drawings, sprites};
+use crate::{AppWindow, Controller, LitPlace, Paint, drawings};
 
 /// The kinds of `drawings/`.
 const KINDS: [&str; 6] = ["mouse", "keyboard", "headset", "webcam", "microphone", "gamepad"];
@@ -27,28 +27,14 @@ pub fn drawing(id: &str, kind: Option<&str>, name: &str) -> &'static drawings::M
         .expect("the drawing of any device")
 }
 
-/// A device of the scene.
-pub struct Drawn {
-    pub id: String,
-    pub model: &'static drawings::Model,
-    /// See [`stage::Item::share`].
-    pub share: f32,
-}
-
-#[derive(Clone, Copy)]
-pub enum Layout {
-    /// On a desk, a single row drawn this many times as large.
-    Desk(f32),
-    /// Lamps of a room: from its ceiling, on its wall, on its floor.
-    Room,
-}
-
 pub struct LitScene {
     /// The room the page gives it, in the window's units.
     pub width: f32,
-    stage: Stage,
-    /// What `painter` was made for: a width in pixels, and the devices' names and drawings.
-    made_for: (usize, Vec<(String, &'static str)>),
+    /// How many units of the scene fill it.
+    of: f32,
+    places: Vec<LitPlace>,
+    /// What `painter` was made for: a width in pixels, and what is on the scene.
+    made_for: (usize, Vec<String>),
     painter: Option<Painter>,
     /// When the lights began, and when the last picture was made.
     began: Instant,
@@ -61,7 +47,8 @@ impl Default for LitScene {
         let now = Instant::now();
         Self {
             width: 0.0,
-            stage: Stage::default(),
+            of: rig::WIDTH,
+            places: Vec::new(),
             made_for: Default::default(),
             painter: None,
             began: now,
@@ -72,85 +59,64 @@ impl Default for LitScene {
 }
 
 impl LitScene {
-    /// Puts the devices in their places. Its
-    /// new height, once drawn again: they or the room changed.
-    pub fn lay_out(&mut self, window: &AppWindow, drawn: Vec<Drawn>, layout: Layout) -> Option<f32> {
+    /// A scene this many units wide.
+    pub fn of(units: f32) -> Self {
+        Self {
+            of: units,
+            ..Self::default()
+        }
+    }
+
+    /// Paints the scene `build` makes at this many pixels for one of its units, once it or the
+    /// room changed: its new height. `names`: what is on it, to tell it from the last one.
+    pub fn lay_out(
+        &mut self,
+        window: &AppWindow,
+        names: Vec<String>,
+        build: impl FnOnce(&Paint, f32) -> Option<Rig>,
+    ) -> Option<f32> {
         if self.width <= 0.0 {
             return None;
         }
         let scale = window.window().scale_factor();
-        let made_for = (
-            (self.width * scale).round() as usize,
-            drawn.iter().map(|one| (one.id.clone(), one.model.id)).collect(),
-        );
+        let made_for = ((self.width * scale).round() as usize, names);
         if self.painter.is_some() && self.made_for == made_for {
             return None;
         }
-        let (stage, stands): (Stage, Vec<bool>) = match layout {
-            Layout::Desk(alone) => {
-                let items: Vec<stage::Item> = (drawn.iter())
-                    .map(|Drawn { model, share, .. }| stage::Item {
-                        lies: matches!(model.kind, "mouse" | "keyboard"),
-                        shape: (model.width, model.height),
-                        share: *share,
-                    })
-                    .collect();
-                let stage = stage::arrange(&items, self.width, alone);
-                (stage, items.iter().map(|item| !item.lies).collect())
-            }
-            Layout::Room => {
-                let lamps: Vec<stage::Lamp> = (drawn.iter())
-                    .map(|Drawn { model, .. }| stage::Lamp {
-                        spot: match model.id {
-                            "any-lamp-table" | "any-lamp-floor" | "any-lamp-bar" => stage::Spot::Floor,
-                            "any-lamp-strip" | "any-lamp-panels" => stage::Spot::Wall,
-                            _ => stage::Spot::Ceiling,
-                        },
-                        shape: (model.width, model.height),
-                    })
-                    .collect();
-                let stands = lamps.iter().map(|lamp| lamp.spot == stage::Spot::Floor);
-                (stage::hang(&lamps, self.width), stands.collect())
-            }
-        };
-        let pixels = |length: f32| (length * scale).round() as usize;
-        let paint = window.global::<Paint>();
-        let mut devices = Vec::new();
-        for ((stands, Drawn { model, .. }), place) in stands.into_iter().zip(&drawn).zip(&stage.places) {
-            devices.push(Device {
-                left: pixels(place.x),
-                top: pixels(place.y),
-                drawing: sprites::unlit(&paint, model.id, pixels(place.width) as i32)?,
-                stands,
-            });
-        }
-        let mut painter = Painter::new(made_for.0, pixels(stage.height), pixels(stage.edge), scale, devices);
+        let share = self.width / self.of;
+        let mut rig = build(&window.global::<Paint>(), share * scale)?;
+        self.places = std::mem::take(&mut rig.places)
+            .into_iter()
+            .map(|place| LitPlace {
+                x: place.x * share,
+                y: place.y * share,
+                width: place.width * share,
+                height: place.height * share,
+                name_width: place.name_width * share,
+            })
+            .collect();
+        let height = rig.size.1 as f32 / scale;
+        let mut painter = Painter::new(rig);
         if let Some(before) = &self.painter
             && self.made_for.1 == made_for.1
         {
             painter.go_on_from(before);
         }
         self.painter = Some(painter);
-        self.stage = stage;
         self.made_for = made_for;
-        Some(self.stage.height)
+        Some(height)
     }
 
     /// Where each device is, in their order.
-    pub fn places(&self) -> impl Iterator<Item = LitPlace> {
-        self.stage.places.iter().map(|place| LitPlace {
-            x: place.x,
-            y: place.y,
-            width: place.width,
-            height: place.height,
-            name_width: place.name_width,
-        })
+    pub fn places(&self) -> &[LitPlace] {
+        &self.places
     }
 
     /// The page closed: everything goes, but its width.
     pub fn leave(&mut self) {
         *self = Self {
             width: self.width,
+            of: self.of,
             ..Self::default()
         };
     }

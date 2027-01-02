@@ -2,6 +2,8 @@
 
 import { BrandedName } from "brands.slint";
 import { Theme } from "theme.slint";
+import { Look } from "look.slint";
+import { Motion } from "motion.slint";
 import { LineEdit } from "field.slint";
 import { Glyph } from "glyph.slint";
 
@@ -25,6 +27,13 @@ component Hit {
     in property <bool> aimed;
     callback chosen();
     callback pointed();
+    // One after the other.
+    in property <int> place;
+    property <float> here;
+    init => { root.here = 1; }
+    animate here { delay: Motion.awake ? root.place * 18ms : 0ms; duration: Motion.awake ? 260ms : 0ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    property <length> under: round((1 - root.here) * 14px / 1phx) * 1phx;
+    opacity: root.here;
 
     height: 44px;
     accessible-role: button;
@@ -40,6 +49,8 @@ component Hit {
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
+        padding-top: root.under;
+        padding-bottom: -root.under;
         spacing: 12px;
         VerticalLayout {
             alignment: center;
@@ -82,7 +93,9 @@ export component SearchPanel {
 
     function take(index: int) {
         if (index >= 0 && index < Search.hits.length) {
+            Motion.keep(Look.open-menu, 66px);
             root.go(Search.hits[index].page, Search.hits[index].section);
+            Motion.found = Motion.awake;
             Search.open = false;
         }
     }
@@ -100,8 +113,13 @@ export component SearchPanel {
         }
     }
     Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: 72px;
+        property <float> here;
+        init => { self.here = 1; }
+        animate here { duration: Motion.awake ? 240ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        opacity: self.here;
+        x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
+        // In whole points of the screen: between two of them, a line of what was there before would stay.
+        y: round((72px - (1 - self.here) * 14px) / 1phx) * 1phx;
         width: min(560px, parent.width - 40px);
         height: inside.preferred-height;
         border-radius: 6px;
@@ -146,6 +164,7 @@ export component SearchPanel {
             if Search.hits.length > 0: VerticalLayout {
                 for hit[index] in Search.hits: Hit {
                     hit: hit;
+                    place: index;
                     aimed: index == root.aimed;
                     pointed => {
                         root.aimed = index;

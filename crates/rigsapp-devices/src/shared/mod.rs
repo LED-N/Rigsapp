@@ -353,6 +353,7 @@ fn given_profile(profile: &Profile, db: &DeviceDb) -> Profile {
         }
     }
     given.microphone = given.microphone.filter(|voice| is_name(&voice.preset));
+    given.webcam = given.webcam.filter(|webcam| webcam.background != "own");
     given
 }
 

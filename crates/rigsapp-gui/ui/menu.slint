@@ -1,6 +1,7 @@
 // The menus of the window: what opens under a button, a link or a list.
 
 import { Theme } from "theme.slint";
+import { Motion } from "motion.slint";
 import { Icon } from "widgets.slint";
 
 // The window's own frame: its title bar is drawn by the window (app.slint).
@@ -30,6 +31,9 @@ export component MenuRow {
     callback clicked();
 
     property <bool> aimed: MenuState.aimed == root.place;
+    property <float> here;
+    opacity: root.here;
+    animate here { delay: Motion.awake ? min(root.place, 20) * 10ms : 0ms; duration: Motion.awake ? 160ms : 0ms; }
     height: 30px;
     accessible-role: list-item;
     accessible-label: root.title;
@@ -47,6 +51,7 @@ export component MenuRow {
         }
     }
     init => {
+        root.here = 1;
         if (self.aimed) {
             MenuState.ready = self.enabled;
         }
@@ -147,6 +152,13 @@ export component DropMenu {
         close-policy: close-on-click-outside;
 
         Rectangle {
+            property <float> here;
+            init => { self.here = 1; }
+            animate here { duration: Motion.awake ? 180ms : 0ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+            opacity: self.here;
+            // In whole points of the screen: between two of them, a line of what was there before would stay.
+            y: round((1 - self.here) * (root.upward ? 8px : -8px) / 1phx) * 1phx;
+            height: parent.height;
             background: Theme.panel;
             border-radius: Theme.radius;
             border-width: 1px;

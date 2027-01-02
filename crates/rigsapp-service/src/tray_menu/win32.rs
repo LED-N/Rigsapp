@@ -1,10 +1,14 @@
-//! The tray menu's window: shows what `drawn.rs` paints, and writes its texts.
+//! The tray menu's window: shows what `drawn.rs` paints, and moves it.
 //!
 //! FFI module: one of the few places allowed to use `unsafe` (principle 3).
 //!
 //! It lives only while the menu is open, on the tray's thread, whose messages it goes on
 //! handling, as Windows' own menus do. It closes on a choice, on Escape and as soon as another
 //! window comes forward: nothing is hooked, nothing watches the pointer elsewhere.
+//!
+//! A timer runs only while something moves: the menu as it opens, a page that takes the place of
+//! another, the line of the user's voice while they speak. None of it where Windows is asked to
+//! show no animation.
 
 #![allow(unsafe_code)]
 
@@ -12,6 +16,7 @@ use std::cell::RefCell;
 use std::io;
 use std::mem;
 use std::ptr;
+use std::time::{Duration, Instant};
 
 use rigsapp_core::wide;
 use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -20,10 +25,10 @@ use windows_sys::Win32::Graphics::Dwm::{
 };
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BeginPaint, BitBlt, CLEARTYPE_QUALITY, CreateCompatibleDC, CreateDIBSection,
-    CreateFontW, CreateSolidBrush, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_CENTER, DT_END_ELLIPSIS, DT_NOPREFIX, DT_RIGHT,
-    DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, EndPaint, FW_NORMAL, FW_SEMIBOLD, FrameRect,
-    GetMonitorInfoW, HBITMAP, HDC, HFONT, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
-    PAINTSTRUCT, SRCCOPY, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    CreateFontW, CreateSolidBrush, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_END_ELLIPSIS, DT_NOPREFIX, DT_RIGHT,
+    DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW, EndPaint, FW_MEDIUM, FrameRect, GetMonitorInfoW,
+    HBITMAP, HDC, HFONT, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, PAINTSTRUCT, SRCCOPY,
+    SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Accessibility::NotifyWinEvent;
@@ -35,20 +40,39 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CS_DROPSHADOW, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EVENT_OBJECT_FOCUS, GetMessageW,
-    HWND_TOPMOST, IDC_ARROW, LoadCursorW, MSG, OBJID_CLIENT, PostMessageW, PostQuitMessage, RegisterClassW, SW_SHOW,
-    SWP_NOACTIVATE, SetForegroundWindow, SetWindowPos, SetWindowTextW, ShowWindow, TranslateMessage, WA_INACTIVE,
-    WM_ACTIVATE, WM_CHAR, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NULL, WM_PAINT,
-    WM_RBUTTONUP, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    HWND_TOPMOST, IDC_ARROW, KillTimer, LWA_ALPHA, LoadCursorW, MSG, OBJID_CLIENT, PostMessageW, PostQuitMessage,
+    RegisterClassW, SPI_GETCLIENTAREAANIMATION, SW_SHOW, SWP_NOACTIVATE, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, SystemParametersInfoW,
+    TranslateMessage, WA_INACTIVE, WM_ACTIVATE, WM_CHAR, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_NULL, WM_PAINT, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-use super::drawn::{self, Align, Font as Face, Text};
+use super::drawn::{self, Align, Moment, Text, eased};
 use super::paint::{Canvas, Colour};
-use super::{Act, Entry, ROW, Session, scaled};
+use super::{Act, Entry, ROW, Session, Voice, scaled};
 use crate::log;
 
-/// The texts' sizes at 100 %, in pixels.
+/// What [`Menu::choice`] returns when something the menu shows changed ([`changed`]).
+pub const READ_AGAIN: usize = usize::MAX;
+
+/// The size at 100 % of the texts left to Windows, in pixels.
 const TEXT_SIZE: i32 = 13;
-const SMALL_SIZE: i32 = 12;
+
+const TIMER: usize = 1;
+/// Between two drawings, in milliseconds: of a movement, then of the line of the voice alone.
+const QUICK: u32 = 15;
+const SLOW: u32 = 33;
+/// How long the menu takes to open, and one page to take the place of another.
+const TURN: Duration = Duration::from_millis(260);
+/// The colour of a tile, on its way to another one.
+const SLIDE: Duration = Duration::from_millis(220);
+/// Until the gauges are full.
+const FILL: Duration = Duration::from_millis(1000);
+/// How far under its place the menu starts, at 100 %.
+const RISE: i32 = 20;
+/// The line of a voice that says nothing: not quite flat.
+const QUIET: f32 = 0.08;
 
 /// As Windows writes colours: blue first.
 fn colour_ref([r, g, b]: Colour) -> COLORREF {
@@ -57,6 +81,7 @@ fn colour_ref([r, g, b]: Colour) -> COLORREF {
 
 /// The menu open on this thread.
 struct Open {
+    window: HWND,
     session: Session,
     look: Look,
     /// Where the icon was clicked: the menu grows from there, away from the taskbar.
@@ -70,9 +95,25 @@ struct Open {
     scrolled: i32,
     /// The pointer where it last was: opening the menu under it is not a move.
     pointer: Option<(i32, i32)>,
-    /// Where a click opened or closed a group: the rows moved, and a second click there, the
-    /// pointer still, is for that group again, not for what came under it.
-    unfolded: Option<(i32, i32)>,
+    /// When it opened.
+    since: Instant,
+    /// A page takes the place of another: since when, from the right or not, and the height of
+    /// the one it replaces.
+    turn: Option<(Instant, bool, i32)>,
+    /// The tile that was on before, and since when another one is.
+    slide: Option<(Instant, usize)>,
+    /// How loud the line of the voice is, from 0 to 1, and how loud the voice is.
+    loud: f32,
+    heard: f32,
+    /// How long that line has moved, in seconds, and when it last did.
+    waved: f32,
+    ticked: Instant,
+    /// What the timer waits between two drawings; 0: it does not run.
+    timer: u32,
+    /// Everything but the line of the voice, as long as nothing else changes.
+    drawn: Option<drawn::Page>,
+    /// Windows is asked to show no animation.
+    calm: bool,
     /// Set when the menu is over: the choice, 0 for none.
     over: Option<usize>,
 }
@@ -96,11 +137,14 @@ impl Menu {
     pub fn show(&self, entries: Vec<Entry>) {
         OPEN.with_borrow_mut(|open| {
             if let Some(open) = open {
+                let before = open.session.tile_on();
                 open.session.show(entries);
+                open.slide_from(before);
             }
         });
         arrange(self.0);
         told(self.0);
+        animate(self.0);
     }
 
     fn create(session: Session, anchor: POINT) -> io::Result<Self> {
@@ -124,7 +168,7 @@ impl Menu {
         // at the anchor, so that Windows gives it the scale of that screen.
         let window = unsafe {
             CreateWindowExW(
-                WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_LAYERED,
                 class.as_ptr(),
                 class.as_ptr(),
                 WS_POPUP,
@@ -145,6 +189,7 @@ impl Menu {
         // SAFETY: our own window, alive.
         let dpi = i32::try_from(unsafe { GetDpiForWindow(window) }).unwrap_or(96).max(96);
         let mut open = Open {
+            window,
             session,
             look: Look::new(dpi, dress(window))?,
             anchor,
@@ -152,7 +197,16 @@ impl Menu {
             size: (0, 0),
             scrolled: 0,
             pointer: None,
-            unfolded: None,
+            since: Instant::now(),
+            turn: None,
+            slide: None,
+            loud: QUIET,
+            heard: 0.0,
+            waved: 0.0,
+            ticked: Instant::now(),
+            timer: 0,
+            drawn: None,
+            calm: !animations(),
             towards: (false, false),
             over: None,
         };
@@ -163,6 +217,7 @@ impl Menu {
         );
         OPEN.with_borrow_mut(|cell| *cell = Some(open));
         arrange(window);
+        animate(window);
         // SAFETY: our own window. In the foreground, it learns when the user goes elsewhere; the
         // click on the icon gives this process the right to come forward.
         unsafe {
@@ -179,6 +234,8 @@ impl Menu {
             let over = OPEN.with_borrow_mut(|open| match open {
                 // Dismissed: said again to whoever asks again.
                 Some(open) if open.over == Some(0) => Some(0),
+                // What is chosen is done once its page has left: doing it may take a moment.
+                Some(open) if open.turning() => None,
                 Some(open) => open.over.take(),
                 None => Some(0),
             });
@@ -216,6 +273,35 @@ impl Drop for Menu {
     }
 }
 
+/// Something the menu shows is no longer so: whoever waits for a choice reads it again.
+pub fn changed() {
+    OPEN.with_borrow_mut(|open| {
+        if let Some(open) = open {
+            open.over.get_or_insert(READ_AGAIN);
+        }
+    });
+}
+
+/// The user's voice is this loud, in dBFS: its line follows, when a menu is open.
+pub fn heard(dbfs: f32) {
+    let window = OPEN.with_borrow_mut(|open| {
+        let open = open.as_mut()?;
+        open.heard = ((dbfs + 52.0) / 42.0).clamp(0.0, 1.0);
+        Some(open.window)
+    });
+    if let Some(window) = window {
+        animate(window);
+    }
+}
+
+/// Whether Windows shows animations (Settings, Accessibility, Visual effects).
+fn animations() -> bool {
+    let mut on: i32 = 1;
+    // SAFETY: this question is answered in a BOOL, a live local; refused, it stays as it is.
+    unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
+    on != 0
+}
+
 /// The corners and the border of Windows 11's own menus. False: this Windows has neither, the
 /// border is drawn.
 fn dress(window: HWND) -> bool {
@@ -231,7 +317,7 @@ fn dress(window: HWND) -> bool {
             ) >= 0
         }
     };
-    set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND as u32) && set(DWMWA_BORDER_COLOR, colour_ref(drawn::LINES))
+    set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND as u32) && set(DWMWA_BORDER_COLOR, colour_ref(drawn::BORDER))
 }
 
 /// The screen around `point`, less the taskbar.
@@ -250,25 +336,90 @@ fn along(at: i32, before: bool, size: i32, low: i32, high: i32) -> i32 {
     start.min(high - size).max(low)
 }
 
-/// Gives the window the size of its rows, at its place. A group that opens makes the menu
-/// taller: near the bottom of the screen, it grows upwards.
+/// Gives the window the size of its rows, at its place, on the way there while it moves. A page
+/// taller than the one before grows upwards, near the bottom of the screen.
 fn arrange(window: HWND) {
     let place = OPEN.with_borrow_mut(|open| {
         let open = open.as_mut()?;
         let (width, height) = open.session.cells(open.look.dpi).1;
         let screen = open.screen;
-        let tall = height.min(screen.bottom - screen.top);
+        let mut tall = height.min(screen.bottom - screen.top);
+        if let Some((since, _, from)) = open.turn {
+            let part = eased(share(since, TURN));
+            tall = from + ((tall - from) as f32 * part).round() as i32;
+        }
         open.size = (width, tall);
-        open.scrolled = open.scrolled.clamp(0, height - tall);
+        open.drawn = None;
+        open.scrolled = open.scrolled.clamp(0, (height - tall).max(0));
         let x = along(open.anchor.x, open.towards.0, width, screen.left, screen.right);
         let y = along(open.anchor.y, open.towards.1, tall, screen.top, screen.bottom);
-        Some((x, y, width, tall))
+        let shown = if open.calm { 1.0 } else { eased(share(open.since, TURN)) };
+        let low = (scaled(RISE, open.look.dpi) as f32 * (1.0 - shown)).round() as i32;
+        let y = if open.towards.1 { y + low } else { y - low };
+        Some((x, y, width, tall, (shown * 255.0).round() as u8))
     });
-    if let Some((x, y, width, height)) = place {
+    if let Some((x, y, width, height, seen)) = place {
         // SAFETY: our own window; no pointer. No borrow is held: it sends messages.
         unsafe {
+            SetLayeredWindowAttributes(window, 0, seen, LWA_ALPHA);
             SetWindowPos(window, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE);
             InvalidateRect(window, ptr::null(), 0);
+        }
+    }
+}
+
+/// How much of `whole` has gone by since then, from 0 to 1.
+fn share(since: Instant, whole: Duration) -> f32 {
+    (since.elapsed().as_secs_f32() / whole.as_secs_f32()).min(1.0)
+}
+
+/// One step of what moves. The timer stops once nothing does.
+fn tick(window: HWND) {
+    let moving = OPEN.with_borrow_mut(|open| {
+        let open = open.as_mut()?;
+        let gone = open.ticked.elapsed().as_secs_f32().min(0.1);
+        open.ticked = Instant::now();
+        let goal = open.goal();
+        open.loud += (goal - open.loud) * (gone * 9.0).min(1.0);
+        open.waved += gone;
+        let moving = open.since.elapsed() < TURN || open.turn.is_some();
+        open.turn = open.turn.filter(|turn| turn.0.elapsed() < TURN);
+        open.slide = open.slide.filter(|slide| slide.0.elapsed() < SLIDE);
+        if moving || open.slide.is_some() || open.since.elapsed() < FILL {
+            open.drawn = None;
+        }
+        Some(moving)
+    });
+    if moving == Some(true) {
+        arrange(window);
+    }
+    // SAFETY: our own window; no rectangle: all of it.
+    unsafe { InvalidateRect(window, ptr::null(), 0) };
+    animate(window);
+}
+
+/// Starts the timer, slows it or stops it, by what moves now.
+fn animate(window: HWND) {
+    let timer = OPEN.with_borrow_mut(|open| {
+        let open = open.as_mut()?;
+        let wait = open.pace();
+        if open.timer == 0 && wait > 0 {
+            open.ticked = Instant::now();
+        }
+        (std::mem::replace(&mut open.timer, wait) != wait).then_some(wait)
+    });
+    // SAFETY: our own window, its own timer; no function of ours to call.
+    unsafe {
+        match timer {
+            Some(0) => {
+                KillTimer(window, TIMER);
+                // As it is now that nothing moves.
+                InvalidateRect(window, ptr::null(), 0);
+            }
+            Some(wait) => {
+                SetTimer(window, TIMER, wait, None);
+            }
+            None => {}
         }
     }
 }
@@ -277,6 +428,7 @@ fn arrange(window: HWND) {
 fn told(window: HWND) {
     let name = OPEN.with_borrow_mut(|open| {
         let open = open.as_mut()?;
+        open.drawn = None;
         open.reveal();
         let (cells, _) = open.session.cells(open.look.dpi);
         let cell = open.session.aimed().and_then(|at| cells.get(at))?;
@@ -307,29 +459,57 @@ fn close(window: HWND, choice: usize) {
     unsafe { PostMessageW(window, WM_NULL, 0, 0) };
 }
 
-/// True: a group was opened or closed.
-fn act(window: HWND) -> bool {
-    match OPEN.with_borrow_mut(|open| open.as_mut().map(|open| open.session.act())) {
-        Some(Act::Choose(id)) => close(window, id),
-        Some(Act::Redraw) => {
-            arrange(window);
-            told(window);
-            return true;
+/// A click, or Enter, on what is aimed at. Nothing while a page takes the place of another: the
+/// second half of a double click is not for what came under the pointer.
+fn act(window: HWND) {
+    let acted = OPEN.with_borrow_mut(|open| {
+        let open = open.as_mut().filter(|open| !open.turning())?;
+        let (before, height) = (open.session.tile_on(), open.size.1);
+        let acted = open.session.act();
+        open.slide_from(before);
+        match acted {
+            Act::Into => open.turn_from(height, true),
+            Act::Back(_) => open.turn_from(height, false),
+            Act::Choose(_) | Act::Nothing => {}
         }
+        Some(acted)
+    });
+    match acted {
+        Some(Act::Choose(id)) => close(window, id),
+        Some(Act::Back(Some(id))) => {
+            turned(window);
+            close(window, id);
+        }
+        Some(Act::Into | Act::Back(None)) => turned(window),
         Some(Act::Nothing) | None => {}
     }
-    false
+    animate(window);
+}
+
+/// Another page shows.
+fn turned(window: HWND) {
+    arrange(window);
+    told(window);
+    animate(window);
 }
 
 fn key(window: HWND, key: u16) {
     let moved = |action: &dyn Fn(&mut Session)| {
         OPEN.with_borrow_mut(|open| {
             if let Some(open) = open {
+                let (before, height) = (open.session.open, open.size.1);
                 action(&mut open.session);
+                if open.session.open != before {
+                    open.turn_from(height, open.session.open.is_some());
+                }
             }
         });
     };
     match key {
+        // From a page, back to the menu first.
+        VK_ESCAPE if OPEN.with_borrow(|open| open.as_ref().is_some_and(|open| open.session.open.is_some())) => {
+            moved(&Session::fold);
+        }
         VK_ESCAPE | VK_TAB | VK_MENU | VK_F10 => return close(window, 0),
         VK_RETURN | VK_SPACE => {
             act(window);
@@ -341,8 +521,7 @@ fn key(window: HWND, key: u16) {
         VK_LEFT => moved(&|session| session.arrow(false)),
         _ => return,
     }
-    arrange(window);
-    told(window);
+    turned(window);
 }
 
 /// The two coordinates of a mouse message, from the window's corner.
@@ -362,7 +541,6 @@ fn pointed(window: HWND, at: Option<(i32, i32)>) {
             return false;
         }
         open.pointer = at;
-        open.unfolded = None;
         let cell = at.and_then(|(x, y)| {
             let (cells, _) = open.session.cells(open.look.dpi);
             cells
@@ -380,7 +558,11 @@ fn pointed(window: HWND, at: Option<(i32, i32)>) {
             // SAFETY: `leave` is a live local, with its size.
             unsafe { TrackMouseEvent(&raw mut leave) };
         }
-        open.session.aim(cell)
+        let changed = open.session.aim(cell);
+        if changed {
+            open.drawn = None;
+        }
+        changed
     });
     if changed {
         // SAFETY: our own window; no rectangle: all of it.
@@ -396,27 +578,16 @@ unsafe extern "system" fn window_procedure(window: HWND, message: u32, wparam: W
         WM_MOUSEMOVE => pointed(window, Some(position(lparam))),
         WM_MOUSELEAVE => pointed(window, None),
         WM_LBUTTONUP | WM_RBUTTONUP => {
-            let at = position(lparam);
-            let again = OPEN.with_borrow_mut(|open| {
-                open.as_mut().is_some_and(|open| {
-                    let again = open.unfolded == Some(at);
-                    // The row under the pointer, whatever the arrows aimed at since it moved.
+            OPEN.with_borrow_mut(|open| {
+                if let Some(open) = open {
+                    // What is under the pointer, whatever the arrows aimed at since it moved.
                     open.pointer = None;
-                    again
-                })
+                }
             });
-            if !again {
-                pointed(window, Some(at));
-            }
-            if act(window) {
-                OPEN.with_borrow_mut(|open| {
-                    if let Some(open) = open {
-                        open.unfolded = Some(at);
-                        open.pointer = Some(at);
-                    }
-                });
-            }
+            pointed(window, Some(position(lparam)));
+            act(window);
         }
+        WM_TIMER => tick(window),
         WM_MOUSEWHEEL => {
             let turned = i32::from((wparam >> 16) as u16 as i16);
             OPEN.with_borrow_mut(|open| {
@@ -443,7 +614,7 @@ fn paint(window: HWND) {
     // SAFETY: our own window, during WM_PAINT; ended below.
     let screen = unsafe { BeginPaint(window, &raw mut painted) };
     if !screen.is_null() {
-        OPEN.with_borrow(|open| {
+        OPEN.with_borrow_mut(|open| {
             if let Some(open) = open {
                 open.draw(screen);
             }
@@ -465,10 +636,79 @@ impl Open {
         self.scrolled = self.scrolled.max(low).min(area.y - edge).max(0);
     }
 
-    /// Draws in memory, then on the screen at once: no flicker.
-    fn draw(&self, screen: HDC) {
+    /// A page takes the place of one of this height.
+    fn turn_from(&mut self, height: i32, forward: bool) {
+        self.scrolled = 0;
+        if !self.calm {
+            self.turn = Some((Instant::now(), forward, height));
+        }
+    }
+
+    fn turning(&self) -> bool {
+        self.turn.is_some_and(|turn| turn.0.elapsed() < TURN)
+    }
+
+    /// The colour leaves the tile that was on, when another one is.
+    fn slide_from(&mut self, before: Option<usize>) {
+        if let Some(before) = before.filter(|_| !self.calm && self.session.tile_on() != before) {
+            self.slide = Some((Instant::now(), before));
+        }
+    }
+
+    fn voice(&self) -> Option<Voice> {
+        self.session.entries.iter().find_map(|entry| match entry {
+            Entry::Voice(voice) => Some(*voice),
+            _ => None,
+        })
+    }
+
+    /// How loud the line of the voice should be.
+    fn goal(&self) -> f32 {
+        match self.voice() {
+            Some(Voice::Clean | Voice::Raw) => self.heard.max(QUIET),
+            _ => 0.0,
+        }
+    }
+
+    /// What the timer waits between two drawings.
+    fn pace(&self) -> u32 {
+        if self.calm {
+            return 0;
+        }
+        let goal = self.goal();
+        if self.since.elapsed() < FILL || self.turn.is_some() || self.slide.is_some() {
+            QUICK
+        } else if self.session.open.is_none() && (goal > QUIET || (goal - self.loud).abs() > 0.01) {
+            SLOW
+        } else {
+            0
+        }
+    }
+
+    fn moment(&self) -> Moment {
+        if self.calm {
+            return Moment::REST;
+        }
+        Moment {
+            age: self.since.elapsed().as_secs_f32() * 1000.0,
+            turned: self.turn.map_or(1.0, |turn| eased(share(turn.0, TURN))),
+            forward: self.turn.is_none_or(|turn| turn.1),
+            slid: self.slide.map(|(since, from)| (from, eased(share(since, SLIDE)))),
+        }
+    }
+
+    /// Draws in memory, then on the screen at once: no flicker. While the voice alone moves, the
+    /// rest is only copied.
+    fn draw(&mut self, screen: HDC) {
         let (width, height) = self.size;
-        let (canvas, texts) = drawn::page(&self.session, self.look.dpi, self.size, self.scrolled);
+        let drawn = self.drawn.take();
+        let drawn =
+            drawn.unwrap_or_else(|| drawn::page(&self.session, self.look.dpi, self.size, self.scrolled, self.moment()));
+        let mut canvas = drawn.canvas.clone();
+        if let Some((area, voice)) = drawn.voice {
+            let loud = if self.calm { self.goal() } else { self.loud };
+            drawn::voice(&mut canvas, area, voice, self.look.dpi, loud, self.waved);
+        }
         // SAFETY: `screen` is a live context.
         let memory = unsafe { CreateCompatibleDC(screen) };
         if let Some(bitmap) = Bitmap::new(memory, &canvas, self.size) {
@@ -476,7 +716,7 @@ impl Open {
             unsafe {
                 let before = SelectObject(memory, bitmap.0);
                 SetBkMode(memory, TRANSPARENT as i32);
-                for text in &texts {
+                for text in &drawn.texts {
                     self.look.write(memory, text);
                 }
                 if !self.look.framed {
@@ -486,24 +726,24 @@ impl Open {
                         right: width,
                         bottom: height,
                     };
-                    let brush = Brush::new(colour_ref(drawn::LINES));
+                    let brush = Brush::new(colour_ref(drawn::BORDER));
                     FrameRect(memory, &raw const whole, brush.0);
                 }
                 BitBlt(screen, 0, 0, width, height, memory, 0, 0, SRCCOPY);
                 SelectObject(memory, before);
             }
         }
+        self.drawn = Some(drawn);
         // SAFETY: made above, holds nothing of ours any more, deleted once.
         unsafe { DeleteDC(memory) };
     }
 }
 
-/// What the texts are written with, at the scale of the menu's screen.
+/// What Windows writes with, at the scale of the menu's screen.
 struct Look {
     dpi: i32,
-    body: Font,
-    strong: Font,
-    small: Font,
+    /// Windows', for the letters the window's typeface lacks.
+    font: Font,
     /// Windows draws the border itself.
     framed: bool,
 }
@@ -512,23 +752,15 @@ impl Look {
     fn new(dpi: i32, framed: bool) -> io::Result<Self> {
         Ok(Self {
             dpi,
-            body: Font::new("Segoe UI", scaled(TEXT_SIZE, dpi), FW_NORMAL)?,
-            strong: Font::new("Segoe UI", scaled(TEXT_SIZE, dpi), FW_SEMIBOLD)?,
-            small: Font::new("Segoe UI", scaled(SMALL_SIZE, dpi), FW_NORMAL)?,
+            font: Font::new("Segoe UI", scaled(TEXT_SIZE, dpi), FW_MEDIUM)?,
             framed,
         })
     }
 
     /// `&` in a name is a letter like another (`DT_NOPREFIX`).
     fn write(&self, to: HDC, text: &Text) {
-        let font = match text.font {
-            Face::Body => &self.body,
-            Face::Strong => &self.strong,
-            Face::Small => &self.small,
-        };
         let align = match text.align {
             Align::Left => 0,
-            Align::Centre => DT_CENTER,
             Align::Right => DT_RIGHT,
         };
         let letters: Vec<u16> = text.text.encode_utf16().collect();
@@ -542,7 +774,7 @@ impl Look {
         // SAFETY: a live context and font, taken out again; the text and the rectangle live until
         // the end of the call, the text with its length.
         unsafe {
-            let before = SelectObject(to, font.0);
+            let before = SelectObject(to, self.font.0);
             SetTextColor(to, colour_ref(text.colour));
             DrawTextW(
                 to,
@@ -675,6 +907,13 @@ mod tests {
     fn the_menu_on_the_screen() {
         let shown = std::env::var("RIGSAPP_MENU").unwrap_or_default();
         let menu = Menu::open(crate::tray::made_up_menu(&shown), 900, 1000).expect("a menu");
-        println!("chosen: {}", menu.choice());
+        heard(-18.0);
+        loop {
+            let choice = menu.choice();
+            println!("chosen: {choice}");
+            if choice == 0 {
+                break;
+            }
+        }
     }
 }

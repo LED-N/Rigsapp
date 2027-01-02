@@ -239,7 +239,7 @@ impl App {
                     pick("settings not readable", "réglages illisibles")
                 ));
                 notices.push(Notice::failed(
-                    pick("RigsApp settings not readable", "Réglages de RigsApp illisibles"),
+                    pick("Rigsapp settings not readable", "Réglages de Rigsapp illisibles"),
                     &error,
                 ));
                 return (app, notices);
@@ -360,8 +360,8 @@ impl App {
             return Some(Notice::new(
                 pick("VB-CABLE is not installed", "VB-CABLE n’est pas installé"),
                 pick(
-                    "RigsApp sends your voice to other programs through it: install it from the Microphone page.",
-                    "RigsApp s’en sert pour envoyer ta voix aux autres programmes\u{A0}: installe-le depuis la page Micro.",
+                    "Rigsapp sends your voice to other programs through it: install it from the Microphone page.",
+                    "Rigsapp s’en sert pour envoyer ta voix aux autres programmes\u{A0}: installe-le depuis la page Micro.",
                 ),
             ));
         };
@@ -468,7 +468,7 @@ impl App {
                     pick(
                         format!("{output} could not be had alone ({reason})."),
                         format!(
-                            "RigsApp n’a pas pu garder {output} pour lui seul. {}",
+                            "Rigsapp n’a pas pu garder {output} pour lui seul. {}",
                             words::reason(reason)
                         ),
                     )
@@ -590,9 +590,9 @@ impl App {
                     return Some(Notice::new(
                         pick("Your microphone sends no sound", "Ton micro n’envoie aucun son"),
                         pick(
-                            format!("{name} hangs: unplug it, then plug it in again. RigsApp goes on by itself."),
+                            format!("{name} hangs: unplug it, then plug it in again. Rigsapp goes on by itself."),
                             format!(
-                                "{name} est bloqué\u{A0}: débranche-le, puis rebranche-le. RigsApp reprend tout seul."
+                                "{name} est bloqué\u{A0}: débranche-le, puis rebranche-le. Rigsapp reprend tout seul."
                             ),
                         ),
                     ));
@@ -707,10 +707,6 @@ impl App {
 
     fn lacks_voice(&self) -> bool {
         self.is_used() && self.on && self.voice.is_none()
-    }
-
-    pub fn toggle_bypass(&mut self) {
-        self.set_bypass(!self.bypass);
     }
 
     pub fn set_bypass(&mut self, on: bool) {
@@ -1118,6 +1114,10 @@ impl App {
         self.headset.output().cloned().map_or_else(headset::default_output, Ok)
     }
 
+    pub fn is_on(&self) -> bool {
+        self.on
+    }
+
     pub fn is_muted(&self) -> bool {
         self.mute.muted()
     }
@@ -1327,20 +1327,20 @@ impl App {
 
     pub fn view(&self) -> View {
         let mut tooltip = match &self.state {
-            State::Unused => "RigsApp".to_owned(),
-            State::Off => pick("RigsApp: microphone off", "RigsApp\u{A0}: micro éteint").to_owned(),
+            State::Unused => "Rigsapp".to_owned(),
+            State::Off => pick("Rigsapp: microphone off", "Rigsapp\u{A0}: micro éteint").to_owned(),
             State::Starting => {
                 let name = match &self.microphone {
                     Some(microphone) => &microphone.name,
                     None => pick("the microphone", "le micro"),
                 };
                 pick(
-                    format!("RigsApp: starting {name}"),
-                    format!("RigsApp\u{A0}: démarrage de {name}"),
+                    format!("Rigsapp: starting {name}"),
+                    format!("Rigsapp\u{A0}: démarrage de {name}"),
                 )
             }
-            State::Running { input, output } => format!("RigsApp{} {input} → {output}", pick(":", "\u{A0}:")),
-            State::Problem(problem) => format!("RigsApp{} {problem}", pick(":", "\u{A0}:")),
+            State::Running { input, output } => format!("Rigsapp{} {input} → {output}", pick(":", "\u{A0}:")),
+            State::Problem(problem) => format!("Rigsapp{} {problem}", pick(":", "\u{A0}:")),
         };
         if self.bypass && self.on {
             tooltip.push_str(pick(" (bypass)", " (voix brute)"));
@@ -1492,7 +1492,7 @@ pub(crate) fn update_settings(change: impl FnOnce(&mut Settings)) -> Result<(), 
 fn settings_not_saved(error: &str) -> Notice {
     log::line(format_args!("Settings not saved: {error}"));
     Notice::failed(
-        pick("RigsApp settings not saved", "Réglages de RigsApp non enregistrés"),
+        pick("Rigsapp settings not saved", "Réglages de Rigsapp non enregistrés"),
         error,
     )
 }
@@ -1631,7 +1631,7 @@ mod tests {
         let view = app.view();
         assert_eq!(
             view.tooltip,
-            "RigsApp: Microphone (Yeti Classic) → CABLE Input (VB-Audio Virtual Cable)"
+            "Rigsapp: Microphone (Yeti Classic) → CABLE Input (VB-Audio Virtual Cable)"
         );
         assert_eq!(view.look, Look { problem: false });
         assert_eq!(
@@ -1707,7 +1707,7 @@ mod tests {
             app.view(),
             View {
                 look: Look { problem: false },
-                tooltip: "RigsApp: microphone off".to_owned(),
+                tooltip: "Rigsapp: microphone off".to_owned(),
             }
         );
 
@@ -1832,7 +1832,7 @@ mod tests {
             app.view(),
             View {
                 look: Look { problem: false },
-                tooltip: "RigsApp".to_owned(),
+                tooltip: "Rigsapp".to_owned(),
             },
             "no problem, no word about a microphone"
         );

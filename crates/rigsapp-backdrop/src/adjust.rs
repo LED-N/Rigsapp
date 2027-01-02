@@ -23,10 +23,12 @@ pub enum Adjustment {
     /// Colours made stronger, the dull ones most.
     Vibrance,
     Shadows,
+    /// The outline of the person is cut sharp, instead of soft.
+    Sharp,
 }
 
 impl Adjustment {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Zoom,
         Self::Across,
         Self::Up,
@@ -36,6 +38,7 @@ impl Adjustment {
         Self::Tint,
         Self::Vibrance,
         Self::Shadows,
+        Self::Sharp,
     ];
 
     /// Its name for the files, the CLI and the window; never one of the camera's own settings.
@@ -50,6 +53,7 @@ impl Adjustment {
             Self::Tint => "tint",
             Self::Vibrance => "vibrance",
             Self::Shadows => "shadows",
+            Self::Sharp => "sharp-outline",
         }
     }
 
@@ -61,7 +65,7 @@ impl Adjustment {
     pub fn range(self) -> (i32, i32, i32) {
         match self {
             Self::Zoom => (100, 400, 100),
-            Self::Follow | Self::Mirror | Self::UpsideDown => (0, 1, 0),
+            Self::Follow | Self::Mirror | Self::UpsideDown | Self::Sharp => (0, 1, 0),
             Self::Across | Self::Up | Self::Tint | Self::Vibrance | Self::Shadows => (-100, 100, 0),
         }
     }
@@ -99,9 +103,10 @@ impl Adjust {
     /// Whether the picture comes out as it came in.
     pub fn is_neutral(&self) -> bool {
         let zoomed = self.on(Adjustment::Follow) || self.get(Adjustment::Zoom) != 100;
-        // Where to look says nothing of a whole picture.
-        self.changes()
-            .all(|(id, _)| !zoomed && (id == Adjustment::Across.id() || id == Adjustment::Up.id()))
+        // Where to look says nothing of a whole picture, nor an outline without a background.
+        self.changes().all(|(id, _)| {
+            id == Adjustment::Sharp.id() || (!zoomed && (id == Adjustment::Across.id() || id == Adjustment::Up.id()))
+        })
     }
 
     fn on(&self, adjustment: Adjustment) -> bool {

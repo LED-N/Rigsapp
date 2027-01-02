@@ -1,13 +1,15 @@
 //! The profiles page: each change goes to the profile's file at once, and to the devices when
 //! the profile is the active one. What was there when the page was opened can be put back.
-use crate::{AppWindow, Command, ProfilePart, ProfileRow, Scenes, VoiceText, share_art, view, with_controller};
-use rigsapp_audio::preset;
+use crate::{
+    AppWindow, Command, LightEditor, ProfilePart, ProfileRow, Scenes, VoiceText, share_art, view, with_controller,
+};
+use rigsapp_audio::{preset, settings::Settings};
 use rigsapp_core::device_db::{DeviceDb, DeviceKind};
-use rigsapp_core::light_show::Show;
+use rigsapp_core::light_show::{self, Layer, PRESETS, Show};
 use rigsapp_core::pointer::{self, Pointer};
 use rigsapp_devices::{
     lighting, open,
-    profiles::{self, DeviceSettings, MicrophoneSettings, Profile},
+    profiles::{self, DeviceSettings, Hours, LightsSettings, MicrophoneSettings, Profile, WebcamSettings},
 };
 use rigsapp_ipc::PresetInfo;
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
@@ -16,6 +18,14 @@ use std::sync::mpsc;
 
 /// Colours shown of a keyboard, at most.
 const STRIP: usize = 8;
+
+/// The moment first proposed for a profile, in minutes: from ten in the evening to seven.
+const NIGHT: (u16, u16) = (22 * 60, 7 * 60);
+/// The ready-made sounds, by their place in `HeadsetSound.preset-name`: none; what is heard now.
+const NO_SOUND: i32 = -1;
+const SOUND_NOW: i32 = -2;
+/// Backgrounds of a webcam, in the order of the page, after "left alone".
+const BACKGROUNDS: [&str; 8] = ["none", "blur", "own", "charcoal", "grey", "blue", "sand", "green"];
 
 /// What the page asks of its thread.
 enum Request {
@@ -44,6 +54,16 @@ enum Change {
     /// Applied by itself while this program is in front; empty: asked with Windows' dialog.
     AddProgram(String),
     RemoveProgram(String),
+    /// Applied by itself every day between these minutes; `None`: no longer.
+    Hours(Option<(u16, u16)>),
+    /// The headset's volume in Windows; `None`: left alone.
+    Volume(Option<u8>),
+    /// The equalizer: a ready-made sound, [`NO_SOUND`] or [`SOUND_NOW`].
+    Sound(i32),
+    /// Behind the user, in `WebcamSettings`' words; empty: left alone.
+    Background(String),
+    /// Whether the devices share one light; `None`: left alone.
+    Together(Option<bool>),
     /// Windows' pointer, wheel and key repeat as they are now, or left alone.
     KeepWindows(bool),
     /// The voice (a preset); empty: left alone.
@@ -52,6 +72,8 @@ enum Change {
     Onboard(String, u8),
     /// One colour for a whole keyboard ("RRGGBB"); empty: left alone.
     Colour(String, String),
+    /// A ready-made look for a whole keyboard, and its keys.
+    Look(String, String, Vec<String>),
 }
 
 /// A program as Windows lists it, from what was typed or chosen: "cs2" is "cs2.exe".
@@ -81,6 +103,26 @@ fn modify(profile: &mut Profile, change: Change, taken: impl Fn(&str) -> bool) -
             }
         }
         Change::RemoveProgram(program) => profile.programs.retain(|known| *known != program),
+        Change::Hours(None) => profile.hours = None,
+        Change::Hours(Some((from, until))) => profile.hours = Some(Hours::new(from, until).ok_or("moment")?),
+        Change::Volume(volume) => {
+            let mut headset = profile.headset.take().unwrap_or_default();
+            headset.volume = volume;
+            profile.headset = Some(headset).filter(|headset| *headset != Default::default());
+        }
+        Change::Sound(sound) => {
+            let mut headset = profile.headset.take().unwrap_or_default();
+            headset.bands = match sound {
+                NO_SOUND => None,
+                SOUND_NOW => Some(sound_now().ok_or("sound")?),
+                sound => crate::headset_sound::ready_made(sound),
+            };
+            profile.headset = Some(headset).filter(|headset| *headset != Default::default());
+        }
+        Change::Background(background) => {
+            profile.webcam = (!background.is_empty()).then_some(WebcamSettings { background });
+        }
+        Change::Together(together) => profile.lights = together.map(|together| LightsSettings { together }),
         Change::KeepWindows(false) => profile.windows = None,
         Change::KeepWindows(true) => profile.windows = Some(pointer::read().map_err(|_| "windows")?),
         Change::Voice(preset) => {
@@ -99,8 +141,79 @@ fn modify(profile: &mut Profile, change: Change, taken: impl Fn(&str) -> bool) -
             settings.colours = vec![("all".into(), format!("{r:02X}{g:02X}{b:02X}"))];
             settings.effects = Show::default();
         }
+        Change::Look(id, look, keys) => {
+            let effect = light_show::preset(&look)
+                .filter(|_| !keys.is_empty())
+                .ok_or("invalid")?;
+            let settings = profile.devices.entry(id).or_default();
+            settings.colours = Vec::new();
+            settings.effects = Show {
+                layers: vec![Layer { keys, effect }],
+                ..Show::default()
+            };
+        }
     }
     Ok(())
+}
+
+/// What the equalizer plays now, every band at 0 when it is off; `None`: never set up.
+fn sound_now() -> Option<[i8; rigsapp_audio::equalizer::BANDS]> {
+    let kept = Settings::load(&Settings::path()?).ok()?.equalizer?;
+    Some(if kept.on { kept.bands } else { Default::default() })
+}
+
+/// The keys a look lights: all of them.
+fn keys_of(db: &DeviceDb, id: &str) -> Vec<String> {
+    open::target_spec(db, id)
+        .map(|spec| spec.keys.iter().map(|key| key.id.clone()).collect())
+        .unwrap_or_default()
+}
+
+/// The ready-made look these settings are, if they are one.
+fn look(settings: &DeviceSettings) -> &'static str {
+    let [layer] = settings.effects.layers.as_slice() else {
+        return "";
+    };
+    PRESETS
+        .iter()
+        .find(|preset| preset.effect() == layer.effect)
+        .map_or("", |preset| preset.id)
+}
+
+/// The picture of a profile, by what it is called, then by its programs. `None`: nothing tells.
+fn sign(name: &str, programs: &[String]) -> Option<&'static str> {
+    // The words of both languages of the page, as the start of a word.
+    const SIGNS: [(&str, &[&str]); 4] = [
+        ("moon", &["night", "nuit", "sleep", "dodo", "soir"]),       // icon
+        ("webcam", &["stream", "live", "obs", "twitch", "youtube"]), // icon
+        (
+            "squares-four",
+            &["work", "travail", "bureau", "office", "cours", "school", "tele"],
+        ), // icon
+        ("game-controller", &["game", "gaming", "jeu", "fps", "moba"]), // icon
+    ];
+    let of = |text: &str| {
+        let text = text.to_lowercase();
+        let mut words = text.split(|letter: char| !letter.is_alphanumeric());
+        words.find_map(|word| {
+            SIGNS
+                .iter()
+                .find(|(_, starts)| starts.iter().any(|start| word.starts_with(start)))
+                .map(|(sign, _)| *sign)
+        })
+    };
+    of(name).or_else(|| {
+        let first = programs.first()?;
+        let stem = first.to_lowercase();
+        let desk = [
+            "chrome", "firefox", "msedge", "winword", "excel", "powerpnt", "code", "outlook",
+        ];
+        Some(if desk.iter().any(|known| stem.trim_end_matches(".exe") == *known) {
+            "squares-four" // icon
+        } else {
+            of(first).unwrap_or("game-controller") // icon
+        })
+    })
 }
 
 /// The program chosen in Windows' dialog, by its name; `None`: the dialog was closed.
@@ -222,7 +335,19 @@ impl Library {
         // A preset deleted since must not keep the rest from being changed.
         let was_fine = profile.check(&self.db).is_ok();
         let others = self.list()?;
-        let sets = !matches!(change, Change::AddProgram(_) | Change::RemoveProgram(_));
+        let sets = !matches!(
+            change,
+            Change::AddProgram(_) | Change::RemoveProgram(_) | Change::Hours(_)
+        );
+        if let Change::Hours(Some((from, until))) = change
+            && let Some(wanted) = Hours::new(from, until)
+            && others.iter().any(|(other, profile)| {
+                let known = profile.as_ref().ok().and_then(|profile| profile.hours);
+                !other.eq_ignore_ascii_case(&name) && known.is_some_and(|known| known.meets(wanted))
+            })
+        {
+            return Err("hours");
+        }
         if let (true, Change::KeepWindows(true)) = (self.demo.is_some(), &change) {
             profile.windows = Some(Pointer {
                 speed: Some(6),
@@ -325,8 +450,9 @@ impl Library {
             Profile::default()
         } else {
             Profile {
-                // One profile only is for a game: its copy is not.
+                // One profile only is for a game, or for an hour: its copy is not.
                 programs: Vec::new(),
+                hours: None,
                 ..self.load(source)?
             }
         };
@@ -344,20 +470,79 @@ impl Library {
 }
 
 fn demo_profiles(db: &DeviceDb) -> Vec<(String, Profile)> {
-    let mut game = Profile {
-        programs: vec!["cs2.exe".to_owned(), "FortniteClient-Win64-Shipping.exe".to_owned()],
-        ..Profile::default()
+    let made = |programs: &[&str], voice: &str, mouse: u8, light: Change| {
+        let mut profile = Profile {
+            programs: programs.iter().map(|&program| program.to_owned()).collect(),
+            ..Profile::default()
+        };
+        for change in [
+            Change::Voice(voice.into()),
+            Change::Onboard("g502x".into(), mouse),
+            light,
+        ] {
+            let _ = modify(&mut profile, change, |_| false);
+        }
+        debug_assert_eq!(profile.check(db), Ok(()));
+        profile
     };
-    let changes = [
-        Change::Voice("broadcast".into()),
-        Change::Onboard("g502x".into(), 2),
-        Change::Colour("apex".into(), "7353F0".into()),
-    ];
-    for change in changes {
-        let _ = modify(&mut game, change, |_| false);
+    if crate::demo::whole() {
+        let purple = Change::Colour("apex".into(), "7353F0".into());
+        let game = made(
+            &["cs2.exe", "FortniteClient-Win64-Shipping.exe"],
+            "broadcast",
+            2,
+            purple,
+        );
+        return vec![("Gaming".to_owned(), game), ("Travail".to_owned(), Profile::default())];
     }
-    debug_assert_eq!(game.check(db), Ok(()));
-    vec![("jeu".to_owned(), game), ("normal".to_owned(), Profile::default())]
+    let look = |look: &str| Change::Look("apex".into(), look.into(), keys_of(db, "apex"));
+    let with = |mut profile: Profile, changes: Vec<Change>| {
+        for change in changes {
+            let _ = modify(&mut profile, change, |_| false);
+        }
+        debug_assert_eq!(profile.check(db), Ok(()));
+        profile
+    };
+    let fortnite = ["FortniteClient-Win64-Shipping.exe"];
+    vec![
+        (
+            "Gaming".to_owned(),
+            with(
+                made(&fortnite, "broadcast", 2, look("rainbow")),
+                vec![Change::Volume(Some(68)), Change::Sound(4), Change::Together(Some(true))],
+            ),
+        ),
+        (
+            crate::demo::word("Travail", "Work").to_owned(),
+            with(
+                made(&["WINWORD.EXE", "chrome.exe"], "voice-clean", 1, look("aurora")),
+                vec![Change::Volume(Some(40)), Change::Background("blur".into())],
+            ),
+        ),
+        (
+            "Stream".to_owned(),
+            with(
+                made(&["obs64.exe"], "broadcast", 3, look("tide")),
+                vec![
+                    Change::Volume(Some(60)),
+                    Change::Sound(2),
+                    Change::Background("charcoal".into()),
+                ],
+            ),
+        ),
+        (
+            crate::demo::word("Nuit", "Night").to_owned(),
+            with(
+                made(&[], "", 1, look("embers")),
+                vec![
+                    Change::Hours(Some(NIGHT)),
+                    Change::Volume(Some(24)),
+                    Change::Sound(5),
+                    Change::Together(Some(false)),
+                ],
+            ),
+        ),
+    ]
 }
 
 /// The colours a profile gives a keyboard: those of its effects first.
@@ -383,6 +568,8 @@ fn parts(window: &AppWindow, profile: &Profile, db: &DeviceDb) -> Vec<ProfilePar
         .get_devices()
         .iter()
         .map(|device| (device.id.to_string(), device.name.to_string()))
+        // The pictures of the new design show a usual PC.
+        .filter(|(id, _)| !window.get_demo() || crate::demo::whole() || ["g502x", "apex"].contains(&id.as_str()))
         .collect();
     let away = profile
         .devices
@@ -419,15 +606,23 @@ fn parts(window: &AppWindow, profile: &Profile, db: &DeviceDb) -> Vec<ProfilePar
                 name: if name.is_empty() { spec.name.into() } else { name.into() },
                 id: id.into(),
                 mouse,
+                alone: false,
                 plugged: at < count,
                 set: settings.is_some(),
                 number: settings.and_then(|s| s.onboard).map_or(0, i32::from),
                 colour: colours.first().copied().unwrap_or(Color::from_rgb_u8(255, 255, 255)),
                 strip: ModelRc::new(VecModel::from(colours)),
+                look: settings.map(look).unwrap_or_default().into(),
             })
         })
         .collect();
     parts.sort_by_key(|part| !part.mouse);
+    for mouse in [true, false] {
+        let alone = parts.iter().filter(|part| part.mouse == mouse).count() == 1;
+        for part in parts.iter_mut().filter(|part| part.mouse == mouse) {
+            part.alone = alone;
+        }
+    }
     parts
 }
 
@@ -473,7 +668,24 @@ fn show(window: &AppWindow, listed: Listed, presets: &[String], db: &DeviceDb, s
             let voice = profile.microphone.as_ref().map(|m| m.preset.as_str());
             let at = voice.and_then(|voice| voices.iter().position(|(preset, _)| preset.eq_ignore_ascii_case(voice)));
             let parts = parts(window, &profile, db);
+            let headset = profile.headset.clone().unwrap_or_default();
             ProfileRow {
+                from: profile.hours.map_or(-1, |hours| hours.from().into()),
+                until: profile.hours.map_or(-1, |hours| hours.until().into()),
+                volume: headset.volume.map_or(-1, i32::from),
+                sound: match headset.bands {
+                    None => 0,
+                    Some(bands) => crate::headset_sound::place_of(&bands) + 1,
+                },
+                sounds: headset.bands.is_some(),
+                background: match &profile.webcam {
+                    None => 0,
+                    Some(webcam) => {
+                        let at = BACKGROUNDS.iter().position(|known| *known == webcam.background);
+                        at.map_or(-1, |at| at as i32 + 1)
+                    }
+                },
+                lights: profile.lights.map_or(0, |lights| if lights.together { 1 } else { 2 }),
                 mouse: parts.iter().any(|part| part.mouse && part.set),
                 keyboard: parts.iter().any(|part| !part.mouse && part.set),
                 strip: parts
@@ -481,6 +693,12 @@ fn show(window: &AppWindow, listed: Listed, presets: &[String], db: &DeviceDb, s
                     .find(|part| part.strip.row_count() > 0)
                     .map(|part| part.strip.clone())
                     .unwrap_or_default(),
+                look: parts
+                    .iter()
+                    .find(|part| part.strip.row_count() > 0 || !part.look.is_empty())
+                    .map(|part| part.look.clone())
+                    .unwrap_or_default(),
+                sign: sign(&name, &profile.programs).unwrap_or("hand-tap").into(), // icon
                 name: name.into(),
                 readable,
                 valid: readable && !profile.is_empty() && profile.check(db).is_ok(),
@@ -499,6 +717,20 @@ fn show(window: &AppWindow, listed: Listed, presets: &[String], db: &DeviceDb, s
             }
         })
         .collect();
+    if let Some(microphone) = window.get_navigation().iter().find(|gear| gear.kind == "microphone") {
+        scene.set_microphone(microphone);
+    }
+    let gear = |kind: &str| {
+        window
+            .get_navigation()
+            .iter()
+            .find(|gear| gear.kind == kind)
+            .unwrap_or_default()
+    };
+    // Each time: in the language of the window.
+    scene.set_hours(strings((0..48).map(|half| scene.invoke_clock(half * 30))));
+    scene.set_headset(gear("headset"));
+    scene.set_webcam(gear("webcam"));
     let (presets, names): (Vec<_>, Vec<_>) = voices.into_iter().unzip();
     scene.set_voices(strings([scene.get_keep()].into_iter().chain(names)));
     scene.set_presets(strings(
@@ -525,6 +757,13 @@ fn worker(rx: mpsc::Receiver<Request>, window: slint::Weak<AppWindow>, demo: boo
                 None => request = Request::Read,
             }
         }
+        if let Request::Change {
+            change: Change::Look(id, _, keys),
+            ..
+        } = &mut request
+        {
+            *keys = keys_of(&library.db, id);
+        }
         let mut result = library.act(request);
         let listed = library.list().unwrap_or_else(|issue| {
             result = Some(Err(issue));
@@ -535,6 +774,7 @@ fn worker(rx: mpsc::Receiver<Request>, window: slint::Weak<AppWindow>, demo: boo
             .map(|list| list.into_iter().map(|p| p.name).collect())
             .unwrap_or_default();
         let can_undo = library.can_undo();
+        let can_sound = demo || sound_now().is_some();
         let db = library.db.clone();
         let update = window.upgrade_in_event_loop(move |window| {
             let scene = window.global::<Scenes>();
@@ -546,6 +786,7 @@ fn worker(rx: mpsc::Receiver<Request>, window: slint::Weak<AppWindow>, demo: boo
             let (shown, changed) = done.map(|done| (done.shown, done.changed)).unzip();
             show(&window, listed, &presets, &db, shown.flatten());
             scene.set_can_undo(can_undo);
+            scene.set_can_sound(can_sound);
             scene.set_busy(false);
             scene.set_result(issue.into());
             let Some(changed) = changed.filter(|_| !demo) else {
@@ -628,6 +869,31 @@ pub fn connect(window: &AppWindow) {
     let send = change.clone();
     s.on_remove_program(move |name, program| send(name, Change::RemoveProgram(program.to_string())));
     let send = change.clone();
+    s.on_set_hours(move |name, from, until| {
+        let minutes = u16::try_from(from).ok().zip(u16::try_from(until).ok());
+        send(name, Change::Hours(minutes));
+    });
+    let send = change.clone();
+    s.on_set_volume(move |name, volume| send(name, Change::Volume(u8::try_from(volume).ok())));
+    let send = change.clone();
+    s.on_set_sound(move |name, sound| send(name, Change::Sound(sound)));
+    let send = change.clone();
+    s.on_set_background(move |name, at| {
+        let background = usize::try_from(at - 1).ok().and_then(|at| BACKGROUNDS.get(at));
+        send(
+            name,
+            Change::Background(background.copied().unwrap_or_default().to_owned()),
+        );
+    });
+    let send = change.clone();
+    s.on_set_lights(move |name, at| {
+        send(
+            name,
+            Change::Together([Some(true), Some(false)].get((at - 1) as usize).copied().flatten()),
+        );
+    });
+    s.set_night(vec![i32::from(NIGHT.0), i32::from(NIGHT.1)].as_slice().into());
+    let send = change.clone();
     s.on_keep_windows(move |name, on| send(name, Change::KeepWindows(on)));
     let send = change.clone();
     s.on_set_voice(move |name, preset| send(name, Change::Voice(preset.to_string())));
@@ -647,6 +913,16 @@ pub fn connect(window: &AppWindow) {
             Change::Colour(id.to_string(), colour.trim().trim_start_matches('#').to_owned()),
         );
     });
+    let send = change.clone();
+    s.on_set_look(move |name, id, look| send(name, Change::Look(id.to_string(), look.to_string(), Vec::new())));
+    let text = window.global::<LightEditor>();
+    s.set_looks(strings(PRESETS.iter().map(|preset| preset.id.into())));
+    s.set_look_names(strings(
+        PRESETS.iter().map(|preset| text.invoke_preset_name(preset.id.into())),
+    ));
+    window
+        .global::<crate::Preferences>()
+        .on_profile_sign(|name| sign(&name, &[]).unwrap_or("user-square").into()); // icon
     s.on_leave_alone(move |name, id| change(name, Change::Onboard(id.to_string(), 0)));
     let ui = window.as_weak();
     let _ = std::thread::Builder::new()
@@ -679,13 +955,13 @@ mod tests {
     fn a_profile_changes_what_it_is_told() {
         let mut library = library();
         for (id, number) in [("g502", 2), ("g502x", 4)] {
-            change(&mut library, "normal", Change::Onboard(id.into(), number)).unwrap();
+            change(&mut library, "Travail", Change::Onboard(id.into(), number)).unwrap();
         }
-        let done = change(&mut library, "normal", Change::Colour("k70".into(), "fe5604".into())).unwrap();
-        assert_eq!(done.changed, ["normal"]);
-        change(&mut library, "normal", Change::Onboard("g502x".into(), 0)).unwrap();
-        change(&mut library, "normal", Change::Voice("raw".into())).unwrap();
-        let profile = library.load("normal").unwrap();
+        let done = change(&mut library, "Travail", Change::Colour("k70".into(), "fe5604".into())).unwrap();
+        assert_eq!(done.changed, ["Travail"]);
+        change(&mut library, "Travail", Change::Onboard("g502x".into(), 0)).unwrap();
+        change(&mut library, "Travail", Change::Voice("raw".into())).unwrap();
+        let profile = library.load("Travail").unwrap();
         assert_eq!(profile.devices["g502"].onboard, Some(2));
         assert_eq!(
             profile.devices["k70"].colours,
@@ -701,10 +977,10 @@ mod tests {
             (Change::Colour("k70--unit-0".into(), "AA0000".into()), "invalid"),
             (Change::Voice("nobody has it".into()), "invalid"),
         ] {
-            assert_eq!(change(&mut library, "normal", wrong), Err(issue));
+            assert_eq!(change(&mut library, "Travail", wrong), Err(issue));
         }
         // A game is no reason to apply it again.
-        let done = change(&mut library, "normal", Change::AddProgram("dota2".into())).unwrap();
+        let done = change(&mut library, "Travail", Change::AddProgram("dota2".into())).unwrap();
         assert_eq!(done, Done::default());
     }
 
@@ -716,17 +992,17 @@ mod tests {
         let steps = [
             Request::Create {
                 name: "film".into(),
-                source: "jeu".into(),
+                source: "Gaming".into(),
             },
             Request::Rename {
-                name: "jeu".into(),
+                name: "Gaming".into(),
                 new: "Jeu".into(),
             },
             Request::Rename {
                 name: "Jeu".into(),
                 new: "fps".into(),
             },
-            Request::Delete("normal".into()),
+            Request::Delete("Travail".into()),
         ];
         for step in steps {
             library.act(step).unwrap().unwrap();
@@ -737,15 +1013,43 @@ mod tests {
         change(&mut library, "fps", Change::Voice(String::new())).unwrap();
         assert!(library.can_undo());
         let done = library.act(Request::Undo).unwrap().unwrap();
-        assert!(done.changed.contains(&"normal".to_owned()));
+        assert!(done.changed.contains(&"Travail".to_owned()));
         assert_eq!(library.list().unwrap(), start);
         assert!(!library.can_undo());
-        for (name, issue) in [("JEU", "duplicate"), ("a/b", "name"), ("", "name")] {
+        for (name, issue) in [("GAMING", "duplicate"), ("a/b", "name"), ("", "name")] {
             let create = Request::Create {
                 name: name.into(),
                 source: String::new(),
             };
             assert_eq!(library.act(create), Some(Err(issue)));
+        }
+    }
+
+    #[test]
+    fn a_profile_can_take_a_ready_made_look() {
+        let mut library = library();
+        let keys = keys_of(&library.db, "apex");
+        let change_to = |look: &str| Change::Look("apex".into(), look.into(), keys.clone());
+        change(&mut library, "Travail", change_to("aurora")).unwrap();
+        let profile = library.load("Travail").unwrap();
+        assert_eq!(look(&profile.devices["apex"]), "aurora");
+        assert_eq!(change(&mut library, "Travail", change_to("nothing")), Err("invalid"));
+        change(&mut library, "Travail", Change::Colour("apex".into(), "AA0000".into())).unwrap();
+        assert_eq!(look(&library.load("Travail").unwrap().devices["apex"]), "");
+    }
+
+    #[test]
+    fn a_profile_has_the_picture_of_what_it_is_for() {
+        let programs = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect::<Vec<_>>();
+        for (name, for_programs, wanted) in [
+            ("Gaming", vec![], Some("game-controller")),     // icon
+            ("Mon stream", vec![], Some("webcam")),          // icon
+            ("Nuit", vec!["cs2.exe"], Some("moon")),         // icon
+            ("A", vec!["cs2.exe"], Some("game-controller")), // icon
+            ("A", vec!["chrome.exe"], Some("squares-four")), // icon
+            ("A", vec![], None),
+        ] {
+            assert_eq!(sign(name, &programs(&for_programs)), wanted, "{name}");
         }
     }
 

@@ -95,6 +95,8 @@ fn degrees(celsius: Option<f32>) -> String {
 fn print(details: &CoolingDetails) {
     field("Processor", degrees(details.processor_c));
     field("Graphics card", degrees(details.graphics_c));
+    field("Motherboard", degrees(details.board_c));
+    field("Memory", degrees(details.memory_c));
     field(
         "PC's own fans",
         match details.helper {

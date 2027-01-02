@@ -96,6 +96,8 @@ pub struct Offer {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     Usb(u16, u16),
+    /// Whatever is of this class: "Display", the graphics cards.
+    Class(&'static str),
     /// A camera or an audio device, by the name Windows gives it.
     Named {
         class: &'static [&'static str],
@@ -119,6 +121,7 @@ impl Target {
                 let wanted = format!("VID_{vendor:04X}&PID_{product:04X}");
                 node.instance.to_ascii_uppercase().contains(&wanted)
             }
+            Self::Class(class) => node.class == *class,
             Self::Named { class, name } => class.contains(&node.class.as_str()) && node.name == *name,
         }
     }

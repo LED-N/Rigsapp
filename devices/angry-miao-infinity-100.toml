@@ -16,9 +16,9 @@ runtime_ids = [2222]
 
 # Its forward button comes before its back one.
 buttons = [
-    { index = 0, id = "left", name = "Left button", fr = "Bouton gauche", position = { view = "top", x = 0.27, y = 0.17 } },
-    { index = 1, id = "right", name = "Right button", fr = "Bouton droit", position = { view = "top", x = 0.73, y = 0.17 } },
-    { index = 2, id = "middle", name = "Wheel click", fr = "Clic de la molette", position = { view = "top", x = 0.50, y = 0.19 } },
+    { index = 0, id = "left", name = "Left click", fr = "Clic gauche", position = { view = "top", x = 0.27, y = 0.17 } },
+    { index = 1, id = "right", name = "Right click", fr = "Clic droit", position = { view = "top", x = 0.73, y = 0.17 } },
+    { index = 2, id = "middle", name = "Wheel click", fr = "Clic molette", position = { view = "top", x = 0.50, y = 0.19 } },
     { index = 4, id = "back", name = "Back button", fr = "Bouton précédent", position = { view = "top", x = 0.16, y = 0.54 } },
     { index = 3, id = "forward", name = "Forward button", fr = "Bouton suivant", position = { view = "top", x = 0.165, y = 0.43 } },
 ]

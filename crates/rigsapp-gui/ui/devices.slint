@@ -37,7 +37,17 @@ export global Kinds {
         if (kind == "cooler") {
             return @tr("Cooling");
         }
+        if (kind == "motherboard") {
+            return @tr("Motherboard");
+        }
         @tr("Device")
+    }
+    // It is in the PC.
+    public pure function inside(kind: string) -> bool {
+        return kind == "motherboard" || kind == "cooler";
+    }
+    public pure function icon(kind: string) -> string {
+        return kind == "mouse" ? "mouse" : kind == "keyboard" ? "keyboard" : kind == "headset" ? "headphones" : kind == "gamepad" ? "game-controller" : kind == "deck" ? "squares-four" : kind == "microphone" ? "microphone" : kind == "webcam" ? "webcam" : kind == "cooler" ? "drop" : kind == "fans" ? "fan" : kind == "motherboard" ? "cpu" : "desktop-tower"; // icon
     }
     // The button that opens its page.
     public pure function settings(kind: string) -> string {
@@ -78,6 +88,9 @@ export component DevicePicture {
     in property <length> widest: 200px;
     // As large as the room given, whatever it is.
     in property <bool> free;
+    // A soft shadow under it.
+    in property <bool> shaded;
+    in property <bool> silent;
     // What the small screen of a keyboard shows, if it has one.
     in property <string> screen-text;
 
@@ -115,6 +128,8 @@ export component DevicePicture {
         y: parent.height - self.height;
         width: root.fitting(root.model.units, root.model.tall, root.widest-of(root.gear.kind));
         model: root.model;
+        shaded: root.shaded;
+        silent: root.silent;
         around: root.around;
         light: root.light;
         // It plays its own lighting: its colours are not known.

@@ -56,8 +56,8 @@ pub fn notice() -> Option<Notice> {
     let version = distribution::label(&ready()?);
     Some(Notice::new(
         &pick(
-            format!("RigsApp {version} is available"),
-            format!("RigsApp {version} est disponible"),
+            format!("Rigsapp {version} is available"),
+            format!("Rigsapp {version} est disponible"),
         ),
         pick(
             "Click here: you can install it from the home page.",

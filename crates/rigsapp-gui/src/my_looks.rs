@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use rigsapp_core::light_show::Painted;
 use rigsapp_core::light_sync::Look;
 use rigsapp_core::{log, storage};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 const FILE: &str = "looks.json";
@@ -13,11 +14,14 @@ const MAX_FILE: u64 = 256 * 1024;
 pub const MOST: usize = 60;
 pub const LONGEST_NAME: usize = 40;
 
+/// A light and its name: of every device (`Look`), or of a keyboard (`keyboard_looks`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MyLook {
+pub struct Named<L> {
     pub name: String,
-    look: Look,
+    pub look: L,
 }
+
+pub type MyLook = Named<Look>;
 
 impl MyLook {
     pub fn scene(&self) -> Option<Painted> {
@@ -38,17 +42,31 @@ impl MyLook {
     }
 }
 
-#[derive(Default)]
-pub struct MyLooks {
-    list: Vec<MyLook>,
+pub struct MyLooks<L = Look> {
+    list: Vec<Named<L>>,
     /// `None`: nothing is written (the demo).
     file: Option<PathBuf>,
 }
 
+impl<L> Default for MyLooks<L> {
+    fn default() -> Self {
+        Self {
+            list: Vec::new(),
+            file: None,
+        }
+    }
+}
+
 impl MyLooks {
     pub fn load(demo: bool) -> Self {
+        Self::load_from(FILE, demo)
+    }
+}
+
+impl<L: Serialize + DeserializeOwned> MyLooks<L> {
+    pub fn load_from(name: &str, demo: bool) -> Self {
         let file = (!demo).then(|| storage::folder().ok()).flatten();
-        let file = file.map(|folder| folder.join(FILE));
+        let file = file.map(|folder| folder.join(name));
         let list = file.as_ref().map(|file| storage::load_mended(file, MAX_FILE));
         Self {
             list: list.unwrap_or_default(),
@@ -56,22 +74,22 @@ impl MyLooks {
         }
     }
 
-    pub fn list(&self) -> &[MyLook] {
+    pub fn list(&self) -> &[Named<L>] {
         &self.list
     }
 
     /// Where it is kept; `None`: there are too many, or no name.
-    pub fn add(&mut self, name: &str, look: Look) -> Option<usize> {
+    pub fn add(&mut self, name: &str, look: L) -> Option<usize> {
         if self.list.len() >= MOST {
             return None;
         }
         let name = self.free(name, None)?;
-        self.list.push(MyLook { name, look });
+        self.list.push(Named { name, look });
         self.save();
         Some(self.list.len() - 1)
     }
 
-    pub fn replace(&mut self, index: usize, look: Look) {
+    pub fn replace(&mut self, index: usize, look: L) {
         if let Some(mine) = self.list.get_mut(index) {
             mine.look = look;
             self.save();
@@ -120,7 +138,7 @@ impl MyLooks {
         if let Some(file) = &self.file
             && let Err(error) = storage::save(file, &self.list)
         {
-            log::line(format_args!("Lights: {FILE} not written ({error})."));
+            log::line(format_args!("Lights: {} not written ({error}).", file.display()));
         }
     }
 }

@@ -61,6 +61,9 @@ pub fn run(args: &[&str]) -> CliResult {
             sound: of(number)?,
             icon: (*icon).to_owned(),
         },
+        ["volume", "all", percent] => Edit::AllVolume {
+            percent: percent.parse()?,
+        },
         ["volume", number, percent] => Edit::Volume {
             sound: of(number)?,
             percent: percent.parse()?,
@@ -161,6 +164,7 @@ fn print(sounds: &SoundsDetails) -> CliResult {
         let taken = if sounds.stop_taken { TAKEN } else { "" };
         println!("Stop them all: {}{taken}", shortcut_text(stop));
     }
+    println!("All of them: at {}%", sounds.board.all_volume);
     println!(
         "The user hears them: {}",
         if sounds.board.hear {

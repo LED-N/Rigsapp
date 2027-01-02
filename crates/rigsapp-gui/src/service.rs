@@ -1047,6 +1047,9 @@ fn superseded(command: &Command, queue: &VecDeque<Command>) -> bool {
                     RequestBody::EditSound {
                         edit: SoundEdit::HearVolume { .. },
                     } => Some((2, String::new())),
+                    RequestBody::EditSound {
+                        edit: SoundEdit::AllVolume { .. },
+                    } => Some((3, String::new())),
                     _ => None,
                 }
             };

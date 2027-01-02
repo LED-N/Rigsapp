@@ -2,21 +2,32 @@
 // page, blurred and dark behind the settings. Drawn once at the window's size, then only copied.
 
 // The user's choice, and what it can be.
+import { Look } from "look.slint";
+import { EffectArt } from "parts.slint";
+
 export global Backdrop {
     in property <image> home;
     in property <image> page;
-    // What a page fades into, under the title bar and above the devices at the foot: strips of
+    // What a page fades into, under the title bar and at the foot of the window: strips of
     // `page`, this high.
     in property <image> fading-top;
     in property <image> fading-foot;
     out property <length> fade: 24px;
-    // The devices at the foot take this much of every page but the home page.
-    out property <length> foot: 84px;
     // A new one is being drawn.
     in property <bool> drawing;
 
-    // "mountains", "wallpaper", "picture", "plain" or "black".
-    in property <string> kind: "mountains";
+    // The colour of the page, the light on it; painted again once they changed.
+    in-out property <color> wall: #26252C;
+    in-out property <color> light: #C3A0FF;
+    callback painted();
+    // The picture there before, and how many there were.
+    in property <image> before;
+    in-out property <int> turn;
+    // The new one while it covers the one before, from where the user clicked.
+    in property <image> spread;
+
+    // "device", "mountains", "wallpaper", "picture", "plain" or "black".
+    in property <string> kind: "device";
     // The colours change with the hour.
     in property <bool> follows: true;
     // The colours that never change; then those of each moment of the day: places in `samples`.
@@ -50,12 +61,55 @@ export global Backdrop {
     callback choose(int, int);
 }
 
-export component BackdropPicture inherits Image {
+export component BackdropPicture {
     in property <bool> home;
-    source: root.home ? Backdrop.home : Backdrop.page;
-    // Stretched only while the window changes size.
-    image-fit: fill;
-    accessible-role: none;
+    // The new picture comes over the one before.
+    property <float> seen: 1;
+    property <int> turn: Backdrop.turn;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        visible: root.seen < 1;
+        source: Backdrop.before;
+        image-fit: fill;
+    }
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.home ? Backdrop.home : Backdrop.page;
+        // Stretched only while the window changes size.
+        image-fit: fill;
+        opacity: root.seen;
+    }
+    if Backdrop.spread.width > 0: Image {
+        width: 100%;
+        height: 100%;
+        source: Backdrop.spread;
+        image-fit: fill;
+        accessible-role: none;
+    }
+    states [
+        coming when root.turning: {
+            seen: 0;
+            out { animate seen { duration: Look.turn; easing: ease-out; } }
+        }
+    ]
+    property <bool> turning;
+    changed turn => {
+        if (Backdrop.before.width > 0 && EffectArt.awake) {
+            root.turning = true;
+            settle.running = true;
+        }
+    }
+    settle := Timer {
+        interval: 1ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.turning = false;
+        }
+    }
     changed width => { Backdrop.sized(root.width, root.height); }
     changed height => { Backdrop.sized(root.width, root.height); }
     init => { Backdrop.sized(root.width, root.height); }

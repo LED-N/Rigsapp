@@ -71,6 +71,6 @@ fn main() {
     vb_cable();
     camera_module();
     fans();
-    resources::embed("rigsapp-setup", "RigsApp Setup");
+    resources::embed("rigsapp-setup", "Rigsapp Setup");
     resources::system_libraries_only();
 }

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use rigsapp_core::device_db::{DeviceDb, DeviceSpec};
 use rigsapp_core::keyboard_setup::{Setup, Touch};
-use rigsapp_core::light_show::{Colour, Light, Moment, Point, Show, Stage};
+use rigsapp_core::light_show::{self, Colour, Light, Moment, Point, Show, Stage};
 use rigsapp_core::screen::{self, Screen};
 use rigsapp_devices::keys;
 use rigsapp_devices::profiles::DeviceSettings;
@@ -13,7 +13,7 @@ use rigsapp_devices::shared::Piece;
 use slint::{Color, Global, Image, Model, ModelRc, SharedString, VecModel};
 
 use crate::keys::Caps;
-use crate::view::{keyboard::is_light, light, setup};
+use crate::view::{light, setup};
 use crate::{AppWindow, Gear, KeyCap, Theme, drawings};
 
 /// `kind`: "keys", "depth", "screen", or the kind of a device ("mouse", "microphone"…).
@@ -113,7 +113,18 @@ fn depth_art(touch: &Touch) -> Art {
 /// A keyboard in the colours a profile gives it; `None` for these: none lit.
 pub fn keyboard(spec: &DeviceSpec, settings: Option<&DeviceSettings>) -> Art {
     let none = DeviceSettings::default();
-    keys_art(spec, |spec| settings_colours(spec, settings.unwrap_or(&none))).unwrap_or_else(|| of_kind("keyboard"))
+    let rainbow = settings.is_some_and(|settings| {
+        let usual = light_show::preset("rainbow");
+        matches!(settings.effects.layers.as_slice(), [layer] if Some(&layer.effect) == usual.as_ref())
+    });
+    let colours = |spec: &DeviceSpec| {
+        let mut colours = settings_colours(spec, settings.unwrap_or(&none));
+        if rainbow {
+            colours.iter_mut().for_each(|colour| *colour = light::soft(*colour));
+        }
+        colours
+    };
+    keys_art(spec, colours).unwrap_or_else(|| of_kind("keyboard"))
 }
 
 fn screen_art(screen: &Screen) -> Option<Art> {
@@ -151,7 +162,6 @@ fn keys_art(spec: &DeviceSpec, colours: impl Fn(&DeviceSpec) -> Vec<Colour>) -> 
             ..KeyCap::default()
         };
         light::paint(&mut cap, colour);
-        cap.dark_text = is_light(cap.colour);
         Some(cap)
     });
     Some(Art {

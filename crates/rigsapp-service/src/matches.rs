@@ -51,9 +51,15 @@ pub struct Choices {
 }
 
 impl Choices {
+    /// The pages no longer offer the matches: one turned on with an earlier version could not be turned
+    /// off any more. So none is, until somebody asks again (`rigsapp-cli`).
     pub fn load() -> Self {
         match storage::folder() {
-            Ok(folder) => Self::at(folder.join(FILE)),
+            Ok(folder) => {
+                let mut choices = Self::at(folder.join(FILE));
+                choices.all.clear();
+                choices
+            }
             Err(error) => {
                 log::line(format_args!("Matches: the choices are not kept: {error}."));
                 Self::default()

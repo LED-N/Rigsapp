@@ -38,6 +38,9 @@ pub enum HelperState {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Look {
     pub processor_c: Option<f32>,
+    pub processor_w: Option<f32>,
+    pub board_c: Option<f32>,
+    pub memory_c: Option<f32>,
     pub graphics_c: Option<f32>,
     pub units: Vec<Unit>,
     pub helper: HelperState,
@@ -151,6 +154,9 @@ impl Pc {
             Some(Ok(reply)) => {
                 self.boards.told(&reply);
                 look.processor_c = reply.processor_c;
+                look.processor_w = reply.processor_w;
+                look.board_c = reply.board_c;
+                look.memory_c = reply.memory_c;
                 look.helper = match reply.problem.as_deref() {
                     Some("no-driver") => HelperState::GraphicsOnly,
                     Some("no-chip") => HelperState::UnknownBoard,

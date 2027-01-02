@@ -31,9 +31,6 @@ pub fn read(file: &std::path::Path, side: u32) -> Option<Picture> {
     Some(shrink(&pixels, from, side))
 }
 
-#[cfg(windows)]
-pub use win32::program_file;
-
 /// Windows gives blue, green, red, opacity. Old icons have no opacity: their mask, white where
 /// nothing is drawn, says it instead.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]

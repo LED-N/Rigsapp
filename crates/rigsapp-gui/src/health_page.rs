@@ -1,4 +1,4 @@
-//! The settings page's "Health" and "Copies": what RigsApp's own programs take
+//! The settings page's "Health" and "Copies": what Rigsapp's own programs take
 //! from the PC, what they do now, and going back to earlier settings.
 
 use std::cell::RefCell;
@@ -22,7 +22,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Given to the window that takes this one's place: it waits for it to end.
 pub const REOPENED: &str = "--reopened";
 
-/// RigsApp's programs, their icons and their names.
+/// Rigsapp's programs, their icons and their names.
 const PROGRAMS: [(&str, &str, (&str, &str)); 4] = [
     ("Rigsapp.exe", "app-window", ("Window", "Fenêtre")),
     ("rigsapp-service.exe", "gear", ("In the background", "En arrière-plan")),
@@ -105,7 +105,7 @@ impl Looks {
     }
 }
 
-/// What RigsApp does now, as its service tells it.
+/// What Rigsapp does now, as its service tells it.
 fn at_work(state: &State) -> Vec<HealthActive> {
     let mut all = Vec::new();
     let mut add = |icon: &str, name: &str, value: String| {
@@ -219,7 +219,7 @@ fn copy_row(copy: Copy) -> SettingsCopy {
         key: copy.name.into(),
         icon: icon.into(),
         date: date.into(),
-        why: format!("{why} · RigsApp {}", distribution::label(&copy.version)).into(),
+        why: format!("{why} · Rigsapp {}", distribution::label(&copy.version)).into(),
     }
 }
 
@@ -348,7 +348,7 @@ fn show_demo(window: &AppWindow) {
             key: date.into(),
             icon: icon.into(),
             date: date.into(),
-            why: format!("{why} · RigsApp {}", distribution::label(VERSION)).into(),
+            why: format!("{why} · Rigsapp {}", distribution::label(VERSION)).into(),
         };
         window.global::<SettingsCopies>().set_copies(list(vec![
             row(

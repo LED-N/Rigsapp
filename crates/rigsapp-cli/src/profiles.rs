@@ -118,7 +118,13 @@ fn apply(name: &str, store: bool) -> CliResult {
             }
         }
         None => {
-            let applied = apply::apply_named(name, store)?;
+            let mut applied = apply::apply_named(name, store)?;
+            if !applied.room.is_empty() {
+                applied.parts.push(PartReport {
+                    part: "Headset sound and lights".to_owned(),
+                    outcome: Outcome::Skipped("Rigsapp's service does it, and is not running".to_owned()),
+                });
+            }
             (applied.profile, applied.parts, "here (the service is not running)")
         }
     };
@@ -251,6 +257,12 @@ fn unset(name: &str, part: &str) -> CliResult {
         profile.microphone.take().is_some()
     } else if part == WINDOWS {
         profile.windows.take().is_some()
+    } else if part == "headset" {
+        profile.headset.take().is_some()
+    } else if part == "webcam" {
+        profile.webcam.take().is_some()
+    } else if part == "lights" {
+        profile.lights.take().is_some()
     } else {
         // A device the database no longer knows can still be removed by its id.
         let id = db.find_id(part).map_or(part, |spec| spec.id.as_str());
@@ -319,6 +331,10 @@ fn print_rows(indent: &str, rows: &[(String, String)]) {
     }
 }
 
+fn clock(minute: u16) -> String {
+    format!("{:02}:{:02}", minute / 60, minute % 60)
+}
+
 /// What a profile sets, one line per part: (device name or "Microphone", settings).
 fn describe(profile: &Profile, db: &DeviceDb) -> Vec<(String, String)> {
     let mut parts = Vec::new();
@@ -357,6 +373,29 @@ fn describe(profile: &Profile, db: &DeviceDb) -> Vec<(String, String)> {
             .map(|(name, value)| format!("{name} {value}"))
             .collect();
         parts.push(("Windows".to_owned(), settings.join(", ")));
+    }
+    if let Some(headset) = &profile.headset {
+        let volume = headset.volume.map(|volume| format!("volume {volume} %"));
+        let bands = headset.bands.map(|bands| format!("equalizer {bands:?} dB"));
+        let what: Vec<String> = volume.into_iter().chain(bands).collect();
+        parts.push(("Headset".to_owned(), what.join(", ")));
+    }
+    if let Some(webcam) = &profile.webcam {
+        parts.push(("Webcam".to_owned(), format!("background {}", webcam.background)));
+    }
+    if let Some(lights) = &profile.lights {
+        let what = if lights.together {
+            "every device the same"
+        } else {
+            "each device its own"
+        };
+        parts.push(("Lights".to_owned(), what.to_owned()));
+    }
+    if let Some(hours) = &profile.hours {
+        parts.push((
+            "By itself".to_owned(),
+            format!("every day from {} to {}", clock(hours.from()), clock(hours.until())),
+        ));
     }
     if !profile.programs.is_empty() {
         parts.push((

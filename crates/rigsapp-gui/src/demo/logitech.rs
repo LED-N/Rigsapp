@@ -96,6 +96,22 @@ fn mx_master() -> LogitechDetails {
     )
 }
 
+/// What the mouse of the mouse page has beyond its profiles.
+fn g502_x() -> LogitechDetails {
+    let mut mouse = device(
+        "G502 X LIGHTSPEED",
+        "mouse",
+        vec![
+            choice("wheel-mode", &[1, 2], 2),
+            switch("wheel-invert", false),
+            switch("hybrid-switches", true),
+        ],
+        Vec::new(),
+    );
+    mouse.device.base = Some("g502x".to_owned());
+    mouse
+}
+
 fn mx_keys() -> LogitechDetails {
     let control = |control| DeviceControl {
         control,
@@ -230,7 +246,12 @@ fn basilisk() -> LogitechDetails {
         range("lift-height", (2, 26, 1), 2),
         range("landing-height", (1, 25, 1), 1),
         range("rotation", (-44, 44, 1), 0),
-        choice("dynamic-sensitivity", &[0, 1, 2, 3], 0),
+        choice("dynamic-sensitivity", &[0, 1, 2, 3, 4], 4),
+        range("speed-curve-1", (10, 150, 5), 30),
+        range("speed-curve-2", (10, 150, 5), 45),
+        range("speed-curve-3", (10, 150, 5), 75),
+        range("speed-curve-4", (10, 150, 5), 110),
+        range("speed-curve-5", (10, 150, 5), 125),
         choice("wheel-mode", &[1, 2], 2),
         switch("wheel-acceleration", false),
         switch("smart-reel", true),
@@ -933,6 +954,7 @@ impl DemoLogitech {
         let [profiles, lights] = dualsense_edge();
         Self(vec![
             mx_master(),
+            g502_x(),
             mx_keys(),
             g915(),
             g733(),

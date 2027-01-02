@@ -111,7 +111,7 @@ pub fn run(file: Option<&str>) -> CliResult {
         .any(|process| PROGRAMS.iter().any(|name| process.name.eq_ignore_ascii_case(name)))
     {
         return Err(
-            pick("RigsApp is open. Quit it (right-click its icon next to the clock, then Quit), and run this test again.", "RigsApp est ouvert. Quitte-le (clic droit sur son icône près de l'horloge, puis Quitter), et relance ce test.")
+            pick("Rigsapp is open. Quit it (right-click its icon next to the clock, then Quit), and run this test again.", "Rigsapp est ouvert. Quitte-le (clic droit sur son icône près de l'horloge, puis Quitter), et relance ce test.")
                 .into(),
         );
     }

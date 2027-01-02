@@ -1,0 +1,119 @@
+// What the keyboard's own settings are, and what is asked of them (setup.slint shows them).
+
+import { Theme } from "theme.slint";
+import { KeptKey, KeyShortcut, MouseAction, ScreenFrame, ScreenKind, ScreenPage, SetupCard, SetupChoice, TapPair } from "types.slint";
+import { MouseText } from "mouse.slint";
+
+export global SetupEditor {
+    // 0 colours, 1 depths, 2 shortcuts, 3 screen, 4 its own profiles (onboard.slint),
+    // 5 this setup in its memory, 6 what Windows does with it.
+    in property <int> tab;
+    in property <SetupCard> setup;
+    in property <[SetupChoice]> choices;
+    in property <[SetupChoice]> recent;
+    in property <[TapPair]> pairs;
+    in property <[KeyShortcut]> shortcuts;
+    in property <[ScreenPage]> pages;
+    in property <[ScreenKind]> kinds;
+    // A game is being added.
+    in-out property <bool> adding;
+    // The page chosen, when it is an animation.
+    in property <[ScreenFrame]> frames;
+    // The names of the profiles in the keyboard's own memory.
+    in property <[string]> stored;
+    // The keys that have the PC do something: what becomes of them without Rigsapp.
+    in property <[KeptKey]> kept-keys;
+
+    public pure function action-text(action: MouseAction) -> string {
+        return action.kind == "pc" ? action.name : MouseText.action-text(action);
+    }
+
+    // The key chosen came with its section: it goes with it.
+    in-out property <bool> lent;
+
+    callback show-tab(int);
+    // The setup of a game (its program), or ("") the everyday one.
+    callback show-setup-of(string);
+    callback add-game(string);
+    callback remove-game();
+    callback connect-game();
+    callback undo();
+    // Writes the setup shown in a profile of the keyboard's memory (1 to 5), or puts that
+    // profile back as it was before Rigsapp.
+    callback store(int, string);
+    // One of the keyboard's own profiles becomes the setup shown.
+    callback import-stored(int);
+    callback restore-stored(int);
+    // The part shown is no longer set here.
+    callback unset();
+
+    // Millimetres, for the keys chosen; `set-rapid(0)`: off; `set-second(true, 0)`: on, at its
+    // usual depth.
+    callback set-press(float);
+    callback set-rapid(float);
+    // The depth and Rapid Trigger (0: off) at once.
+    callback set-feel(float, float);
+    callback set-second(bool, float);
+    callback set-tap(bool);
+    callback add-pair();
+    callback remove-pair(int);
+    callback set-pair-mode(int, int);
+    callback set-pair-both(int, bool);
+
+    callback show-layer(int);
+    // An action for the keys chosen: its kind, code, modifiers and name (as `MouseAction`).
+    callback set-action(string, int, int, string);
+    callback own-action();
+    callback clear-key(string);
+    callback capture(bool);
+    callback set-fn-key();
+
+    callback add-page(string);
+    callback show-page(int);
+    // The screen shows this kind of page, or no longer.
+    callback set-kind(string, bool);
+    callback remove-page();
+    // Later (true) or earlier.
+    callback move-page(bool);
+    callback set-stay(float);
+    callback set-text(string);
+    // With the seconds, with the date.
+    callback set-clock(bool, bool);
+    callback open-picture();
+    // -1: greys made of scattered points.
+    callback set-threshold(float);
+    callback invert();
+    callback erase();
+    // From a point of the screen to another, lit or not.
+    callback paint(float, float, float, float, bool);
+
+    public pure function page-name(kind: string) -> string {
+        return kind == "clock" ? @tr("Clock") : kind == "text" ? @tr("Text") : kind == "picture" ? @tr("Picture") : kind == "system" ? @tr("PC activity") : kind == "music" ? @tr("Music") : kind == "batteries" ? @tr("Batteries") : @tr("Match in progress");
+    }
+
+    public pure function kind-name(kind: string) -> string {
+        return kind == "text" ? @tr("Your text") : kind == "picture" ? @tr("Your picture") : SetupEditor.page-name(kind);
+    }
+
+    public pure function kind-about(kind: string) -> string {
+        return kind == "clock" ? @tr("The time, and the date") : kind == "text" ? @tr("A few words of your own") : kind == "picture" ? @tr("A picture or a GIF") : kind == "system" ? @tr("Processor, graphics card, memory") : kind == "music" ? @tr("What is playing") : kind == "batteries" ? @tr("Your wireless devices") : @tr("Counter-Strike 2, Dota 2");
+    }
+
+    // The picture and the colour of what the screen can show.
+    public pure function kind-icon(kind: string) -> string {
+        return kind == "clock" ? "clock" : kind == "text" ? "text-t" : kind == "picture" ? "image" : kind == "system" ? "cpu" : kind == "music" ? "music-notes" : kind == "batteries" ? "battery-high" : "game-controller"; // icon
+    }
+
+    public pure function kind-hue(kind: string) -> color {
+        return kind == "clock" ? Theme.kind-click : kind == "text" ? Theme.kind-macro : kind == "picture" ? Theme.kind-pc : kind == "system" ? Theme.kind-web : kind == "music" ? Theme.kind-media : kind == "batteries" ? Theme.kind-key : Theme.kind-device;
+    }
+
+    // Barely touched is warm, all the way down is blue (`Theme.depth`).
+    public pure function depth-hue(depth: float) -> color {
+        return hsv(21.6 + 201.6 * clamp(depth * 0.2875, 0, 1), 0.815, 0.98);
+    }
+
+    public pure function depth(millimetres: float) -> string {
+        return @tr("{} mm", millimetres.to-fixed(1));
+    }
+}

@@ -1,5 +1,5 @@
 //! Sound cards (audio interfaces), told from the name Windows gives their inputs and outputs.
-//! RigsApp sets what Windows offers for any device, the volume and the mute. The gain, the 48 V
+//! Rigsapp sets what Windows offers for any device, the volume and the mute. The gain, the 48 V
 //! and the direct monitoring are the card's own: the pages say where they are set instead.
 //! No card is opened, no maker's driver is spoken to.
 

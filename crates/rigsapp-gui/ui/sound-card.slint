@@ -1,7 +1,8 @@
-// A sound card: what RigsApp sets of it, and where the rest is set (`src/sound_cards.rs`).
+// A sound card: what Rigsapp sets of it, and where the rest is set (`src/sound_cards.rs`).
 
 import { Theme } from "theme.slint";
-import { Glyph } from "glyph.slint";
+import { Come } from "motion.slint";
+import { Rule } from "parts.slint";
 
 export struct SoundCard {
     // "": not one. Where its gain is set: "app" (on it, or in the maker's app), "card" (only on
@@ -18,54 +19,111 @@ export struct NamedCard {
     fixed: bool,
 }
 
-component Fact inherits HorizontalLayout {
-    in property <string> icon;
-    in property <color> hue;
+// The card itself: its inputs, and the ring of lights around its big knob.
+component CardDrawing inherits Rectangle {
+    width: 129px;
+    height: 70px;
+    Path {
+        viewbox-width: 168;
+        viewbox-height: 92;
+        commands: "M17 6H151A15 15 0 0 1 166 21V71A15 15 0 0 1 151 86H17A15 15 0 0 1 2 71V21A15 15 0 0 1 17 6Z";
+        fill: #17181B;
+    }
+    Path {
+        viewbox-width: 168;
+        viewbox-height: 92;
+        commands: "M17 6H151A15 15 0 0 1 166 21V67A15 15 0 0 1 151 82H17A15 15 0 0 1 2 67V21A15 15 0 0 1 17 6Z";
+        fill: #2A2C31;
+    }
+    Path {
+        viewbox-width: 168;
+        viewbox-height: 92;
+        commands: "M93 44A25 25 0 1 0 143 44A25 25 0 1 0 93 44ZM18 30A8 8 0 1 0 34 30A8 8 0 1 0 18 30ZM44 30A8 8 0 1 0 60 30A8 8 0 1 0 44 30ZM18 58A8 8 0 1 0 34 58A8 8 0 1 0 18 58ZM44 58A8 8 0 1 0 60 58A8 8 0 1 0 44 58Z";
+        fill: #131417;
+    }
+    Path {
+        viewbox-width: 168;
+        viewbox-height: 92;
+        commands: "M97 44A21 21 0 1 0 139 44A21 21 0 1 0 97 44Z";
+        fill: #3A3D44;
+    }
+    Path {
+        viewbox-width: 168;
+        viewbox-height: 92;
+        commands: "M118 44L128 30";
+        stroke: #F2EEE8;
+        stroke-width: 2.7px;
+        stroke-line-cap: round;
+    }
+    for spot in 11: Rectangle {
+        property <angle> around: -225deg + spot * 27deg;
+        x: (118 + cos(self.around) * 31) * root.width / 168 - 1.5px;
+        y: (44 + sin(self.around) * 31) * root.width / 168 - 1.5px;
+        width: 3px;
+        height: 3px;
+        border-radius: 1.5px;
+        background: spot < 7 ? Theme.tint : #55585F;
+    }
+}
+
+// Where something is set, and what.
+component Fact inherits VerticalLayout {
+    in property <string> place;
     in property <string> text;
 
-    spacing: 10px;
-    VerticalLayout {
-        alignment: start;
-        Glyph {
-            side: 20px;
-            name: root.icon;
-            hue: root.hue;
-        }
+    Text {
+        text: root.place;
+        font-size: 12px;
+        color: Theme.text-label;
+        wrap: word-wrap;
     }
     Text {
         text: root.text;
-        color: Theme.text-soft;
+        font-size: 13px;
+        color: Theme.text;
         wrap: word-wrap;
-        vertical-alignment: center;
-        horizontal-stretch: 1;
     }
 }
 
 export component CardFacts inherits VerticalLayout {
     in property <SoundCard> card;
-    // Where the page does not say it just above.
     in property <string> name;
     // Windows cannot set its volume.
     in property <bool> fixed;
 
-    spacing: 6px;
-    if root.name != "": Text {
-        text: @tr("{} is a sound card", root.name);
-        color: Theme.text;
-        font-weight: 600;
-        overflow: elide;
-    }
-    Fact {
-        icon: "speaker-high"; // icon
-        hue: Theme.kind-web;
-        text: root.fixed ? @tr("Windows can’t set its volume: use the card’s own knob.") : @tr("In RigsApp: its volume and mute.");
-    }
-    Fact {
-        icon: "sliders-horizontal"; // icon
-        hue: Theme.kind-device;
-        text: root.card.place == "app" ? @tr("On the card or in the {} app: gain, 48 V and direct monitoring.", root.card.maker)
-            : root.card.place == "card" ? @tr("On the card, with its knobs and buttons: gain, 48 V and direct monitoring.")
-            : root.card.place == "effects" ? @tr("In the {} app: its own effects.", root.card.maker)
-            : @tr("On the card, or in its maker’s app if it has one: gain, 48 V and direct monitoring.");
+    Come {
+        HorizontalLayout {
+            padding-top: 13px;
+            padding-bottom: 13px;
+            spacing: 16px;
+            VerticalLayout {
+                alignment: center;
+                CardDrawing { }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 5px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.name != "" ? @tr("{} is a sound card", root.name) : @tr("A sound card");
+                    color: Theme.text;
+                    font-size: 14.5px;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Fact {
+                    place: @tr("In Rigsapp");
+                    text: root.fixed ? @tr("Its volume can’t be set by Windows: use the card’s own knob") : @tr("its volume and its mute");
+                }
+                Fact {
+                    place: root.card.place == "app" ? @tr("On the card or in the {} app", root.card.maker)
+                        : root.card.place == "card" ? @tr("On the card, with its knobs and buttons")
+                        : root.card.place == "effects" ? @tr("In the {} app", root.card.maker)
+                        : @tr("On the card, or in its maker’s app if it has one");
+                    text: root.card.place == "effects" ? @tr("its own effects") : @tr("gain, 48 V and direct monitoring");
+                }
+            }
+        }
+        Rule { }
     }
 }

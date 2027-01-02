@@ -124,6 +124,8 @@ fn show(window: &AppWindow, state: View) {
 }
 
 thread_local! {
+    /// The last minute of the temperatures in `Host.warmth`; -1: not read.
+    static WARMTH: std::cell::RefCell<[[i32; 32]; 4]> = const { std::cell::RefCell::new([[-1; 32]; 4]) };
     /// The lights as the page found them: what undoing goes back to.
     static FOUND: std::cell::RefCell<Option<Vec<Lamp>>> = const { std::cell::RefCell::new(None) };
 }
@@ -278,7 +280,96 @@ fn decimal(value: f64) -> slint::SharedString {
     rigsapp_core::language::pick(text.clone(), text.replace('.', ",")).into()
 }
 
-fn display_host(window: &AppWindow, state: rigsapp_devices::sensors::Snapshot, history: [i32; 32]) {
+/// The last minute of what the page draws, in percent; -1: not read.
+#[derive(Clone, Copy)]
+struct Course {
+    processor: [i32; 32],
+    graphics: [i32; 32],
+}
+
+impl Course {
+    #[cfg(windows)]
+    const NONE: Self = Self {
+        processor: [-1; 32],
+        graphics: [-1; 32],
+    };
+
+    #[cfg(windows)]
+    fn add(&mut self, now: &rigsapp_devices::sensors::Snapshot) {
+        let busiest = now.graphics.iter().filter_map(|card| card.load).max();
+        for (past, now) in [(&mut self.processor, now.cpu_load), (&mut self.graphics, busiest)] {
+            past.rotate_left(1);
+            past[31] = now.map_or(-1, |load| load as i32);
+        }
+    }
+}
+
+/// A smooth line through them, from right to left, in a drawing 320 wide and 100 tall: the last
+/// one at its right, and before the first one the same as it.
+fn outline(past: &[i32]) -> String {
+    use std::fmt::Write;
+    let Some(first) = past.iter().position(|load| *load >= 0) else {
+        return String::new();
+    };
+    if past.len() - first < 2 {
+        return String::new();
+    }
+    let step = 320.0 / (past.len() - 1) as f32;
+    let height = |at: usize| 98.0 - 0.96 * past[at].clamp(0, 100) as f32;
+    let mut path = format!("M 0 {:.1}", height(first));
+    for at in first.max(1)..past.len() {
+        let (x, middle) = (at as f32 * step, (at as f32 - 0.5) * step);
+        let before = height((at - 1).max(first));
+        let _ = write!(
+            path,
+            " C {middle:.1} {before:.1} {middle:.1} {0:.1} {x:.1} {0:.1}",
+            height(at)
+        );
+    }
+    path
+}
+
+/// What is under that line, fading downwards.
+fn area(past: &[i32], colour: [u8; 3]) -> slint::Image {
+    const SIZE: (u32, u32) = (640, 210);
+    let Some(first) = past.iter().position(|load| *load >= 0) else {
+        return slint::Image::default();
+    };
+    if past.len() - first < 2 {
+        return slint::Image::default();
+    }
+    let height = |at: usize| (98.0 - 0.96 * past[at.max(first)].clamp(0, 100) as f32) * SIZE.1 as f32 / 100.0;
+    let tops: Vec<f32> = (0..SIZE.0)
+        .map(|x| {
+            let at = x as f32 / (SIZE.0 - 1) as f32 * (past.len() - 1) as f32;
+            let before = (at as usize).min(past.len() - 2);
+            // Where the curve is at this point across: 1.5 t (1 - t) + t³.
+            let (along, mut low, mut high) = (at - before as f32, 0.0, 1.0);
+            for _ in 0..10 {
+                let t: f32 = (low + high) / 2.0;
+                if 1.5 * t * (1.0 - t) + t.powi(3) < along {
+                    low = t;
+                } else {
+                    high = t;
+                }
+            }
+            let share = low * low * (3.0 - 2.0 * low);
+            height(before) + (height(before + 1) - height(before)) * share
+        })
+        .collect();
+    let highest = tops.iter().copied().fold(f32::MAX, f32::min);
+    let mut picture = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(SIZE.0, SIZE.1);
+    for (at, pixel) in picture.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (at % SIZE.0 as usize, (at / SIZE.0 as usize) as f32);
+        let inside = (y + 0.5 - tops[x]).clamp(0.0, 1.0);
+        let fade = 1.0 - (y - highest) / (SIZE.1 as f32 - highest).max(1.0);
+        let [red, green, blue] = colour;
+        *pixel = slint::Rgba8Pixel::new(red, green, blue, (inside * fade.clamp(0.0, 1.0) * 92.0) as u8);
+    }
+    slint::Image::from_rgba8(picture)
+}
+
+fn display_host(window: &AppWindow, state: rigsapp_devices::sensors::Snapshot, past: Course) {
     use crate::{Host, SensorValue, VideoAdapter};
     let h = window.global::<Host>();
     h.set_cpu(state.cpu.into());
@@ -292,7 +383,29 @@ fn display_host(window: &AppWindow, state: rigsapp_devices::sensors::Snapshot, h
         h.set_total(0.0);
         h.set_memory(-1);
     }
-    update_list(h.get_history(), history.to_vec(), |m| h.set_history(m));
+    h.set_disk(state.disk_gib.0 as i32);
+    h.set_disk_free(state.disk_gib.1 as i32);
+    h.set_disk_warm(state.disk_c.unwrap_or(-1));
+    h.set_pace(state.cpu_mhz.map_or(0.0, |mhz| mhz as f32 / 1000.0));
+    h.set_memory_speed(state.memory_speed.map_or(0, |speed| speed as i32));
+    h.set_board(state.board.into());
+    let liquid = window.global::<Hardware>().get_coolers().row_data(0);
+    let liquid = liquid.map_or(-1, |cooler| cooler.temp.round() as i32);
+    WARMTH.with_borrow_mut(|past| {
+        for (past, now) in past
+            .iter_mut()
+            .zip([h.get_memory_warm(), liquid, h.get_disk_warm(), h.get_board_warm()])
+        {
+            past.rotate_left(1);
+            past[31] = now;
+        }
+        let lines: Vec<slint::SharedString> = past.iter().map(|past| outline(past).into()).collect();
+        h.set_warmth(ModelRc::new(VecModel::from(lines)));
+    });
+    h.set_area(area(&past.processor, [142, 197, 255]));
+    h.set_card_area(area(&past.graphics, [255, 178, 107]));
+    h.set_course(outline(&past.processor).into());
+    h.set_card_course(outline(&past.graphics).into());
     h.set_graphics(state.graphics.iter().filter_map(|g| g.temperature).max().unwrap_or(-1));
     let cards = state
         .graphics
@@ -307,6 +420,7 @@ fn display_host(window: &AppWindow, state: rigsapp_devices::sensors::Snapshot, h
             load: g.load.map_or(-1, |v| v as i32),
             temp: g.temperature.unwrap_or(-1),
             fan: g.fan_target.map_or(-1, |v| v as i32),
+            mhz: g.mhz.map_or(0, |mhz| mhz as i32),
             power: g.watts.map(|w| format!("{w:.0}").into()).unwrap_or_default(),
         })
         .collect();
@@ -336,6 +450,15 @@ fn host_watch(window: &AppWindow) -> mpsc::Sender<Option<Duration>> {
     let weak = window.as_weak();
     if window.get_demo() {
         use rigsapp_devices::sensors::{Graphics, Snapshot};
+        let host = window.global::<crate::Host>();
+        host.set_memory_warm(41);
+        host.set_board_warm(38);
+        WARMTH.with_borrow_mut(|past| {
+            let wave = |at: usize| ((at as f32 * 0.45).sin() * 1.6 + (at as f32 * 0.17).cos() * 1.4).round() as i32;
+            for (past, usual) in past.iter_mut().zip([41, 33, 36, 38]) {
+                *past = std::array::from_fn(|at| usual + wave(at + usual as usize));
+            }
+        });
         display_host(
             window,
             Snapshot {
@@ -343,6 +466,11 @@ fn host_watch(window: &AppWindow) -> mpsc::Sender<Option<Duration>> {
                 cpu_load: Some(29),
                 total_mib: 32768,
                 used_mib: 14100,
+                disk_gib: (953, 612),
+                disk_c: Some(36),
+                cpu_mhz: Some(4640),
+                board: "B850 GAMING WIFI6".into(),
+                memory_speed: Some(6000),
                 graphics: vec![Graphics {
                     name: "NVIDIA GeForce RTX 4070".into(),
                     load: Some(44),
@@ -350,13 +478,20 @@ fn host_watch(window: &AppWindow) -> mpsc::Sender<Option<Duration>> {
                     temperature: Some(54),
                     fan_target: Some(39),
                     watts: Some(139.),
+                    mhz: Some(1830),
                 }],
                 extra: vec![],
             },
-            [
-                7, 12, 16, 24, 17, 14, 11, 10, 16, 23, 27, 34, 41, 33, 28, 12, 24, 26, 47, 51, 39, 29, 25, 24, 26, 38,
-                53, 52, 36, 22, 25, 29,
-            ],
+            Course {
+                processor: [
+                    7, 12, 16, 24, 17, 14, 11, 10, 16, 23, 27, 34, 41, 33, 28, 12, 24, 26, 47, 51, 39, 29, 25, 24, 26,
+                    38, 53, 52, 36, 22, 25, 29,
+                ],
+                graphics: [
+                    61, 64, 63, 60, 58, 62, 66, 65, 61, 57, 52, 49, 50, 54, 53, 47, 44, 48, 51, 50, 46, 43, 45, 52, 58,
+                    60, 57, 51, 47, 45, 43, 44,
+                ],
+            },
         );
     } else {
         #[cfg(windows)]
@@ -370,15 +505,14 @@ fn host_watch(window: &AppWindow) -> mpsc::Sender<Option<Duration>> {
                 // The load is what happened since the last reading: the second one comes soon.
                 let mut wait = Duration::from_secs(1);
                 let monitor = monitor.get_or_insert_with(rigsapp_devices::sensors::Monitor::default);
-                let mut history = [-1; 32];
+                let mut past = Course::NONE;
                 loop {
                     let snapshot = monitor.sample();
-                    history.rotate_left(1);
-                    history[31] = snapshot.cpu_load.map_or(-1, |n| n as i32);
+                    past.add(&snapshot);
                     if weak
                         .upgrade_in_event_loop(move |window| {
                             if [0, crate::HARDWARE_PAGE].contains(&window.get_page()) {
-                                display_host(&window, snapshot, history)
+                                display_host(&window, snapshot, past)
                             }
                         })
                         .is_err()
@@ -422,12 +556,14 @@ fn demo_worker(rx: Receiver<Action>, weak: slint::Weak<AppWindow>) {
                 available: "100 – 25600 · 50".into(),
                 writable: true,
             }],
-            lamps: vec![Light {
+            lamps: (crate::demo::whole().then(|| Light {
                 key: "L".into(),
                 name: "RGB Keyboard".into(),
                 active: current.is_some(),
                 scene: current,
-            }],
+            }))
+            .into_iter()
+            .collect(),
             coolers: vec![cooling::Reading {
                 liquid_c: 33.2,
                 rpm: [1540, 1520, 2240],

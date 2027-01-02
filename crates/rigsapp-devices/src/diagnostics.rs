@@ -118,7 +118,7 @@ pub fn export(entries: &[Entry], health: &[String]) -> io::Result<PathBuf> {
 }
 
 fn compose(entries: &[Entry], health: &[String], logs: &[PathBuf], hidden: &Hidden) -> io::Result<String> {
-    let mut text = format!("RigsApp report\n\n== Health ==\n{}\n", hidden.clean(&health.join("\n")));
+    let mut text = format!("Rigsapp report\n\n== Health ==\n{}\n", hidden.clean(&health.join("\n")));
     text += &format!("\n== Devices ==\n{}\n", report(entries)?);
     for log in logs {
         // One that was never needed is not there.

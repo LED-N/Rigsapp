@@ -1,10 +1,8 @@
-//! The picture of the lights page: the user's devices in the dark, lit by their own lights. What
-//! they throw on the desk and on each other is computed, in a single picture: the window then
-//! only copies it.
+//! The picture of the lights page: the user's devices, lit by their own lights, and the light that
+//! runs from the PC to each. It is a single picture: the window then only copies it.
 //!
-//! What does not move is prepared once per size: the scene in the dark, how much light each of
-//! its points gives back, where each device lights up, and how far each of its lights reaches.
-//! A picture is then a few additions a point. No I/O.
+//! What does not move is prepared once per size: the scene without any light, and where each
+//! device lights up. A picture is then a few additions a point. No I/O.
 
 use std::f32::consts::TAU;
 use std::time::Duration;
@@ -13,29 +11,21 @@ use rigsapp_core::light_show::{Canvas, Colour, Effect, Painted, Point, alone};
 use rigsapp_core::light_sync::{Look, Pattern};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
+use crate::rig::{self, Rig};
 use crate::scene_art;
 use crate::sprites::Unlit;
 
 /// How long between two pictures.
 pub const FRAME: Duration = Duration::from_millis(66);
 
-/// What the wall and the desk give back of the light, a little more red than blue.
-const WALL: [f32; 3] = [40.0, 39.0, 42.0];
-const DESK: [f32; 3] = [60.0, 58.0, 61.0];
-/// A device in the dark, in parts of its drawing.
-const DARK: f32 = 0.82;
-/// The light at the brightest place around a device.
-const PEAK: f32 = 0.95;
-/// Light spreads smoothly: it is computed once per square of this many points of the window.
-const CELL: f32 = 8.0;
-/// Between two lights of a device.
-const LAMP: f32 = 56.0;
 /// How long a light takes to change, and one device after the other to come on.
 const EASE: f32 = 0.16;
 const APART: f32 = 0.09;
 /// The colours of a device: this many across, this many down, and what is between two of them.
 const COLUMNS: usize = 24;
 const ROWS: usize = 6;
+/// What the three colours of a rainbow have at least, in a drawn scene.
+const PALE: f32 = 0.34;
 /// 1.0 of light.
 const ONE: f32 = 256.0;
 
@@ -159,7 +149,16 @@ pub struct Device {
     pub left: usize,
     pub top: usize,
     pub drawing: Unlit,
-    pub stands: bool,
+    /// Where it lights up, each time its fans turned a little more; empty: it has none.
+    pub turns: Vec<SharedPixelBuffer<Rgba8Pixel>>,
+}
+
+/// A cable, along which the light of a device runs.
+pub struct Cable {
+    pub device: usize,
+    /// Straight across, then straight down, in pixels.
+    pub path: Vec<(f32, f32)>,
+    pub thick: f32,
 }
 
 struct Lit {
@@ -168,6 +167,9 @@ struct Lit {
     width: usize,
     /// Row by row, 0 to 255: how much each point of it lights up, its glow included.
     mask: Vec<u8>,
+    /// See [`Device::turns`].
+    turns: Vec<Vec<u8>>,
+    turn: usize,
     /// How bright it is now, 0 to 1, and for how long it still waits.
     level: f32,
     wait: f32,
@@ -175,77 +177,72 @@ struct Lit {
     colours: Vec<[f32; 3]>,
 }
 
-/// One light: its device, its place on it, and what it gives to each cell.
-struct Lamp {
-    device: usize,
-    /// In the colours of the device.
-    colour: usize,
-    reach: Vec<f32>,
-}
-
 pub struct Painter {
     width: usize,
-    /// The side of a cell, in pixels, and how many there are.
-    cell: usize,
-    cells: (usize, usize),
     dark: Vec<u8>,
-    gives_back: Vec<u8>,
     /// How much each point hides of what is behind the scene, 0 to 255.
     cover: Vec<u8>,
     /// The picture being painted, without what is behind it.
     canvas: Vec<u8>,
     devices: Vec<Lit>,
-    lamps: Vec<Lamp>,
     /// Two, in turn: the window still holds the last one.
     pictures: [SharedPixelBuffer<Rgba8Pixel>; 2],
     painted: bool,
+    cables: Vec<Cable>,
 }
 
 impl Painter {
-    /// `edge`: the far side of the desk, 0 without a wall behind. `scale`: pixels in a point of
-    /// the window.
-    pub fn new(width: usize, height: usize, edge: usize, scale: f32, devices: Vec<Device>) -> Self {
-        let cell = ((CELL * scale).round() as usize).max(4);
-        let cells = (width / cell + 2, height / cell + 2);
-        let (mut dark, mut gives_back, mut cover) = room(width, height, edge, scale);
-        for device in devices.iter().filter(|device| device.stands) {
-            stand(&mut gives_back, &mut cover, (width, height), device);
+    /// A drawn scene: what it stands on never lights up, and no light is thrown around.
+    pub fn new(rig: Rig) -> Self {
+        let (width, height) = rig.size;
+        let (mut dark, mut cover) = (vec![0; width * height * 3], vec![0; width * height]);
+        let mut put = |left: usize, top: usize, picture: &SharedPixelBuffer<Rgba8Pixel>| {
+            for (down, row) in picture.as_slice().chunks_exact(picture.width() as usize).enumerate() {
+                for (across, pixel) in row.iter().enumerate() {
+                    let (x, y) = (left + across, top + down);
+                    if pixel.a == 0 || x >= width || y >= height {
+                        continue;
+                    }
+                    let through = 255 - u32::from(pixel.a);
+                    let at = y * width + x;
+                    let over =
+                        |under: u8, own: u8| ((u32::from(under) * through) / 255 + u32::from(own)).min(255) as u8;
+                    cover[at] = over(cover[at], pixel.a);
+                    for (part, own) in [pixel.r, pixel.g, pixel.b].into_iter().enumerate() {
+                        dark[at * 3 + part] = over(dark[at * 3 + part], own);
+                    }
+                }
+            }
+        };
+        if let Some((left, top, picture)) = &rig.ground {
+            put(*left, *top, picture);
         }
-        let mut lit = Vec::new();
-        let mut lamps = Vec::new();
-        for (index, device) in devices.iter().enumerate() {
-            draw((&mut dark, &mut gives_back, &mut cover), width, device);
-            let (across, down) = (
-                device.drawing.lights.width() as usize,
-                device.drawing.lights.height() as usize,
-            );
-            let mask: Vec<u8> = device.drawing.lights.as_slice().iter().map(|pixel| pixel.a).collect();
-            lamps.extend(lamps_of(index, device, &mask, across, cells, cell, scale));
-            let mut place = Lit {
+        let alpha = |picture: &SharedPixelBuffer<Rgba8Pixel>| picture.as_slice().iter().map(|pixel| pixel.a).collect();
+        let mut devices = Vec::new();
+        for device in &rig.devices {
+            put(device.left, device.top, &device.drawing.picture);
+            devices.push(Lit {
                 left: device.left,
                 top: device.top,
-                width: across,
-                mask,
+                width: device.drawing.lights.width() as usize,
+                mask: alpha(&device.drawing.lights),
+                turns: device.turns.iter().map(alpha).collect(),
+                turn: 0,
                 level: 0.0,
                 wait: 0.0,
                 colours: vec![[0.0; 3]; COLUMNS * ROWS],
-            };
-            place.glow((3.0 * scale).round() as usize, (width, height), down);
-            lit.push(place);
+            });
         }
         let blank = || SharedPixelBuffer::new(width as u32, height as u32);
         Self {
             width,
-            cell,
-            cells,
             dark,
-            gives_back,
             cover,
             canvas: vec![0; width * height * 3],
-            devices: lit,
-            lamps,
+            devices,
             pictures: [blank(), blank()],
             painted: false,
+            cables: rig.cables,
         }
     }
 
@@ -291,63 +288,45 @@ impl Painter {
                 changed |= shown.moves();
                 // A flash would be over before it showed.
                 let ease = if shown.scene.is_some() { ease.max(0.7) } else { ease };
-                for (colour, target) in device.colours.iter_mut().zip(shown.colours(seconds)) {
+                let pale = shown.scene.is_none() && matches!(shown.pattern, Pattern::Wave | Pattern::Cycle);
+                for (colour, mut target) in device.colours.iter_mut().zip(shown.colours(seconds)) {
+                    if pale {
+                        target = target.map(|part| PALE * shown.brightness + (0.97 - PALE) * part);
+                    }
                     for (part, target) in colour.iter_mut().zip(target) {
                         changed |= approach(part, target, ease);
                     }
                 }
             }
         }
+        // Its fans turn, lit or not.
+        for device in self.devices.iter_mut().filter(|device| !device.turns.is_empty()) {
+            let turn = rig::turn(seconds, device.turns.len() + 1);
+            changed |= turn != device.turn;
+            device.turn = turn;
+        }
+        changed |= self.cables.iter().any(|cable| self.devices[cable.device].level > 0.0);
         if !changed {
             return None;
         }
-        self.paint();
+        self.paint(seconds);
         self.painted = true;
         Some(Image::from_rgba8_premultiplied(self.pictures[0].clone()))
     }
 
-    fn paint(&mut self) {
-        let light = self.light();
-        let (width, cell) = (self.width, self.cell);
-        let row_of_cells = self.cells.0;
+    fn paint(&mut self, seconds: f32) {
+        self.canvas.copy_from_slice(&self.dark);
+        let width = self.width;
         let pixels = self.canvas.as_mut_slice();
-        let mut lit = vec![0_u32; width * 3];
-        for (y, out) in pixels.chunks_exact_mut(width * 3).enumerate() {
-            // Between the cells above and below, then between those at the left and right.
-            let (row, below) = (y / cell, (y % cell) as f32 / cell as f32);
-            let at = |column: usize| -> [f32; 3] {
-                let (above, under) = (
-                    light[row * row_of_cells + column],
-                    light[(row + 1) * row_of_cells + column],
-                );
-                std::array::from_fn(|part| above[part] + (under[part] - above[part]) * below)
-            };
-            let mut from = at(0);
-            for (column, points) in lit.chunks_mut(cell * 3).enumerate() {
-                let to = at(column + 1);
-                let step: [f32; 3] = std::array::from_fn(|part| (to[part] - from[part]) / cell as f32);
-                for (across, point) in points.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                    for part in 0..3 {
-                        point[part] = (from[part] + step[part] * across as f32) as u32;
-                    }
-                }
-                from = to;
-            }
-            let line = y * width * 3..(y + 1) * width * 3;
-            // Dark gradients show steps: what is lost by rounding is spread over the points.
-            let spread = &SPREAD[y % 4];
-            let points = out.iter_mut().zip(&self.dark[line.clone()]);
-            let points = points.zip(&self.gives_back[line]).zip(&lit);
-            for (at, (((out, dark), gives_back), light)) in points.enumerate() {
-                let sum = u32::from(*dark) * 256 + u32::from(*gives_back) * *light + spread[at / 3 % 4];
-                *out = (sum >> 8).min(255) as u8;
-            }
-        }
         for device in self.devices.iter().filter(|device| device.level > 0.0) {
             let colours: Vec<[u32; 3]> = (device.colours.iter())
                 .map(|colour| colour.map(|part| (part * device.level * ONE) as u32))
                 .collect();
-            let tall = device.mask.len() / device.width;
+            let mask = match device.turn {
+                0 => &device.mask,
+                turn => &device.turns[turn - 1],
+            };
+            let tall = mask.len() / device.width;
             // Where a point is between two colours, in parts of 256.
             let between = |at: usize, points: usize, count: usize| {
                 let place = at * (count - 1) * 256 / points.max(2).saturating_sub(1);
@@ -357,7 +336,7 @@ impl Painter {
             let blend = |from: [u32; 3], to: [u32; 3], share: u32| -> [u32; 3] {
                 std::array::from_fn(|part| (from[part] * (256 - share) + to[part] * share) >> 8)
             };
-            for (down, mask) in device.mask.chunks_exact(device.width).enumerate() {
+            for (down, mask) in mask.chunks_exact(device.width).enumerate() {
                 let (row, below) = between(down, tall, ROWS);
                 let line: [[u32; 3]; COLUMNS] = std::array::from_fn(|column| {
                     let at = row * COLUMNS + column;
@@ -384,33 +363,60 @@ impl Painter {
             let a = (*cover).max(r).max(g).max(b);
             *out = Rgba8Pixel { r, g, b, a };
         }
-    }
-
-    /// The light that falls on each cell, all lamps together.
-    fn light(&self) -> Vec<[f32; 3]> {
-        let mut light = vec![[0.0; 3]; self.cells.0 * self.cells.1];
-        for lamp in &self.lamps {
-            let device = &self.devices[lamp.device];
-            if device.level == 0.0 {
-                continue;
-            }
-            let colour = device.colours[lamp.colour].map(|part| part * device.level * ONE);
-            for (cell, reach) in light.iter_mut().zip(&lamp.reach) {
-                for (part, colour) in cell.iter_mut().zip(colour) {
-                    *part += colour * reach;
-                }
-            }
+        for cable in &self.cables {
+            let device = &self.devices[cable.device];
+            let colour = device.colours[ROWS / 2 * COLUMNS + COLUMNS / 2];
+            cable.paint(picture, width, seconds, device.level, colour);
         }
-        light
     }
 }
 
-const SPREAD: [[u32; 4]; 4] = [
-    [8, 136, 40, 168],
-    [200, 72, 232, 104],
-    [56, 184, 24, 152],
-    [248, 120, 216, 88],
-];
+impl Cable {
+    /// A grey line, and along it the light that leaves the PC, `seconds` after the lights began.
+    fn paint(&self, picture: &mut [Rgba8Pixel], width: usize, seconds: f32, level: f32, colour: [f32; 3]) {
+        let half = self.thick / 2.0;
+        let mut spot = |(x, y): (f32, f32), colour: [f32; 3], share: f32| {
+            let share = share.clamp(0.0, 1.0);
+            for row in (y - half).round().max(0.0) as usize..(y + half).round().max(0.0) as usize {
+                for column in (x - half).round().max(0.0) as usize..((x + half).round().max(0.0) as usize).min(width) {
+                    let Some(pixel) = picture.get_mut(row * width + column) else {
+                        continue;
+                    };
+                    let over = |under: u8, own: f32| (f32::from(under) * (1.0 - share) + own * share * 255.0) as u8;
+                    *pixel = Rgba8Pixel {
+                        r: over(pixel.r, colour[0]),
+                        g: over(pixel.g, colour[1]),
+                        b: over(pixel.b, colour[2]),
+                        a: over(pixel.a, 1.0),
+                    };
+                }
+            }
+        };
+        let step = self.thick.max(1.0);
+        let mut gone = 0.0;
+        for (at, two) in self.path.windows(2).enumerate() {
+            let (from, to) = (two[0], two[1]);
+            let long = (to.0 - from.0).abs() + (to.1 - from.1).abs();
+            let count = (long / step).round().max(1.0) as usize;
+            // The corner belongs to the line before.
+            for place in usize::from(at > 0)..=count {
+                let part = place as f32 / count as f32;
+                let here = (from.0 + (to.0 - from.0) * part, from.1 + (to.1 - from.1) * part);
+                // One light every 18 steps, its tail behind it.
+                let behind = (seconds * 1.1 - (gone + long * part) / (step * 18.0)).rem_euclid(1.0);
+                let shine = (1.0 - behind).powi(2) * level;
+                let grey = 0.07 + 0.11 * level;
+                let share = grey.max(shine);
+                let lit = colour.map(|own| {
+                    let own = 0.25 + own * 0.75;
+                    (1.0 - shine / share) + own * shine / share
+                });
+                spot(here, lit, share);
+            }
+            gone += long;
+        }
+    }
+}
 
 /// Whether it moved.
 fn approach(value: &mut f32, target: f32, ease: f32) -> bool {
@@ -424,197 +430,10 @@ fn approach(value: &mut f32, target: f32, ease: f32) -> bool {
     true
 }
 
-/// The wall and the desk: nothing shows of them in the dark, the page's picture is there. What they give
-/// back of the light fades at the picture's sides.
-fn room(width: usize, height: usize, edge: usize, scale: f32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-    let mut gives_back = Vec::with_capacity(width * height * 3);
-    let soft = |far: f32, over: f32| {
-        let part = (far / (over * scale)).clamp(0.0, 1.0);
-        part * part * (3.0 - 2.0 * part)
-    };
-    for y in 0..height {
-        let down = soft(y as f32, 40.0) * soft((height - 1 - y) as f32, 40.0);
-        let ground = if y < edge { WALL } else { DESK };
-        for x in 0..width {
-            let shown = down * soft(x as f32, 90.0) * soft((width - 1 - x) as f32, 90.0);
-            gives_back.extend(ground.map(|part| (part * shown) as u8));
-        }
-    }
-    (vec![0; width * height * 3], gives_back, vec![0; width * height])
-}
-
-/// The shadow at the foot of what stands.
-fn stand(gives_back: &mut [u8], cover: &mut [u8], (width, height): (usize, usize), device: &Device) {
-    let (across, tall) = (
-        device.drawing.picture.width() as usize,
-        device.drawing.picture.height() as usize,
-    );
-    let foot = device.top + tall;
-    let reach = (across / 9).max(4);
-    let middle = device.left as f32 + across as f32 / 2.0;
-    for y in foot.saturating_sub(reach)..(foot + reach).min(height) {
-        for x in device.left..(device.left + across).min(width) {
-            let far = ((x as f32 - middle) / (across as f32 / 2.0)).hypot((y as f32 - foot as f32) / reach as f32);
-            let left = 1.0 - 0.65 * (1.0 - far.min(1.0).powi(2));
-            let at = (y * width + x) * 3;
-            for part in &mut gives_back[at..at + 3] {
-                *part = (f32::from(*part) * left) as u8;
-            }
-            let hides = &mut cover[y * width + x];
-            *hides = (255.0 - (255.0 - f32::from(*hides)) * left) as u8;
-        }
-    }
-}
-
-fn draw((dark, gives_back, cover): (&mut [u8], &mut [u8], &mut [u8]), width: usize, device: &Device) {
-    let picture = &device.drawing.picture;
-    for (down, row) in picture.as_slice().chunks_exact(picture.width() as usize).enumerate() {
-        let first = (device.top + down) * width + device.left;
-        let start = first * 3;
-        for (at, pixel) in row.iter().enumerate() {
-            let through = 1.0 - f32::from(pixel.a) / 255.0;
-            let hides = &mut cover[first + at];
-            *hides = (f32::from(*hides) * through + f32::from(pixel.a)).min(255.0) as u8;
-            for (part, own) in [pixel.r, pixel.g, pixel.b].into_iter().enumerate() {
-                let to = start + at * 3 + part;
-                dark[to] = (f32::from(dark[to]) * through + f32::from(own) * DARK) as u8;
-                gives_back[to] = (f32::from(gives_back[to]) * through + f32::from(own)) as u8;
-            }
-        }
-    }
-}
-
-/// The lights of a device, as a few lamps, together as bright whatever their number.
-fn lamps_of(
-    index: usize,
-    device: &Device,
-    mask: &[u8],
-    width: usize,
-    cells: (usize, usize),
-    cell: usize,
-    scale: f32,
-) -> Vec<Lamp> {
-    let height = mask.len() / width.max(1);
-    let count = |side: usize| ((side as f32 / (LAMP * scale)).round() as usize).max(1);
-    let (across, down) = (count(width), count(height));
-    let mut found = Vec::new();
-    for block in 0..across * down {
-        let (column, row) = (block % across, block / across);
-        let (left, right) = (column * width / across, (column + 1) * width / across);
-        let (mut sum, mut x, mut y) = (0.0, 0.0, 0.0);
-        for (at, line) in mask
-            .chunks_exact(width)
-            .enumerate()
-            .take((row + 1) * height / down)
-            .skip(row * height / down)
-        {
-            for (place, lit) in (left..).zip(&line[left..right]) {
-                let lit = f32::from(*lit);
-                sum += lit;
-                x += lit * place as f32;
-                y += lit * at as f32;
-            }
-        }
-        if sum > 0.0 {
-            found.push((x / sum, y / sum, sum));
-        }
-    }
-    let most = found.iter().map(|lamp| lamp.2).fold(0.0, f32::max);
-    // The larger the device, the farther it lights.
-    let radius = (30.0 * scale) + 0.16 * (width.min(height) as f32);
-    let mut lamps: Vec<Lamp> = (found.into_iter())
-        .filter(|lamp| lamp.2 > most * 0.04)
-        .map(|(x, y, sum)| {
-            let colour = (y as usize * ROWS / height.max(1)).min(ROWS - 1) * COLUMNS
-                + (x as usize * COLUMNS / width.max(1)).min(COLUMNS - 1);
-            let (x, y) = (x + device.left as f32, y + device.top as f32);
-            let reach = (0..cells.0 * cells.1)
-                .map(|at| {
-                    let (column, row) = (at % cells.0, at / cells.0);
-                    let far =
-                        (((column * cell) as f32 - x).powi(2) + ((row * cell) as f32 - y).powi(2)) / radius.powi(2);
-                    sum / most * (1.0 + far).powf(-1.6)
-                })
-                .collect();
-            Lamp {
-                device: index,
-                colour,
-                reach,
-            }
-        })
-        .collect();
-    let brightest = (0..cells.0 * cells.1)
-        .map(|at| lamps.iter().map(|lamp| lamp.reach[at]).sum::<f32>())
-        .fold(f32::MIN_POSITIVE, f32::max);
-    for reach in lamps.iter_mut().flat_map(|lamp| &mut lamp.reach) {
-        *reach *= PEAK / brightest;
-    }
-    lamps
-}
-
-impl Lit {
-    /// Adds a glow of about `reach` pixels around what lights up, within the picture.
-    fn glow(&mut self, reach: usize, (width, height): (usize, usize), down: usize) {
-        let room = 3 * reach;
-        let (left, top) = (self.left.saturating_sub(room), self.top.saturating_sub(room));
-        let right = (self.left + self.width + room).min(width);
-        let bottom = (self.top + down + room).min(height);
-        let (across, tall) = (right - left, bottom - top);
-        let mut sharp = vec![0_u8; across * tall];
-        for (row, line) in self.mask.chunks_exact(self.width).enumerate() {
-            let start = (row + self.top - top) * across + self.left - left;
-            sharp[start..start + self.width].copy_from_slice(line);
-        }
-        // Three passes of an average are close to a round spot.
-        let mut soft: Vec<f32> = sharp.iter().map(|lit| f32::from(*lit)).collect();
-        for _ in 0..3 {
-            soft = averaged(&soft, across, reach);
-        }
-        self.mask = (sharp.iter().zip(&soft))
-            .map(|(sharp, soft)| (f32::from(*sharp) + soft * 0.75).min(255.0) as u8)
-            .collect();
-        (self.left, self.top, self.width) = (left, top, across);
-    }
-}
-
-/// Each point becomes the average of those `reach` away, along the rows then the columns.
-fn averaged(from: &[f32], width: usize, reach: usize) -> Vec<f32> {
-    let height = from.len() / width.max(1);
-    let share = 1.0 / (2 * reach + 1) as f32;
-    let mut rows = vec![0.0; from.len()];
-    for (out, line) in rows.chunks_exact_mut(width).zip(from.chunks_exact(width)) {
-        let mut sum: f32 = line.iter().take(reach).sum();
-        for x in 0..width {
-            sum += line.get(x + reach).copied().unwrap_or(0.0);
-            out[x] = sum * share;
-            sum -= if x >= reach { line[x - reach] } else { 0.0 };
-        }
-    }
-    let mut both = vec![0.0; from.len()];
-    let mut sums = vec![0.0; width];
-    let row = |y: usize| &rows[y * width..(y + 1) * width];
-    for y in 0..reach.min(height) {
-        sums.iter_mut().zip(row(y)).for_each(|(sum, part)| *sum += part);
-    }
-    for y in 0..height {
-        if y + reach < height {
-            sums.iter_mut().zip(row(y + reach)).for_each(|(sum, part)| *sum += part);
-        }
-        for (out, sum) in both[y * width..].iter_mut().zip(&sums) {
-            *out = sum * share;
-        }
-        if y >= reach {
-            sums.iter_mut().zip(row(y - reach)).for_each(|(sum, part)| *sum -= part);
-        }
-    }
-    both
-}
-
 #[cfg(test)]
 mod tests {
-    use slint::Rgba8Pixel;
-
     use super::*;
+    use crate::sprites::Unlit;
 
     const RED: Shown = Shown {
         lit: true,
@@ -628,143 +447,106 @@ mod tests {
         still: false,
         alone: false,
     };
+    const OFF: Shown = Shown { lit: false, ..RED };
 
-    /// Two grey squares with a light in their middle.
-    fn painter() -> Painter {
-        let device = |left| {
-            let mut drawing = Unlit {
-                picture: SharedPixelBuffer::new(60, 60),
-                lights: SharedPixelBuffer::new(60, 60),
-            };
-            drawing.picture.make_mut_slice().fill(Rgba8Pixel::new(60, 60, 60, 255));
-            for (at, pixel) in drawing.lights.make_mut_slice().iter_mut().enumerate() {
-                pixel.a = if (20..40).contains(&(at % 60)) && (20..40).contains(&(at / 60)) {
-                    255
-                } else {
-                    0
-                };
-            }
-            Device {
-                left,
-                top: 60,
-                drawing,
-                stands: true,
-            }
+    /// A grey square that lights up all over.
+    fn square(left: usize, turns: usize) -> Device {
+        let filled = |pixel| {
+            let mut picture = SharedPixelBuffer::new(20, 20);
+            picture.make_mut_slice().fill(pixel);
+            picture
         };
-        Painter::new(500, 200, 100, 1.0, vec![device(100), device(340)])
+        Device {
+            left,
+            top: 10,
+            drawing: Unlit {
+                picture: filled(Rgba8Pixel::new(40, 40, 40, 255)),
+                lights: filled(Rgba8Pixel::new(0, 0, 0, 200)),
+            },
+            turns: vec![filled(Rgba8Pixel::new(0, 0, 0, 100)); turns],
+        }
     }
 
-    fn at(image: &Image, x: usize, y: usize) -> [u8; 3] {
-        let pixels = image.to_rgba8_premultiplied().unwrap();
-        let pixel = pixels.as_slice()[y * 500 + x];
-        [pixel.r, pixel.g, pixel.b]
+    fn painter(devices: Vec<Device>, cables: Vec<Cable>) -> Painter {
+        Painter::new(Rig {
+            size: (100, 40),
+            ground: None,
+            devices,
+            cables,
+            places: Vec::new(),
+        })
+    }
+
+    fn at(image: &Image, x: usize, y: usize) -> [u8; 4] {
+        let picture = image.to_rgba8_premultiplied().unwrap();
+        let pixel = picture.as_slice()[y * picture.width() as usize + x];
+        [pixel.r, pixel.g, pixel.b, pixel.a]
     }
 
     #[test]
-    fn each_device_lights_what_is_around_it_and_rests_once_still() {
-        let mut painter = painter();
-        let off = Shown { lit: false, ..RED };
-        let dark = painter.next(&[off, off], 0.0, 0.0).unwrap();
-        assert!(
-            painter.next(&[off, off], 0.1, 0.1).is_none(),
-            "nothing moves in the dark"
-        );
-        assert_eq!(at(&dark, 130, 90)[0], at(&dark, 370, 90)[0]);
-        let shown = dark.to_rgba8_premultiplied().unwrap();
-        let cover = |x: usize, y: usize| shown.as_slice()[y * 500 + x].a;
-        assert_eq!(
-            (cover(130, 90), cover(0, 0)),
-            (255, 0),
-            "the page shows around the devices"
-        );
-        assert_eq!(cover(250, 60), 0);
-
-        let mut last = None;
-        for step in 0..80 {
-            match painter.next(&[RED, off], step as f32 * 0.066, 0.066) {
-                Some(image) => last = Some(image),
-                None => {
-                    assert!(step > 5);
-                    break;
-                }
-            }
+    fn a_device_lights_up_then_rests() {
+        let mut painter = painter(vec![square(10, 0), square(60, 0)], Vec::new());
+        let first = painter.next(&[OFF, OFF], 0.0, 0.066).unwrap();
+        assert_eq!((at(&first, 15, 15), at(&first, 45, 15)), ([40, 40, 40, 255], [0; 4]));
+        assert!(painter.next(&[OFF, OFF], 0.1, 0.066).is_none(), "nothing moves");
+        let mut last = first;
+        let mut pictures = 0;
+        while let Some(next) = painter.next(&[RED, OFF], 0.2, 0.066) {
+            (last, pictures) = (next, pictures + 1);
+            assert!(pictures < 100);
         }
-        let lit = last.unwrap();
-        assert!(
-            painter.next(&[RED, off], 9.0, 0.066).is_none(),
-            "a steady colour is painted once"
-        );
-        assert!(at(&lit, 130, 90)[0] > 200, "its light");
-        assert!(at(&lit, 170, 130)[0] > at(&dark, 170, 130)[0] + 5, "the desk beside it");
-        assert!(at(&lit, 170, 130)[2] <= at(&dark, 170, 130)[2] + 1, "in its colour");
-        assert!(at(&lit, 370, 90)[0] < 80, "the other one stays dark");
+        let lit = at(&last, 15, 15);
+        assert!(lit[0] > 220 && lit[1] == 40, "{lit:?}");
+        assert_eq!(at(&last, 65, 15), [40, 40, 40, 255], "the other one is left out");
+    }
 
-        let mut frame = |seconds| {
-            painter.next(
-                &[
-                    Shown {
-                        pattern: Pattern::Cycle,
-                        ..RED
-                    },
-                    off,
-                ],
-                seconds,
-                1.0,
-            )
+    #[test]
+    fn fans_turn_and_light_runs_along_a_cable() {
+        let mut fans = painter(vec![square(10, 3)], Vec::new());
+        let moved = (0..20).filter(|&at| fans.next(&[OFF], at as f32 * 0.066, 0.066).is_some());
+        assert!(moved.count() > 5);
+
+        let cable = Cable {
+            device: 0,
+            path: vec![(34.0, 20.0), (90.0, 20.0)],
+            thick: 4.0,
         };
-        // The first moment of the cycle is red too: it must go on all the same.
-        let (one, other) = (frame(0.0).unwrap(), frame(0.5).unwrap());
-        assert_ne!(at(&one, 130, 90), at(&other, 130, 90));
+        let mut painter = painter(vec![square(10, 0)], vec![cable]);
+        painter.next(&[RED], 0.0, 60.0);
+        painter.next(&[RED], 0.0, 60.0);
+        let pictures: Vec<_> = (1..8)
+            .map(|at| painter.next(&[RED], at as f32 * 0.1, 60.0).unwrap())
+            .collect();
+        let seen: Vec<_> = pictures.iter().map(|picture| at(picture, 60, 20)).collect();
+        assert!(seen.iter().any(|&pixel| pixel != seen[0]), "{seen:?}");
+        assert!(
+            seen.iter().all(|pixel| pixel[3] >= pixel[0]),
+            "no colour is stronger than its opacity"
+        );
+        assert_eq!(at(&pictures[0], 60, 30), [0; 4]);
     }
 
     #[test]
     fn a_new_size_keeps_the_lights_on() {
-        let mut before = painter();
-        let off = Shown { lit: false, ..RED };
-        before.next(&[RED, off], 0.0, 60.0);
-        let mut after = painter();
+        let mut before = painter(vec![square(10, 0)], Vec::new());
+        while before.next(&[RED], 0.0, 0.5).is_some() {}
+        let mut after = painter(vec![square(20, 0)], Vec::new());
         after.go_on_from(&before);
-        let image = after.next(&[RED, off], 0.0, 0.0).unwrap();
-        assert!(at(&image, 130, 90)[0] > 200, "lit at once");
-        assert!(at(&image, 370, 90)[0] < 80, "still dark");
+        assert!(at(&after.next(&[RED], 0.0, 0.01).unwrap(), 25, 15)[0] > 220);
     }
 
     #[test]
     fn the_wheel_starts_at_red() {
-        assert_eq!(wheel(0.0), [1.0, 0.0, 0.0]);
-        assert_eq!(wheel(0.5), [0.0, 1.0, 1.0]);
-        assert_eq!(wheel(-1.0 / 6.0), wheel(5.0 / 6.0));
-    }
-
-    /// `cargo test --release -p rigsapp-gui stage_cost -- --ignored --nocapture`
-    #[test]
-    #[ignore = "measures"]
-    fn stage_cost() {
-        for (width, height, scale) in [(900, 400, 1.0), (1800, 800, 2.0)] {
-            let devices = (0..6).map(|at| {
-                let side = (120.0 * scale) as u32;
-                let mut drawing = Unlit {
-                    picture: SharedPixelBuffer::new(side, side),
-                    lights: SharedPixelBuffer::new(side, side),
-                };
-                drawing.lights.make_mut_slice().fill(Rgba8Pixel::new(0, 0, 0, 255));
-                Device {
-                    left: (20 + at * 140) * scale as usize,
-                    top: 100,
-                    drawing,
-                    stands: true,
-                }
-            });
-            let mut painter = Painter::new(width, height, 200, scale, devices.collect());
-            let shown = [Shown {
-                pattern: Pattern::Wave,
-                ..RED
-            }; 6];
-            let began = std::time::Instant::now();
-            for step in 0..200 {
-                assert!(painter.next(&shown, step as f32 * 0.066, 0.066).is_some());
-            }
-            println!("{width} x {height}: {:?} a picture", began.elapsed() / 200);
+        for (turn, colour) in [
+            (0.0, [1.0, 0.0, 0.0]),
+            (1.0 / 3.0, [0.0, 1.0, 0.0]),
+            (-1.0 / 3.0, [0.0, 0.0, 1.0]),
+        ] {
+            let wheel: [f32; 3] = wheel(turn);
+            assert!(
+                wheel.iter().zip(colour).all(|(one, other)| (one - other).abs() < 0.001),
+                "{turn}: {wheel:?}"
+            );
         }
     }
 }

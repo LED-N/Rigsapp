@@ -5,6 +5,7 @@
 //! (any sample rate, 16 or 24 bits…), so any microphone works the same way.
 
 pub mod analysis;
+pub mod balance;
 pub mod board;
 pub mod calibration;
 pub mod capture_check;

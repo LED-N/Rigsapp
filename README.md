@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/apercu/en/banner.svg" alt="RigsApp: all your gear, one light app. A controller, a Stream Deck, a keyboard, a mouse, a headset and a microphone, with the same colors running through all of them, in front of mountains that go from evening to day." width="100%"></p>
+<p align="center"><img src="docs/apercu/en/banner.svg" alt="Rigsapp: all your gear, one light app. A controller, a Stream Deck, a keyboard, a mouse, a headset and a microphone rise one after the other, and the background takes the color of each." width="100%"></p>
 
 <p align="center"><strong>English</strong> · <a href="README.fr.md">Français</a></p>
 
@@ -11,48 +11,45 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="286" alt="Download RigsApp 0.1.2 for Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="318" alt="Download Rigsapp 0.1.2 for Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/beta-v0.1.2-6845af?labelColor=25232f" alt="Beta 0.1.2 · Release notes and SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=25232f&amp;color=6845af" alt="Installer downloads for 0.1.2"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/beta-v0.1.2-8BAEFF?labelColor=1C1B1A" alt="Beta 0.1.2 · Release notes and SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=1C1B1A&amp;color=8BAEFF" alt="Installer downloads for 0.1.2"></a>
 </p>
 
-Your mouse came with an app. So did your keyboard, your headset and your webcam. **RigsApp replaces them with a single small Windows app**, whatever the brand. No account, no ads, and nothing sent anywhere without you.
+Your mouse came with an app. So did your keyboard, your headset and your webcam. **Rigsapp replaces them with a single small Windows app**, whatever the brand. No account, no ads, and nothing sent anywhere without you.
 
-<a href="docs/apercu/en/home.webp"><img src="docs/apercu/en/home.webp" alt="The home page, moving: a keyboard at sunset, a microphone at night, a mouse at dawn and a headset by day, each very large in front of mountains. The other devices plugged in wait at the foot of the window." width="100%"></a>
+<img src="docs/apercu/en/tour.webp" alt="A tour of the app, moving: the keyboard page is blue, the mouse page cyan, then a red headset, a green microphone, an amber webcam and the profiles." width="100%">
 
-<p align="center"><sub>Whatever you plug in takes center stage. Behind it, the light follows the time of day, or you put your own picture. These screenshots come from the demo mode, with made-up devices.</sub></p>
+<p align="center"><sub>Every device has its page, and every page its color. These pictures come from the demo mode, with made-up devices.</sub></p>
 
 ## What you can do with it
 
 ### One light on everything
 
-Pick an effect once. Your mouse, keyboard, headset, controller and cooler all follow.
+Pick a look once. Your keyboard, your case and the lamps in your room all follow. Some looks even move with your music or with what's on your screen.
 
-<img src="docs/apercu/en/lights.webp" alt="The Lights page, moving: a rainbow runs across a headset, a microphone, a controller, a water cooler, a keyboard and two mice." width="100%">
+<img src="docs/apercu/en/lights.webp" alt="The Lights page, moving: the same rainbow, then embers, then northern lights, run through the fans of a case, two bulbs, a light strip and a keyboard." width="100%">
 
-The lamps in your room can follow too, or keep a light of their own. RigsApp can talk to Philips Hue, Nanoleaf, Govee and Elgato lamps.
+### A keyboard that's yours
 
-<a href="docs/apercu/en/room.webp"><img src="docs/apercu/en/room.webp" alt="The lamps of a room: a bulb, a light strip, a bedside lamp, a floor lamp and a ceiling light that is off, each with its own light." width="100%"></a>
-
-### Your match, on your keys
-
-Your health, your mana, the dragon, the bomb: the keyboard shows what's going on in League of Legends, Counter-Strike 2, Dota 2, Rocket League, Fortnite, Warzone, Apex Legends, Overwatch and Minecraft.
-
-<a href="docs/apercu/en/match.webp"><img src="docs/apercu/en/match.webp" alt="The keyboard page during a League of Legends match: health, mana, spells and players shown on the keys." width="100%"></a>
-
-Between two matches, put a photo on it, a GIF or a few seconds of video.
-
-<a href="docs/apercu/en/photo.webp"><img src="docs/apercu/en/photo.webp" alt="A photo of a beach shown on the keys of a keyboard." width="100%"></a>
-
-### A voice people enjoy hearing
-
-RigsApp removes the noise, evens out your volume, and sends the result to your calls, streams and games. Pick a ready-made voice, or let it listen for 15 seconds and make yours. There's also a squirrel, a robot, and a soundboard.
+Put a photo on the keys, a GIF or a few seconds of video. Or choose one of the ready-made looks, and make your own. On keyboards that allow it, you also decide how deep a key goes before it answers.
 
 <table>
   <tr>
-    <td width="50%"><a href="docs/apercu/en/voice.webp"><img src="docs/apercu/en/voice.webp" alt="The Microphone page: ready-made voices, noise and tone"></a></td>
-    <td width="50%"><a href="docs/apercu/en/voice-changer.webp"><img src="docs/apercu/en/voice-changer.webp" alt="The voice changer: squirrel, monster, robot and more"></a></td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/photo.webp"><img src="docs/apercu/en/photo.webp" alt="A sunset playing on the keys of a keyboard"></a></td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/keys.webp"><img src="docs/apercu/en/keys.webp" alt="The Response page: every key answers at 1.8 mm, with ready-made settings for gaming and typing"></a></td>
+  </tr>
+</table>
+
+### A voice people enjoy hearing
+
+Rigsapp removes the noise, evens out your volume, and sends the result to your calls, streams and games. Pick a ready-made voice, or let it listen for 15 seconds and make yours. There's also a squirrel, a robot, and a soundboard.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/apercu/en/voice.webp"><img src="docs/apercu/en/voice.webp" alt="The Microphone page: what it hears on the left, what your friends hear on the right"></a></td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/voice-changer.webp"><img src="docs/apercu/en/voice-changer.webp" alt="The voice changer: squirrel, helium, robot, cathedral and more"></a></td>
   </tr>
 </table>
 
@@ -60,7 +57,7 @@ RigsApp removes the noise, evens out your volume, and sends the result to your c
 
 Your own mouse is on the page, and every line leads to a real button. A click, a key, a macro, a website, a program: choose what it does, and it's saved.
 
-<a href="docs/apercu/en/mouse.webp"><img src="docs/apercu/en/mouse.webp" alt="The Mouse page: each button of the mouse linked to what it does, and the choices on the right." width="100%"></a>
+<a href="docs/apercu/en/mouse.webp"><img src="docs/apercu/en/mouse.webp" alt="The Mouse page: each button of the mouse linked to what it does, and a side button that now opens a program." width="100%"></a>
 
 ### Know before it breaks
 
@@ -68,7 +65,7 @@ See how many hours a battery has left and whether it's wearing out. If a mouse b
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="docs/apercu/en/battery.webp"><img src="docs/apercu/en/battery.webp" alt="A mouse battery: 30 hours left, and its curve over the last days"></a></td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/battery.webp"><img src="docs/apercu/en/battery.webp" alt="A mouse battery: about 30 hours left, and its curve over the last days"></a></td>
     <td width="50%" valign="top"><a href="docs/apercu/en/test.webp"><img src="docs/apercu/en/test.webp" alt="The mouse test: the right button counts some clicks twice"></a></td>
   </tr>
 </table>
@@ -78,22 +75,23 @@ See how many hours a battery has left and whether it's wearing out. If a mouse b
 <table>
   <tr>
     <td width="50%" valign="top"><a href="docs/apercu/en/headset.webp"><img src="docs/apercu/en/headset.webp" alt="The equalizer on the Headset page"></a><br><strong>Headset</strong><br>Equalizer, surround sound, and your own voice in your ears.</td>
-    <td width="50%" valign="top"><a href="docs/apercu/en/deck.webp"><img src="docs/apercu/en/deck.webp" alt="The Key deck page, with a Stream Deck +"></a><br><strong>Stream Deck and others</strong><br>Your keys, folders and dials, with a page for each game.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/deck.webp"><img src="docs/apercu/en/deck.webp" alt="The page of a Stream Deck +, with its keys and dials"></a><br><strong>Stream Deck and others</strong><br>Your keys, folders and dials, with a page for each game.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="docs/apercu/en/controllers.webp"><img src="docs/apercu/en/controllers.webp" alt="The Controllers page, with a controller's buttons"></a><br><strong>Controllers</strong><br>Buttons, sticks and triggers, with different settings for each game.</td>
-    <td width="50%" valign="top"><a href="docs/apercu/en/fans.webp"><img src="docs/apercu/en/fans.webp" alt="A fan curve on the Fans page"></a><br><strong>Fans and water cooling</strong><br>Quiet, fast, or your own curve.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/webcam.webp"><img src="docs/apercu/en/webcam.webp" alt="The Webcam page, with the background blurred"></a><br><strong>Webcam</strong><br>Looks, automatic framing, and a blurred or new background in every program.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/mixer.webp"><img src="docs/apercu/en/mixer.webp" alt="The Mixer page: music going to the headset and the speakers at once"></a><br><strong>Mixer</strong><br>One volume per program. The others get quieter when a friend talks, and music can play in your headset and your speakers at once.</td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="docs/apercu/en/webcam.webp"><img src="docs/apercu/en/webcam.webp" alt="The looks on the Webcam page"></a><br><strong>Webcam</strong><br>Looks, automatic framing, and a blurred or new background in every program.</td>
-    <td width="50%" valign="top"><a href="docs/apercu/en/mixer.webp"><img src="docs/apercu/en/mixer.webp" alt="The Audio mixer page"></a><br><strong>Audio mixer</strong><br>One volume per program.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/controllers.webp"><img src="docs/apercu/en/controllers.webp" alt="The page of a controller and the button under its left handle"></a><br><strong>Controllers</strong><br>Buttons, sticks and triggers, with different settings for each game.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/fans.webp"><img src="docs/apercu/en/fans.webp" alt="The Hardware page: the fans of a case and the curve of one of them"></a><br><strong>Fans and water cooling</strong><br>Quiet, fast, or your own curve.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/apercu/en/profiles.webp"><img src="docs/apercu/en/profiles.webp" alt="The Profiles page: Gaming, Work, Stream and Night"></a><br><strong>Profiles</strong><br>Mouse, keyboard, headset, voice, webcam, lights: all change at once, when a game starts or at a set time. You can send one to a friend.</td>
+    <td width="50%" valign="top"><a href="docs/apercu/en/room.webp"><img src="docs/apercu/en/room.webp" alt="The lamps of a room, each with its own light"></a><br><strong>Lamps</strong><br>Philips Hue, Nanoleaf, Govee and Elgato, in sync with the rest or on their own.</td>
   </tr>
 </table>
 
-Also in there:
-
-- **Profiles** that change everything at once, by themselves when a game starts, and that you can send to a friend.
-- **Undo my changes** on every page, because there's no save button to forget.
+There's no save button to forget. Changed your mind? **Undo my changes** puts it back.
 
 ## Your devices
 
@@ -114,11 +112,11 @@ Logitech, Razer, Corsair, SteelSeries, HyperX, ASUS ROG, Wooting, Keychron, Glor
 | Philips Hue Bridge, a bulb and a strip | Found, linked, switched to white |
 | MSI Z370 motherboard, NVIDIA RTX 3060 Ti | Fan speeds; the motherboard's lights (Z370 GAMING PRO CARBON) |
 
-The match display hasn't been through a real match yet either. Every model, with its limits, is in the [compatibility table](docs/compatibilite.md) (in French).
+Every model, with its limits, is in the [compatibility table](docs/compatibilite.md) (in French).
 
 ## Install
 
-1. [Download RigsApp for Windows x64][download]. You only need the `.exe` file.
+1. [Download Rigsapp for Windows x64][download]. You only need the `.exe` file.
 2. The installer has no Windows Authenticode signature. [Verify its SHA-256 hash][release] before opening it.
 3. Quit the makers' apps (G HUB, iCUE, Synapse…). Two programs can't be in charge of the same device.
 
@@ -127,11 +125,11 @@ The match display hasn't been through a real match yet either. Every model, with
 
 It runs on 64-bit Windows 10 and 11, in English and French. It installs for your Windows account only, and closing the window doesn't stop it: its icon stays near the clock.
 
-To send your voice to other programs, choose **CABLE Output** as the microphone in your call or your game. It's the virtual microphone [VB-CABLE](https://www.vb-cable.com) by VB-Audio, a donationware, and RigsApp offers to install it for you.
+To send your voice to other programs, choose **CABLE Output** as the microphone in your call or your game. It's the virtual microphone [VB-CABLE](https://www.vb-cable.com) by VB-Audio, a donationware, and Rigsapp offers to install it for you.
 
 ## Good to know
 
-- **Your settings stay on your PC.** RigsApp only looks for its own updates, which you can turn off, and installs nothing until you click.
+- **Your settings stay on your PC.** Rigsapp only looks for its own updates, which you can turn off, and installs nothing until you click.
 - **It never touches firmware.** When a device can report its settings, they're copied to your PC before the first change.
 - **No driver without your say-so.** Two features need one: the virtual microphone, and fans plugged into the motherboard. Valorant and FACEIT may refuse the fan driver, and the app says so before adding it.
 - **Lights inside the PC depend on the motherboard.** Some can't be controlled at all.
@@ -163,7 +161,7 @@ If the new version doesn't start, the previous one comes back by itself. You can
 
 ## Build it yourself
 
-RigsApp is written in Rust, with a [Slint](https://slint.dev/) interface. The demo mode shows the whole app with made-up devices, and touches none of yours:
+Rigsapp is written in Rust, with a [Slint](https://slint.dev/) interface. The demo mode shows the whole app with made-up devices, and touches none of yours:
 
 ```powershell
 git clone https://github.com/LED-N/Rigsapp.git
@@ -175,11 +173,11 @@ cargo run --locked -p rigsapp-gui -- --demo
 
 ## Thanks
 
-RigsApp is developed by [LED-N](https://github.com/LED-N) and [ireptorr](https://github.com/ireptorr). Thanks to [everyone who contributes](https://github.com/LED-N/Rigsapp/graphs/contributors).
+Rigsapp is developed by [LED-N](https://github.com/LED-N) and [ireptorr](https://github.com/ireptorr). Thanks to [everyone who contributes](https://github.com/LED-N/Rigsapp/graphs/contributors).
 
 The controller engine includes code adapted from [SteamlessController](https://github.com/ddeverill/SteamlessController). Other credits: [controller engine](crates/rigsapp-controllers/NOTICES.txt), [dependencies](scripts/licenses/README.md).
 
-<sub>RigsApp isn't affiliated with any of the brands named here. Their names and logos belong to them.</sub>
+<sub>Rigsapp isn't affiliated with any of the brands named here. Their names and logos belong to them.</sub>
 
 [download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe
 [release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2

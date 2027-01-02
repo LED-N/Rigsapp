@@ -1,13 +1,14 @@
-// The mixer: how loud what the user hears is, then each application. Copying an application to
-// a second output and every other device's volume are among the advanced settings.
+// The mixer: how loud everything is, then each application, one column each. Hearing an
+// application on a second output, and every other device's volume, have their own sections.
 
 import { Theme } from "theme.slint";
-import { LinkButton, SecondaryButton, Slider } from "widgets.slint";
-import { Block, Drawers, PageTitle, Sections, Selector } from "parts.slint";
-import { AppIcon, DeviceVolume, EveryVolume, MuteButton, SoundRow, Volumes } from "volumes.slint";
+import { Frame } from "menu.slint";
+import { IconButton, LinkButton } from "widgets.slint";
+import { DropButton, EffectArt, Hint, SectionBar, Sections, SettingRow, SwitchRow, WordSlider } from "parts.slint";
+import { Motion, Pop } from "motion.slint";
+import { AppIcon, DeviceVolume, EveryVolume, MuteButton, Volumes } from "volumes.slint";
 import { CardFacts } from "sound-card.slint";
 import { EqualizerPart, HeadsetSound, SurroundPart } from "headset-sound.slint";
-import { DevicePicture } from "devices.slint";
 import { Glyph } from "glyph.slint";
 
 export struct MixTrack {
@@ -21,12 +22,16 @@ export struct MixTrack {
     hue: color,
     output: string,
     system: bool,
+    // "talk", "music", "game"; empty: not known.
+    kind: string,
     // The user can say whether it is listed or folded.
     placeable: bool,
     volume: int,
     muted: bool,
     // The second output it is copied to; empty: none.
     destination: string,
+    // How loud it is there.
+    copy-volume: int,
     // Where it can be copied: "none" first, then the outputs, and their handles. Empty: it cannot.
     choices: [string],
     keys: [int],
@@ -44,25 +49,68 @@ export global Mixer {
     in-out property <[MixTrack]> tracks;
     in-out property <[MixTrack]> others;
     in-out property <[MixLevel]> levels;
+    // Everything that plays on this PC, as Windows names it.
+    in-out property <[string]> outputs;
+    // Each one's short name, and what it is: "headset", "speakers" or "screen".
+    in-out property <[string]> output-models;
+    in-out property <[string]> output-kinds;
+    // What Rigsapp does by itself here, the window closed too.
+    in-out property <bool> talk-first;
+    in-out property <bool> even;
+    callback rules-changed();
+    // The voice chat there is now; empty: none.
+    in-out property <string> talker;
     in-out property <int> copies;
     in-out property <string> error;
     in-out property <bool> ready;
     out property <string> none: @tr("mixer" => "Nowhere else");
 
     callback watch(bool);
-    // The home page shows the volumes, not what plays: listed now and then.
+    // The menu shows the volumes and what plays, whatever the page: listed now and then.
     callback glance(bool);
     callback volume(int, int);
     callback mute(int, bool);
+    callback copy-volume(int, int);
     // Copies a track to an output; -1: nowhere any more.
     callback copy(int, int);
     // Lists an application, or puts it among the others.
     callback place(int, bool);
+    callback copy-to(MixTrack, string);
     callback stop-all();
     callback windows();
 
+    // The loudest of what plays now, from 0 to 1.
+    out property <float> loudest: max(root.at(0), root.at(1), root.at(2), root.at(3));
+    pure function at(index: int) -> float {
+        return index < root.levels.length ? root.levels[index].level : 0;
+    }
+
     public pure function name(track: MixTrack) -> string {
         return track.system ? @tr("System sounds") : track.program == "" ? @tr("Shared session") : track.program;
+    }
+    // Alone of its kind, what it is says it better than its model.
+    public pure function output-name(model: string, kind: string, alone: bool) -> string {
+        return !alone ? model : kind == "headset" ? @tr("Headset") : kind == "screen" ? @tr("Screen") : @tr("Speakers");
+    }
+    public pure function output-icon(kind: string) -> string {
+        return kind == "headset" ? "headphones" : kind == "screen" ? "monitor" : "speaker-high"; // icon
+    }
+    pure function other(index: int, kind: string) -> bool {
+        return index < root.output-kinds.length && root.output-kinds[index] == kind;
+    }
+    public pure function alone(kind: string) -> bool {
+        return (root.other(0, kind) ? 1 : 0) + (root.other(1, kind) ? 1 : 0) + (root.other(2, kind) ? 1 : 0) + (root.other(3, kind) ? 1 : 0)
+            + (root.other(4, kind) ? 1 : 0) + (root.other(5, kind) ? 1 : 0) < 2;
+    }
+    property <[color]> hues: [#8C9EFF, #4FD67F, #FFAE4A, #6CC8F5, #FF8FB1, #C9A4FF];
+    // What a program is for, by its picture: the same colour everywhere; "": any other.
+    public pure function sign(track: MixTrack) -> string {
+        return track.system ? "squares-four" : track.kind == "talk" ? "chat-text" : track.kind == "music" ? "music-notes" : track.kind == "game" ? "game-controller" : ""; // icon
+    }
+    // Of its column: that of what it is for, its icon's, or one of its own.
+    public pure function column-hue(track: MixTrack, index: int) -> color {
+        return track.system ? #6CC8F5 : track.kind == "talk" ? #8C9EFF : track.kind == "music" ? #4FD67F : track.kind == "game" ? #FFAE4A
+            : track.hue.alpha > 0 ? track.hue : root.hues[mod(index, 6)];
     }
     public pure function hue(track: MixTrack) -> color {
         return track.hue.alpha > 0 ? track.hue : track.system ? Theme.kind-web : track.icon.width > 0 ? Theme.text-soft : Theme.accent;
@@ -74,265 +122,666 @@ component Note inherits Text {
     wrap: word-wrap;
 }
 
-component CopyRow inherits VerticalLayout {
-    in property <MixTrack> track;
-    HorizontalLayout {
-        spacing: 12px;
-        AppIcon {
-            icon: root.track.icon;
-            letter: root.track.letter;
-            hue: Mixer.hue(root.track);
+// How loud something may be, as a column: dragged, turned by the wheel or moved with the arrows.
+// Inside, what it plays now.
+component Fader {
+    in property <string> name;
+    in property <int> level;
+    in property <bool> muted;
+    in property <bool> fixed;
+    in property <float> playing;
+    in property <color> hue;
+    in property <length> tall;
+    // It can be put among the other apps.
+    in property <bool> placeable;
+    callback changed(int);
+    callback mute(bool);
+    callback place();
+    property <int> held;
+    property <int> shown: touch.pressed ? root.held : root.level;
+
+    // It rises when the page comes, each in its turn.
+    in property <int> turn;
+    property <float> come: Motion.come(60 + root.turn * 60, 560);
+    height: root.tall + 120px;
+    opacity: min(1, root.come * 1.4);
+    accessible-role: slider;
+    accessible-label: root.name;
+    accessible-value: root.level;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 1;
+    accessible-enabled: !root.fixed;
+    accessible-action-increment => { root.changed(min(100, root.level + 1)); }
+    accessible-action-decrement => { root.changed(max(0, root.level - 1)); }
+    forward-focus: focus;
+
+    Text {
+        y: 0px;
+        width: 100%;
+        height: 28px;
+        text: root.fixed ? "" : root.muted ? @tr("Muted") : @tr("{}%", root.shown);
+        font-size: root.muted ? 15px : 21px;
+        font-weight: 600;
+        color: root.muted ? Theme.text-label : Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    bar := Rectangle {
+        y: 44px;
+        width: min(67px, parent.width - 18px);
+        height: root.tall;
+        border-radius: 12px;
+        background: #FFFFFF12;
+        clip: true;
+        Rectangle {
+            y: parent.height - self.height;
+            height: parent.height * root.shown / 100 * root.come;
+            border-radius: 12px;
+            background: root.hue.mix(#1B1A1D, root.muted ? 0.15 : 0.36);
+            animate height { duration: touch.pressed ? 0ms : Theme.quick; }
         }
+        Rectangle {
+            y: parent.height - self.height;
+            height: root.muted ? 0px : parent.height * root.shown / 100 * clamp(root.playing, 0, 1) * root.come;
+            border-radius: 12px;
+            background: root.hue;
+        }
+    }
+    if focus.has-focus: Rectangle {
+        x: bar.x - 3px;
+        y: bar.y - 3px;
+        width: bar.width + 6px;
+        height: bar.height + 6px;
+        border-radius: 11px;
+        border-width: 2px;
+        border-color: Theme.text;
+    }
+    focus := FocusScope {
+        enabled: !root.fixed;
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow || event.text == Key.RightArrow) {
+                root.changed(min(100, root.level + 2));
+                return accept;
+            }
+            if (event.text == Key.DownArrow || event.text == Key.LeftArrow) {
+                root.changed(max(0, root.level - 2));
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        x: bar.x;
+        y: bar.y - 6px;
+        width: bar.width;
+        height: bar.height + 12px;
+        enabled: !root.fixed;
+        mouse-cursor: pointer;
+        function aim() {
+            root.held = clamp(round((1 - (self.mouse-y - 6px) / bar.height) * 100), 0, 100);
+            root.changed(root.held);
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                self.aim();
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                self.aim();
+            }
+        }
+        scroll-event(event) => {
+            root.changed(clamp(root.level + (event.delta-y > 0px ? 2 : -2), 0, 100));
+            accept
+        }
+    }
+    Text {
+        x: 2px;
+        y: root.tall + 55px;
+        width: parent.width - 4px;
+        text: root.name;
+        font-size: 14.3px;
+        font-weight: 600;
+        color: root.muted ? Theme.text-label : Theme.text;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+    // Only under the pointer, or for who uses the keys.
+    over := TouchArea {
+        x: 0px;
+        y: root.tall + 44px;
+        height: 76px;
+    }
+    MuteButton {
+        x: (parent.width - self.width) / 2;
+        y: root.tall + 82px;
+        visible: !root.fixed;
+        name: root.name;
+        muted: root.muted;
+        level: root.shown;
+        hue: Theme.text;
+        clicked => { root.mute(!root.muted); }
+    }
+    if root.placeable: put := IconButton {
+        opacity: over.has-hover || touch.has-hover || self.has-hover ? 1 : 0;
+        x: parent.width / 2 + 16px;
+        y: root.tall + 99px - self.height / 2;
+        commands: "M6 6l12 12M18 6L6 18";
+        colour: Theme.text-label;
+        label: @tr("Move {} to the other apps", root.name);
+        clicked => { root.place(); }
+    }
+}
+
+// An app, or an output: a name in a card.
+component Stop inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 62px;
+    border-radius: 10px;
+    border-width: root.chosen || focus.has-focus ? 1.5px : 0px;
+    border-color: focus.has-focus ? Theme.text : Theme.tint;
+    background: root.chosen ? Theme.tint.mix(#23283F, 0.24) : touch.has-hover && root.enabled ? #FFFFFF1C : #FFFFFF10;
+    opacity: root.enabled ? 1 : 0.5;
+    animate background { duration: Theme.quick; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+    forward-focus: focus;
+    HorizontalLayout {
+        padding-left: 17px;
+        padding-right: 12px;
+        spacing: 12px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph { side: 20px; name: root.icon; hue: root.chosen ? Theme.tint : Theme.text; }
+        }
+        @children
         Text {
-            text: Mixer.name(root.track);
+            horizontal-stretch: 1;
+            text: root.text;
+            font-size: 14.7px;
             font-weight: 600;
             color: Theme.text;
             vertical-alignment: center;
+            wrap: word-wrap;
             overflow: elide;
-            horizontal-stretch: 1;
         }
-        Selector {
-            width: 300px;
-            label: Mixer.name(root.track);
-            options: root.track.choices;
-            current: root.track.choice;
-            chosen(index) => {
-                Mixer.copy(root.track.id, root.track.keys[index]);
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
             }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// The way of an app's sound to an output. What it plays travels along it.
+component Way inherits Rectangle {
+    in property <length> from;
+    in property <length> to;
+    in property <color> hue;
+    in property <bool> strong;
+    in property <bool> playing;
+    // How loud, from 0 to 1.
+    in property <float> loud;
+    // Where its dots are, from 0 to 1.
+    in property <float> course;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        stroke: root.hue.with-alpha(root.strong ? 0.55 : 0.25);
+        stroke-width: 3.5px;
+        MoveTo { x: 0; y: root.from / 1px; }
+        CubicTo {
+            control-1-x: root.width / 2px;
+            control-1-y: root.from / 1px;
+            control-2-x: root.width / 2px;
+            control-2-y: root.to / 1px;
+            x: root.width / 1px;
+            y: root.to / 1px;
+        }
+    }
+    for dot in root.playing ? 5 : 0: Rectangle {
+        property <float> t: mod(root.course + dot / 5, 1);
+        property <float> s: 1 - self.t;
+        x: root.width * (1.5 * self.s * self.s * self.t + 1.5 * self.s * self.t * self.t + self.t * self.t * self.t) - self.width / 2;
+        y: root.from + (root.to - root.from) * (3 * self.s * self.t * self.t + self.t * self.t * self.t) - self.height / 2;
+        // Louder, then quieter, as it went.
+        width: 4.4px + 10.4px * clamp(root.loud * (0.62 + 0.38 * sin((self.t * 5 + root.from / 90px) * 1rad * 2.4)), 0, 1);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: root.hue;
+    }
+}
+
+// How loud an output is, on its own line.
+component OutputLine inherits VerticalLayout {
+    in property <DeviceVolume> device;
+    in property <string> icon;
+    in property <string> text;
+    if !root.device.fixed: WordSlider {
+        icon: root.icon;
+        text: root.text;
+        value: root.device.level;
+        value-text: @tr("{}%", root.device.level);
+        tight: true;
+        changed(level) => { Volumes.set-level(root.device.number, level); }
+    }
+}
+
+// How loud an app is on one of its outputs.
+component InPlace inherits VerticalLayout {
+    in property <string> name;
+    in property <int> value;
+    callback changed(int);
+    // An app on several outputs at once in Windows has one volume for all of them.
+    for output[place] in Mixer.outputs: VerticalLayout {
+        if output == root.name: WordSlider {
+            property <string> kind: Mixer.output-kinds[place];
+            icon: Mixer.output-icon(self.kind);
+            text: !Mixer.alone(self.kind) ? Mixer.output-models[place] : self.kind == "headset" ? @tr("In the headset") :
+                self.kind == "screen" ? @tr("In the screen") : @tr("In the speakers");
+            value: root.value;
+            value-text: @tr("{}%", root.value);
+            tight: true;
+            changed(level) => { root.changed(level); }
         }
     }
 }
 
-// What the user hears, on what: the device drawn, and one volume for everything.
-component Heard {
-    in property <DeviceVolume> device;
-    property <bool> drawn: Volumes.heard.kind == "headset";
+// Which app is heard where: an app, then a second output for it.
+component Copies inherits FlexboxLayout {
+    in property <length> room;
+    property <bool> broad: root.room >= 700px;
+    property <length> side: root.broad ? 285px : root.room;
+    property <length> plan: root.broad ? min(607px, root.room - root.side - 69px) : root.room;
+    property <int> chosen: Mixer.tracks.length > 1 && Mixer.tracks[1].destination != "" ? 1 : 0;
+    property <MixTrack> track: Mixer.tracks[root.chosen];
+    property <length> block: root.plan * 0.3163;
+    property <length> step: 101px;
+    // The outputs are half a step lower: the ways cross better.
+    property <length> lower: 51px;
+    property <float> course;
 
-    height: 132px;
-    Rectangle {
-        border-radius: Theme.radius;
-        background: Theme.card;
-        border-width: 1px;
-        border-color: Theme.card-border;
-    }
-    if root.drawn: DevicePicture {
-        x: 22px;
-        y: 14px;
-        width: 104px;
-        height: 104px;
-        free: true;
-        gear: Volumes.heard;
-        opacity: root.device.muted ? 0.45 : 1;
-    }
-    if !root.drawn: Glyph {
-        x: 38px;
-        y: 30px;
-        side: 72px;
-        name: "speaker-hifi"; // icon
-        hue: root.device.muted ? Theme.kind-none : Theme.kind-click;
+    width: root.room;
+    spacing-horizontal: root.room - root.plan - root.side;
+    spacing-vertical: 24px;
+    Timer {
+        interval: 50ms;
+        running: EffectArt.awake && Mixer.loudest > 0.02;
+        triggered => { root.course = mod(root.course + 0.019, 1); }
     }
     VerticalLayout {
-        x: 148px;
-        width: parent.width - 172px;
-        alignment: center;
-        spacing: 6px;
-        HorizontalLayout {
-            VerticalLayout {
-                alignment: end;
-                horizontal-stretch: 1;
-                spacing: 2px;
-                Text {
-                    text: @tr("What you hear");
-                    color: Theme.text-soft;
-                }
-                Text {
-                    text: root.device.model;
-                    font-size: Theme.heading-size;
-                    font-weight: 600;
-                    color: Theme.text;
-                    overflow: elide;
-                }
-            }
-            Text {
-                text: root.device.muted ? @tr("Muted") : @tr("{}%", round(fader.shown));
-                font-size: Theme.big-size;
-                font-weight: 600;
-                color: root.device.muted ? Theme.text-label : Theme.text;
-                vertical-alignment: bottom;
-            }
+        width: root.plan;
+        alignment: start;
+        padding-top: root.broad ? 35px : 0px;
+        spacing: 18px;
+        if Mixer.tracks.length == 0: Note {
+            text: @tr("Play sound in an app to see it here.");
         }
-        HorizontalLayout {
-            spacing: 12px;
-            MuteButton {
-                name: root.device.model;
-                muted: root.device.muted;
-                level: root.device.level;
-                hue: Theme.accent;
-                clicked => { Volumes.set-muted(root.device.number, !root.device.muted); }
+        if Mixer.tracks.length > 0: board := Rectangle {
+            height: max(Mixer.tracks.length * root.step, root.lower + Mixer.outputs.length * root.step);
+            for track[index] in Mixer.tracks: Rectangle {
+                x: root.block;
+                y: 0px;
+                width: root.plan - 2 * root.block;
+                height: board.height;
+                opacity: Motion.come(360, 700);
+                for output[place] in Mixer.outputs: Way {
+                    visible: output == track.output || output == track.destination;
+                    from: index * root.step + 31px;
+                    to: root.lower + place * root.step + 31px;
+                    hue: Mixer.column-hue(track, index);
+                    strong: index == root.chosen;
+                    playing: self.visible && !track.muted && index < Mixer.levels.length && Mixer.levels[index].sounding;
+                    loud: index < Mixer.levels.length ? Mixer.levels[index].level : 0;
+                    course: root.course + index * 0.07;
+                }
             }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 1;
-                fader := Slider {
-                    minimum: 0;
-                    maximum: 100;
-                    step: 1;
-                    default-value: 100;
-                    bar: root.device.muted ? Theme.kind-none : Theme.accent;
-                    value: root.device.level;
-                    label: root.device.model;
-                    value-text: @tr("{}%", root.device.level);
-                    changed(level) => {
-                        Volumes.set-level(root.device.number, round(level));
+            for track[index] in Mixer.tracks: Rectangle {
+                x: 0px;
+                y: index * root.step;
+                width: root.block;
+                height: 62px;
+                Pop {
+                    Stop {
+                        text: Mixer.name(track);
+                        icon: Mixer.sign(track);
+                        chosen: index == root.chosen;
+                        clicked => { root.chosen = index; }
+                        if Mixer.sign(track) == "": AppIcon {
+                            icon: track.icon;
+                            letter: track.letter;
+                            hue: Mixer.column-hue(track, index);
+                        }
+                    }
+                }
+            }
+            for output[place] in Mixer.outputs: Rectangle {
+                property <string> kind: Mixer.output-kinds[place];
+                x: root.plan - root.block;
+                y: root.lower + place * root.step;
+                width: root.block;
+                height: 62px;
+                Pop {
+                    Stop {
+                        icon: Mixer.output-icon(kind);
+                        text: Mixer.output-name(Mixer.output-models[place], kind, Mixer.alone(kind));
+                        chosen: output == root.track.output || output == root.track.destination;
+                        // It is heard there first: that one is not ours to cut.
+                        enabled: output == root.track.output || root.track.choices.length > 0;
+                        clicked => {
+                            if (output == root.track.destination) {
+                                Mixer.copy(root.track.id, -1);
+                            } else if (output != root.track.output) {
+                                Mixer.copy-to(root.track, output);
+                            }
+                        }
                     }
                 }
             }
         }
     }
-}
-
-component Copies inherits Block {
-    title: @tr("Hear an app on a second output too");
-    Note {
-        text: @tr("Your headset and speakers together, for example. Copies stop when RigsApp closes. Requires Windows 11, or build 20348 and later.");
-    }
-    for track in Mixer.tracks: VerticalLayout {
-        if track.choices.length > 0: CopyRow { track: track; }
-    }
-    for track in Mixer.others: VerticalLayout {
-        if track.choices.length > 0: CopyRow { track: track; }
-    }
-    if Mixer.copies > 1: HorizontalLayout {
+    VerticalLayout {
+        width: root.side;
         alignment: start;
-        SecondaryButton {
-            text: @tr("Stop all copies");
-            clicked => {
-                Mixer.stop-all();
+        if Mixer.tracks.length > 0: VerticalLayout {
+            padding-top: 5px;
+            padding-bottom: 10px;
+            spacing: 14px;
+            Text {
+                text: Mixer.name(root.track);
+                font-size: 17.3px;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Hint {
+                text: root.track.choices.length == 0 ? @tr("This app can’t be copied right now.") :
+                    root.track.destination != "" ? @tr("Heard in two places, each at its own volume, until Rigsapp closes.") :
+                    @tr("Click another output to hear it in both places. Requires Windows 11, or build 20348 and later.");
+            }
+        }
+        if Mixer.tracks.length > 0: VerticalLayout {
+            padding-bottom: 8px;
+            InPlace {
+                name: root.track.output;
+                value: root.track.volume;
+                changed(level) => { Mixer.volume(root.track.id, level); }
+            }
+            if root.track.destination != "": InPlace {
+                name: root.track.destination;
+                value: root.track.copy-volume;
+                changed(level) => { Mixer.copy-volume(root.track.id, level); }
+            }
+        }
+        Rectangle { height: 12px; }
+        Text {
+            text: @tr("Each output");
+            font-size: 17.3px;
+            font-weight: 600;
+            color: Theme.text;
+        }
+        Rectangle { height: 8px; }
+        Rectangle {
+            height: 1px;
+            background: Theme.line;
+        }
+        for device in Volumes.every: VerticalLayout {
+            if device.output: VerticalLayout {
+                for output[place] in Mixer.outputs: VerticalLayout {
+                    if output == device.name: OutputLine {
+                        property <string> kind: Mixer.output-kinds[place];
+                        device: device;
+                        icon: Mixer.output-icon(self.kind);
+                        text: Mixer.output-name(Mixer.output-models[place], self.kind, Mixer.alone(self.kind));
+                    }
+                }
+            }
+        }
+        if Mixer.copies > 0: HorizontalLayout {
+            alignment: start;
+            padding-top: 16px;
+            LinkButton {
+                icon: "arrow-counter-clockwise"; // icon
+                text: @tr("A single output everywhere");
+                tight: true;
+                clicked => { Mixer.stop-all(); }
             }
         }
     }
 }
 
-export component MixerPage inherits VerticalLayout {
-    in property <length> page-width;
-    // Which of the tiles at the foot is open, from 0.
-    property <int> drawer: Sections.open - 1;
-    spacing: Theme.page-gap;
-    PageTitle {
-        title: @tr("Audio mixer");
-        detail: @tr("Volume of each app");
+component Beside inherits VerticalLayout {
+    alignment: start;
+    for device in Volumes.every: VerticalLayout {
+        if device.output && device.current: SettingRow {
+            icon: "headphones"; // icon
+            hue: Theme.tint;
+            text: @tr("I hear it in");
+            detail: @tr("{}. Windows handles this, in its own settings.", device.model);
+            DropButton {
+                width: 108px;
+                label: @tr("I hear it in");
+                shown: Volumes.heard.kind == "headset" ? @tr("Headset") : device.model;
+                open => { Mixer.windows(); }
+            }
+        }
+        if device.output && device.current && device.card.place != "": CardFacts {
+            name: device.model;
+            card: device.card;
+            fixed: device.fixed;
+        }
     }
-    if Volumes.every.length > 0: VerticalLayout {
-        for device in Volumes.every: VerticalLayout {
-            spacing: 12px;
-            if device.output && device.current && !device.fixed: Heard { device: device; }
-            if device.output && device.current && device.card.place != "": CardFacts {
-                name: device.model;
-                card: device.card;
-                fixed: device.fixed;
+    SwitchRow {
+        icon: "chat-text"; // icon
+        hue: Theme.tint;
+        text: Mixer.talker == "" ? @tr("Voices come first") : @tr("{} comes first", Mixer.talker);
+        detail: @tr("The others get quieter when someone talks to you.");
+        checked: Mixer.talk-first;
+        toggled(on) => {
+            Mixer.talk-first = on;
+            Mixer.rules-changed();
+        }
+    }
+    SwitchRow {
+        icon: "sliders-horizontal"; // icon
+        hue: Theme.tint;
+        text: @tr("Same level for all");
+        detail: @tr("The loudest apps come down to the level of the others.");
+        checked: Mixer.even;
+        toggled(on) => {
+            Mixer.even = on;
+            Mixer.rules-changed();
+        }
+    }
+    for device in Volumes.every: VerticalLayout {
+        if !device.output && device.current && !device.fixed: SwitchRow {
+            icon: "microphone"; // icon
+            hue: Theme.tint;
+            text: @tr("My microphone");
+            detail: device.model;
+            checked: !device.muted;
+            toggled(on) => { Volumes.set-muted(device.number, !on); }
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        padding-top: 16px;
+        LinkButton {
+            icon: "arrows-left-right"; // icon
+            text: @tr("Change one app’s output");
+            tight: true;
+            clicked => { Mixer.windows(); }
+        }
+    }
+    if Mixer.others.length > 0: VerticalLayout {
+        padding-top: 22px;
+        padding-bottom: 8px;
+        Text {
+            text: @tr("Silent right now");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+        }
+    }
+    for track in Mixer.others: HorizontalLayout {
+        height: 46px;
+        spacing: 12px;
+        AppIcon {
+            icon: track.icon;
+            letter: track.letter;
+            hue: Mixer.hue(track);
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: Mixer.name(track);
+            font-size: 15px;
+            font-weight: 500;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: track.muted ? @tr("Muted") : @tr("{}%", track.volume);
+            color: Theme.text-label;
+            vertical-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            IconButton {
+                commands: "M12 5v14M5 12h14";
+                colour: Theme.text-soft;
+                label: @tr("Always show {}", Mixer.name(track));
+                clicked => { Mixer.place(track.id, true); }
             }
         }
     }
-    Block {
-        title: @tr("Apps");
-        spacing: 8px;
-        if Mixer.error != "": Text {
-            text: Mixer.error == "copy" ? @tr("Can’t copy this app. Check your Windows version, the session and the destination.") : @tr("The audio session is no longer available. Check the app and its output.");
-            color: Theme.warning;
-            wrap: word-wrap;
+}
+
+// What plays, one column each, and beside them where it is heard and the silent apps.
+component Columns inherits HorizontalLayout {
+    in property <length> room;
+    property <bool> wide: root.room >= 700px;
+    property <length> column: root.wide ? 285px : root.room;
+    property <length> board: root.wide ? root.room - root.column - 36px : root.room;
+    property <length> tall: clamp(Frame.height - 354px, 160px, 560px);
+    property <int> count: Mixer.tracks.length + 1;
+    property <length> cell: min(125px, root.board / max(1, root.count));
+
+    spacing: 36px;
+    Rectangle {
+        width: root.board;
+        height: root.tall + 134px;
+        for device in Volumes.every: Rectangle {
+            x: 0px;
+            y: 14px;
+            width: root.cell;
+            height: parent.height - 14px;
+            if device.output && device.current: Fader {
+                width: 100%;
+                name: @tr("volume" => "Everything");
+                hue: Theme.solid;
+                tall: root.tall;
+                fixed: device.fixed;
+                level: device.level;
+                muted: device.muted;
+                playing: Mixer.loudest;
+                changed(level) => { Volumes.set-level(device.number, level); }
+                mute(on) => { Volumes.set-muted(device.number, on); }
+            }
+        }
+        for track[index] in Mixer.tracks: Fader {
+            x: (index + 1) * root.cell;
+            y: 14px;
+            width: root.cell;
+            turn: index + 1;
+            name: Mixer.name(track);
+            hue: Mixer.column-hue(track, index);
+            tall: root.tall;
+            level: track.volume;
+            muted: track.muted;
+            playing: index < Mixer.levels.length ? Mixer.levels[index].level : 0;
+            placeable: track.placeable;
+            changed(level) => { Mixer.volume(track.id, level); }
+            mute(on) => { Mixer.mute(track.id, on); }
+            place => { Mixer.place(track.id, false); }
         }
         if Mixer.tracks.length == 0: Text {
+            x: root.cell + 20px;
+            y: 60px;
+            width: root.board - root.cell - 20px;
             text: Mixer.ready ? @tr("Play sound in an app to see it here.") : @tr("Looking for audio sessions…");
             color: Theme.text-secondary;
             wrap: word-wrap;
         }
-        for track[index] in Mixer.tracks: SoundRow {
-            name: Mixer.name(track);
-            icon: track.icon;
-            letter: track.letter;
-            hue: Mixer.hue(track);
-            detail: track.destination != "" ? @tr("Also on {}", track.destination) : root.drawer >= 2 ? track.output : "";
-            level: track.volume;
-            muted: track.muted;
-            meter: Mixer.levels[index].level;
-            changed(level) => {
-                Mixer.volume(track.id, level);
-            }
-            mute(on) => {
-                Mixer.mute(track.id, on);
-            }
-            placeable: track.placeable;
-            place => {
-                Mixer.place(track.id, false);
-            }
-        }
     }
-    // One at a time, side by side: what is needed less often.
-    VerticalLayout {
-        spacing: 16px;
-        Drawers {
-            tabs: [
-                { icon: "app-window", hue: Theme.kind-pc, there: Mixer.others.length > 0, name: @tr("Other apps"), value: Mixer.others.length },
-                { icon: "speaker-high", hue: Theme.kind-web, there: Volumes.every.length > 0, name: @tr("Each device’s volume"), value: "" },
-                { icon: "headphones", hue: Theme.kind-click, there: true, name: @tr("Hear it twice"), value: @tr("On two outputs") },
-                { icon: "arrows-left-right", hue: Theme.kind-device, there: true, name: @tr("Move an app"), value: @tr("To another output") },
-                // For the output shown at the top.
-                { icon: "faders", hue: Theme.kind-media, there: HeadsetSound.card.found || HeadsetSound.card.on, name: @tr("Equalizer"), value: HeadsetSound.state },
-                { icon: "waves", hue: Theme.kind-web, there: HeadsetSound.card.surround >= 0, name: @tr("Surround sound"), value: HeadsetSound.card.surround > 0 ? @tr("On") : @tr("Off") },
-            ];
-            open: root.drawer;
-            chosen(index) => { Sections.open = index + 1; }
-        }
-        if root.drawer == 0 && Mixer.others.length > 0: VerticalLayout {
-            spacing: 8px;
-            Note {
-                text: @tr("They’re not playing anything right now. Use the arrow to keep one in the list above.");
-            }
-            for track in Mixer.others: SoundRow {
-                name: Mixer.name(track);
-                icon: track.icon;
-                letter: track.letter;
-                hue: Mixer.hue(track);
-                detail: track.destination != "" ? @tr("Also on {}", track.destination) : "";
-                level: track.volume;
-                muted: track.muted;
-                changed(level) => {
-                    Mixer.volume(track.id, level);
-                }
-                mute(on) => {
-                    Mixer.mute(track.id, on);
-                }
-                placeable: track.placeable;
-                aside: true;
-                place => {
-                    Mixer.place(track.id, true);
-                }
-            }
-        }
-        if root.drawer == 1 && Volumes.every.length > 0: EveryVolume { }
-        if root.drawer == 2: Copies { }
-        if root.drawer == 4 || (root.drawer == 5 && HeadsetSound.card.surround >= 0): HorizontalLayout {
-            alignment: start;
-            VerticalLayout {
-                width: min(root.page-width + 16px, 720px);
-                if root.drawer == 4: EqualizerPart { room: min(root.page-width + 16px, 720px); }
-                if root.drawer == 5: SurroundPart { }
-            }
-        }
-        if root.drawer == 3: Block {
-            title: @tr("Move an app to another output");
-            Note {
-                text: @tr("Windows handles this, in its own settings.");
-            }
-            HorizontalLayout {
-                alignment: start;
-                LinkButton {
-                    text: @tr("Open them");
-                    tight: true;
-                    clicked => {
-                        Mixer.windows();
-                    }
-                }
+    if root.wide: Beside { width: root.column; }
+}
+
+export component MixerPage inherits VerticalLayout {
+    in property <length> page-width;
+    property <length> column: min(root.page-width, 720px);
+    // The search also names what the first section shows.
+    property <int> open: Sections.open == 1 || Sections.open == 4 ? 0 : Sections.open;
+
+    spacing: Theme.page-gap;
+    SectionBar {
+        tabs: [
+            { id: 0, icon: "faders", hue: Theme.kind-pc, name: @tr("Volumes"), value: "", there: true },
+            { id: 3, icon: "speaker-high", hue: Theme.kind-click, name: @tr("On two outputs"), value: "", there: true },
+            { id: 2, icon: "speaker-hifi", hue: Theme.kind-web, name: @tr("Each device"), value: "", there: Volumes.every.length > 0 },
+            // For the output heard now.
+            { id: 5, icon: "sliders-horizontal", hue: Theme.kind-media, name: @tr("Equalizer"), value: HeadsetSound.state, there: HeadsetSound.card.found || HeadsetSound.card.on },
+            { id: 6, icon: "waves", hue: Theme.kind-web, name: @tr("Surround sound"), value: HeadsetSound.card.surround > 0 ? @tr("On") : @tr("Off"), there: HeadsetSound.card.surround >= 0 },
+        ];
+        current: root.open;
+        chosen(id) => { Sections.open = id; }
+    }
+    if Mixer.error != "": Text {
+        text: Mixer.error == "copy" ? @tr("Can’t copy this app. Check your Windows version, the session and the destination.") : @tr("The audio session is no longer available. Check the app and its output.");
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.open == 0: Columns { opacity: Motion.shown(); room: root.page-width; }
+    if root.open == 0 && root.page-width < 700px: Beside { opacity: Motion.shown(); }
+    if root.open == 3: Copies { opacity: Motion.shown(); room: root.page-width; }
+    if root.open == 2 || root.open == 5 || root.open == 6: HorizontalLayout {
+        alignment: start;
+        VerticalLayout {
+            width: root.column;
+            if root.open == 2: EveryVolume { opacity: Motion.shown(); }
+            if root.open == 5: EqualizerPart { opacity: Motion.shown(); room: root.column; }
+            if root.open == 6: VerticalLayout {
+                opacity: Motion.shown();
+                padding-top: 12px;
+                SurroundPart { }
             }
         }
     }

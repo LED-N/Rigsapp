@@ -12,9 +12,29 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::service::Command;
 use crate::{AppWindow, Controller, DisguiseEditor, with_controller};
 
+/// The voices the page shows at a glance, before "More voices".
+const USUAL: [&str; 11] = [
+    "squirrel",
+    "helium",
+    "low",
+    "robot",
+    "tuned",
+    "crowd",
+    "radio",
+    "phone",
+    "megaphone",
+    "underwater",
+    "cathedral",
+];
+
+fn first_the_usual_ones() -> Vec<SharedString> {
+    let others = DISGUISES.into_iter().filter(|voice| !USUAL.contains(voice));
+    USUAL.into_iter().chain(others).map(Into::into).collect()
+}
+
 pub fn connect(window: &AppWindow) {
     let editor = window.global::<DisguiseEditor>();
-    let voices: Vec<SharedString> = DISGUISES.into_iter().map(Into::into).collect();
+    let voices: Vec<SharedString> = first_the_usual_ones();
     editor.set_voices(ModelRc::from(Rc::new(VecModel::from(voices))));
     editor.on_wear(|voice| with_controller(|controller| controller.wear(&voice)));
     editor.on_adjust(|pitch, timbre, strength| {

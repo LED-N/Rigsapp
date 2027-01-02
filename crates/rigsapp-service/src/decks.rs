@@ -98,6 +98,8 @@ pub enum Job {
     Front(String),
     Seen(bool),
     Muted(bool),
+    /// A swipe of a touch strip shows another page, or does nothing.
+    Swipes(bool),
     Music,
     Stop(Sender<()>),
 }
@@ -343,6 +345,7 @@ struct Desk<R: Rig> {
     seen: bool,
     front: Option<String>,
     muted: bool,
+    swipes: bool,
     facts: Facts,
     measures: Measures,
     player: Option<Player>,
@@ -378,6 +381,7 @@ impl<R: Rig> Desk<R> {
             seen,
             front: None,
             muted: false,
+            swipes: true,
             facts: Facts::default(),
             measures: Measures::default(),
             player: None,
@@ -594,6 +598,12 @@ impl<R: Rig> Desk<R> {
             }
             return Ok(());
         }
+        if let Edit::Sleep { on } = edit {
+            if let Some((runner, _)) = &mut unit.live {
+                runner.sleep(*on, now);
+            }
+            return Ok(());
+        }
         self.replace(deck, layout, now);
         Ok(())
     }
@@ -653,6 +663,7 @@ impl<R: Rig> Desk<R> {
                     .map(|why| format!("your keys could not be saved: {why}")))
                 .or(unit.problem.clone()),
             vendor_app: unit.vendor_app.map(str::to_owned),
+            asleep: unit.live.as_ref().is_some_and(|(runner, _)| runner.asleep()),
             can_undo: self.marked.get(deck) != layout,
             ..details
         }))
@@ -745,11 +756,13 @@ impl<R: Rig> Desk<R> {
                     .filter(|unit| unit.opened == opened)
                     .and_then(|unit| unit.live.as_mut())
                 {
-                    let before = runner.shown();
-                    for event in events {
+                    let before = (runner.shown(), runner.asleep());
+                    let swipes = self.swipes;
+                    let meant = |event: &Event| swipes || !matches!(event, Event::Swipe { .. });
+                    for event in events.into_iter().filter(meant) {
                         orders.extend(runner.event(event, now).into_iter().map(|order| (deck.clone(), order)));
                     }
-                    self.revision += u64::from(runner.shown() != before);
+                    self.revision += u64::from((runner.shown(), runner.asleep()) != before);
                 }
             }
             Job::Lost { deck, opened, why } => {
@@ -769,9 +782,9 @@ impl<R: Rig> Desk<R> {
             Job::Own { deck, step } => {
                 let live = self.units.get_mut(&deck).and_then(|unit| unit.live.as_mut());
                 if let Some((runner, _)) = live {
-                    let before = runner.shown();
+                    let before = (runner.shown(), runner.asleep());
                     let kept = runner.own_step(&step, now);
-                    self.revision += u64::from(runner.shown() != before);
+                    self.revision += u64::from((runner.shown(), runner.asleep()) != before);
                     if kept {
                         let layout = runner.layout().clone();
                         self.layouts.insert(deck, layout);
@@ -782,9 +795,9 @@ impl<R: Rig> Desk<R> {
             Job::Front(program) => {
                 for unit in self.units.values_mut() {
                     if let Some((runner, _)) = &mut unit.live {
-                        let before = runner.shown();
+                        let before = (runner.shown(), runner.asleep());
                         runner.in_front(&program, now);
-                        self.revision += u64::from(runner.shown() != before);
+                        self.revision += u64::from((runner.shown(), runner.asleep()) != before);
                     }
                 }
                 self.front = Some(program);
@@ -803,6 +816,7 @@ impl<R: Rig> Desk<R> {
                 }
             }
             Job::Muted(muted) => self.muted = muted,
+            Job::Swipes(on) => self.swipes = on,
             Job::Music => self.facts.track = self.player.as_mut().and_then(|player| player()),
             Job::Stop(done) => {
                 orders.extend(self.leave_all());

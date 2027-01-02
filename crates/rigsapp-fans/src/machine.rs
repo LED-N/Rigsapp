@@ -3,14 +3,15 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rigsapp_core::single_instance::{self, SharedLock};
 
 use crate::keeper::Machine;
+use crate::memory::Memory;
 use crate::messages::{Fan, Kind};
 use crate::nvml::Cards;
-use crate::pawnio::{LightChip, Place, Processor};
+use crate::pawnio::{LightChip, MemoryBus, Place, Processor};
 use crate::smbus_light;
 use crate::super_io::{Board, LEAST, Saved};
 
@@ -18,6 +19,8 @@ use crate::super_io::{Board, LEAST, Saved};
 /// this name.
 const SHARED_BUS: &str = r"Global\Access_ISABUS.HTP.Method";
 const TURN: Duration = Duration::from_millis(500);
+/// The motherboard and the memory warm up slowly: read no more often than this.
+const SLOW: Duration = Duration::from_secs(5);
 
 pub struct Pc {
     cards: Option<Cards>,
@@ -25,6 +28,9 @@ pub struct Pc {
     /// The lights' own chip, on the motherboards that have one.
     light: Option<smbus_light::Light<LightChip>>,
     processor: Option<Processor>,
+    memory: Option<Memory<MemoryBus>>,
+    /// The motherboard's temperature and the memory's, and when they were read.
+    slow: Option<(Instant, [Option<f32>; 2])>,
     problem: Option<String>,
     /// The motherboard's fans as they were, by the name of the fan.
     saved: BTreeMap<String, Saved>,
@@ -53,6 +59,8 @@ impl Pc {
             board: None,
             light: None,
             processor: None,
+            memory: None,
+            slow: None,
             problem: None,
             saved: BTreeMap::new(),
             saved_light: None,
@@ -60,12 +68,30 @@ impl Pc {
             file,
         };
         match pc.find_board() {
-            Ok(()) => pc.processor = Processor::open(),
+            Ok(()) => {
+                pc.processor = Processor::open();
+                pc.memory = MemoryBus::open().ok().and_then(Memory::find);
+            }
             Err(problem) => pc.problem = Some(problem),
         }
         let _ = pc.find_light();
         pc.repair();
         pc
+    }
+
+    fn slow(&mut self) -> [Option<f32>; 2] {
+        if let Some((read, known)) = self.slow
+            && read.elapsed() < SLOW
+        {
+            return known;
+        }
+        let board = match (&mut self.board, bus()) {
+            (Some(board), Ok(_turn)) => board.temperature(&board_maker()),
+            _ => None,
+        };
+        let memory = self.memory.as_mut().and_then(Memory::temperature);
+        self.slow = Some((Instant::now(), [board, memory]));
+        [board, memory]
     }
 
     fn find_board(&mut self) -> Result<(), String> {
@@ -189,6 +215,18 @@ impl Machine for Pc {
 
     fn graphics_c(&mut self) -> Option<f32> {
         self.cards.as_ref()?.temperature()
+    }
+
+    fn processor_w(&mut self) -> Option<f32> {
+        self.processor.as_mut()?.power()
+    }
+
+    fn board_c(&mut self) -> Option<f32> {
+        self.slow()[0]
+    }
+
+    fn memory_c(&mut self) -> Option<f32> {
+        self.slow()[1]
     }
 
     fn fans(&mut self) -> Vec<Fan> {

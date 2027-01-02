@@ -14,6 +14,8 @@ rigsapp-hid.workspace = true
 rigsapp-ipc.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The letters of the tray menu, in the typeface of the window; Slint already brings it.
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std", "variable-fonts"] }
 
 [dev-dependencies]
 rigsapp-hid = { workspace = true, features = ["fake"] }

@@ -1,0 +1,1042 @@
+// The lighting of a keyboard: its own drawing in the colours it has now, one row of choices under
+// it, two sliders. What is seldom changed opens over the page (`LightSheets`).
+
+import { Arrives } from "motion.slint";
+import { Theme } from "theme.slint";
+import { Look } from "look.slint";
+import { ClipCard, KeptLook, KeyboardCard, LightCard, LightPreset } from "types.slint";
+import { DropMenu, Frame, MenuRow } from "menu.slint";
+import { Glyph } from "glyph.slint";
+import { HeadButton } from "head.slint";
+import { Icon, LinkButton, SecondaryButton, Slider, Switch } from "widgets.slint";
+import { LineEdit } from "field.slint";
+import { ColourField, ColourSquare, Inks } from "mouse.slint";
+import { Board, Which } from "board.slint";
+import { KeyboardEditor } from "keymap.slint";
+import { ColourScale, EffectEditor, LightEditor } from "lighting.slint";
+import { LightSync } from "lights.slint";
+import { EffectPicture } from "parts.slint";
+import { Problem } from "problem.slint";
+
+// What is open over the page: "", "more", "looks", "effect".
+export global LightSheets {
+    in-out property <string> open;
+    // The looks are for when nobody is there.
+    in-out property <bool> away;
+    public function close() {
+        if (root.away) {
+            root.away = false;
+            LightEditor.show-layer(0);
+            root.open = "more";
+        } else {
+            root.open = root.open == "effect" ? "more" : "";
+        }
+    }
+}
+
+// The choices of one thing, side by side, the one in use on the colour of the page.
+export component Pills {
+    in property <[string]> options;
+    in property <int> current;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback chosen(int);
+
+    height: 36px;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+    Rectangle {
+        border-radius: 10px;
+        background: Look.lift;
+    }
+    property <length> at;
+    property <length> wide;
+    // It slides to what was pressed.
+    Rectangle {
+        visible: root.wide > 0px;
+        x: root.at;
+        y: 3px;
+        width: root.wide;
+        height: root.height - 6px;
+        border-radius: 7px;
+        background: Theme.tint;
+        opacity: root.enabled ? 1 : 0.5;
+        animate x, width { duration: 320ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    }
+    HorizontalLayout {
+        padding: 3px;
+        for option[index] in root.options: pill := Rectangle {
+            property <bool> on: index == root.current;
+            accessible-role: tab;
+            accessible-label: option;
+            accessible-item-selected: self.on;
+            accessible-enabled: root.enabled;
+            accessible-action-default => { root.chosen(index); }
+            forward-focus: focus;
+            function settle() {
+                if (self.on) {
+                    root.at = self.x;
+                    root.wide = self.width;
+                }
+            }
+            changed on => { self.settle(); }
+            changed x => { self.settle(); }
+            changed width => { self.settle(); }
+            init => { self.settle(); }
+            HorizontalLayout {
+                padding-left: 15px;
+                padding-right: 15px;
+                Text {
+                    text: option;
+                    font-size: 14px;
+                    font-weight: pill.on ? 600 : 500;
+                    color: pill.on ? #14182A : touch.has-hover ? Look.text : Look.soft;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    animate color { duration: Look.quick; }
+                }
+            }
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.chosen(index);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => { root.chosen(index); }
+            }
+            if focus.has-focus: Rectangle {
+                border-radius: 7px;
+                border-width: 2px;
+                border-color: Look.text;
+            }
+        }
+    }
+}
+
+// A picture and its name under it.
+component LookTile {
+    // Its turn to come, when the page opens.
+    in property <int> turn;
+    property <bool> there;
+    init => { self.there = true; }
+    in property <string> text;
+    in property <string> effect;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    in property <length> tall: 54px;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+
+    height: root.tall + 26px;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+
+    Rectangle {
+        y: root.there ? 0px : 10px;
+        height: root.tall;
+        opacity: !root.there ? 0 : root.enabled ? 1 : 0.5;
+        animate y { delay: root.turn * 35ms; duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+        animate opacity { delay: root.turn * 35ms; duration: 200ms; }
+        // Around it: what is chosen, or about to be.
+        Rectangle {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: 10px;
+            border-width: 2px;
+            border-color: root.chosen || focus.has-focus ? Theme.tint : touch.has-hover ? Look.text.with-alpha(0.35) : transparent;
+            animate border-color { duration: Look.quick; }
+        }
+        if root.effect != "": EffectPicture {
+            effect: root.effect;
+            playing: root.enabled && (root.chosen || touch.has-hover);
+        }
+        @children
+    }
+    Text {
+        x: 0px;
+        y: root.tall + 7px;
+        width: 100%;
+        text: root.text;
+        font-size: 13px;
+        font-weight: root.chosen ? 600 : 500;
+        color: root.chosen ? Theme.tint : touch.has-hover ? Look.text : Look.soft;
+        overflow: elide;
+        animate color { duration: Look.quick; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Looks {
+    width: 100%;
+    in property <bool> enabled;
+    property <[LightPreset]> presets: LightEditor.presets;
+    property <int> count: root.width >= 900px ? 8 : root.width >= 700px ? 6 : 5;
+    property <length> cell: (root.width + 12px) / root.count;
+    property <int> last: root.count - 2;
+
+    height: 80px;
+    for place in root.count - 1: LookTile {
+        // The one in use is always there: it takes the last place when it is further.
+        property <int> index: place == root.last && LightEditor.light.at > root.last ? LightEditor.light.at : place;
+        property <LightPreset> preset: root.presets[self.index];
+        visible: self.index < root.presets.length;
+        turn: place;
+        x: place * root.cell;
+        y: 0px;
+        width: root.cell - 12px;
+        text: LightEditor.preset-name(self.preset.preset);
+        effect: self.visible ? "preset:" + self.preset.preset : "";
+        chosen: self.preset.chosen;
+        enabled: root.enabled;
+        clicked => { LightEditor.use-preset(self.preset.preset); }
+    }
+    LookTile {
+        x: (root.count - 1) * root.cell;
+        y: 0px;
+        width: root.cell - 12px;
+        text: @tr("All ({})", root.presets.length);
+        turn: root.count - 1;
+        enabled: root.enabled;
+        clicked => { LightSheets.open = "looks"; }
+        for place in 4: EffectPicture {
+            property <int> index: root.presets.length - 1 - place;
+            x: mod(place, 2) * (parent.width / 2 + 2px);
+            y: floor(place / 2) * 29px;
+            width: parent.width / 2 - 2px;
+            height: 25px;
+            effect: self.index >= 0 ? "preset:" + root.presets[self.index].preset : "off";
+        }
+    }
+}
+
+// One colour, or several that run into each other.
+component OwnColour inherits HorizontalLayout {
+    in property <bool> enabled;
+    property <LightCard> light: LightEditor.light;
+    property <bool> blended: root.light.motion == "gradient" && !root.light.mixed;
+    property <bool> still: root.light.motion == "still" && !root.light.mixed && !KeyboardEditor.keyboard.own-lighting;
+    property <color> colour: root.still || root.blended ? root.light.colour : #FFFFFF;
+
+    function pick(colour: color) {
+        if (root.blended) {
+            LightEditor.set-colour(colour);
+        } else {
+            LightEditor.set-still(colour);
+        }
+    }
+
+    height: 80px;
+    spacing: 26px;
+    Rectangle {
+        width: 242px;
+        for ink[index] in Inks.all: ColourSquare {
+            x: mod(index, 5) * 50px;
+            y: floor(index / 5) * 42px;
+            width: 42px;
+            height: 34px;
+            colour: ink.colour;
+            name: ink.name;
+            chosen: (root.still || root.blended) && root.colour == ink.colour;
+            enabled: root.enabled;
+            clicked => { root.pick(ink.colour); }
+        }
+    }
+    VerticalLayout {
+        alignment: start;
+        horizontal-stretch: 1;
+        ColourField {
+            colour: root.colour;
+            enabled: root.enabled;
+            picked(colour) => { root.pick(colour); }
+            typed(text) => {
+                if (!root.blended) {
+                    LightEditor.set-motion("still");
+                }
+                LightEditor.set-colour-text(text);
+            }
+        }
+    }
+    if KeyboardEditor.keyboard.effects: VerticalLayout {
+        alignment: start;
+        spacing: 9px;
+        width: 220px;
+        horizontal-stretch: 0;
+        HorizontalLayout {
+            alignment: start;
+            Pills {
+                label: @tr("Color");
+                options: [@tr("one color" => "Solid"), @tr("Gradient")];
+                current: root.blended ? 1 : root.still ? 0 : -1;
+                enabled: root.enabled;
+                chosen(index) => { LightEditor.set-motion(index == 1 ? "gradient" : "still"); }
+            }
+        }
+        // A click on the bar adds a colour, a mark is dragged.
+        if root.blended: ColourScale {
+            enabled: root.enabled;
+            stops: LightEditor.stops;
+            strip: LightEditor.brush(root.light.strip);
+            chosen: root.light.stop;
+            can-add: root.light.can-add;
+            add(at) => { LightEditor.add-stop(at); }
+            select(index) => { LightEditor.select-stop(index); }
+            move(index, at) => { LightEditor.move-stop(index, at); }
+            remove => { LightEditor.remove-stop(); }
+        }
+    }
+}
+
+component FileTile {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> chosen;
+    in property <bool> enabled: true;
+    // Nothing in it yet.
+    in property <bool> empty;
+    callback clicked();
+    width: 190px;
+    height: 80px;
+    tile := LookTile {
+        width: 100%;
+        text: root.text;
+        chosen: root.chosen;
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+        Rectangle {
+            border-radius: 8px;
+            background: root.empty ? transparent : Theme.tint.with-alpha(root.chosen ? 0.34 : 0.18);
+            border-width: root.empty ? 1px : 0px;
+            border-color: Look.text.with-alpha(tile.hovered ? 0.5 : 0.28);
+            Glyph {
+                side: 24px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                name: root.icon;
+                hue: root.empty ? Look.soft : Theme.tint;
+            }
+        }
+    }
+}
+
+// The user's own photo, GIF or video on the keys.
+component Films inherits HorizontalLayout {
+    in property <bool> enabled;
+    property <ClipCard> film: LightEditor.clip;
+
+    height: 80px;
+    spacing: 14px;
+    alignment: start;
+    if root.film.name != "": FileTile {
+        text: root.film.name;
+        icon: root.film.still ? "image" : "film-strip"; // icon
+        chosen: root.film.playing;
+        enabled: root.enabled;
+        clicked => {
+            if (!root.film.playing) {
+                LightEditor.play-last-clip();
+            }
+        }
+    }
+    FileTile {
+        text: root.film.reading ? @tr("Reading…") : root.film.name != "" ? @tr("Another file…") : @tr("Choose a file…");
+        icon: "folder"; // icon
+        empty: true;
+        enabled: root.enabled && !root.film.reading;
+        clicked => { LightEditor.choose-clip(); }
+    }
+    VerticalLayout {
+        alignment: start;
+        padding-top: 17px;
+        width: 320px;
+        if root.film.problem != "" || root.film.gone: Problem {
+            text: root.film.problem != "" ? @tr("Windows can’t read this file. Try a JPEG or PNG photo, a GIF or an MP4 video.") : @tr("Rigsapp can’t find this photo or video anymore. Choose its file again.");
+            cause: root.film.problem;
+        }
+        if root.film.problem == "" && !root.film.gone: Text {
+            text: @tr("A photo, a GIF or a video of 12 seconds at most.");
+            color: Look.quiet;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// A name, its slider, its value.
+component Dial inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> text;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum: 100;
+    in property <float> usual;
+    in property <float> step: 1;
+    in property <bool> enabled: true;
+    in property <string> shown: @tr("{}%", round(self.position * 100));
+    out property <float> position: slider.position;
+    out property <float> held: slider.shown;
+    callback changed(float);
+
+    height: 28px;
+    spacing: 10px;
+    VerticalLayout {
+        alignment: center;
+        Glyph { name: root.icon; side: 20px; hue: Theme.tint; }
+    }
+    Text {
+        width: 126px;
+        text: root.text;
+        font-size: 15px;
+        font-weight: 500;
+        color: Look.text;
+        vertical-alignment: center;
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        slider := Slider {
+            value: root.value;
+            minimum: root.minimum;
+            maximum: root.maximum;
+            default-value: root.usual;
+            step: root.step;
+            enabled: root.enabled;
+            label: root.text;
+            value-text: root.shown;
+            changed(value) => { root.changed(value); }
+        }
+    }
+    Text {
+        width: 54px;
+        text: root.shown;
+        font-size: 14px;
+        font-weight: 500;
+        color: Look.text;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+// The lightings the user kept, and the one on now to keep.
+component Mine {
+    in property <bool> enabled;
+    property <[KeptLook]> looks: LightEditor.kept;
+    property <int> across: root.width >= 900px ? 8 : root.width >= 700px ? 6 : 5;
+    property <length> cell: (root.width + 12px) / root.across;
+    // The one being named: -1 a new one, -2 none.
+    property <int> naming: -2;
+    property <bool> known: LightEditor.kept-on >= 0;
+
+    function done(name: string) {
+        if (name != "") {
+            if (root.naming >= 0) {
+                LightEditor.rename-kept(root.naming, name);
+            } else {
+                LightEditor.keep(name);
+            }
+        }
+        root.naming = -2;
+    }
+
+    height: (floor(root.looks.length / root.across) + 1) * 90px - 10px;
+    for look[index] in root.looks: LookTile {
+        x: mod(index, root.across) * root.cell;
+        y: floor(index / root.across) * 90px;
+        width: root.cell - 12px;
+        turn: min(index, 8);
+        text: look.name;
+        chosen: look.chosen;
+        enabled: root.enabled;
+        clicked => { LightEditor.use-kept(look.id); }
+        Rectangle {
+            border-radius: 8px;
+            clip: true;
+            Image {
+                width: 100%;
+                height: 100%;
+                image-fit: fill;
+                source: LightEditor.kept-picture(look.id, LightEditor.kept-revision);
+            }
+        }
+    }
+    last := Rectangle {
+        x: mod(root.looks.length, root.across) * root.cell;
+        y: floor(root.looks.length / root.across) * 90px;
+        width: root.width - self.x;
+        height: 80px;
+        if root.naming == -2 && !root.known: LookTile {
+            x: 0px;
+            y: 0px;
+            width: root.cell - 12px;
+            text: @tr("Keep this one");
+            enabled: root.enabled && LightEditor.light.motion != "clip";
+            clicked => { root.naming = -1; }
+            Rectangle {
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: Look.text.with-alpha(0.28);
+                Glyph {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    name: "star"; // icon
+                    side: 24px;
+                    hue: Look.soft;
+                }
+            }
+        }
+        if root.naming == -2 && !root.known && root.looks.length == 0: Text {
+            x: root.cell + 4px;
+            y: 0px;
+            width: min(380px, parent.width - self.x);
+            height: 54px;
+            text: @tr("Color your keyboard the way you like, then keep it here under a name.");
+            color: Look.soft;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.naming == -2 && root.known: VerticalLayout {
+            x: 4px;
+            y: 0px;
+            height: 54px;
+            alignment: center;
+            spacing: 2px;
+            HorizontalLayout {
+                alignment: start;
+                LinkButton {
+                    text: @tr("Rename");
+                    tight: true;
+                    clicked => { root.naming = LightEditor.kept-on; }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                LinkButton {
+                    text: @tr("Delete");
+                    tight: true;
+                    clicked => { LightEditor.delete-kept(LightEditor.kept-on); }
+                }
+            }
+        }
+        if root.naming != -2: HorizontalLayout {
+            x: 0px;
+            y: 9px;
+            height: 36px;
+            spacing: 10px;
+            field := LineEdit {
+                width: 190px;
+                placeholder-text: @tr("Its name");
+                text: root.naming >= 0 ? LightEditor.kept-name : "";
+                accepted(text) => { root.done(text); }
+                init => { self.focus(); }
+            }
+            SecondaryButton {
+                text: @tr("Keep");
+                enabled: field.text != "";
+                clicked => { root.done(field.text); }
+            }
+            LinkButton {
+                text: @tr("Cancel");
+                clicked => { root.naming = -2; }
+            }
+        }
+    }
+}
+
+// The whole section, for a keyboard that has a drawing or not.
+export component LightBoard inherits VerticalLayout {
+    in property <bool> enabled;
+    // The id of its drawing.
+    in property <string> id;
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <LightCard> light: LightEditor.light;
+    property <bool> clips: root.keyboard.effects && !root.keyboard.plays-alone;
+    // 0 the looks, 1 a photo or a video, 2 a colour, 3 those the user kept.
+    property <int> way: !root.keyboard.effects || (root.light.motion == "still" && !root.light.mixed) ? 2 : LightEditor.clip.playing ? 1 : 0;
+    // Until something else is set, what was pressed.
+    property <int> pressed: -1;
+    property <int> part: root.pressed >= 0 ? root.pressed : root.way;
+    property <bool> films: LightEditor.clip.playing && root.light.motion == "clip";
+
+    spacing: 14px;
+    padding-top: -11px;
+    if root.id != "": Board {
+        id: root.id;
+        enabled: root.enabled;
+        most: Frame.height - 486px;
+    }
+    HorizontalLayout {
+        height: 44px;
+        padding-top: 8px;
+        spacing: 8px;
+        Pills {
+            horizontal-stretch: 0;
+            label: @tr("Lighting");
+            options: root.clips ? [@tr("Looks"), @tr("Photo or video"), @tr("My color"), @tr("My looks")] : root.keyboard.effects ? [@tr("Looks"), @tr("My color"), @tr("My looks")] : [@tr("My color"), @tr("My looks")];
+            // Those left out come before the others.
+            property <int> less: root.clips ? 0 : root.keyboard.effects ? 1 : 2;
+            current: root.part == 0 ? 0 : root.part - self.less;
+            enabled: root.enabled;
+            chosen(index) => { root.pressed = index == 0 && root.keyboard.effects ? 0 : index + self.less; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Which { horizontal-stretch: 0; }
+        HeadButton {
+            horizontal-stretch: 0;
+            text: @tr("More settings");
+            icon: "gear"; // icon
+            ground: true;
+            tinted: true;
+            clicked => { LightSheets.open = "more"; }
+        }
+    }
+    // Same height whatever is shown: nothing under it moves.
+    Rectangle {
+        height: root.part == 3 ? 82px + floor(LightEditor.kept.length / (self.width >= 900px ? 8 : self.width >= 700px ? 6 : 5)) * 90px : 82px;
+        if root.part == 0: Looks { y: 2px; enabled: root.enabled; }
+        if root.part == 1: Films { y: 2px; enabled: root.enabled; }
+        if root.part == 2: OwnColour { y: 2px; enabled: root.enabled; }
+        if root.part == 3: Mine { y: 2px; width: 100%; enabled: root.enabled; }
+    }
+    HorizontalLayout {
+        spacing: 56px;
+        padding-top: 12px;
+        Dial {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "sun"; // icon
+            text: @tr("Brightness");
+            maximum: max(1, root.keyboard.max-brightness);
+            usual: root.keyboard.max-brightness;
+            // Never set by Rigsapp: the keyboard's own key left it somewhere, most likely full.
+            value: root.keyboard.brightness < 0 ? root.keyboard.max-brightness : root.keyboard.brightness;
+            enabled: root.enabled && !root.keyboard.own-lighting;
+            changed(level) => { KeyboardEditor.set-brightness(round(level)); }
+        }
+        if root.films && !LightEditor.clip.still: Dial {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "timer"; // icon
+            text: @tr("Speed");
+            value: 100 * ln(LightEditor.clip.speed / 0.2) / ln(20);
+            usual: 54;
+            enabled: root.enabled;
+            changed(value) => { LightEditor.set-clip-speed(round(0.2 * pow(20, value / 100) * 10) / 10); }
+        }
+        if !root.films && root.light.has-period: Dial {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            icon: "timer"; // icon
+            text: @tr("Speed");
+            // From a round a minute to two a second.
+            value: 100 * ln(60 / max(0.5, root.light.period)) / ln(120);
+            usual: 52;
+            enabled: root.enabled;
+            changed(value) => { LightEditor.set-period(60 / pow(120, value / 100)); }
+        }
+        if (root.films && LightEditor.clip.still) || (!root.films && !root.light.has-period): Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+        }
+    }
+}
+
+// A line of settings: its picture, its name, what it is set to.
+component SheetLine inherits VerticalLayout {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> first;
+    if !root.first: Rectangle { height: 1px; background: Look.line; }
+    HorizontalLayout {
+        height: 54px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Glyph { name: root.icon; side: 20px; hue: Theme.tint; }
+        }
+        Text {
+            text: root.text;
+            font-size: 15px;
+            font-weight: 500;
+            color: Look.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+}
+
+component SheetMenu {
+    in property <[string]> options;
+    in property <int> current;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback chosen(int);
+    HeadButton {
+        text: root.current >= 0 && root.current < root.options.length ? root.options[root.current] : "";
+        label: root.label;
+        opens: true;
+        enabled: root.enabled;
+        clicked => { menu.show(); }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            least: 170px;
+            current: root.current;
+            count: root.options.length;
+            label: root.label;
+            picked(index) => { root.chosen(index); }
+            for option[index] in root.options: MenuRow {
+                place: index;
+                title: option;
+                checked: index == root.current;
+                clicked => { menu.pick(index); }
+            }
+        }
+    }
+}
+
+component More inherits VerticalLayout {
+    in property <bool> enabled;
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <LightCard> light: LightEditor.light;
+    property <ClipCard> film: LightEditor.clip;
+    property <bool> films: root.film.playing && root.light.motion == "clip";
+    property <[string]> echoes: root.keyboard.plays-alone ? ["none", "fade", "ripple"] : ["none", "fade", "glow", "line", "ripple"];
+    property <[string]> echo-names: root.keyboard.plays-alone ? [@tr("Nothing"), @tr("It lights up"), @tr("A ripple")] : [@tr("Nothing"), @tr("It lights up"), @tr("Its halo"), @tr("Its row"), @tr("A ripple")];
+    property <[float]> waits: [60, 300, 600, 1800, 3600];
+
+    pure function echo(name: string) -> int {
+        return name == "none" ? 0 : name == "fade" ? 1 : root.keyboard.plays-alone ? 2 : name == "glow" ? 2 : name == "line" ? 3 : 4;
+    }
+    pure function wait(seconds: float) -> int {
+        return seconds <= 60 ? 0 : seconds <= 300 ? 1 : seconds <= 600 ? 2 : seconds <= 1800 ? 3 : 4;
+    }
+
+    if root.light.has-angle: SheetLine {
+        first: true;
+        icon: "arrows-left-right"; // icon
+        text: @tr("of a light" => "Direction");
+        Pills {
+            label: @tr("of a light" => "Direction");
+            options: [@tr("Left"), @tr("Up"), @tr("Down"), @tr("Right")];
+            current: root.light.angle == 180 ? 0 : root.light.angle == 270 ? 1 : root.light.angle == 90 ? 2 : root.light.angle == 0 ? 3 : -1;
+            enabled: root.enabled;
+            chosen(index) => { LightEditor.set-angle(index == 0 ? 180 : index == 1 ? 270 : index == 2 ? 90 : 0); }
+        }
+    }
+    if root.films: SheetLine {
+        first: true;
+        icon: "frame-corners"; // icon
+        text: @tr("Fill the whole keyboard");
+        Switch {
+            label: @tr("Fill the whole keyboard");
+            checked: !root.film.whole;
+            enabled: root.enabled;
+            toggled(on) => { LightEditor.set-clip-whole(!on); }
+        }
+    }
+    if root.films: SheetLine {
+        icon: "palette"; // icon
+        text: @tr("Stronger colors");
+        Switch {
+            label: @tr("Stronger colors");
+            checked: root.film.vivid;
+            enabled: root.enabled;
+            toggled(on) => { LightEditor.set-clip-vivid(on); }
+        }
+    }
+    if root.films && root.film.latest-start > 0: SheetLine {
+        icon: "clock"; // icon
+        text: @tr("Start of the video");
+        HorizontalLayout {
+            spacing: 12px;
+            start := Slider {
+                width: 190px;
+                value: root.film.start;
+                maximum: root.film.latest-start;
+                step: 0.5;
+                label: @tr("Start of the video");
+                value-text: LightEditor.seconds(self.shown);
+                enabled: root.enabled;
+                changed(value) => { LightEditor.set-clip-start(value); }
+            }
+            Text {
+                width: 44px;
+                text: start.value-text;
+                color: Look.soft;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+    }
+    if root.keyboard.effects: SheetLine {
+        first: !root.light.has-angle && !root.films;
+        icon: "hand-tap"; // icon
+        text: @tr("When I press a key");
+        SheetMenu {
+            label: @tr("When I press a key");
+            options: root.echo-names;
+            current: root.echo(root.light.echo);
+            enabled: root.enabled;
+            chosen(index) => { LightEditor.set-echo(root.echoes[index]); }
+        }
+    }
+    if root.keyboard.effects && root.light.echo != "none": SheetLine {
+        icon: "palette"; // icon
+        text: @tr("Its color");
+        HorizontalLayout {
+            spacing: 9px;
+            for ink[index] in Inks.all: Rectangle {
+                width: mod(index, 9) != 8 ? 22px : 0px;
+                height: 22px;
+                if mod(index, 9) != 8: ColourSquare {
+                    round: 6px;
+                    colour: ink.colour;
+                    name: ink.name;
+                    chosen: root.light.echo-colour == ink.colour;
+                    enabled: root.enabled;
+                    clicked => {
+                        // A colour goes to what is being set.
+                        LightEditor.show-layer(1);
+                        LightEditor.set-colour(ink.colour);
+                        LightEditor.show-layer(0);
+                    }
+                }
+            }
+        }
+    }
+    if root.keyboard.effects: SheetLine {
+        icon: "moon"; // icon
+        text: @tr("When I’m away");
+        HorizontalLayout {
+            SheetMenu {
+                label: @tr("When I’m away");
+                options: [@tr("Nothing changes"), @tr("Lights off"), @tr("Another look")];
+                current: root.light.idle == "never" ? 0 : root.light.idle == "off" ? 1 : 2;
+                enabled: root.enabled;
+                chosen(index) => { LightEditor.set-idle(index == 0 ? "never" : index == 1 ? "off" : "effect"); }
+            }
+            if root.light.idle != "never": SheetMenu {
+                label: @tr("After how long");
+                options: [@tr("after 1 min"), @tr("after 5 min"), @tr("after 10 min"), @tr("after 30 min"), @tr("after 1 h")];
+                current: root.wait(root.light.after);
+                enabled: root.enabled;
+                chosen(index) => { LightEditor.set-after(root.waits[index]); }
+            }
+        }
+    }
+    if root.keyboard.effects && root.light.idle == "effect": SheetLine {
+        icon: "sparkle"; // icon
+        text: @tr("The look while I’m away");
+        HeadButton {
+            text: @tr("Choose…");
+            ground: true;
+            enabled: root.enabled;
+            clicked => {
+                LightSheets.away = true;
+                LightEditor.show-layer(2);
+                LightSheets.open = "looks";
+            }
+        }
+    }
+    if root.keyboard.effects && !root.films: SheetLine {
+        icon: "magic-wand"; // icon
+        text: @tr("Make my own effect");
+        HeadButton {
+            text: @tr("Open");
+            ground: true;
+            enabled: root.enabled;
+            clicked => { LightSheets.open = "effect"; }
+        }
+    }
+    if LightSync.on: SheetLine {
+        icon: "stack"; // icon
+        text: @tr("Match my other devices");
+        Switch {
+            label: @tr("Match my other devices");
+            checked: LightSync.follows(root.keyboard.device, LightSync.revision);
+            toggled(on) => { LightSync.set-follows(root.keyboard.device, on); }
+        }
+    }
+    if !root.light.in-game: SheetLine {
+        icon: "play-pause"; // icon
+        text: @tr("Just try, without saving");
+        Switch {
+            label: @tr("Just try, without saving");
+            checked: root.keyboard.ram;
+            toggled(on) => { KeyboardEditor.set-ram(on); }
+        }
+    }
+    if root.light.in-game && root.light.own: SheetLine {
+        icon: "arrow-counter-clockwise"; // icon
+        text: @tr("Back to everyday settings");
+        HeadButton {
+            text: @tr("Go back");
+            ground: true;
+            clicked => { LightEditor.as-every-day(); }
+        }
+    }
+    if root.keyboard.gives-back && !root.keyboard.own-lighting && root.keyboard.profile == "": SheetLine {
+        icon: "keyboard"; // icon
+        text: @tr("The keyboard’s own lighting");
+        HeadButton {
+            text: @tr("Bring back");
+            ground: true;
+            clicked => { KeyboardEditor.own-lighting(); }
+        }
+    }
+    if root.keyboard.stores: SheetLine {
+        icon: "floppy-disk"; // icon
+        text: @tr("My backups");
+        HeadButton {
+            text: @tr("Open the folder");
+            ground: true;
+            clicked => { KeyboardEditor.open-backups(); }
+        }
+    }
+}
+
+component AllLooks {
+    in property <bool> enabled;
+    property <int> columns: max(3, floor((root.width + 14px) / 124px));
+    property <length> cell: (root.width + 14px) / root.columns;
+    height: ceil(LightEditor.presets.length / root.columns) * 92px - 8px;
+    for preset[index] in LightEditor.presets: LookTile {
+        x: mod(index, root.columns) * root.cell;
+        y: floor(index / root.columns) * 92px;
+        width: root.cell - 14px;
+        text: LightEditor.preset-name(preset.preset);
+        effect: "preset:" + preset.preset;
+        chosen: preset.chosen;
+        enabled: root.enabled;
+        clicked => { LightEditor.use-preset(preset.preset); }
+    }
+}
+
+// Over the whole window.
+export component LightSheet {
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    property <bool> enabled: root.keyboard.read && (root.keyboard.ram || root.keyboard.vendor-app == "");
+    property <string> what: LightSheets.open;
+    property <float> seen: 0;
+    property <length> widest: root.what == "more" ? 620px : 820px;
+
+    animate seen { duration: 180ms; easing: ease-out; }
+    init => {
+        root.seen = 1;
+        keys.focus();
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                LightSheets.close();
+                return accept;
+            }
+            reject
+        }
+    }
+    Rectangle {
+        background: #0B0A0A;
+        opacity: root.seen * 0.66;
+        TouchArea {
+            clicked => { LightSheets.close(); }
+        }
+    }
+    sheet := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: max(16px, (parent.height - self.height) / 2) + (1 - root.seen) * 14px;
+        width: min(root.widest, parent.width - 32px);
+        height: min(parent.height - 32px, 58px + inside.content-height);
+        border-radius: 14px;
+        background: Look.sheet;
+        opacity: root.seen;
+        clip: true;
+        TouchArea { }
+        Text {
+            x: 24px;
+            y: 0px;
+            height: 58px;
+            text: root.what == "more" ? @tr("Lighting settings") : root.what == "looks" ? (LightSheets.away ? @tr("The look while I’m away") : @tr("All looks")) : @tr("My own effect");
+            font-size: 19px;
+            font-weight: 650;
+            color: Look.text;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            y: 57px;
+            height: 1px;
+            background: Look.line;
+        }
+        HeadButton {
+            x: parent.width - self.width - 12px;
+            y: 10px;
+            width: 38px;
+            label: @tr("Close");
+            clicked => { LightSheets.close(); }
+            Icon {
+                x: 11px;
+                y: 11px;
+                width: 16px;
+                height: 16px;
+                commands: "M5 5l14 14M19 5L5 19";
+                colour: Look.soft;
+            }
+        }
+        inside := Flickable {
+            y: 58px;
+            height: parent.height - 58px;
+            content-height: content.preferred-height;
+            content := VerticalLayout {
+                width: inside.width;
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: root.what == "more" ? 4px : 20px;
+                padding-bottom: root.what == "more" ? 10px : 22px;
+                if root.what == "more": Arrives {
+                    down: 16px;
+                    More { enabled: root.enabled; }
+                }
+                if root.what == "looks": Arrives {
+                    down: 16px;
+                    AllLooks { enabled: root.enabled; }
+                }
+                if root.what == "effect": EffectEditor {
+                    enabled: root.enabled;
+                    still: true;
+                    wide: sheet.width >= 700px;
+                }
+            }
+        }
+    }
+}

@@ -36,7 +36,7 @@ const fn entry(
 
 /// The names are those of the pages; the sections, those of their `SectionBar`.
 #[rustfmt::skip]
-const ENTRIES: [Entry; 67] = [
+const ENTRIES: [Entry; 73] = [
     entry(2, 0, "cursor-click", ("Mouse buttons", "assign remap click macro shortcut g-shift sniper"), ("Boutons de la souris", "assigner touche clic macro raccourci g-shift sniper")),
     entry(2, 1, "gauge", ("Mouse sensitivity", "dpi speed polling report rate hz sensor"), ("Sensibilité de la souris", "dpi vitesse fréquence hz capteur")),
     entry(2, 3, "palette", ("Mouse lighting", "color light rgb brightness"), ("Éclairage de la souris", "couleur lumière rgb luminosité")),
@@ -55,8 +55,8 @@ const ENTRIES: [Entry; 67] = [
     entry(3, 5, "floppy-disk", ("Keyboard memory", "profile save onboard"), ("Mémoire du clavier", "profil enregistrer interne")),
     entry(3, 6, "windows-logo", ("Key repeat", "windows delay speed driver"), ("Répétition des touches", "windows délai vitesse pilote")),
     entry(9, 0, "speaker-high", ("Headset sound", "volume voice prompts"), ("Son du casque", "volume annonces vocales")),
-    entry(9, 0, "waves", ("Surround sound", "spatial 3d 7.1 sonic dolby dts around"), ("Son surround", "spatial 3d 7.1 sonic dolby dts autour")),
-    entry(9, 3, "faders", ("Headset equalizer", "bass treble eq footsteps sound"), ("Égaliseur du casque", "basses aigus eq bruits de pas son")),
+    entry(9, 3, "waves", ("Surround sound", "spatial 3d 7.1 sonic dolby dts around"), ("Son surround", "spatial 3d 7.1 sonic dolby dts autour")),
+    entry(9, 0, "faders", ("Headset equalizer", "bass treble eq footsteps sound"), ("Égaliseur du casque", "basses aigus eq bruits de pas son")),
     entry(7, 5, "faders", ("Sound equalizer", "bass treble eq headphones output"), ("Égaliseur du son", "basses aigus eq casque sortie")),
     entry(9, 1, "microphone", ("Headset microphone", "sidetone mute hear myself volume"), ("Micro du casque", "retour de voix couper m'entendre volume")),
     entry(9, 2, "battery-high", ("Headset battery", "auto off sleep charge turn off"), ("Batterie du casque", "extinction éteindre veille charge")),
@@ -75,32 +75,56 @@ const ENTRIES: [Entry; 67] = [
     entry(12, 0, "squares-four", ("Deck keys", "stream deck icon action"), ("Touches du boîtier", "stream deck icône action")),
     entry(12, 1, "files", ("Deck pages", "stream deck folder"), ("Pages du boîtier", "stream deck dossier")),
     entry(12, 3, "sun", ("Deck brightness", "stream deck screen sleep"), ("Luminosité du boîtier", "stream deck écran veille")),
+    entry(
+        7,
+        0,
+        "chat-text",
+        ("Voices come first", "duck lower talk discord mixer"),
+        ("Les voix passent devant", "baisser parler discord mixeur"),
+    ),
+    entry(
+        7,
+        0,
+        "sliders-horizontal",
+        ("Same level for all", "even loud mixer"),
+        ("Même niveau pour tous", "égaliser fort mixeur"),
+    ),
     entry(7, 0, "faders", ("Volume of each app", "mixer sound mute spotify game"), ("Volume de chaque application", "mixeur son couper muet spotify jeu")),
     entry(7, 2, "speaker-high", ("Volume of each device", "output microphone speakers"), ("Volume de chaque appareil", "sortie micro haut-parleurs enceintes")),
     entry(7, 3, "headphones", ("Hear an app twice", "copy second output"), ("Double écoute", "copie deuxième sortie")),
     entry(7, 4, "arrows-left-right", ("Move an app to another output", "route sound"), ("Déplacer une appli vers une autre sortie", "router son")),
     entry(8, 0, "cpu", ("Temperatures", "graphics card processor memory hot"), ("Températures", "carte graphique processeur mémoire chauffe matériel")),
     entry(8, 1, "gauge", ("All readings", "sensors usage"), ("Toutes les mesures", "capteurs utilisation")),
+    entry(8, 3, "windows-logo", ("Drivers", "windows update newer install"), ("Pilotes", "windows update mettre à jour installer")),
     entry(11, 0, "fan", ("Fan speed", "pump water cooling noise quiet"), ("Vitesse des ventilateurs", "pompe watercooling bruit silencieux refroidissement")),
     entry(14, 0, "desktop-tower", ("Case lighting", "motherboard color rgb light"), ("Couleurs du boîtier", "carte mère lumière rgb éclairage")),
     entry(13, 0, "lightbulb", ("Same light everywhere", "sync color rgb lighting"), ("La même lumière partout", "synchroniser couleur rgb éclairage lumières")),
     entry(4, 0, "user-square", ("Profiles", "game automatic switch"), ("Profils", "jeu automatique basculer")),
     entry(4, 0, "users-three", ("Send my settings to a friend", "share export import file"), ("Envoyer mes réglages à un ami", "partager exporter importer fichier")),
-    entry(5, 0, "image", ("Background", "landscape mountains wallpaper plain color theme time hour picture"), ("Arrière-plan", "fond paysage montagne fond d'écran sobre couleur thème heure image")),
+    entry(5, 4, "image", ("Background", "landscape mountains wallpaper plain color theme time hour picture"), ("Arrière-plan", "fond paysage montagne fond d'écran sobre couleur thème heure image")),
     entry(5, 0, "gear", ("Start with Windows", "startup boot"), ("Démarrer avec Windows", "démarrage lancement")),
+    entry(
+        5,
+        0,
+        "user-square",
+        ("Change profile by itself", "automatic game"),
+        ("Changer de profil tout seul", "automatique jeu"),
+    ),
     entry(5, 0, "battery-high", ("Batteries in the taskbar", "icon level"), ("Batteries dans la barre des tâches", "icône niveau")),
     entry(5, 0, "microphone", ("Virtual microphone", "cable install"), ("Micro virtuel", "cable installer")),
     entry(5, 0, "globe", ("Language", "english french"), ("Langue", "anglais français")),
     entry(15, 0, "lamp", ("Connected lamps", "philips hue nanoleaf govee elgato key light bridge room bulb strip light"), ("Lampes connectées", "philips hue nanoleaf govee elgato key light pont pièce chambre ampoule bande led lumière")),
     entry(5, 3, "cloud-arrow-down", ("Updates", "version new"), ("Mises à jour", "version nouvelle")),
     entry(5, 0, "lifebuoy", ("Something isn’t working", "report help bug log"), ("Quelque chose ne marche pas", "rapport aide problème bug journal")),
-    entry(5, 1, "heartbeat", ("Memory and processor used by RigsApp", "health ram cpu"), ("Mémoire et processeur pris par RigsApp", "santé ram")),
+    entry(5, 1, "heartbeat", ("Memory and processor used by Rigsapp", "health ram cpu"), ("Mémoire et processeur pris par Rigsapp", "santé ram")),
     entry(5, 2, "files", ("Copies of my settings", "backup restore"), ("Copies de mes réglages", "sauvegarde restaurer")),
     // What the pages of the other makers' devices have: see `of_device`.
     entry(-1, 0, "cursor-click", ("Buttons and keys", "assign remap macro shortcut"), ("Boutons et touches", "assigner changer macro raccourci")),
     entry(-1, 0, "heartbeat", ("Test it", "double click dead key problem"), ("Tester l’appareil", "double clic touche morte problème panne")),
     entry(-1, 2, "gauge", ("Sensitivity", "dpi speed hz"), ("Sensibilité", "dpi vitesse fréquence hz")),
     entry(-1, 4, "speaker-high", ("Sound", "volume equalizer"), ("Son", "volume égaliseur")),
+    entry(-1, 11, "headphones", ("Surround sound", "around spatial sonic dolby"), ("Son autour de moi", "surround spatial sonic dolby")),
+    entry(-1, 14, "ear", ("Noise around me", "cancelling anc transparency"), ("Bruit autour", "réduction annulation anc transparence")),
     entry(-1, 5, "microphone", ("Microphone", "sidetone mute"), ("Micro", "retour de voix couper")),
     entry(-1, 6, "palette", ("Lighting", "color light rgb effect brightness"), ("Éclairage", "couleur lumière rgb effet luminosité")),
     entry(-1, 7, "battery-high", ("Battery", "sleep charge turn off"), ("Batterie", "veille charge éteindre")),
@@ -128,7 +152,7 @@ fn of_device(kind: &str, section: i32) -> bool {
     match kind {
         "mouse" => matches!(section, 0 | 2 | 6 | 7),
         "keyboard" => matches!(section, 0 | 6),
-        "headset" => matches!(section, 4..=7 | 10),
+        "headset" => matches!(section, 4..=7 | 10 | 11 | 14),
         "microphone" => section == 6,
         _ => false,
     }
@@ -252,7 +276,7 @@ mod tests {
         // The same word in both languages.
         assert_eq!(pages("dpi"), [(2, 1)]);
         assert_eq!(pages("webcam"), []);
-        assert_eq!(pages("g733").len(), 5);
+        assert_eq!(pages("g733").len(), 7);
         assert_eq!(pages("windows").first(), Some(&(2, 6)));
         assert_eq!(pages("  "), []);
     }

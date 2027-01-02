@@ -8,9 +8,6 @@ msgstr ""
 "Language: fr\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-msgid "Home"
-msgstr "Accueil"
-
 msgid "Microphone"
 msgstr "Micro"
 
@@ -29,9 +26,6 @@ msgstr "Réglages"
 msgid "Active profile"
 msgstr "Profil actif"
 
-msgid "Demo: made-up devices"
-msgstr "Démo : appareils inventés"
-
 msgid "Connecting to the service…"
 msgstr "Connexion au service…"
 
@@ -44,14 +38,14 @@ msgstr "Service d’une autre version"
 msgid "Service stopped"
 msgstr "Service arrêté"
 
-msgid "The RigsApp service has stopped."
-msgstr "Le service de RigsApp s’est arrêté."
+msgid "The Rigsapp service has stopped."
+msgstr "Le service de Rigsapp s’est arrêté."
 
-msgid "The running service comes from another version of RigsApp."
-msgstr "Le service qui tourne vient d’une autre version de RigsApp."
+msgid "The running service comes from another version of Rigsapp."
+msgstr "Le service qui tourne vient d’une autre version de Rigsapp."
 
-msgid "The RigsApp service couldn’t start."
-msgstr "Le service de RigsApp n’a pas pu démarrer."
+msgid "The Rigsapp service couldn’t start."
+msgstr "Le service de Rigsapp n’a pas pu démarrer."
 
 msgid "Your microphone, profiles and batteries are no longer being handled."
 msgstr "Le micro, les profils et les batteries ne sont plus suivis."
@@ -115,14 +109,14 @@ msgstr "{} %, en charge"
 msgid "Microphone used"
 msgstr "Micro utilisé"
 
-msgid "Unplugged. RigsApp is waiting for it and won’t use another one."
-msgstr "Débranché : RigsApp l’attend, et n’en prend aucun autre."
+msgid "Unplugged. Rigsapp is waiting for it and won’t use another one."
+msgstr "Débranché : Rigsapp l’attend, et n’en prend aucun autre."
 
 msgid "Output"
 msgstr "Envoyé"
 
-msgid "Stop using a microphone in RigsApp"
-msgstr "Ne plus utiliser de micro dans RigsApp"
+msgid "Stop using a microphone in Rigsapp"
+msgstr "Ne plus utiliser de micro dans Rigsapp"
 
 # Step 6.3.2: the preset's effects, setting by setting.
 
@@ -162,38 +156,8 @@ msgstr "Coupe-bande"
 msgid "Band-pass"
 msgstr "Passe-bande"
 
-msgid "High-pass filter"
-msgstr "Filtre passe-haut"
-
-msgid "Low-pass filter"
-msgstr "Filtre passe-bas"
-
-msgid "Voice isolation"
-msgstr "Isoler la voix"
-
-msgid "Noise removal"
-msgstr "Suppression du bruit"
-
-msgid "Automatic level"
-msgstr "Niveau automatique"
-
-msgid "Automatic tone"
-msgstr "Timbre automatique"
-
-msgid "Gate"
-msgstr "Porte de bruit"
-
 msgid "Equalizer"
 msgstr "Égaliseur"
-
-msgid "Compressor"
-msgstr "Compresseur"
-
-msgid "De-esser"
-msgstr "De-esser"
-
-msgid "Limiter"
-msgstr "Limiteur"
 
 msgid "Gain"
 msgstr "Gain"
@@ -252,22 +216,13 @@ msgstr "Le casque n’a pas pu être modifié :"
 msgid "On"
 msgstr "Allumé"
 
-msgid "Microphone level, before processing"
-msgstr "Niveau du micro, avant traitement"
-
-msgid "Output level: untouched microphone"
-msgstr "Niveau envoyé : le micro tel quel"
-
-msgid "Output level: processed voice"
-msgstr "Niveau envoyé : la voix traitée"
-
 msgid "No output found"
 msgstr "Aucune sortie trouvée"
 
 # The mouse page (step 6.4).
 
-msgid "RigsApp speaks English"
-msgstr "RigsApp parle français"
+msgid "Rigsapp speaks English"
+msgstr "Rigsapp parle français"
 
 msgid "Left click"
 msgstr "Clic gauche"
@@ -276,13 +231,13 @@ msgid "Right click"
 msgstr "Clic droit"
 
 msgid "Middle click"
-msgstr "Clic molette"
+msgstr "Clic milieu"
 
 msgid "Back"
-msgstr "Précédent"
+msgstr "Page précédente"
 
 msgid "Forward"
-msgstr "Suivant"
+msgstr "Page suivante"
 
 msgid "Mouse buttons {}"
 msgstr "Boutons de souris {}"
@@ -297,7 +252,7 @@ msgid "Previous track"
 msgstr "Piste précédente"
 
 msgid "Stop"
-msgstr "Arrêt"
+msgstr "Arrêter"
 
 msgid "Mute"
 msgstr "Muet"
@@ -351,19 +306,19 @@ msgid "Scroll right"
 msgstr "Défiler à droite"
 
 msgid "DPI up"
-msgstr "DPI +"
+msgstr "Plus sensible"
 
 msgid "DPI down"
-msgstr "DPI −"
+msgstr "Moins sensible"
 
 msgid "Cycle DPI"
-msgstr "DPI en boucle"
+msgstr "Vitesse suivante"
 
 msgid "Default DPI"
 msgstr "DPI de départ"
 
 msgid "DPI shift (sniper)"
-msgstr "DPI shift (sniper)"
+msgstr "Viser en la tenant"
 
 msgid "Next profile"
 msgstr "Profil suivant"
@@ -372,7 +327,7 @@ msgid "Previous profile"
 msgstr "Profil précédent"
 
 msgid "Cycle profiles"
-msgstr "Profils en boucle"
+msgstr "Profil suivant"
 
 msgid "G-shift"
 msgstr "G-shift"
@@ -402,7 +357,7 @@ msgid "Symbols"
 msgstr "Signes"
 
 msgid "Function keys"
-msgstr "Touches de fonction"
+msgstr "F1 à F12"
 
 msgid "Arrows and navigation"
 msgstr "Flèches et déplacement"
@@ -461,8 +416,8 @@ msgstr "Teinte"
 msgid "Color, as RRGGBB"
 msgstr "Couleur, en RRVVBB"
 
-msgid "RigsApp doesn’t recognize this effect. It stays until you choose another one."
-msgstr "Un effet que RigsApp ne comprend pas : laissé tel quel tant que tu n’en choisis pas un autre."
+msgid "Rigsapp doesn’t recognize this effect. It stays until you choose another one."
+msgstr "Un effet que Rigsapp ne comprend pas : laissé tel quel tant que tu n’en choisis pas un autre."
 
 msgid "Cycle time"
 msgstr "Période"
@@ -515,17 +470,14 @@ msgstr "Profil"
 msgid "Open the backups folder"
 msgstr "Ouvrir le dossier des sauvegardes"
 
-msgid "No mouse RigsApp knows is plugged in."
-msgstr "Aucune souris connue de RigsApp n’est branchée."
-
 msgid "Reading the mouse…"
 msgstr "Lecture de la souris…"
 
 msgid "Another program is controlling the mouse (G HUB?), so its onboard profiles are on hold. Quit it to change them here."
 msgstr "Un programme pilote la souris (G HUB ?) : ses profils internes attendent qu’il se ferme. Ferme-le pour les modifier ici."
 
-msgid "Profile {} is empty or damaged in the mouse. RigsApp leaves it as it is."
-msgstr "Le profil {} est vide ou abîmé dans la souris : RigsApp le laisse tel quel."
+msgid "Profile {} is empty or damaged in the mouse. Rigsapp leaves it as it is."
+msgstr "Le profil {} est vide ou abîmé dans la souris : Rigsapp le laisse tel quel."
 
 msgid "Use it now"
 msgstr "L’utiliser maintenant"
@@ -535,12 +487,6 @@ msgstr "L’activer"
 
 msgid "Buttons"
 msgstr "Boutons"
-
-msgid "Normal"
-msgstr "Normal"
-
-msgid "With G-shift"
-msgstr "Avec G-shift"
 
 msgid "The mouse couldn’t be changed:"
 msgstr "La souris n’a pas pu être modifiée :"
@@ -577,9 +523,6 @@ msgstr "Choisis d’abord des touches sur le dessin."
 
 msgid "Turn these keys off"
 msgstr "Éteindre ces touches"
-
-msgid "No keyboard RigsApp knows is plugged in."
-msgstr "Aucun clavier connu de RigsApp n’est branché."
 
 msgid "Bring back the keyboard’s own lighting"
 msgstr "Remettre l’éclairage d’origine du clavier"
@@ -734,8 +677,8 @@ msgstr "Associer un raccourci clavier"
 msgid "Key"
 msgstr "Touche"
 
-msgid "RigsApp takes over again when Steam closes."
-msgstr "RigsApp reprendra la main à la fermeture de Steam."
+msgid "Rigsapp takes over again when Steam closes."
+msgstr "Rigsapp reprendra la main à la fermeture de Steam."
 
 msgid "Steam may also send inputs. Close it to avoid doubled inputs."
 msgstr "Steam peut aussi envoyer des commandes. Ferme-le pour éviter les doublons."
@@ -743,8 +686,8 @@ msgstr "Steam peut aussi envoyer des commandes. Ferme-le pour éviter les doublo
 msgid "Close SteamlessController or the other controller app to continue."
 msgstr "Ferme SteamlessController ou l’autre logiciel de manette pour continuer."
 
-msgid "Another program may be using the controller. RigsApp will try again."
-msgstr "Un programme peut avoir l’accès exclusif. RigsApp réessaiera."
+msgid "Another program may be using the controller. Rigsapp will try again."
+msgstr "Un programme peut avoir l’accès exclusif. Rigsapp réessaiera."
 
 msgid "Check that rigsapp-pad.exe is installed next to the service."
 msgstr "Vérifie que rigsapp-pad.exe est installé à côté du service."
@@ -755,14 +698,8 @@ msgstr "Vérifie le fichier controllers.json avant d’enregistrer un nouveau pr
 msgid "Switch to a game that has a profile."
 msgstr "Passe sur un jeu associé à un profil."
 
-msgid "Touchpad mode"
-msgstr "Mode du pavé"
-
 msgid "Pointer"
 msgstr "Pointeur"
-
-msgid "Scroll wheel"
-msgstr "Molette"
 
 msgid "Directional pad"
 msgstr "Croix directionnelle"
@@ -821,35 +758,20 @@ msgstr "Indique un nom de programme unique, comme jeu.exe. Maximum 24 jeux."
 msgid "Couldn’t save or load these settings. Check the service and try again."
 msgstr "Lecture ou enregistrement impossible. Vérifie le service et réessaie."
 
-msgid "Enable controller support"
-msgstr "Gérer mes manettes"
-
 msgid "Physical input"
 msgstr "Entrée physique"
 
-msgid "Priority"
-msgstr "Priorité"
+msgid "Rigsapp lets go of the controllers as soon as Steam starts, even outside a game."
+msgstr "Rigsapp libère les manettes dès que Steam démarre, même hors jeu."
 
-msgid "Steam first"
-msgstr "Steam en priorité"
-
-msgid "Keep RigsApp active"
-msgstr "Garder RigsApp actif"
-
-msgid "RigsApp lets go of the controllers as soon as Steam starts, even outside a game."
-msgstr "RigsApp libère les manettes dès que Steam démarre, même hors jeu."
-
-msgid "RigsApp stays active alongside Steam. If another program already has exclusive access, it can still block the connection."
-msgstr "RigsApp reste actif avec Steam. Un accès exclusif déjà ouvert peut bloquer la connexion."
+msgid "Rigsapp stays active alongside Steam. If another program already has exclusive access, it can still block the connection."
+msgstr "Rigsapp reste actif avec Steam. Un accès exclusif déjà ouvert peut bloquer la connexion."
 
 msgid "Some games see both the real and the virtual controller. Select only the virtual one in the game."
 msgstr "Certains jeux détectent les deux entrées. Sélectionne uniquement la manette virtuelle dans le jeu."
 
 msgid "Only in games with a profile"
 msgstr "Seulement dans les jeux avec un profil"
-
-msgid "Game profile"
-msgstr "Profil de jeu"
 
 msgid "Add game"
 msgstr "Ajouter un jeu"
@@ -879,7 +801,7 @@ msgid "Voice"
 msgstr "Voix"
 
 msgid "System sounds"
-msgstr "Sons système"
+msgstr "Système"
 
 msgid "Shared session"
 msgstr "Session partagée"
@@ -887,20 +809,11 @@ msgstr "Session partagée"
 msgid "Audio mixer"
 msgstr "Mixeur audio"
 
-msgid "Stop all copies"
-msgstr "Arrêter les copies"
-
 msgid "Can’t copy this app. Check your Windows version, the session and the destination."
 msgstr "Copie impossible. Vérifie la version de Windows, la session et la destination."
 
 msgid "The audio session is no longer available. Check the app and its output."
 msgstr "La session audio est indisponible. Vérifie l’application et sa sortie."
-
-msgid "Other apps"
-msgstr "Autres applications"
-
-msgid "They’re not playing anything right now. Use the arrow to keep one in the list above."
-msgstr "Elles ne jouent rien pour l’instant. La flèche en garde une dans la liste du dessus."
 
 msgid "Always show {}"
 msgstr "Toujours afficher {}"
@@ -931,12 +844,6 @@ msgstr "En cours"
 
 msgid "rpm"
 msgstr "tr/min"
-
-msgid "Fan 1"
-msgstr "Ventilateur 1"
-
-msgid "Fan 2"
-msgstr "Ventilateur 2"
 
 msgid "Pump"
 msgstr "Pompe"
@@ -989,11 +896,8 @@ msgstr "L’éclairage dynamique est indisponible sur cette version de Windows."
 msgid "Checking devices…"
 msgstr "Recherche des périphériques…"
 
-msgid "Open folder"
-msgstr "Ouvrir le dossier"
-
-msgid "About RigsApp"
-msgstr "À propos de RigsApp"
+msgid "About Rigsapp"
+msgstr "À propos de Rigsapp"
 
 msgid "New profile"
 msgstr "Nouveau profil"
@@ -1055,20 +959,17 @@ msgstr "Mode hors ligne. Ouvre un installateur plus récent pour mettre à jour 
 msgid "Checking…"
 msgstr "Vérification…"
 
-msgid "Check now"
-msgstr "Vérifier maintenant"
-
 msgid "Install"
 msgstr "Installer"
 
-msgid "RigsApp is up to date."
-msgstr "RigsApp est à jour."
+msgid "Rigsapp is up to date."
+msgstr "Rigsapp est à jour."
 
 msgid "That didn’t work. The version you had is still there."
 msgstr "Le changement n’a pas abouti. La version que tu avais est toujours là."
 
-msgid "No update can be downloaded for now. RigsApp works as usual: try again another day."
-msgstr "Aucune mise à jour à télécharger pour l’instant. RigsApp marche comme d’habitude : réessaie un autre jour."
+msgid "No update can be downloaded for now. Rigsapp works as usual: try again another day."
+msgstr "Aucune mise à jour à télécharger pour l’instant. Rigsapp marche comme d’habitude : réessaie un autre jour."
 
 msgid "The check didn’t work. Make sure you’re connected to the internet, then try again later. Nothing has changed on this PC."
 msgstr "La vérification n’a pas abouti. Vérifie ta connexion à Internet, puis réessaie plus tard. Rien n’a changé sur ce PC."
@@ -1127,20 +1028,17 @@ msgstr "Ou saisir le nom, par exemple jeu.exe"
 msgid "Add manually"
 msgstr "Ajouter à la main"
 
-msgid "Another controller app is running. Close it before enabling RigsApp."
-msgstr "Un autre logiciel gère la manette. Ferme-le avant d’activer RigsApp."
+msgid "Another controller app is running. Close it before enabling Rigsapp."
+msgstr "Un autre logiciel gère la manette. Ferme-le avant d’activer Rigsapp."
 
 msgid "Steam is already running and will keep control."
 msgstr "Steam est déjà ouvert. Il gardera la main."
 
-msgid "RigsApp takes over again when the Steam game closes."
-msgstr "RigsApp reprendra la main à la fermeture du jeu Steam."
+msgid "Rigsapp takes over again when the Steam game closes."
+msgstr "Rigsapp reprendra la main à la fermeture du jeu Steam."
 
-msgid "Steam games only"
-msgstr "Steam en jeu uniquement"
-
-msgid "RigsApp only lets go of the controllers while a Steam game is running."
-msgstr "RigsApp libère les manettes uniquement quand Steam signale un jeu en cours."
+msgid "Rigsapp only lets go of the controllers while a Steam game is running."
+msgstr "Rigsapp libère les manettes uniquement quand Steam signale un jeu en cours."
 
 msgid "Choose Keyboard and mouse to play without a driver, or use ViGEmBus for a virtual gamepad."
 msgstr "Choisis « Clavier et souris » pour jouer sans pilote ou utilise ViGEmBus pour la manette virtuelle."
@@ -1162,9 +1060,6 @@ msgstr "Processeur"
 
 msgid "GiB"
 msgstr "Go"
-
-msgid "Fan target"
-msgstr "Consigne de ventilation"
 
 msgid "More sensors"
 msgstr "Capteurs supplémentaires"
@@ -1223,17 +1118,8 @@ msgstr "Capteurs"
 msgid "Assign #{}"
 msgstr "Affecter le n° {}"
 
-msgid "Touch surface"
-msgstr "Surface tactile"
-
 msgid "Scrolling"
 msgstr "Défilement"
-
-msgid "Microphone button · DualSense"
-msgstr "Bouton micro · DualSense"
-
-msgid "Gyroscope and accelerometer"
-msgstr "Gyroscope et accéléromètre"
 
 msgid "Left paddle"
 msgstr "Palette gauche"
@@ -1273,9 +1159,6 @@ msgstr "Chercher les mises à jour"
 
 msgid "What’s new"
 msgstr "Quoi de neuf"
-
-msgid "Added"
-msgstr "Nouveautés"
 
 msgid "Fixed"
 msgstr "Corrigé"
@@ -1322,8 +1205,8 @@ msgstr "Choisis Clavier et souris pour utiliser la manette sans ViGEmBus."
 msgid "Other software"
 msgstr "Autres logiciels"
 
-msgid "Another controller app is open. Close it before enabling RigsApp."
-msgstr "Un autre logiciel de manette est ouvert. Ferme-le avant d’activer RigsApp."
+msgid "Another controller app is open. Close it before enabling Rigsapp."
+msgstr "Un autre logiciel de manette est ouvert. Ferme-le avant d’activer Rigsapp."
 
 msgid "Steam is running. It has priority by default."
 msgstr "Steam est ouvert. Il est prioritaire par défaut."
@@ -1390,7 +1273,7 @@ msgid "More light in the dark"
 msgstr "Plus de lumière dans le noir"
 
 msgid "Anti-flicker"
-msgstr "Anti-scintillement"
+msgstr "Contre le scintillement"
 
 msgid "Backlight compensation"
 msgstr "Compensation du contre-jour"
@@ -1402,7 +1285,7 @@ msgid "Contrast"
 msgstr "Contraste"
 
 msgid "Saturation"
-msgstr "Saturation"
+msgstr "Couleurs"
 
 msgid "Gamma"
 msgstr "Gamma"
@@ -1417,31 +1300,16 @@ msgid "Zoom"
 msgstr "Zoom"
 
 msgid "Left and right"
-msgstr "Gauche et droite"
+msgstr "De gauche à droite"
 
 msgid "Up and down"
-msgstr "Haut et bas"
+msgstr "De haut en bas"
 
 msgid "Rotation"
 msgstr "Rotation"
 
 msgid "Natural"
 msgstr "Naturelle"
-
-msgid "Warm"
-msgstr "Chaude"
-
-msgid "Cool"
-msgstr "Froide"
-
-msgid "Vivid"
-msgstr "Vive"
-
-msgid "Soft"
-msgstr "Douce"
-
-msgid "Black and white"
-msgstr "Noir et blanc"
 
 msgid "Automatic"
 msgstr "Automatique"
@@ -1455,12 +1323,6 @@ msgstr "La webcam a été débranchée."
 msgid "The webcam isn’t sending any picture."
 msgstr "La webcam n’envoie pas d’image."
 
-msgid "The camera only films while the preview is showing. Nothing is recorded."
-msgstr "La caméra ne filme que pendant l’aperçu. Rien n’est enregistré."
-
-msgid "Show the preview"
-msgstr "Afficher l’aperçu"
-
 msgid "Stop the preview"
 msgstr "Arrêter l’aperçu"
 
@@ -1470,20 +1332,14 @@ msgstr "Démarrage de la webcam…"
 msgid "Webcam"
 msgstr "Webcam"
 
-msgid "Factory settings"
-msgstr "Réglages d’usine"
-
 msgid "The webcam couldn’t be read:"
 msgstr "La webcam n’a pas pu être lue :"
 
-msgid "The webcam is set, but RigsApp couldn’t save its settings:"
-msgstr "La webcam est réglée, mais RigsApp n’a pas pu retenir ses réglages :"
+msgid "The webcam is set, but Rigsapp couldn’t save its settings:"
+msgstr "La webcam est réglée, mais Rigsapp n’a pas pu retenir ses réglages :"
 
 msgid "The webcam couldn’t be changed:"
 msgstr "La webcam n’a pas pu être modifiée :"
-
-msgid "No webcam plugged in."
-msgstr "Aucune webcam branchée."
 
 msgid "Light"
 msgstr "Lumière"
@@ -1497,17 +1353,11 @@ msgstr "Jamais"
 msgid "{} min"
 msgstr "{} min"
 
-msgid "No headset RigsApp can control is plugged in."
-msgstr "Aucun casque réglable par RigsApp n’est branché."
-
 msgid "The headset couldn’t be read:"
 msgstr "Le casque n’a pas pu être lu :"
 
 msgid "Reading the headset…"
 msgstr "Lecture du casque…"
-
-msgid "For now, RigsApp knows the HyperX Cloud Alpha Wireless. Plug in its USB dongle."
-msgstr "RigsApp connaît pour l’instant les réglages du HyperX Cloud Alpha Wireless : branche son dongle USB."
 
 msgid "Turn it on and its settings will show up here."
 msgstr "Allume-le : ses réglages s’affichent ici tout seuls."
@@ -1581,7 +1431,7 @@ msgid "Several actions"
 msgstr "Plusieurs actions"
 
 msgid "Clock"
-msgstr "Horloge"
+msgstr "Heure"
 
 msgid "Text"
 msgstr "Texte"
@@ -1590,7 +1440,7 @@ msgid "Picture"
 msgstr "Image"
 
 msgid "PC activity"
-msgstr "Activité du PC"
+msgstr "Mon PC"
 
 msgid "Music"
 msgstr "Musique"
@@ -1616,29 +1466,11 @@ msgstr "jeu.exe"
 msgid "Add"
 msgstr "Ajouter"
 
-msgid "Set by RigsApp."
-msgstr "Réglé par RigsApp."
-
-msgid "The keyboard is showing its own screen."
-msgstr "Le clavier affiche son propre écran."
-
-msgid "Same as in the keyboard: RigsApp hasn’t changed anything here."
-msgstr "Comme le clavier l’a en mémoire : RigsApp n’a rien changé ici."
-
 msgid "Back to everyday settings"
 msgstr "Revenir comme tous les jours"
 
 msgid "Hand it back to the keyboard"
 msgstr "Rendre la main au clavier"
-
-msgid "Release and press again after"
-msgstr "Relâchée, puis réactivée, après"
-
-msgid "The second action starts at"
-msgstr "La deuxième action commence à"
-
-msgid "When two opposite keys are held, only one counts"
-msgstr "De deux touches opposées tenues ensemble, une seule compte"
 
 msgid "The last one pressed"
 msgstr "La dernière appuyée"
@@ -1663,9 +1495,6 @@ msgstr "Associer deux touches"
 
 msgid "Select two keys on the drawing (left and right, for example), then pair them."
 msgstr "Choisis deux touches sur le dessin (gauche et droite, par exemple), puis associe-les."
-
-msgid "When both are held, only the key chosen above counts."
-msgstr "Tenues ensemble, seule la touche choisie ci-dessus compte."
 
 msgid "Some games ban it: Counter-Strike 2 kicks players who use a feature like this from its official servers."
 msgstr "Certains jeux l’interdisent : Counter-Strike 2 exclut de ses serveurs officiels les joueurs qui utilisent une telle fonction."
@@ -1694,9 +1523,6 @@ msgstr "Touches changées"
 msgid "The key that opens the Fn layer: {}."
 msgstr "La touche qui donne accès à la couche Fn : {}."
 
-msgid "Page {0}: {1}"
-msgstr "Page {0} : {1}"
-
 msgid "Your text (120 characters max)"
 msgstr "Ton texte (120 caractères au plus)"
 
@@ -1704,10 +1530,10 @@ msgid "Short texts are written larger."
 msgstr "Un texte court s’écrit plus gros."
 
 msgid "Show the seconds"
-msgstr "Afficher les secondes"
+msgstr "Avec les secondes"
 
 msgid "Show the date"
-msgstr "Afficher la date"
+msgstr "Avec la date"
 
 msgid "Open a picture…"
 msgstr "Ouvrir une image…"
@@ -1788,13 +1614,9 @@ msgid "With Fn"
 msgstr "Avec Fn"
 
 msgid "Pressed further"
-msgstr "Enfoncée plus loin"
+msgstr "Appuyée à fond"
 
 # The webcam's backgrounds.
-msgctxt "webcam background"
-msgid "None"
-msgstr "Aucun"
-
 msgid "Blur"
 msgstr "Flou"
 
@@ -1811,19 +1633,16 @@ msgid "Sand"
 msgstr "Sable"
 
 msgid "Green screen"
-msgstr "Fond vert"
+msgstr "Vert"
 
 msgid "My picture"
 msgstr "Mon image"
 
 msgid "Blur strength"
-msgstr "Intensité du flou"
+msgstr "Force du flou"
 
-msgid "Discord, OBS, your browser… all get your webcam with these effects. RigsApp doesn’t need to stay open."
-msgstr "Discord, OBS, ton navigateur… reçoivent ta webcam avec ces effets. RigsApp n’a pas besoin de rester ouvert."
-
-msgid "Restore the webcam"
-msgstr "Remettre la webcam comme avant"
+msgid "Discord, OBS, your browser… all get your webcam with these effects. Rigsapp doesn’t need to stay open."
+msgstr "Discord, OBS, ton navigateur… reçoivent ta webcam avec ces effets. Rigsapp n’a pas besoin de rester ouvert."
 
 msgid "A newer version of the effects is ready."
 msgstr "Une version plus récente des effets est prête."
@@ -1831,20 +1650,17 @@ msgstr "Une version plus récente des effets est prête."
 msgid "Only the preview shows these effects for now."
 msgstr "Pour l’instant, seul l’aperçu montre ces effets."
 
-msgid "RigsApp’s setup program is missing. Reinstall RigsApp to turn this on everywhere."
-msgstr "Il manque le programme d’installation de RigsApp : réinstalle RigsApp pour l’activer partout."
+msgid "Rigsapp’s setup program is missing. Reinstall Rigsapp to turn this on everywhere."
+msgstr "Il manque le programme d’installation de Rigsapp : réinstalle Rigsapp pour l’activer partout."
 
 msgid "Update the effects"
 msgstr "Mettre à jour les effets"
 
-msgid "Show them in the other programs"
-msgstr "Les afficher dans les autres programmes"
-
 msgid "The effects couldn’t be changed in the other programs."
 msgstr "Les effets n’ont pas pu être changés dans les autres programmes."
 
-msgid "RigsApp tested the webcam and stopped there. Its message explained why. The preview still shows your effects."
-msgstr "RigsApp a essayé la webcam et s’est arrêté là ; son message disait pourquoi. L’aperçu montre toujours tes effets."
+msgid "Rigsapp tested the webcam and stopped there. Its message explained why. The preview still shows your effects."
+msgstr "Rigsapp a essayé la webcam et s’est arrêté là ; son message disait pourquoi. L’aperçu montre toujours tes effets."
 
 msgid "Your PC is too busy for the background right now"
 msgstr "Ton PC est trop occupé pour l’arrière-plan en ce moment"
@@ -1855,14 +1671,11 @@ msgstr "Les autres programmes montrent ce qu’il y a derrière toi. L’arrièr
 msgid "This background couldn’t be applied:"
 msgstr "Cet arrière-plan n’a pas pu être mis :"
 
-msgid "Choose a profile"
-msgstr "Choisis un profil"
-
 msgid "Save to profile {}"
 msgstr "Enregistrer dans le profil {}"
 
-msgid "Restore profile {} to how it was before RigsApp"
-msgstr "Remettre le profil {} comme avant RigsApp"
+msgid "Restore profile {} to how it was before Rigsapp"
+msgstr "Remettre le profil {} comme avant Rigsapp"
 
 msgid "Saving profile {}… Keep the keyboard plugged in."
 msgstr "Écriture du profil {}… Laisse le clavier branché."
@@ -1870,20 +1683,20 @@ msgstr "Écriture du profil {}… Laisse le clavier branché."
 msgid "Profile {} saved and double-checked."
 msgstr "Profil {} écrit, puis relu pour vérifier."
 
-msgid "Profile {} is back to how it was before RigsApp."
-msgstr "Le profil {} est comme avant RigsApp."
+msgid "Profile {} is back to how it was before Rigsapp."
+msgstr "Le profil {} est comme avant Rigsapp."
 
 msgid "Profile {0} wasn’t saved: {1}"
 msgstr "Le profil {0} n’a pas été écrit : {1}"
 
-msgid "Replaces that profile, after backing up all five. Colors, and screen pages other than text or a picture, still need RigsApp."
-msgstr "Remplace ce profil, après une sauvegarde des cinq. Les couleurs, et les pages de l’écran autres qu’un texte ou une image, ont toujours besoin de RigsApp."
+msgid "Replaces that profile, after backing up all five. Colors, and screen pages other than text or a picture, still need Rigsapp."
+msgstr "Remplace ce profil, après une sauvegarde des cinq. Les couleurs, et les pages de l’écran autres qu’un texte ou une image, ont toujours besoin de Rigsapp."
 
-msgid "Replaces that profile, after backing up all five. Colors still need RigsApp."
-msgstr "Remplace ce profil, après une sauvegarde des cinq. Les couleurs ont toujours besoin de RigsApp."
+msgid "Replaces that profile, after backing up all five. Colors still need Rigsapp."
+msgstr "Remplace ce profil, après une sauvegarde des cinq. Les couleurs ont toujours besoin de Rigsapp."
 
 msgid "Windows driver"
-msgstr "Pilote Windows"
+msgstr "Pilote"
 
 msgid "Supplied and updated by Windows. Version {}"
 msgstr "Fourni par Windows et mis à jour avec lui. Version {}"
@@ -1898,17 +1711,11 @@ msgctxt "date"
 msgid "{2}-{1}-{0}"
 msgstr "{0}/{1}/{2}"
 
-msgid "Check for a newer driver"
-msgstr "Vérifier les mises à jour"
-
 msgid "Windows is asking Windows Update. This usually takes about ten seconds."
 msgstr "Windows interroge Windows Update. Cela prend en général une dizaine de secondes."
 
 msgid "Windows is downloading and installing the driver. The device may stop responding for a few seconds."
 msgstr "Windows télécharge et installe le pilote. Le périphérique peut ne plus répondre pendant quelques secondes."
-
-msgid "Up to date: Windows Update has nothing newer for this device."
-msgstr "À jour : Windows Update n’a rien de plus récent pour ce périphérique."
 
 msgid "{0}, driver from {1}"
 msgstr "{0}, pilote du {1}"
@@ -1937,8 +1744,8 @@ msgstr "Windows Update est injoignable. Vérifie ta connexion, puis réessaie."
 msgid "Windows is already installing something or waiting for a restart. Try again afterwards."
 msgstr "Windows installe déjà autre chose, ou attend un redémarrage. Réessaie ensuite."
 
-msgid "Windows Update is turned off on this PC, so RigsApp can’t look for drivers."
-msgstr "Windows Update est désactivé sur ce PC : RigsApp ne peut pas chercher de pilotes."
+msgid "Windows Update is turned off on this PC, so Rigsapp can’t look for drivers."
+msgstr "Windows Update est désactivé sur ce PC : Rigsapp ne peut pas chercher de pilotes."
 
 msgid "Windows Update no longer offers this driver. Check again."
 msgstr "Windows Update ne propose plus ce pilote. Vérifie à nouveau."
@@ -1975,7 +1782,7 @@ msgid "Plugged in"
 msgstr "Branché"
 
 msgid "Hear myself"
-msgstr "M’entendre"
+msgstr "M’écouter"
 
 msgid "Unmute the microphone"
 msgstr "Réactiver le micro"
@@ -1989,44 +1796,26 @@ msgstr "Allumer le micro"
 msgid "Its own lighting"
 msgstr "Son propre éclairage"
 
-msgid "Not set"
-msgstr "Pas réglée"
-
 msgid "Sensitivity"
 msgstr "Sensibilité"
-
-msgid "No device RigsApp can control is plugged in yet."
-msgstr "Aucun appareil réglable par RigsApp n’est branché pour l’instant."
-
-msgid "See what was found"
-msgstr "Voir ce qui est trouvé"
 
 msgid "DPI for speed {}"
 msgstr "DPI du palier {}"
 
-msgid "in use"
-msgstr "en cours"
-
-msgid "sniper"
-msgstr "sniper"
-
 msgid "Type the DPI for speed {}"
-msgstr "Taper le DPI du palier {}"
+msgstr "Écris la vitesse {}"
 
 msgid "Search for a key"
 msgstr "Chercher une touche"
 
-msgid "Sensitivity (DPI)"
-msgstr "Sensibilité (DPI)"
-
 msgid "Polling rate (Hz)"
-msgstr "Fréquence (Hz)"
+msgstr "Réponses par seconde"
 
 msgid "Saving to the mouse…"
 msgstr "Enregistrement dans la souris…"
 
 msgid "Try without saving"
-msgstr "Essayer sans enregistrer"
+msgstr "Juste essayer, sans enregistrer"
 
 msgid "asleep"
 msgstr "en veille"
@@ -2116,17 +1905,17 @@ msgstr "Les couleurs tournent autour du milieu."
 msgid "Keys light up at random; the first color is the background."
 msgstr "Des touches s’allument au hasard ; la première couleur est celle du fond."
 
-msgid "The keys follow what your PC is playing: bass on the left, treble on the right. RigsApp only listens while this effect is on and records nothing."
-msgstr "Les touches suivent ce que joue le PC : les graves à gauche, les aigus à droite. RigsApp écoute seulement pendant cet effet et n’enregistre rien."
+msgid "The keys follow what your PC is playing: bass on the left, treble on the right. Rigsapp only listens while this effect is on and records nothing."
+msgstr "Les touches suivent ce que joue le PC : les graves à gauche, les aigus à droite. Rigsapp écoute seulement pendant cet effet et n’enregistre rien."
 
 msgid "To the right"
-msgstr "Vers la droite"
+msgstr "À droite"
 
 msgid "Downward"
 msgstr "Vers le bas"
 
 msgid "To the left"
-msgstr "Vers la gauche"
+msgstr "À gauche"
 
 msgid "Upward"
 msgstr "Vers le haut"
@@ -2200,11 +1989,11 @@ msgstr "Sa rangée"
 msgid "A ripple"
 msgstr "Une onde"
 
-msgid "Added on top of the background. RigsApp doesn’t read your keys while this is off."
-msgstr "S’ajoute par-dessus l’arrière-plan. RigsApp ne lit pas les touches tant que c’est sur « Rien »."
+msgid "Added on top of the background. Rigsapp doesn’t read your keys while this is off."
+msgstr "S’ajoute par-dessus l’arrière-plan. Rigsapp ne lit pas les touches tant que c’est sur « Rien »."
 
-msgid "RigsApp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off."
-msgstr "RigsApp lit les touches seulement pendant cet effet, ne garde rien et n’envoie rien. Un anti-triche pourrait quand même s’en plaindre : dans ce cas, choisis « Rien »."
+msgid "Rigsapp only reads your keys while this is on. It keeps nothing and sends nothing. An anti-cheat could still object: if a game complains, turn it off."
+msgstr "Rigsapp lit les touches seulement pendant cet effet, ne garde rien et n’envoie rien. Un anti-triche pourrait quand même s’en plaindre : dans ce cas, choisis « Rien »."
 
 msgid "Nothing changes"
 msgstr "Rien ne change"
@@ -2233,8 +2022,8 @@ msgstr "Enregistré tout seul, affiché quand {} est au premier plan."
 msgid "Saved automatically in profile {}."
 msgstr "Enregistré tout seul dans le profil {}."
 
-msgid "The keyboard is showing its own lighting, which RigsApp can’t read. Your first choice here replaces it on every key. You can bring it back anytime."
-msgstr "Le clavier affiche son propre éclairage, que RigsApp ne peut pas lire. Ton premier choix ici le remplace sur toutes les touches ; tu peux le remettre quand tu veux."
+msgid "The keyboard is showing its own lighting, which Rigsapp can’t read. Your first choice here replaces it on every key. You can bring it back anytime."
+msgstr "Le clavier affiche son propre éclairage, que Rigsapp ne peut pas lire. Ton premier choix ici le remplace sur toutes les touches ; tu peux le remettre quand tu veux."
 
 msgid "{} uses your everyday lighting. Changes here only apply to this game."
 msgstr "{} a l’éclairage de tous les jours : un changement ici ne vaut que pour ce jeu."
@@ -2254,7 +2043,7 @@ msgstr "Choisir"
 
 msgctxt "keys"
 msgid "All"
-msgstr "Toutes"
+msgstr "Tout"
 
 msgctxt "keys"
 msgid "None"
@@ -2264,7 +2053,7 @@ msgid "Aperture"
 msgstr "Ouverture"
 
 msgid "Digital zoom"
-msgstr "Zoom numérique"
+msgstr "Zoom"
 
 msgid "Follow me (auto framing)"
 msgstr "Me suivre (cadrage automatique)"
@@ -2273,10 +2062,10 @@ msgid "Mirror"
 msgstr "Miroir"
 
 msgid "Webcam upside down"
-msgstr "Webcam montée à l’envers"
+msgstr "Webcam à l’envers"
 
 msgid "Tint"
-msgstr "Teinte (vert – magenta)"
+msgstr "Teinte"
 
 msgid "Vibrance"
 msgstr "Vibrance"
@@ -2425,8 +2214,8 @@ msgstr "Un autre programme utilise déjà son raccourci : elle ne fait rien."
 msgid "New action"
 msgstr "Nouvelle action"
 
-msgid "Put an action on any key or button. It works as long as RigsApp is running."
-msgstr "Une action se met sur n’importe quelle touche ou bouton, et marche tant que RigsApp tourne."
+msgid "Put an action on any key or button. It works as long as Rigsapp is running."
+msgstr "Une action se met sur n’importe quelle touche ou bouton, et marche tant que Rigsapp tourne."
 
 msgid "Macros"
 msgstr "Macros"
@@ -2458,26 +2247,11 @@ msgstr "Nom du profil {} (24 caractères au plus)"
 msgid "Name of the profile in the mouse"
 msgstr "Nom du profil dans la souris"
 
-msgid "Save battery when idle for"
-msgstr "Sans bouger, elle économise sa batterie après"
-
-msgid "Then turn off after"
-msgstr "Puis elle s’éteint après"
-
-msgid "Move it or click to wake it up."
-msgstr "Bouger ou cliquer la réveille."
-
 msgid "Windows refused: {}"
 msgstr "Windows a refusé : {}"
 
-msgid "Windows pointer and wheel"
-msgstr "Pointeur et molette dans Windows"
-
 msgid "{} of 20"
 msgstr "{} sur 20"
-
-msgid "Swap left and right buttons"
-msgstr "Inverser les boutons gauche et droit"
 
 msgid "Holding a key down"
 msgstr "Une touche maintenue"
@@ -2503,17 +2277,8 @@ msgstr "Puis, combien de fois par seconde"
 msgid "about {}"
 msgstr "environ {}"
 
-msgid "New name in the keyboard (leave empty and RigsApp picks one)"
-msgstr "Son nouveau nom dans le clavier (vide : RigsApp en choisit un)"
-
 msgid "New name of the profile in the keyboard"
 msgstr "Nouveau nom du profil dans le clavier"
-
-msgid "Use its settings here: its depths, shortcuts and screen replace mine"
-msgstr "Reprendre ses réglages ici : ses profondeurs, ses raccourcis et son écran remplacent les miens"
-
-msgid "Use its settings here for {}: its depths, shortcuts and screen"
-msgstr "Reprendre ses réglages ici pour {} : ses profondeurs, ses raccourcis et son écran"
 
 msgid "Unmute {}"
 msgstr "Remettre le son de {}"
@@ -2521,17 +2286,8 @@ msgstr "Remettre le son de {}"
 msgid "Mute {}"
 msgstr "Couper le son de {}"
 
-msgid "Volume in Windows"
-msgstr "Volume dans Windows"
-
-msgid "What you hear"
-msgstr "Ce que tu entends"
-
 msgid "Your voice"
 msgstr "Ta voix"
-
-msgid "Volume of each device"
-msgstr "Volume de chaque appareil"
 
 msgid "The game’s program"
 msgstr "Programme du jeu"
@@ -2545,16 +2301,8 @@ msgstr "Un autre profil sert déjà pour ce jeu."
 msgid "Windows didn’t share its settings."
 msgstr "Windows n’a pas donné ses réglages."
 
-msgctxt "noise"
-msgid "Kept"
-msgstr "Laissés"
-
-msgctxt "noise"
-msgid "Removed"
-msgstr "Enlevés"
-
-msgid "Stay quiet, RigsApp is listening to the room…"
-msgstr "Ne dis rien, RigsApp écoute la pièce…"
+msgid "Stay quiet, Rigsapp is listening to the room…"
+msgstr "Ne dis rien, Rigsapp écoute la pièce…"
 
 msgid "Almost done…"
 msgstr "Presque fini…"
@@ -2610,14 +2358,14 @@ msgstr "Ta voix, propre, sans les bruits autour."
 msgid "Deeper and louder, like a streamer."
 msgstr "Plus grave et plus forte, comme un streamer."
 
-msgid "Talk for 15 seconds and RigsApp sets everything up."
-msgstr "Parle 15 secondes, RigsApp règle tout."
+msgid "Talk for 15 seconds and Rigsapp sets everything up."
+msgstr "Parle 15 secondes, Rigsapp règle tout."
 
 msgid "Made by an older version. Click to redo it in 15 seconds."
 msgstr "Réglée par une ancienne version. Clique pour la refaire en 15 secondes."
 
-msgid "Set up by RigsApp after listening to you."
-msgstr "Réglée par RigsApp après t’avoir écouté."
+msgid "Set up by Rigsapp after listening to you."
+msgstr "Réglée par Rigsapp après t’avoir écouté."
 
 msgid "Your microphone as it is."
 msgstr "Ton micro tel qu’il est."
@@ -2632,7 +2380,7 @@ msgid "Background noise"
 msgstr "Bruits autour de toi"
 
 msgid "Volume of your voice"
-msgstr "Volume de ta voix"
+msgstr "Volume de ma voix"
 
 msgid "Bass"
 msgstr "Graves"
@@ -2641,37 +2389,16 @@ msgid "Clarity"
 msgstr "Clarté"
 
 msgid "Harsh “s” sounds"
-msgstr "« S » qui sifflent"
+msgstr "« S » qui sifflent"
 
 msgid "Quieter"
-msgstr "Plus bas"
-
-msgid "Thin voice"
-msgstr "Voix fine"
-
-msgid "Soft voice"
-msgstr "Voix douce"
+msgstr "Moins fort"
 
 msgid "Louder"
 msgstr "Plus fort"
 
-msgid "Warm voice"
-msgstr "Voix chaude"
-
-msgid "Crisp voice"
-msgstr "Voix nette"
-
-msgid "Softened"
-msgstr "Adoucis"
-
 msgid "Windows default output"
 msgstr "Sortie par défaut de Windows"
-
-msgid "Change microphone"
-msgstr "Changer de micro"
-
-msgid "Turn this microphone off for now"
-msgstr "Éteindre ce micro pour l’instant"
 
 msgid "Effects are paused. Others hear your microphone as is."
 msgstr "Les effets sont en pause : les autres entendent ton micro tel qu’il est."
@@ -2697,7 +2424,7 @@ msgstr "Plus aiguë"
 
 msgctxt "voice"
 msgid "Deeper"
-msgstr "Plus grave"
+msgstr "Grave"
 
 msgctxt "voice"
 msgid "Giant"
@@ -2761,45 +2488,11 @@ msgstr "Cathédrale"
 
 msgctxt "voice"
 msgid "Size"
-msgstr "Gabarit"
-
-msgctxt "voice"
-msgid "Huge"
-msgstr "Géant"
-
-msgctxt "voice"
-msgid "Tiny"
-msgstr "Tout petit"
+msgstr "Taille"
 
 msgctxt "voice"
 msgid "Effect"
 msgstr "Effet"
-
-msgctxt "voice"
-msgid "Light"
-msgstr "Léger"
-
-msgctxt "voice"
-msgid "Strong"
-msgstr "Fort"
-
-msgid "Change your voice, just for fun"
-msgstr "Change de voix, pour rire"
-
-msgid "Everyone hears this voice, in every app, until you switch back to yours."
-msgstr "Tout le monde entend cette voix, dans toutes les applis, jusqu’à ce que tu reprennes la tienne."
-
-msgid "One click, in all your voice apps and games."
-msgstr "En un clic, dans tes applis vocales et tes jeux."
-
-msgid "My own voice"
-msgstr "Ma vraie voix"
-
-msgid "Deep"
-msgstr "Grave"
-
-msgid "High"
-msgstr "Aiguë"
 
 msgid "Change my voice"
 msgstr "Changer ma voix"
@@ -2809,9 +2502,6 @@ msgstr "Change ta voix : {}"
 
 msgid "Press again to get your own voice back."
 msgstr "Un second appui te rend ta vraie voix."
-
-msgid "Adjust"
-msgstr "Ajuster"
 
 msgid "Changed by you"
 msgstr "Modifiée par toi"
@@ -2840,35 +2530,14 @@ msgstr "Ton micro sature : recule un peu, ou baisse son gain."
 msgid "Say something to check."
 msgstr "Parle pour vérifier."
 
-msgid "Listen to yourself"
-msgstr "Écoute-toi"
-
-msgid "Talk, then press Stop (10 seconds max)."
-msgstr "Parle, puis appuie sur Arrêter (10 secondes au plus)."
-
-msgid "It’s playing on a loop. Move the sliders and hear the difference."
-msgstr "Ta phrase tourne en boucle : bouge les curseurs, tu entends la différence."
-
-msgid "Compare before and after."
-msgstr "Compare ta phrase avant et après."
-
-msgid "Record a sentence, then compare before and after."
-msgstr "Enregistre une phrase, puis compare avant et après."
-
 msgid "Again"
 msgstr "Refaire"
-
-msgid "Record"
-msgstr "Enregistrer"
 
 msgid "Before"
 msgstr "Avant"
 
 msgid "After"
 msgstr "Après"
-
-msgid "Hear myself in my headset"
-msgstr "M’entendre dans le casque"
 
 msgid "Live, whenever you talk."
 msgstr "Quand tu parles, en direct."
@@ -2884,9 +2553,6 @@ msgstr "Supprimer la voix « {} » ? C’est définitif."
 
 msgid "This voice has no effects. To make your own, choose Natural, adjust it, then save it under a name."
 msgstr "Cette voix n’a pas d’effet. Pour faire la tienne, choisis Naturelle, modifie-la, puis enregistre-la sous un nom."
-
-msgid "Your microphone"
-msgstr "Ton micro"
 
 msgid "Hear the result live in my headset"
 msgstr "Entendre le résultat en direct dans le casque"
@@ -2962,9 +2628,6 @@ msgstr "Sons visés"
 
 msgid "Pitch"
 msgstr "Hauteur"
-
-msgid "Limit"
-msgstr "Limite"
 
 msgid "Firmness"
 msgstr "Fermeté"
@@ -3169,10 +2832,10 @@ msgid "Unlit"
 msgstr "Éteinte"
 
 msgid "Your text"
-msgstr "Ton texte"
+msgstr "Mon texte"
 
 msgid "Your picture"
-msgstr "Ton image"
+msgstr "Ma photo ou un GIF"
 
 msgid "The time, and the date"
 msgstr "L’heure et la date"
@@ -3210,9 +2873,6 @@ msgstr "{} a les réglages de tous les jours : un changement ici ne vaut que po
 msgid "These keys have no depth to adjust. Choose others."
 msgstr "Ces touches n’ont pas de profondeur à régler : choisis-en d’autres."
 
-msgid "None: every key works as usual."
-msgstr "Aucune : chaque touche fait ce qu’elle a toujours fait."
-
 msgid "Reset"
 msgstr "Remettre"
 
@@ -3234,14 +2894,8 @@ msgstr "Équilibré"
 msgid "For gaming"
 msgstr "Pour jouer"
 
-msgid "Barely touched"
-msgstr "À peine effleurée"
-
-msgid "Pressed all the way"
-msgstr "Enfoncée à fond"
-
 msgid "Quick release"
-msgstr "Relâchement rapide"
+msgstr "Relâche rapide"
 
 msgid "Click a key on the drawing to change what it does."
 msgstr "Clique sur une touche du dessin pour changer ce qu’elle fait."
@@ -3249,26 +2903,17 @@ msgstr "Clique sur une touche du dessin pour changer ce qu’elle fait."
 msgid "These keys don’t all do the same thing."
 msgstr "Ces touches ne font pas toutes la même chose."
 
-msgid "Reset it"
-msgstr "La remettre comme avant"
-
 msgid "What do you want to see on it?"
-msgstr "Que veux-tu y voir ?"
+msgstr "Ce que tu veux y voir"
 
 msgid "The keyboard is showing its own screen. Turn something on to replace it."
 msgstr "Le clavier affiche son propre écran. Allume quelque chose pour le remplacer."
-
-msgid "The {} pages take turns"
-msgstr "Les {} pages défilent"
 
 msgid "None on this layer: every key works as usual."
 msgstr "Aucune ici : chaque touche fait ce qu’elle a toujours fait."
 
 msgid "{} works as usual again"
 msgstr "{} refait ce qu’elle a toujours fait"
-
-msgid "For now, RigsApp knows the Corsair K70 LUX RGB, the SteelSeries Apex keyboards and the Fnatic miniSTREAK. Plug one in and its keys show up here."
-msgstr "RigsApp connaît pour l’instant le Corsair K70 LUX RGB, le SteelSeries Apex Pro TKL Gen 3 et le Fnatic miniSTREAK : branche l’un d’eux, ses touches s’affichent ici."
 
 msgid "Key press"
 msgstr "Touche appuyée"
@@ -3288,8 +2933,8 @@ msgstr "La touche que tu appuies s’allume, puis s’éteint."
 msgid "A ripple spreads from the key you press."
 msgstr "Une onde part de la touche que tu appuies."
 
-msgid "RigsApp doesn’t recognize this profile’s effect. It stays until you choose another one."
-msgstr "Ce profil a un effet que RigsApp ne connaît pas : il reste tel quel tant que tu n’en choisis pas un autre."
+msgid "Rigsapp doesn’t recognize this profile’s effect. It stays until you choose another one."
+msgstr "Ce profil a un effet que Rigsapp ne connaît pas : il reste tel quel tant que tu n’en choisis pas un autre."
 
 msgid "The keyboard’s own profiles couldn’t be read: {}"
 msgstr "Les profils du clavier n’ont pas pu être lus : {}"
@@ -3309,8 +2954,8 @@ msgstr "{} est ouvert : quitte-le avant d’enregistrer dans le clavier."
 msgid "Competition mode"
 msgstr "Mode compétition"
 
-msgid "The drawing gives you an idea. The keyboard plays the effect once it’s saved and RigsApp is closed."
-msgstr "Le dessin en donne une idée ; le clavier joue l’effet une fois enregistré, RigsApp fermé."
+msgid "The drawing gives you an idea. The keyboard plays the effect once it’s saved and Rigsapp is closed."
+msgstr "Le dessin en donne une idée ; le clavier joue l’effet une fois enregistré, Rigsapp fermé."
 
 msgid "My colors"
 msgstr "Mes couleurs"
@@ -3345,8 +2990,8 @@ msgstr "Une touche, ou une combinaison comme Ctrl+C."
 msgid "Macros played by the keyboard"
 msgstr "Macros jouées par le clavier"
 
-msgid "They work without RigsApp. Only for macros made of keys and played once. After editing a macro, assign it to the key again."
-msgstr "Elles marchent sans RigsApp. Seulement les macros faites de touches et jouées une fois ; si tu modifies une macro, redonne-la à la touche."
+msgid "They work without Rigsapp. Only for macros made of keys and played once. After editing a macro, assign it to the key again."
+msgstr "Elles marchent sans Rigsapp. Seulement les macros faites de touches et jouées une fois ; si tu modifies une macro, redonne-la à la touche."
 
 msgid "Disabled keys"
 msgstr "Touches désactivées"
@@ -3369,8 +3014,8 @@ msgstr "Désactivées : {}"
 msgid "Color for this mode"
 msgstr "Couleur de ce mode"
 
-msgid "RigsApp doesn’t know how this keyboard stores its competition mode, so it stays as it is."
-msgstr "RigsApp ne sait pas comment ce clavier garde son mode compétition : il reste tel quel."
+msgid "Rigsapp doesn’t know how this keyboard stores its competition mode, so it stays as it is."
+msgstr "Rigsapp ne sait pas comment ce clavier garde son mode compétition : il reste tel quel."
 
 msgid "Not done: {}"
 msgstr "Pas fait : {}"
@@ -3384,14 +3029,14 @@ msgstr "Pas encore enregistré dans le clavier. Quitter cette page efface ces ch
 msgid "Saved to the keyboard and double-checked."
 msgstr "Enregistré dans le clavier, et relu pour vérifier."
 
-msgid "This profile is back to how it was before RigsApp."
-msgstr "Ce profil est comme avant RigsApp."
+msgid "This profile is back to how it was before Rigsapp."
+msgstr "Ce profil est comme avant Rigsapp."
 
 msgid "Nothing has changed in this profile."
 msgstr "Rien n’a changé dans ce profil."
 
-msgid "Before each save, RigsApp puts a copy of all four profiles in the backups folder."
-msgstr "Avant chaque enregistrement, RigsApp garde une copie des quatre profils dans le dossier des sauvegardes."
+msgid "Before each save, Rigsapp puts a copy of all four profiles in the backups folder."
+msgstr "Avant chaque enregistrement, Rigsapp garde une copie des quatre profils dans le dossier des sauvegardes."
 
 msgid "Lift-off distance (mm)"
 msgstr "Soulevée, elle arrête de suivre à partir de (mm)"
@@ -3408,9 +3053,6 @@ msgstr "En Bluetooth : se repose après"
 msgid "Over Bluetooth: deep sleep after"
 msgstr "En Bluetooth : s’endort complètement après"
 
-msgid "For now, RigsApp knows the Logitech G502 HERO, the G502 X LIGHTSPEED and the Attack Shark X3 Pro. Plug one in and its settings show up here."
-msgstr "Pour l’instant, RigsApp connaît la Logitech G502 HERO, la G502 X LIGHTSPEED et l’Attack Shark X3 Pro : branches-en une, ses réglages s’affichent ici."
-
 msgctxt "mixer"
 msgid "Nowhere else"
 msgstr "Nulle part ailleurs"
@@ -3422,14 +3064,6 @@ msgstr "Allumée"
 msgctxt "controller"
 msgid "Off"
 msgstr "Éteinte"
-
-msgctxt "rumble"
-msgid "None"
-msgstr "Aucune"
-
-msgctxt "rumble"
-msgid "Strong"
-msgstr "Fortes"
 
 msgid "Your devices"
 msgstr "Tes appareils"
@@ -3477,7 +3111,7 @@ msgid "PC lights"
 msgstr "Lumières du PC"
 
 msgid "Coolant"
-msgstr "Liquide"
+msgstr "Eau du circuit"
 
 msgid "{} °C"
 msgstr "{} °C"
@@ -3485,23 +3119,11 @@ msgstr "{} °C"
 msgid "Look for lights in OpenRGB"
 msgstr "Chercher les lumières d’OpenRGB"
 
-msgid "All readings"
-msgstr "Toutes les mesures"
-
-msgid "Pointer and keys"
-msgstr "Pointeur et touches"
-
-msgid "Logitech mice"
-msgstr "Souris Logitech"
-
 msgid "Look for devices again"
 msgstr "Chercher les appareils à nouveau"
 
 msgid "Windows lighting settings"
 msgstr "Réglages d’éclairage de Windows"
-
-msgid "Inside your PC"
-msgstr "L’intérieur de ton PC"
 
 msgid "The graphics card is running hot"
 msgstr "La carte graphique chauffe"
@@ -3509,23 +3131,8 @@ msgstr "La carte graphique chauffe"
 msgid "The coolant is hot"
 msgstr "Le liquide de refroidissement chauffe"
 
-msgid "All good, nothing is running hot"
-msgstr "Tout va bien, rien ne chauffe"
-
 msgid "Graphics card"
 msgstr "Carte graphique"
-
-msgid "Too hot"
-msgstr "Trop chaud"
-
-msgid "Normal, up to 84 °C"
-msgstr "Normal, jusqu’à 84 °C"
-
-msgid "In use right now"
-msgstr "Utilisé en ce moment"
-
-msgid "Out of {}"
-msgstr "Sur {}"
 
 msgid "Softly in your ears while you talk."
 msgstr "Doucement dans tes oreilles quand tu parles."
@@ -3536,71 +3143,8 @@ msgstr "Comme le bouton du casque."
 msgid "Charging"
 msgstr "En charge"
 
-msgid "Charge it soon."
-msgstr "À recharger bientôt."
-
-msgid "battery left"
-msgstr "de batterie restante"
-
-msgid "{}, on"
-msgstr "{}, allumé"
-
-msgid "{}, off or out of range"
-msgstr "{}, éteint ou hors de portée"
-
 msgid "The voice that says “power on” or “battery low”."
 msgstr "La voix qui dit « power on » ou « battery low »."
-
-msgid "It isn’t plugged in."
-msgstr "Il n’est pas branché."
-
-msgid "It isn’t plugged in. You’re talking into your {}."
-msgstr "Il n’est pas branché. Tu parles dans ton {}."
-
-msgid "Set up another microphone"
-msgstr "Régler un autre micro"
-
-msgid "Set up the {}"
-msgstr "Régler le {}"
-
-msgid "These two only affect the headset’s removable microphone, which isn’t plugged in. Without it, they do nothing."
-msgstr "Ces deux réglages agissent sur le micro amovible du casque, qui n’est pas branché : sans lui, ils ne changent rien."
-
-msgid "Activity over the last minute."
-msgstr "Son activité depuis une minute."
-
-msgid "Activity"
-msgstr "Activité"
-
-msgid "Power"
-msgstr "Consommation"
-
-msgid "Its own memory"
-msgstr "Sa mémoire"
-
-msgid "Hear an app on a second output too"
-msgstr "Entendre une application sur une deuxième sortie"
-
-msgid "Your headset and speakers together, for example. Copies stop when RigsApp closes. Requires Windows 11, or build 20348 and later."
-msgstr "Ton casque et tes enceintes en même temps, par exemple. La copie s’arrête quand RigsApp se ferme. Il faut Windows 11, ou la version 20348 et suivantes."
-
-msgid "Volume of each app"
-msgstr "Le volume de chaque application"
-
-msgid "Apps"
-msgstr "Applications"
-
-msgid "Also on {}"
-msgstr "Aussi sur {}"
-
-msgid "Move an app to another output"
-msgstr "Déplacer une application vers une autre sortie"
-
-msgid "Windows handles this, in its own settings."
-msgstr "C’est Windows qui le fait, dans ses réglages."
-
-msgid "Open them"
-msgstr "Les ouvrir"
 
 msgid "Now: {}"
 msgstr "Actuellement : {}"
@@ -3620,9 +3164,6 @@ msgstr "Gâchette gauche"
 msgid "Right trigger"
 msgstr "Gâchette droite"
 
-msgid "D-pad"
-msgstr "Croix"
-
 msgid "Left stick"
 msgstr "Joystick gauche"
 
@@ -3635,35 +3176,14 @@ msgstr "Haut gauche"
 msgid "Top right"
 msgstr "Haut droit"
 
-msgid "Bottom button"
-msgstr "Bouton du bas"
-
-msgid "Right button"
-msgstr "Bouton de droite"
-
-msgid "Left button"
-msgstr "Bouton de gauche"
-
-msgid "Top button"
-msgstr "Bouton du haut"
-
 msgid "Original"
 msgstr "D’origine"
-
-msgid "And {}"
-msgstr "Et {}"
-
-msgid "Changed"
-msgstr "Modifié"
 
 msgid "Do nothing"
 msgstr "Ne rien faire"
 
 msgid "It stays a normal trigger. What you choose here also happens once it’s fully pressed."
 msgstr "Elle reste une gâchette, du plus léger au plus fort. Ce que tu choisis ici se fait en plus, une fois enfoncée à fond."
-
-msgid "When you press the stick:"
-msgstr "Quand tu appuies sur le joystick :"
 
 msgid "Pressing it all the way does one more thing."
 msgstr "L’enfoncer à fond fait une chose de plus."
@@ -3677,8 +3197,8 @@ msgstr "Steam + Y éteint la manette sans fil."
 msgid "Load the controls and games found on this PC and check them before keeping them. They replace the ones on this page. The other app isn’t touched."
 msgstr "Charge les commandes et les jeux trouvés sur ce PC, et regarde-les avant de les garder. Ils remplacent ceux de cette page. L’autre application n’est pas touchée."
 
-msgid "Turn it on so RigsApp sends your controller to your games with these settings."
-msgstr "Active-la pour que RigsApp transmette ta manette à tes jeux avec ces réglages."
+msgid "Turn it on so Rigsapp sends your controller to your games with these settings."
+msgstr "Active-la pour que Rigsapp transmette ta manette à tes jeux avec ces réglages."
 
 msgid "No compatible SteamlessController settings found. Nothing has changed."
 msgstr "Aucun réglage SteamlessController compatible trouvé. Rien n’a changé."
@@ -3728,17 +3248,11 @@ msgstr "Micro virtuel"
 msgid "In your voice apps and games, choose “CABLE Output” as the microphone."
 msgstr "Dans tes applis vocales et tes jeux, choisis « CABLE Output » comme micro."
 
-msgid "It carries your voice, with its effects, to your voice apps and games."
-msgstr "Il transmet ta voix, avec ses effets, à tes applis vocales et à tes jeux."
-
 msgid "Ready"
 msgstr "Prêt"
 
 msgid "Not installed"
 msgstr "Pas installé"
-
-msgid "Something not working?"
-msgstr "Quelque chose ne marche pas ?"
 
 msgid "Read the guide"
 msgstr "Lire le guide"
@@ -3767,26 +3281,8 @@ msgstr "Son fichier est illisible"
 msgid "When you choose it"
 msgstr "Quand tu le choisis"
 
-msgid "With {}"
-msgstr "Avec {}"
-
-msgid "With {} and 1 other game"
-msgstr "Avec {} et 1 autre jeu"
-
-msgid "With {} and {} other games"
-msgstr "Avec {} et {} autres jeux"
-
 msgid "Browse this PC…"
 msgstr "Chercher sur le PC…"
-
-msgid "Switches on with these games"
-msgstr "Se met tout seul avec ces jeux"
-
-msgid "When you leave the game, everything goes back to how it was."
-msgstr "Quand tu quittes le jeu, tout redevient comme avant."
-
-msgid "{}, not plugged in"
-msgstr "{}, pas branché"
 
 msgid "Settings #{}"
 msgstr "Réglages n° {}"
@@ -3809,9 +3305,6 @@ msgstr "Choisis dessous ce qu’il change."
 msgid "One of its settings is no longer available. Change it below."
 msgstr "Un de ses réglages n’est plus possible : change-le dessous."
 
-msgid "Changes here show right away."
-msgstr "Ce que tu changes ici se voit tout de suite."
-
 msgid "There’s a mistake in its file. Fix it in the profiles folder, or delete this profile."
 msgstr "Il y a une erreur dans son fichier. Corrige-le dans le dossier des profils, ou supprime ce profil."
 
@@ -3830,9 +3323,6 @@ msgstr "Sa vitesse, la molette, les touches maintenues."
 msgid "Same as now"
 msgstr "Comme maintenant"
 
-msgid "A profile changes all your devices at once"
-msgstr "Un profil change tous tes appareils d’un coup"
-
 msgid "This profile can’t take that setting."
 msgstr "Ce profil ne peut pas prendre ce réglage."
 
@@ -3845,17 +3335,11 @@ msgstr "Créer"
 msgid "No profiles yet. Create one for your games, for example: your voice, mouse and keyboard change together, then go back when you leave the game."
 msgstr "Pas encore de profil. Crée-en un pour tes jeux, par exemple : ta voix, ta souris et ton clavier changent ensemble, et reviennent quand tu quittes le jeu."
 
-msgid "Profile files"
-msgstr "Les fichiers des profils"
-
-msgid "One text file per profile, which you can edit by hand."
-msgstr "Un fichier texte par profil, à corriger à la main."
-
 msgid "Reload them"
 msgstr "Les relire"
 
-msgid "RigsApp {} is ready"
-msgstr "RigsApp {} est prête"
+msgid "Rigsapp {} is ready"
+msgstr "Rigsapp {} est prête"
 
 msgid "It takes a minute and keeps your settings. Your voice cuts out for a few seconds."
 msgstr "Une minute, et tes réglages sont gardés. Ta voix est coupée quelques secondes."
@@ -3863,44 +3347,20 @@ msgstr "Une minute, et tes réglages sont gardés. Ta voix est coupée quelques 
 msgid "Go back to the previous version"
 msgstr "Revenir à la version d’avant"
 
-msgid "RigsApp {}, still on this PC."
-msgstr "RigsApp {}, encore sur ce PC."
+msgid "Rigsapp {}, still on this PC."
+msgstr "Rigsapp {}, encore sur ce PC."
 
 msgid "Go back"
 msgstr "Revenir"
 
-msgid "Where updates come from"
-msgstr "D’où viennent les mises à jour"
-
-msgid "Only from RigsApp’s page on GitHub. When off, RigsApp never looks for them."
-msgstr "Seulement de la page de RigsApp sur GitHub. Éteint, RigsApp ne les cherche jamais."
+msgid "Only from Rigsapp’s page on GitHub. When off, Rigsapp never looks for them."
+msgstr "Seulement de la page de Rigsapp sur GitHub. Éteint, Rigsapp ne les cherche jamais."
 
 msgid "Look for updates on the internet"
 msgstr "Chercher les mises à jour sur internet"
 
-msgid "Color…"
-msgstr "Couleur…"
-
-msgid "My picture…"
-msgstr "Mon image…"
-
-msgid "Light blur"
-msgstr "Flou léger"
-
-msgid "Strong"
-msgstr "Fort"
-
 msgid "Click your picture again to choose another one."
 msgstr "Clique encore sur ton image pour en choisir une autre."
-
-msgid "Wide"
-msgstr "Large"
-
-msgid "Near"
-msgstr "Près"
-
-msgid "Mirror effect"
-msgstr "Effet miroir"
 
 msgid "Follow me"
 msgstr "Me suivre"
@@ -3916,9 +3376,6 @@ msgstr "{} utilise la webcam. Les réglages marchent quand même : regarde le r
 
 msgid "Windows can’t start the webcam. Close any programs that may be using it, or unplug it and plug it back in."
 msgstr "Windows n’arrive pas à démarrer la webcam. Ferme les programmes qui l’utilisent peut-être, ou débranche-la puis rebranche-la."
-
-msgid "{}, with these effects in every program"
-msgstr "{}, avec ces effets dans tous les programmes"
 
 msgid "Showing on the mouse, not saved."
 msgstr "Essayé sur la souris, pas enregistré."
@@ -3947,8 +3404,8 @@ msgstr "Rétablir la taille de la fenêtre"
 msgid "Maximize"
 msgstr "Agrandir"
 
-msgid "The makers’ logos belong to them and only show who made a device. RigsApp isn’t affiliated with any of them."
-msgstr "Les logos des marques leur appartiennent et disent seulement de qui est un appareil. RigsApp n’est affilié à aucune d’elles."
+msgid "The makers’ logos belong to them and only show who made a device. Rigsapp isn’t affiliated with any of them."
+msgstr "Les logos des marques leur appartiennent et disent seulement de qui est un appareil. Rigsapp n’est affilié à aucune d’elles."
 
 msgid "Pointer speed (DPI)"
 msgstr "Vitesse du pointeur (DPI)"
@@ -3996,7 +3453,7 @@ msgid "Thumb rest click force"
 msgstr "Force pour appuyer sur le repose-pouce"
 
 msgid "Angle snapping (straightens your lines)"
-msgstr "Redresser les petits écarts"
+msgstr "Garder mes lignes droites"
 
 msgid "For glass or slippery pads"
 msgstr "Pour un tapis en verre ou très lisse"
@@ -4177,10 +3634,10 @@ msgid "DPI button"
 msgstr "Bouton DPI"
 
 msgid "Wheel tilted left"
-msgstr "Molette poussée à gauche"
+msgstr "Molette gauche"
 
 msgid "Wheel tilted right"
-msgstr "Molette poussée à droite"
+msgstr "Molette droite"
 
 msgid "Button {}"
 msgstr "Bouton {}"
@@ -4288,7 +3745,7 @@ msgid "All open windows"
 msgstr "Toutes les fenêtres"
 
 msgid "Show the desktop"
-msgstr "Afficher le bureau"
+msgstr "Voir le bureau"
 
 msgid "Desktop on the left"
 msgstr "Bureau de gauche"
@@ -4350,8 +3807,8 @@ msgstr "Appuie sur la touche… (Échap pour annuler)"
 msgid "Buttons and keys"
 msgstr "Boutons et touches"
 
-msgid "Your choices work as long as RigsApp is running, even with its window closed."
-msgstr "Tes choix marchent tant que RigsApp tourne, même fenêtre fermée."
+msgid "Your choices work as long as Rigsapp is running, even with its window closed."
+msgstr "Tes choix marchent tant que Rigsapp tourne, même fenêtre fermée."
 
 msgid "Choose a button to change what it does."
 msgstr "Choisis un bouton pour changer ce qu’il fait."
@@ -4371,11 +3828,11 @@ msgstr "Lecture de l’appareil…"
 msgid "Equalizer, saved in the headset"
 msgstr "Égaliseur, gardé dans le casque"
 
-msgid "RigsApp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes."
-msgstr "RigsApp n’a pas encore été essayé sur un vrai {}. Si quelque chose cloche, annule tes changements."
+msgid "Rigsapp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes."
+msgstr "Rigsapp n’a pas encore été essayé sur un vrai {}. Si quelque chose cloche, annule tes changements."
 
-msgid "RigsApp hasn’t been tested on a real mouse of this model yet. Before your first change, it saves a copy of the mouse’s memory."
-msgstr "RigsApp n’a pas encore été essayé sur une vraie souris de ce modèle : avant ton premier changement, il garde une copie de sa mémoire."
+msgid "Rigsapp hasn’t been tested on a real mouse of this model yet. Before your first change, it saves a copy of the mouse’s memory."
+msgstr "Rigsapp n’a pas encore été essayé sur une vraie souris de ce modèle : avant ton premier changement, il garde une copie de sa mémoire."
 
 msgid "The device couldn’t be changed:"
 msgstr "L’appareil n’a pas pu être modifié :"
@@ -4395,14 +3852,11 @@ msgstr "Depuis le milieu"
 msgid "G keys"
 msgstr "Touches G"
 
-msgid "This lighting stays while RigsApp is running. “As before” gives the device its own lights back."
-msgstr "Cet éclairage tient tant que RigsApp tourne. « Comme avant » rend à l’appareil son propre éclairage."
+msgid "This lighting stays while Rigsapp is running. “As before” gives the device its own lights back."
+msgstr "Cet éclairage tient tant que Rigsapp tourne. « Comme avant » rend à l’appareil son propre éclairage."
 
 msgid "Once one G key has a job, the others do nothing until you give them one too."
 msgstr "Dès qu’une touche G a un rôle, les autres ne font plus rien tant que tu ne leur en donnes pas."
-
-msgid "All keys"
-msgstr "Toutes les touches"
 
 msgid "Number of DPI button steps"
 msgstr "Nombre de vitesses du bouton DPI"
@@ -4424,9 +3878,6 @@ msgstr "Plus la main va vite, plus le pointeur va loin"
 
 msgid "Scroll acceleration"
 msgstr "Tournée vite, la molette défile plus loin"
-
-msgid "Opposite keys: last one pressed wins (Snap Tap)"
-msgstr "Deux touches opposées : la dernière appuyée gagne (Snap Tap)"
 
 msgid "Rapid Trigger all the way up"
 msgstr "Rapid Trigger jusqu’en haut de la touche"
@@ -4498,7 +3949,7 @@ msgid "Side button {}"
 msgstr "Bouton latéral {}"
 
 msgid "Wheel mode button"
-msgstr "Bouton du mode de la molette"
+msgstr "Mode de molette"
 
 msgid "Third side button"
 msgstr "Troisième bouton latéral"
@@ -4524,8 +3975,8 @@ msgstr "À chaque clic"
 msgid "M keys"
 msgstr "Touches M"
 
-msgid "RigsApp restores this lighting every time the device turns on. “As before” brings back its own lighting."
-msgstr "RigsApp remet cet éclairage chaque fois que l’appareil est rallumé. « Comme avant » : de nouveau son propre éclairage."
+msgid "Rigsapp restores this lighting every time the device turns on. “As before” brings back its own lighting."
+msgstr "Rigsapp remet cet éclairage chaque fois que l’appareil est rallumé. « Comme avant » : de nouveau son propre éclairage."
 
 msgid "Give every key its own depth back"
 msgstr "Rendre à chaque touche sa propre profondeur"
@@ -4533,14 +3984,8 @@ msgstr "Rendre à chaque touche sa propre profondeur"
 msgid "Select a single key to change what it does."
 msgstr "Choisis une seule touche pour changer ce qu’elle fait."
 
-msgid "The device does this on its own. RigsApp restores your choices every time it turns on."
-msgstr "L’appareil le fait tout seul. RigsApp remet tes choix chaque fois qu’il est rallumé."
-
-msgid "Pressed on its own"
-msgstr "Appuyé seul"
-
-msgid "With Hypershift held"
-msgstr "Avec Hypershift tenu"
+msgid "The device does this on its own. Rigsapp restores your choices every time it turns on."
+msgstr "L’appareil le fait tout seul. Rigsapp remet tes choix chaque fois qu’il est rallumé."
 
 msgid "Set up the mouse"
 msgstr "Régler la souris"
@@ -4563,25 +4008,8 @@ msgstr "Régler la manette"
 msgid "Set up the device"
 msgstr "Régler l’appareil"
 
-msgctxt "music"
-msgid "Previous track"
-msgstr "Titre précédent"
-
-msgid "Pause"
-msgstr "Pause"
-
-msgid "Play"
-msgstr "Lecture"
-
-msgctxt "music"
-msgid "Next track"
-msgstr "Titre suivant"
-
 msgid "{} DPI, {}%"
 msgstr "{} DPI, {} %"
-
-msgid "RigsApp recognizes this device but can’t control it yet."
-msgstr "RigsApp reconnaît cet appareil, mais ne sait pas encore le régler."
 
 msgid "Sunday"
 msgstr "dimanche"
@@ -4710,8 +4138,8 @@ msgstr "Bouton suivant, côté droit"
 msgid "Elgato button"
 msgstr "Bouton Elgato"
 
-msgid "This lighting stays while RigsApp is running. “As before” gives a static rainbow if you changed something else here, otherwise its own lighting."
-msgstr "Cet éclairage tient tant que RigsApp tourne. « Comme avant » : un arc-en-ciel fixe si tu as changé autre chose ici, sinon son propre éclairage."
+msgid "This lighting stays while Rigsapp is running. “As before” gives a static rainbow if you changed something else here, otherwise its own lighting."
+msgstr "Cet éclairage tient tant que Rigsapp tourne. « Comme avant » : un arc-en-ciel fixe si tu as changé autre chose ici, sinon son propre éclairage."
 
 msgid "Mouse profile"
 msgstr "Profil de la souris"
@@ -4782,17 +4210,17 @@ msgstr "Le plus précis"
 msgid "The polling rate"
 msgstr "La fréquence"
 
-msgid "The mouse saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change."
-msgstr "La souris garde cela dans sa propre mémoire, même sur un autre ordinateur. RigsApp enregistre une copie sur ce PC avant ton premier changement."
+msgid "The mouse saves this in its own memory, so it works on any computer. Rigsapp keeps a copy on this PC before your first change."
+msgstr "La souris garde cela dans sa propre mémoire, même sur un autre ordinateur. Rigsapp enregistre une copie sur ce PC avant ton premier changement."
 
 msgid "Sound"
 msgstr "Son"
 
-msgid "On this mouse, RigsApp can only give a button a click or a change of speed."
-msgstr "Sur cette souris, RigsApp ne peut donner à un bouton qu’un clic ou un changement de vitesse."
+msgid "On this mouse, Rigsapp can only give a button a click or a change of speed."
+msgstr "Sur cette souris, Rigsapp ne peut donner à un bouton qu’un clic ou un changement de vitesse."
 
-msgid "RigsApp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change."
-msgstr "RigsApp n’a pas encore été essayé sur ce modèle ({}) : une copie de ses réglages est enregistrée sur ce PC avant ton premier changement."
+msgid "Rigsapp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change."
+msgstr "Rigsapp n’a pas encore été essayé sur ce modèle ({}) : une copie de ses réglages est enregistrée sur ce PC avant ton premier changement."
 
 msgid "Steadier pointer"
 msgstr "Trajet du pointeur plus régulier"
@@ -4957,12 +4385,6 @@ msgstr "{0} {1}"
 msgid "Tachyon mode: fastest response"
 msgstr "Mode Tachyon : la réponse la plus rapide"
 
-msgid "Left and right held together (A and D)"
-msgstr "Gauche et droite tenues ensemble (Q et D)"
-
-msgid "Forward and back held together (W and S)"
-msgstr "Avant et arrière tenues ensemble (Z et S)"
-
 msgid "Lights off when nobody’s typing"
 msgstr "Éteindre les lumières quand personne ne tape"
 
@@ -5053,17 +4475,14 @@ msgstr "Ce que fait une touche reste dans le clavier, pour Windows seulement : 
 msgid "This key can’t be changed here."
 msgstr "Cette touche ne peut pas être changée ici."
 
-msgid "With Fn held"
-msgstr "Avec Fn tenue"
-
-msgid "The keyboard saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change."
-msgstr "Le clavier garde cela dans sa propre mémoire, même sur un autre ordinateur. RigsApp enregistre une copie sur ce PC avant ton premier changement."
+msgid "The keyboard saves this in its own memory, so it works on any computer. Rigsapp keeps a copy on this PC before your first change."
+msgstr "Le clavier garde cela dans sa propre mémoire, même sur un autre ordinateur. Rigsapp enregistre une copie sur ce PC avant ton premier changement."
 
 msgid "For drawing or aiming along a line."
 msgstr "Pour dessiner ou viser le long d’une ligne."
 
-msgid "Played by the mouse itself, even without RigsApp. It keeps its own copy, so after editing a macro, assign it to the button again."
-msgstr "Jouée par la souris, même sans RigsApp. Elle en garde une copie : après avoir changé une macro, redonne-la au bouton."
+msgid "Played by the mouse itself, even without Rigsapp. It keeps its own copy, so after editing a macro, assign it to the button again."
+msgstr "Jouée par la souris, même sans Rigsapp. Elle en garde une copie : après avoir changé une macro, redonne-la au bouton."
 
 msgid "A macro presses several keys in a row. You don’t have any yet."
 msgstr "Une macro appuie sur plusieurs touches à la suite. Tu n’en as pas encore."
@@ -5086,23 +4505,11 @@ msgstr "Macro"
 msgid "This button is off."
 msgstr "Ce bouton est désactivé."
 
-msgid "at startup"
-msgstr "au départ"
-
 msgid "Remove this speed"
 msgstr "Retirer ce palier"
 
-msgid "Your speeds"
-msgstr "Tes paliers"
-
 msgid "Add a speed"
 msgstr "Ajouter un palier"
-
-msgid "Use {} DPI:"
-msgstr "Prendre {} DPI :"
-
-msgid "for the sniper"
-msgstr "pour le sniper"
 
 msgid "Mouse light at this speed"
 msgstr "Lumière de la souris à ce palier"
@@ -5111,7 +4518,7 @@ msgid "Profile {} is on standby"
 msgstr "Le profil {} attend"
 
 msgid "Include in the profile button cycle"
-msgstr "Le bouton de profil y passe"
+msgstr "Le bouton de profil passe de l’un à l’autre"
 
 msgid "Its name"
 msgstr "Son nom"
@@ -5133,9 +4540,6 @@ msgstr "{0}, {1} Hz"
 
 msgid "Sensor"
 msgstr "Capteur"
-
-msgid "Clicks and wheel"
-msgstr "Clics et molette"
 
 msgid "1 setting"
 msgstr "1 réglage"
@@ -5243,7 +4647,7 @@ msgid "Right ear, two taps"
 msgstr "Oreille droite, deux appuis"
 
 msgid "Speakers"
-msgstr "Des enceintes"
+msgstr "Enceintes"
 
 msgid "Starting speed"
 msgstr "Vitesse au départ"
@@ -5297,8 +4701,8 @@ msgctxt "keys"
 msgid "{} changed"
 msgstr "{} changées"
 
-msgid "Without RigsApp"
-msgstr "Sans RigsApp"
+msgid "Without Rigsapp"
+msgstr "Sans Rigsapp"
 
 msgid "{} profiles"
 msgstr "{} profils"
@@ -5306,8 +4710,8 @@ msgstr "{} profils"
 msgid "Repeat and driver"
 msgstr "Répétition et pilote"
 
-msgid "{} is running, so RigsApp won’t save anything to the keyboard. Quit it, or try your colors without saving, below."
-msgstr "{} est en marche : RigsApp n’enregistre rien dans le clavier pendant ce temps. Quitte-le, ou essaie tes couleurs sans les enregistrer, plus bas."
+msgid "{} is running, so Rigsapp won’t save anything to the keyboard. Quit it, or try your colors without saving, below."
+msgstr "{} est en marche : Rigsapp n’enregistre rien dans le clavier pendant ce temps. Quitte-le, ou essaie tes couleurs sans les enregistrer, plus bas."
 
 msgid "The whole keyboard"
 msgstr "Tout le clavier"
@@ -5333,8 +4737,8 @@ msgstr "Régler cet effet"
 msgid "This keyboard plays its effects by itself, on every key at once. A wave in several colors of your own moves in the strongest one. An effect on just a few keys stays still, and so does a rainbow at a lower brightness: each key keeps its color."
 msgstr "Ce clavier joue ses effets tout seul, sur toutes les touches à la fois. Une vague à plusieurs couleurs choisies par toi bouge dans la plus vive. Un effet posé sur quelques touches seulement reste fixe, comme un arc-en-ciel moins lumineux : chaque touche garde sa couleur."
 
-msgid "The keyboard does this by itself: RigsApp doesn’t read your keys. The other keys stay dark meanwhile."
-msgstr "Le clavier le fait tout seul : RigsApp ne lit pas tes touches. Pendant ce temps, les autres touches restent éteintes."
+msgid "The keyboard does this by itself: Rigsapp doesn’t read your keys. The other keys stay dark meanwhile."
+msgstr "Le clavier le fait tout seul : Rigsapp ne lit pas tes touches. Pendant ce temps, les autres touches restent éteintes."
 
 msgid "On key press"
 msgstr "Quand j’appuie"
@@ -5354,11 +4758,11 @@ msgstr "Juste essayer"
 msgid "Trying"
 msgstr "À l’essai"
 
-msgid "RigsApp hasn’t set the brightness yet. The keyboard is still at the level set with its own brightness key."
-msgstr "RigsApp n’a pas encore réglé la luminosité : le clavier garde celle de sa propre touche de luminosité."
+msgid "Rigsapp hasn’t set the brightness yet. The keyboard is still at the level set with its own brightness key."
+msgstr "Rigsapp n’a pas encore réglé la luminosité : le clavier garde celle de sa propre touche de luminosité."
 
-msgid "The keyboard’s own brightness key also changes this without telling RigsApp, so the value shown here may be off."
-msgstr "La touche de luminosité du clavier la change aussi, sans prévenir RigsApp : la valeur affichée ici peut alors être différente."
+msgid "The keyboard’s own brightness key also changes this without telling Rigsapp, so the value shown here may be off."
+msgstr "La touche de luminosité du clavier la change aussi, sans prévenir Rigsapp : la valeur affichée ici peut alors être différente."
 
 msgid "Program, website, text or macro"
 msgstr "Programme, site, texte ou macro"
@@ -5369,17 +4773,11 @@ msgstr "Cette touche est désactivée."
 msgid "Make it the Fn key"
 msgstr "En faire la touche Fn"
 
-msgid "The key responds after"
-msgstr "La touche répond après"
-
 msgid "The key releases as soon as you lift your finger a little (Rapid Trigger)."
 msgstr "La touche se relâche dès que tu lèves un peu le doigt (Rapid Trigger)."
 
 msgid "Two opposite keys"
 msgstr "Deux touches opposées"
-
-msgid "None"
-msgstr "Aucune"
 
 msgid "Second action"
 msgstr "Deuxième action"
@@ -5387,17 +4785,8 @@ msgstr "Deuxième action"
 msgid "Press further and the key does something else"
 msgstr "Enfoncée plus loin, la touche fait autre chose"
 
-msgid "Choose what it does in the “Keys” section, under “Pressed further”."
-msgstr "Ce qu’elle fait se choisit dans la rubrique « Touches », sous « Enfoncée plus loin »."
-
 msgid "These keys have different settings. A change applies to all of them."
 msgstr "Ces touches sont réglées différemment : un changement s’applique à toutes."
-
-msgid "Page order"
-msgstr "Ordre des pages"
-
-msgid "1 page"
-msgstr "1 page"
 
 msgid "{} pages"
 msgstr "{} pages"
@@ -5420,15 +4809,6 @@ msgstr "Ces touches n’ont pas toutes le même réglage : un changement vaut p
 msgid "Choose a key"
 msgstr "Choisis une touche"
 
-msgid "Choose a key or a button to change what it does."
-msgstr "Choisis une touche ou un bouton pour changer ce qu’il fait."
-
-msgid "Other settings"
-msgstr "Autres réglages"
-
-msgid "{} bands"
-msgstr "{} bandes"
-
 msgid "Touch controls"
 msgstr "Commandes tactiles"
 
@@ -5441,9 +4821,6 @@ msgstr "1 changement"
 msgid "{} changes"
 msgstr "{} changements"
 
-msgid "Select all lights"
-msgstr "Reprendre toutes les lumières"
-
 msgid "Not plugged in"
 msgstr "Pas branché"
 
@@ -5455,9 +4832,6 @@ msgstr "Comme partout"
 
 msgid "My settings"
 msgstr "Mes réglages"
-
-msgid "Adjust colors one by one"
-msgstr "Régler les couleurs une par une"
 
 msgctxt "webcam"
 msgid "Background"
@@ -5479,20 +4853,14 @@ msgid "My voice"
 msgstr "Ma voix"
 
 msgid "Voice changer"
-msgstr "Voix modifiée"
+msgstr "Transformer"
 
 msgctxt "voice changer"
 msgid "Off"
 msgstr "Éteint"
 
-msgid "In my headset"
-msgstr "Mon casque"
-
 msgid "I don’t hear myself"
 msgstr "Je ne m’entends pas"
-
-msgid "Effects"
-msgstr "Effets"
 
 msgid "One by one"
 msgstr "Un par un"
@@ -5507,7 +4875,7 @@ msgid "Performance"
 msgstr "Performance"
 
 msgid "Fixed speed"
-msgstr "Toujours pareil"
+msgstr "Vitesse fixe"
 
 msgid "My curve"
 msgstr "Ma courbe"
@@ -5521,21 +4889,6 @@ msgstr "Ventilateur {}"
 msgid "Motherboard"
 msgstr "Carte mère"
 
-msgid "The processor"
-msgstr "Le processeur"
-
-msgid "The graphics card"
-msgstr "La carte graphique"
-
-msgid "Processor or graphics card, whichever is hotter"
-msgstr "Le plus chaud : processeur ou carte graphique"
-
-msgid "The coolant"
-msgstr "Le liquide de refroidissement"
-
-msgid "Probe {}"
-msgstr "Sonde {}"
-
 msgid "Stopped"
 msgstr "Arrêté"
 
@@ -5548,20 +4901,11 @@ msgstr "{} tr/min"
 msgid "Speed unknown"
 msgstr "Vitesse inconnue"
 
-msgid "Read only"
-msgstr "Lecture seule"
-
-msgid "now {} °C"
-msgstr "en ce moment {} °C"
-
 msgid "Point {}"
 msgstr "Point {}"
 
 msgid "{0}% at {1} °C"
 msgstr "{0} % à {1} °C"
-
-msgid "It isn’t spinning."
-msgstr "Il ne tourne pas."
 
 msgid "Same for all fans"
 msgstr "Pareil pour tous les ventilateurs"
@@ -5569,29 +4913,17 @@ msgstr "Pareil pour tous les ventilateurs"
 msgid "This one only reports its speed. It can’t be adjusted."
 msgstr "Celui-ci dit seulement à quelle vitesse il tourne : il ne se règle pas."
 
-msgid "RigsApp leaves it alone: it spins the way it did before. It can take half a minute to get back there."
-msgstr "RigsApp n’y touche pas : il tourne comme avant RigsApp. Il peut mettre une demi-minute à y revenir."
+msgid "Rigsapp leaves it alone: it spins the way it did before. It can take half a minute to get back there."
+msgstr "Rigsapp n’y touche pas : il tourne comme avant Rigsapp. Il peut mettre une demi-minute à y revenir."
 
 msgid "The processor temperature is unknown, so it runs at 60% or more to be safe."
 msgstr "La température du processeur est inconnue : il tourne à 60 % au moins, par sécurité."
 
-msgid "The processor temperature is unknown, so it runs at 60% to be safe. Turn on “Inside the PC”, or make it follow another temperature."
-msgstr "La température du processeur est inconnue : il tourne à 60 %, par sécurité. Active « Dans le PC », ou fais-lui suivre une autre température."
-
-msgid "{}%. If things get dangerously hot, it still goes to full speed."
-msgstr "{} %. Au-delà d’une température dangereuse, il passe quand même à fond."
-
 msgid "Add a point"
 msgstr "Ajouter un point"
 
-msgid "Remove this point"
-msgstr "Retirer ce point"
-
 msgid "Temperature to follow"
 msgstr "Température suivie"
-
-msgid "Name"
-msgstr "Nom"
 
 msgid "For example: front, exhaust"
 msgstr "Par exemple : avant, extraction"
@@ -5599,54 +4931,23 @@ msgstr "Par exemple : avant, extraction"
 msgid "Fan name"
 msgstr "Nom du ventilateur"
 
-msgid "Press Enter to keep it."
-msgstr "Appuie sur Entrée pour le garder."
-
-msgctxt "fan name"
-msgid "None"
-msgstr "Aucun"
-
-msgid "This is a pump"
-msgstr "C’est une pompe"
-
-msgid "For a water cooler plugged in here. It never drops below 60%."
-msgstr "Celle d’un watercooling branché ici : elle ne descend jamais sous 60 %."
-
 msgid "{} is running and controls it too. Quit it, or they’ll fight over the fans."
 msgstr "{} est ouvert et le pilote aussi : quitte-le, sinon les deux vont se disputer les ventilateurs."
 
 msgid "It isn’t responding:"
 msgstr "Il ne répond pas :"
 
-msgid "While RigsApp controls its fans, this device turns off its own lighting. You can light it from the Lights page."
-msgstr "Pendant que RigsApp règle ses ventilateurs, cet appareil arrête son propre éclairage. La page Lumières peut l’allumer."
+msgid "While Rigsapp controls its fans, this device turns off its own lighting. You can light it from the Lights page."
+msgstr "Pendant que Rigsapp règle ses ventilateurs, cet appareil arrête son propre éclairage. La page Lumières peut l’allumer."
 
 msgid "Motherboard and graphics card fans"
 msgstr "Les ventilateurs branchés sur la carte mère, et ceux de la carte graphique"
 
-msgid "Windows only lets an administrator control them, so RigsApp adds a small program that does just that. Windows asks you once, and you can remove it here."
-msgstr "Windows ne laisse qu’un administrateur les régler. RigsApp ajoute alors un petit programme qui ne fait que ça : Windows te demande ton accord une fois, et tu peux le retirer ici."
+msgid "Rigsapp doesn’t know this motherboard’s fan controller yet, so its fans stay as they are. The graphics card fans can be adjusted."
+msgstr "Rigsapp ne connaît pas encore la puce qui gère les ventilateurs de cette carte mère : ils restent comme ils sont. Ceux de la carte graphique se règlent."
 
-msgid "RigsApp doesn’t know this motherboard’s fan controller yet, so its fans stay as they are. The graphics card fans can be adjusted."
-msgstr "RigsApp ne connaît pas encore la puce qui gère les ventilateurs de cette carte mère : ils restent comme ils sont. Ceux de la carte graphique se règlent."
-
-msgid "The small program comes from another version of RigsApp. Turn it on again to update it."
-msgstr "Le petit programme vient d’une autre version de RigsApp : active-le à nouveau pour le mettre à jour."
-
-msgid "Graphics card only"
-msgstr "Carte graphique seulement"
-
-msgid "NVIDIA cards. No driver added."
-msgstr "Cartes NVIDIA. Aucun pilote n’est ajouté."
-
-msgid "Turn on"
-msgstr "Activer"
-
-msgid "Motherboard and graphics card"
-msgstr "Carte mère et carte graphique"
-
-msgid "Lets RigsApp read the processor temperature and control the motherboard fans. Windows doesn’t allow it on its own, so this adds PawnIO, a free signed driver."
-msgstr "RigsApp lit alors la température du processeur et les ventilateurs de la carte mère, et règle leur vitesse. Windows ne le permet pas seul : cela ajoute PawnIO, un pilote libre et signé."
+msgid "The small program comes from another version of Rigsapp. Turn it on again to update it."
+msgstr "Le petit programme vient d’une autre version de Rigsapp : active-le à nouveau pour le mettre à jour."
 
 msgid "Turn on anyway"
 msgstr "Activer quand même"
@@ -5660,29 +4961,14 @@ msgstr "Il tourne pareil quel que soit le réglage. C’est courant pour une pom
 msgid "It spins the same at any setting. Is it a pump? Say so below. If not, its connector doesn’t control it."
 msgstr "Il tourne pareil quel que soit le réglage. C’est une pompe ? Dis-le plus bas. Sinon, sa prise ne le commande pas."
 
-msgid "Stop controlling them"
-msgstr "Ne plus les régler"
-
-msgid "The fans go back to how they were, and everything RigsApp added is removed. Do this if a game refuses to start, then restart the PC."
-msgstr "Les ventilateurs redeviennent comme avant, et ce que RigsApp a ajouté est retiré. Fais-le si un jeu refuse de se lancer, puis redémarre le PC."
+msgid "The fans go back to how they were, and everything Rigsapp added is removed. Do this if a game refuses to start, then restart the PC."
+msgstr "Les ventilateurs redeviennent comme avant, et ce que Rigsapp a ajouté est retiré. Fais-le si un jeu refuse de se lancer, puis redémarre le PC."
 
 msgid "Answer the Windows prompt, then wait a few seconds…"
 msgstr "Réponds à la question de Windows, puis attends quelques secondes…"
 
-msgid "Only the installed version of RigsApp can do it."
-msgstr "Seule la version installée de RigsApp peut le faire."
-
-msgid "Different settings"
-msgstr "Réglages différents"
-
-msgid "Inside the PC"
-msgstr "Dans le PC"
-
-msgid "Unknown motherboard"
-msgstr "Carte mère inconnue"
-
-msgid "Needs an update"
-msgstr "À mettre à jour"
+msgid "Only the installed version of Rigsapp can do it."
+msgstr "Seule la version installée de Rigsapp peut le faire."
 
 msgid "Not turned on"
 msgstr "À activer"
@@ -5690,38 +4976,23 @@ msgstr "À activer"
 msgid "Fans"
 msgstr "Ventilateurs"
 
-msgid "Fans, pumps and water cooling"
-msgstr "Ventilateurs, pompes et watercooling"
-
 msgid "The fans couldn’t be read:"
 msgstr "Les ventilateurs n’ont pas pu être lus :"
 
 msgid "Looking for the fans…"
 msgstr "Recherche des ventilateurs…"
 
-msgid "Nothing is plugged into it."
-msgstr "Rien n’est branché dessus."
+msgid "When Rigsapp stops, this cooler keeps following its coolant temperature on its own."
+msgstr "Quand Rigsapp s’arrête, ce watercooling continue tout seul à suivre la température de son liquide."
 
-msgid "When RigsApp stops, this cooler keeps following its coolant temperature on its own."
-msgstr "Quand RigsApp s’arrête, ce watercooling continue tout seul à suivre la température de son liquide."
+msgid "When Rigsapp stops, even in a crash, the fans go back to their original settings within seconds."
+msgstr "Quand Rigsapp s’arrête, même par accident, les ventilateurs reprennent leur réglage d’origine en quelques secondes."
 
-msgid "When RigsApp stops, even in a crash, the fans go back to their original settings within seconds."
-msgstr "Quand RigsApp s’arrête, même par accident, les ventilateurs reprennent leur réglage d’origine en quelques secondes."
+msgid "When you quit Rigsapp, the fans go back to their original settings. After a crash, they keep their last speed until it starts again."
+msgstr "Quand tu quittes Rigsapp, les ventilateurs reprennent leur réglage d’origine. Après un plantage, ils gardent leur dernière vitesse jusqu’à ce qu’il redémarre."
 
-msgid "When you quit RigsApp, the fans go back to their original settings. After a crash, they keep their last speed until it starts again."
-msgstr "Quand tu quittes RigsApp, les ventilateurs reprennent leur réglage d’origine. Après un plantage, ils gardent leur dernière vitesse jusqu’à ce qu’il redémarre."
-
-msgid "When you quit RigsApp, the fans stay at 60%. After a crash, they keep their last speed until it starts again."
-msgstr "Quand tu quittes RigsApp, les ventilateurs restent à 60 %. Après un plantage, ils gardent leur dernière vitesse jusqu’à ce qu’il redémarre."
-
-msgid "PC fans"
-msgstr "Ventilateurs du PC"
-
-msgid "Fans, pumps and water cooling: how fast they spin."
-msgstr "Ventilateurs, pompes et watercooling : à quelle vitesse ils tournent."
-
-msgid "Adjust them"
-msgstr "Les régler"
+msgid "When you quit Rigsapp, the fans stay at 60%. After a crash, they keep their last speed until it starts again."
+msgstr "Quand tu quittes Rigsapp, les ventilateurs restent à 60 %. Après un plantage, ils gardent leur dernière vitesse jusqu’à ce qu’il redémarre."
 
 # What a game controller keeps itself.
 
@@ -5933,8 +5204,8 @@ msgstr "Pour tirer plus vite. Pas pour la pédale d’une voiture."
 msgid "To play with it, press Fn and this button on the controller."
 msgstr "Pour jouer avec, appuie sur Fn et ce bouton de la manette."
 
-msgid "Create one first on a PlayStation 5 or with Sony’s app. RigsApp can then edit it."
-msgstr "Crée-en un d’abord sur une PlayStation 5 ou avec l’application de Sony : RigsApp pourra ensuite le modifier."
+msgid "Create one first on a PlayStation 5 or with Sony’s app. Rigsapp can then edit it."
+msgstr "Crée-en un d’abord sur une PlayStation 5 ou avec l’application de Sony : Rigsapp pourra ensuite le modifier."
 
 msgid "What you choose here goes in the first one."
 msgstr "Ce que tu choisis ici va dans le premier."
@@ -6095,11 +5366,11 @@ msgstr "{} sur 8"
 msgid "Movement"
 msgstr "Mouvement"
 
-msgid "RigsApp hasn’t been tested on this controller model yet. A copy of its settings is saved on this PC before your first change."
-msgstr "RigsApp n’a pas encore été essayé sur une manette de ce modèle : une copie de ses réglages est enregistrée sur ce PC avant ton premier changement."
+msgid "Rigsapp hasn’t been tested on this controller model yet. A copy of its settings is saved on this PC before your first change."
+msgstr "Rigsapp n’a pas encore été essayé sur une manette de ce modèle : une copie de ses réglages est enregistrée sur ce PC avant ton premier changement."
 
-msgid "RigsApp hasn’t been tested on this controller model yet. If something looks wrong, undo your changes."
-msgstr "RigsApp n’a pas encore été essayé sur une manette de ce modèle. Si quelque chose cloche, annule tes changements."
+msgid "Rigsapp hasn’t been tested on this controller model yet. If something looks wrong, undo your changes."
+msgstr "Rigsapp n’a pas encore été essayé sur une manette de ce modèle. Si quelque chose cloche, annule tes changements."
 
 msgctxt "shape"
 msgid "Square"
@@ -6241,23 +5512,8 @@ msgstr "Gouttes de pluie"
 msgid "Saved in its own memory, even on another computer."
 msgstr "Il garde cela dans sa propre mémoire, même sur un autre ordinateur."
 
-msgid "Open a program or website"
-msgstr "Ouvrir un programme"
-
-msgid "Keyboard shortcut"
-msgstr "Raccourci clavier"
-
-msgid "Apply a RigsApp profile"
-msgstr "Changer de profil"
-
 msgid "Mute the PC"
 msgstr "Couper le son du PC"
-
-msgid "A new folder"
-msgstr "Un nouveau dossier"
-
-msgid "Go to a page"
-msgstr "Aller à une page"
 
 msgid "Next page"
 msgstr "Page suivante"
@@ -6267,12 +5523,6 @@ msgstr "Page précédente"
 
 msgid "Leave folder"
 msgstr "Sortir du dossier"
-
-msgid "Change profile"
-msgstr "Changer de profil"
-
-msgid "Timer"
-msgstr "Minuteur"
 
 msgid "Brighter keys"
 msgstr "Touches plus claires"
@@ -6304,8 +5554,8 @@ msgstr "Macro {}"
 msgid "Voice: {}"
 msgstr "Voix : {}"
 
-msgid "RigsApp profile {}"
-msgstr "Profil RigsApp {}"
+msgid "Rigsapp profile {}"
+msgstr "Profil Rigsapp {}"
 
 msgid "Sound {}"
 msgstr "Son {}"
@@ -6351,12 +5601,6 @@ msgstr "‹ Sortir du dossier"
 
 msgid "Add a page"
 msgstr "Ajouter une page"
-
-msgid "PC"
-msgstr "PC"
-
-msgid "Deck"
-msgstr "Boîtier"
 
 msgid "Program, file or website address"
 msgstr "Programme, fichier ou adresse d’un site"
@@ -6406,33 +5650,14 @@ msgstr "Rien d’écrit"
 msgid "Text on the key"
 msgstr "Texte sur la touche"
 
-msgid "Mine"
-msgstr "La mienne"
-
-msgid "Icon"
-msgstr "Icône"
-
-msgctxt "picture"
-msgid "None"
-msgstr "Aucune"
-
-msgid "My own picture…"
-msgstr "Ma propre image…"
-
 msgid "No picture"
 msgstr "Sans image"
-
-msgid "PNG, JPEG or GIF, animated or not."
-msgstr "PNG, JPEG ou GIF, animé ou non."
 
 msgid "Background"
 msgstr "Fond"
 
 msgid "Text and icon"
 msgstr "Texte et icône"
-
-msgid "What it says"
-msgstr "Ce qui est écrit"
 
 msgid "Position"
 msgstr "Place"
@@ -6467,12 +5692,6 @@ msgstr "Appui long"
 msgid "Second press"
 msgstr "Second appui"
 
-msgid "Turn left"
-msgstr "Tourner à gauche"
-
-msgid "Turn right"
-msgstr "Tourner à droite"
-
 msgid "Touch its screen"
 msgstr "Toucher son écran"
 
@@ -6500,17 +5719,11 @@ msgstr "Glisse une touche sur une autre pour les échanger."
 msgid "Move up"
 msgstr "Monter"
 
-msgid "The deck shows the page you pick here. A key can open a page or a folder, and swiping the touch strip changes the page."
-msgstr "Le boîtier montre la page que tu choisis ici. Une touche peut ouvrir une page ou un dossier ; glisser le doigt sur un bandeau tactile change de page."
-
 msgid "Page name"
 msgstr "Nom de la page"
 
 msgid "Different keys while you’re in a game or program. Your everyday keys come back when you leave it."
 msgstr "D’autres touches tant qu’un jeu ou un programme est au premier plan. Celles de tous les jours reviennent quand tu le quittes."
-
-msgid "Add…"
-msgstr "Ajouter…"
 
 msgid "Name, for example the game’s"
 msgstr "Nom, par exemple celui du jeu"
@@ -6521,9 +5734,6 @@ msgstr "Partir de celui affiché"
 msgid "Start empty"
 msgstr "Commencer vide"
 
-msgid "“Every day” is what the deck shows the rest of the time."
-msgstr "« Tous les jours » est ce que le boîtier montre le reste du temps."
-
 msgid "Switches on with"
 msgstr "Vient tout seul avec"
 
@@ -6532,18 +5742,6 @@ msgstr "Rien pour l’instant : seule une touche, ou cette page, l’affiche."
 
 msgid "Delete this profile"
 msgstr "Supprimer ce profil"
-
-msgid "Go to sleep"
-msgstr "Se met en veille"
-
-msgid "After this long without pressing or typing anything. It also sleeps while the PC is locked."
-msgstr "Quand rien n’a été touché pendant ce temps. Il dort aussi quand le PC est verrouillé."
-
-msgid "After {} min"
-msgstr "Après {} min"
-
-msgid "Show the time while asleep"
-msgstr "Montrer l’heure en veille"
 
 msgid "Dimmed, instead of blank keys."
 msgstr "Peu lumineuse, au lieu de touches éteintes."
@@ -6561,17 +5759,8 @@ msgstr "Texte du petit écran"
 msgid "Light around the deck"
 msgstr "Lumière autour du boîtier"
 
-msgid "Stop using this deck"
-msgstr "Ne plus toucher à ce boîtier"
-
-msgid "RigsApp lets go of it and forgets its keys. Useful to go back to the maker’s app, for example."
-msgstr "RigsApp ne le pilote plus et oublie ses touches. Pour utiliser le logiciel de la marque, par exemple."
-
-msgid "Stop using it"
-msgstr "Le laisser"
-
-msgid "Set this deck with RigsApp"
-msgstr "Régler ce boîtier avec RigsApp"
+msgid "Set this deck with Rigsapp"
+msgstr "Régler ce boîtier avec Rigsapp"
 
 msgid "Start with a few keys"
 msgstr "Commencer avec quelques touches"
@@ -6579,29 +5768,17 @@ msgstr "Commencer avec quelques touches"
 msgid "Those keys: music, volume, microphone and the time. Change them however you like."
 msgstr "Ces quelques touches : musique, volume, micro et heure. Tu les changes comme tu veux."
 
-msgid "{0} keys, {1} dials"
-msgstr "{0} touches, {1} molettes"
-
 msgid "{} keys"
 msgstr "{} touches"
 
 msgid "Pages"
 msgstr "Pages"
 
-msgid "Only one"
-msgstr "Une seule"
-
 msgid "By game"
 msgstr "Par jeu"
 
-msgid "Same everywhere"
-msgstr "Pareil partout"
-
 msgid "The deck"
 msgstr "Le boîtier"
-
-msgid "Brightness {}%"
-msgstr "Luminosité {} %"
 
 msgid "Key deck"
 msgstr "Boîtier à touches"
@@ -6609,8 +5786,8 @@ msgstr "Boîtier à touches"
 msgid "Reading the deck…"
 msgstr "Lecture du boîtier…"
 
-msgid "{} is running and using the deck. Quit it so RigsApp can take over."
-msgstr "{} est en marche et utilise le boîtier : quitte-le pour que RigsApp puisse le piloter."
+msgid "{} is running and using the deck. Quit it so Rigsapp can take over."
+msgstr "{} est en marche et utilise le boîtier : quitte-le pour que Rigsapp puisse le piloter."
 
 msgid "The deck isn’t responding:"
 msgstr "Le boîtier ne répond pas :"
@@ -6867,9 +6044,6 @@ msgstr "Son propre effet"
 msgid "{} of {}"
 msgstr "{} sur {}"
 
-msgid "Share with a friend"
-msgstr "Partager avec un ami"
-
 msgid "Keyboard colors"
 msgstr "Couleurs du clavier"
 
@@ -6981,14 +6155,14 @@ msgstr "Abîmé"
 msgid "PC actions"
 msgstr "Actions du PC"
 
-msgid "This file is too large to be RigsApp settings."
-msgstr "Ce fichier est trop gros pour être des réglages de RigsApp."
+msgid "This file is too large to be Rigsapp settings."
+msgstr "Ce fichier est trop gros pour être des réglages de Rigsapp."
 
-msgid "This file doesn’t contain RigsApp settings, or it’s damaged."
-msgstr "Ce fichier ne contient pas de réglages de RigsApp, ou il est abîmé."
+msgid "This file doesn’t contain Rigsapp settings, or it’s damaged."
+msgstr "Ce fichier ne contient pas de réglages de Rigsapp, ou il est abîmé."
 
-msgid "This file comes from a newer version of RigsApp. Update yours, then open it again."
-msgstr "Ce fichier vient d’un RigsApp plus récent. Mets le tien à jour, puis rouvre-le."
+msgid "This file comes from a newer version of Rigsapp. Update yours, then open it again."
+msgstr "Ce fichier vient d’un Rigsapp plus récent. Mets le tien à jour, puis rouvre-le."
 
 msgid "This file couldn’t be read."
 msgstr "Ce fichier n’a pas pu être lu."
@@ -6996,8 +6170,8 @@ msgstr "Ce fichier n’a pas pu être lu."
 msgid "You don’t have any settings of your own to send yet."
 msgstr "Tu n’as pas encore de réglages à toi à envoyer."
 
-msgid "The RigsApp service isn’t responding. Try again in a moment."
-msgstr "Le service de RigsApp ne répond pas. Réessaie dans un instant."
+msgid "The Rigsapp service isn’t responding. Try again in a moment."
+msgstr "Le service de Rigsapp ne répond pas. Réessaie dans un instant."
 
 msgid "Your settings changed in the meantime. Check the list again, then add them."
 msgstr "Tes réglages ont changé entre-temps : regarde de nouveau la liste, puis ajoute-les."
@@ -7029,23 +6203,11 @@ msgstr "Laissé tel quel, parce que tu l’as changé ou qu’il sert encore : 
 msgid "Send my settings"
 msgstr "Envoyer mes réglages"
 
-msgid "One file with what you choose. No serial numbers, nothing about your PC’s folders."
-msgstr "Un fichier avec ce que tu choisis. Ni numéro de série, ni dossier de ton PC."
-
 msgid "Reading…"
 msgstr "Lecture…"
 
-msgid "Choose what to send…"
-msgstr "Choisir quoi envoyer…"
-
 msgid "A friend’s settings"
 msgstr "Réglages d’un ami"
-
-msgid "You see everything in the file before anything changes."
-msgstr "Tu vois tout ce que contient le fichier avant que quoi que ce soit change."
-
-msgid "Open their file…"
-msgstr "Ouvrir son fichier…"
 
 msgid "Remove 1 setting"
 msgstr "Retirer 1 réglage"
@@ -7110,9 +6272,6 @@ msgstr "Arrêter {}"
 msgid "Play {}"
 msgstr "Jouer {}"
 
-msgid "{}: already used"
-msgstr "{} : déjà utilisé"
-
 msgid "Set up {}"
 msgstr "Régler {}"
 
@@ -7148,9 +6307,6 @@ msgstr "L’essayer, pour moi seulement"
 
 msgid "Remove “{}”? Your original file stays where it is."
 msgstr "Retirer « {} » ? Ton fichier d’origine reste où il est."
-
-msgid "Your sounds, in your microphone"
-msgstr "Tes sons, dans ton micro"
 
 msgid "Stop everything"
 msgstr "Tout arrêter"
@@ -7203,8 +6359,8 @@ msgstr "Ton micro ne tourne pas : il n’y a que toi qui entends les sons."
 msgid "That didn’t work: {}"
 msgstr "Ça n’a pas marché : {}"
 
-msgid "No sounds yet. Add an MP3, a WAV or even a video, or drop the file here. RigsApp keeps a copy of the sound, 3 minutes max."
-msgstr "Aucun son pour l’instant. Ajoute un MP3, un WAV ou même une vidéo, ou dépose le fichier ici : RigsApp garde une copie du son, 3 minutes au plus."
+msgid "No sounds yet. Add an MP3, a WAV or even a video, or drop the file here. Rigsapp keeps a copy of the sound, 3 minutes max."
+msgstr "Aucun son pour l’instant. Ajoute un MP3, un WAV ou même une vidéo, ou dépose le fichier ici : Rigsapp garde une copie du son, 3 minutes au plus."
 
 msgid "Hear them in my headset too"
 msgstr "Les entendre aussi dans mon casque"
@@ -7212,11 +6368,8 @@ msgstr "Les entendre aussi dans mon casque"
 msgid "If you share your whole screen with sound, others may hear them twice. Turn this off, or share a single window."
 msgstr "Si tu partages tout ton écran avec le son, les autres peuvent les entendre deux fois : éteins ceci, ou partage une seule fenêtre."
 
-msgid "Shortcut to stop everything"
-msgstr "Raccourci pour tout arrêter"
-
 msgid "Soundboard"
-msgstr "Mes sons"
+msgstr "Sons"
 
 msgid "Playing"
 msgstr "En cours"
@@ -7248,9 +6401,6 @@ msgstr "Dans ton micro, pour tout le monde. Un second appui arrête le son."
 msgid "Add a sound first, on the Microphone page, in “Soundboard”."
 msgstr "Ajoute d’abord un son, sur la page Micro, dans « Mes sons »."
 
-msgid "Play a sound file"
-msgstr "Jouer un fichier son"
-
 msgid "My sound {}"
 msgstr "Mon son {}"
 
@@ -7265,28 +6415,22 @@ msgid_plural "{n} sounds"
 msgstr[0] "{n} son"
 msgstr[1] "{n} sons"
 
-msgid "One click and everyone hears it."
-msgstr "Un clic, et tout le monde l’entend avec ta voix."
-
 msgid "Can’t they hear anything?"
 msgstr "On ne les entend pas ?"
 
 msgid "In the program you’re talking in (a call, a game, a stream), open the sound settings and choose “CABLE Output” as the microphone."
 msgstr "Dans le programme où tu parles (appel, jeu, stream), ouvre ses réglages audio et choisis « CABLE Output » comme micro."
 
-msgid "For all my sounds"
-msgstr "Pour tous mes sons"
-
 msgid "Drag a sound to move it."
 msgstr "Fais glisser un son pour le déplacer."
 
-msgid "Welcome to RigsApp"
-msgstr "Bienvenue dans RigsApp"
+msgid "Welcome to Rigsapp"
+msgstr "Bienvenue dans Rigsapp"
 
 msgid "Looking for your devices…"
 msgstr "Recherche de ce qui est branché…"
 
-msgid "Nothing RigsApp can control is plugged in yet. Plug in a mouse, keyboard or headset and it shows up here."
+msgid "Nothing Rigsapp can control is plugged in yet. Plug in a mouse, keyboard or headset and it shows up here."
 msgstr "Rien de réglable n’est branché pour l’instant. Branche une souris, un clavier ou un casque : il apparaît ici tout seul."
 
 msgid "Here’s what’s plugged into your PC. One app is all you need."
@@ -7295,14 +6439,8 @@ msgstr "Voici ce qui est branché à ton PC. Une seule application suffit pour t
 msgid "Choose your background"
 msgstr "Choisis ton fond"
 
-msgid "It’s behind every page of RigsApp. You can change it anytime in Settings."
-msgstr "Il reste derrière toutes les pages de RigsApp. Tu peux en changer quand tu veux dans les Réglages."
-
-msgid "A few settings to get started"
-msgstr "Quelques réglages pour commencer"
-
-msgid "Turn on whatever you like, or nothing at all. You can set up the rest later by clicking a device on the home page."
-msgstr "Active ce qui te plaît, ou rien du tout. Le reste se règle plus tard, en cliquant sur un appareil dans l’accueil."
+msgid "It’s behind every page of Rigsapp. You can change it anytime in Settings."
+msgstr "Il reste derrière toutes les pages de Rigsapp. Tu peux en changer quand tu veux dans les Réglages."
 
 msgid "A clearer voice"
 msgstr "Une voix plus claire"
@@ -7334,31 +6472,13 @@ msgid "Lights"
 msgstr "Lumières"
 
 msgid "The same light everywhere"
-msgstr "La même lumière partout"
+msgstr "Partout la même lumière"
 
 msgid "The lights couldn’t be changed:"
 msgstr "Les lumières n’ont pas pu être modifiées :"
 
 msgid "It matches your other devices. Change its light here and it stops following them."
 msgstr "Il a la même lumière que tes autres appareils. Si tu la changes ici, il ne les suit plus."
-
-msgid "Keeps its own light"
-msgstr "Garde sa propre lumière"
-
-msgid "Stays static"
-msgstr "Reste fixe"
-
-msgid "Breathes instead"
-msgstr "Respire à la place"
-
-msgid "One color at a time"
-msgstr "Une couleur à la fois"
-
-msgid "Leave it out"
-msgstr "Le laisser de côté"
-
-msgid "Light it too"
-msgstr "L’éclairer aussi"
 
 msgid "{}: may keep its last color until you turn the PC off."
 msgstr "{} : peut garder sa dernière couleur jusqu’à l’arrêt du PC."
@@ -7369,17 +6489,8 @@ msgstr "{} : ne suit que le programme qui règle ses ventilateurs. Choisis une 
 msgid "{}: keeps its own light, because it would save every change permanently."
 msgstr "{} : garde sa lumière, il enregistrerait chaque changement pour de bon."
 
-msgid "Nothing is saved in your devices. Each one gets its own light back when you turn this off or quit RigsApp."
-msgstr "Rien n’est enregistré dans tes appareils : chacun retrouve sa lumière quand tu éteins ce réglage ou que tu quittes RigsApp."
-
-msgid "You’re playing"
-msgstr "Tu joues"
-
-msgid "It dozes off"
-msgstr "Elle somnole"
-
-msgid "It’s asleep"
-msgstr "Elle dort"
+msgid "Nothing is saved in your devices. Each one gets its own light back when you turn this off or quit Rigsapp."
+msgstr "Rien n’est enregistré dans tes appareils : chacun retrouve sa lumière quand tu éteins ce réglage ou que tu quittes Rigsapp."
 
 msgid "Internet"
 msgstr "Internet"
@@ -7387,14 +6498,11 @@ msgstr "Internet"
 msgid "Program"
 msgstr "Programme"
 
-msgid "Across the whole screen"
-msgstr "Tout l’écran d’un coup"
+msgid "Across the whole screen, when the mouse moves 2.5 cm"
+msgstr "Tout l’écran d’un coup, quand la souris avance de 2,5 cm"
 
-msgid "{} pixels on the screen"
-msgstr "{} pixels à l’écran"
-
-msgid "when the mouse moves 2.5 cm (1 inch)"
-msgstr "quand la souris avance de 2,5 cm"
+msgid "{} pixels on the screen, when the mouse moves 2.5 cm"
+msgstr "{} pixels à l’écran, quand la souris avance de 2,5 cm"
 
 msgid "Higher: faster response."
 msgstr "Plus haut : elle répond plus vite."
@@ -7412,56 +6520,23 @@ msgstr "Les DPI et l’éclairage, jusqu’au prochain débranchement."
 msgid "Your mouse as it was, saved on this PC."
 msgstr "Ta souris telle qu’elle était, gardée sur ce PC."
 
-msgid "Windows settings: they apply to every device, even without RigsApp."
-msgstr "Réglages de Windows : pour tous les appareils, même sans RigsApp."
-
-msgid "Acceleration (off for most games)"
-msgstr "Accélération (à couper pour la plupart des jeux)"
+msgid "Windows settings: they apply to every device, even without Rigsapp."
+msgstr "Réglages de Windows : pour tous les appareils, même sans Rigsapp."
 
 msgid "Scroll one page at a time"
-msgstr "La molette défile par pages entières"
+msgstr "Défiler par pages entières"
 
 msgid "Lines per notch"
-msgstr "Lignes à chaque cran"
+msgstr "Lignes par cran"
 
 msgid "Characters per sideways push"
-msgstr "Lettres à chaque coup de côté"
-
-msgid "Double-click time"
-msgstr "Temps pour double-cliquer"
+msgstr "Lettres par côté"
 
 msgid "As it came"
 msgstr "Comme d’origine"
 
-msgid "Program, macro"
-msgstr "Programme, macro"
-
-msgid "On each key: its depth in millimeters, R for quick release, 2 for a second action. Warm: a light touch; blue: a deeper press."
-msgstr "Sur chaque touche : sa profondeur en millimètres, R avec le relâchement rapide, 2 avec une seconde action. Chaud : à peine effleurée ; bleu : enfoncée plus loin."
-
-msgid "What the keyboard does without RigsApp, on another PC or a console. Choose where to save your everyday settings."
-msgstr "Ce que fait le clavier sans RigsApp, sur un autre PC ou une console. Choisis où ranger tes réglages de tous les jours."
-
-msgid "What the keyboard does without RigsApp, on another PC or a console. Choose where to save the settings for {}."
-msgstr "Ce que fait le clavier sans RigsApp, sur un autre PC ou une console. Choisis où ranger les réglages de {}."
-
-msgid "You’re listening"
-msgstr "Tu écoutes"
-
-msgid "{} min of silence"
-msgstr "{} min sans son"
-
-msgid "Still on"
-msgstr "Toujours allumé"
-
-msgid "Turned off"
-msgstr "Éteint"
-
 msgid "Language"
 msgstr "Langue"
-
-msgid "Of the window, the menu next to the clock and the notifications."
-msgstr "Celle de la fenêtre, du menu près de l’horloge et des notifications."
 
 msgid "Same as Windows"
 msgstr "Comme Windows"
@@ -7469,14 +6544,11 @@ msgstr "Comme Windows"
 msgid "Couldn’t save the language."
 msgstr "La langue n’a pas pu être enregistrée."
 
-msgid "The colors inside your PC"
-msgstr "Les couleurs dans ton PC"
-
 msgid "Can’t be changed"
 msgstr "Ne se règle pas"
 
-msgid "RigsApp can’t change these lights"
-msgstr "RigsApp ne peut pas changer ces lumières"
+msgid "Rigsapp can’t change these lights"
+msgstr "Rigsapp ne peut pas changer ces lumières"
 
 msgid "The part of your motherboard that controls them doesn’t answer. Everything keeps its original lighting."
 msgstr "La partie de ta carte mère qui les commande ne répond pas. Tout garde sa lumière d’origine."
@@ -7493,14 +6565,14 @@ msgstr "Réglé par {}"
 msgid "Did the lights change?"
 msgstr "Les lumières ont-elles changé ?"
 
-msgid "RigsApp can’t see them from here."
-msgstr "RigsApp ne peut pas les voir d’ici."
+msgid "Rigsapp can’t see them from here."
+msgstr "Rigsapp ne peut pas les voir d’ici."
 
 msgid "Yes"
 msgstr "Oui"
 
-msgid "These lights don’t react to RigsApp"
-msgstr "Ces lumières ne réagissent pas à RigsApp"
+msgid "These lights don’t react to Rigsapp"
+msgstr "Ces lumières ne réagissent pas à Rigsapp"
 
 msgid "This motherboard has no lights of its own: it only controls what’s plugged into its LED sockets."
 msgstr "Cette carte mère n’a pas de lumière à elle : elle ne commande que ce qui est branché sur ses prises LED."
@@ -7514,17 +6586,17 @@ msgstr "Les tiennes sont sûrement branchées ailleurs, par exemple sur un boît
 msgid "{} refuses this light"
 msgstr "{} refuse cette lumière"
 
-msgid "Nothing will change for now. RigsApp keeps trying on its own."
-msgstr "Rien ne changera pour l’instant. RigsApp réessaie tout seul."
+msgid "Nothing will change for now. Rigsapp keeps trying on its own."
+msgstr "Rien ne changera pour l’instant. Rigsapp réessaie tout seul."
 
 msgid "{} already controls these lights"
 msgstr "{} règle déjà ces lumières"
 
-msgid "Quit it completely, including its icon near the clock. RigsApp then takes them back by itself."
-msgstr "Quitte-le complètement, y compris son icône près de l’horloge. RigsApp les reprend ensuite tout seul."
+msgid "Quit it completely, including its icon near the clock. Rigsapp then takes them back by itself."
+msgstr "Quitte-le complètement, y compris son icône près de l’horloge. Rigsapp les reprend ensuite tout seul."
 
-msgid "{}: has no lights of its own. RigsApp sets what’s plugged into its LED sockets."
-msgstr "{} : n’a pas de lumière à elle. RigsApp règle ce qui est branché sur ses prises LED."
+msgid "{}: has no lights of its own. Rigsapp sets what’s plugged into its LED sockets."
+msgstr "{} : n’a pas de lumière à elle. Rigsapp règle ce qui est branché sur ses prises LED."
 
 msgid "Waiting for its fans"
 msgstr "Attend ses ventilateurs"
@@ -7532,17 +6604,8 @@ msgstr "Attend ses ventilateurs"
 msgid "Its original lighting"
 msgstr "Sa lumière d’origine"
 
-msgid "Motherboard and what’s plugged into it"
-msgstr "Carte mère et ce qui y est branché"
-
 msgid "Update the motherboard lighting helper"
 msgstr "L’éclairage de la carte mère a une mise à jour"
-
-msgid "Light up what’s plugged into the motherboard"
-msgstr "Allumer ce qui est branché sur la carte mère"
-
-msgid "Windows will ask you once. RigsApp adds a small program and PawnIO, a free signed driver it needs to talk to the motherboard. You can remove them from Fans."
-msgstr "Windows te demande une fois. RigsApp ajoute un petit programme et PawnIO, un pilote gratuit et signé, nécessaire pour parler à la carte mère. Tu peux les retirer dans Ventilateurs."
 
 msgid "Valorant and FACEIT may refuse to start while this driver is installed. League of Legends started fine with it when we tried."
 msgstr "Valorant et FACEIT peuvent refuser de se lancer tant que ce pilote est là. League of Legends s’est lancé avec pendant notre essai."
@@ -7550,21 +6613,15 @@ msgstr "Valorant et FACEIT peuvent refuser de se lancer tant que ce pilote est l
 msgid "Restore its original lighting"
 msgstr "Remettre la lumière d’origine"
 
-msgid "Nothing is saved in your PC’s parts. Each one gets its original lighting back when you quit RigsApp."
-msgstr "Rien n’est enregistré dans ton PC : chaque élément retrouve sa lumière quand tu quittes RigsApp."
+msgid "Nothing is saved in your PC’s parts. Each one gets its original lighting back when you quit Rigsapp."
+msgstr "Rien n’est enregistré dans ton PC : chaque élément retrouve sa lumière quand tu quittes Rigsapp."
 
 msgctxt "lights"
 msgid "Off"
 msgstr "Éteint"
 
-msgid "How your voice sounds."
-msgstr "La voix de ton micro."
-
-msgid "Connecting to the RigsApp service…"
-msgstr "Connexion au service RigsApp…"
-
-msgid "Supplied by Windows"
-msgstr "Fourni par Windows"
+msgid "Connecting to the Rigsapp service…"
+msgstr "Connexion au service Rigsapp…"
 
 msgid "How the keys answer"
 msgstr "Comment elles réagissent"
@@ -7572,29 +6629,14 @@ msgstr "Comment elles réagissent"
 msgid "DPI, polling rate"
 msgstr "DPI, fréquence"
 
-msgid "Response, scrolling"
-msgstr "Réaction, défilement"
-
 msgid "What I hear"
 msgstr "Ce que j’entends"
 
 msgid "What others hear"
-msgstr "Ce qu’on entend de moi"
-
-msgid "Each device’s volume"
-msgstr "Volume par appareil"
-
-msgid "Hear it twice"
-msgstr "Double écoute"
+msgstr "Ce que les autres entendent"
 
 msgid "On two outputs"
 msgstr "Sur deux sorties"
-
-msgid "Move an app"
-msgstr "Déplacer une appli"
-
-msgid "To another output"
-msgstr "Vers une autre sortie"
 
 msgid "Update anyway"
 msgstr "Mettre à jour quand même"
@@ -7611,14 +6653,11 @@ msgstr "Détails"
 msgid "Hide details"
 msgstr "Masquer les détails"
 
-msgid "{} effects"
-msgstr "{} effets"
-
 msgid "Find a setting…"
 msgstr "Chercher un réglage…"
 
-msgid "Find a setting (Ctrl+F)"
-msgstr "Chercher un réglage (Ctrl+F)"
+msgid "Find a setting (Ctrl+K)"
+msgstr "Chercher un réglage (Ctrl+K)"
 
 msgid "For example: brightness, DPI, sleep, noise."
 msgstr "Par exemple : luminosité, DPI, veille, bruit."
@@ -7626,26 +6665,8 @@ msgstr "Par exemple : luminosité, DPI, veille, bruit."
 msgid "Nothing here by that name."
 msgstr "Rien à ce nom ici."
 
-msgid "My devices"
-msgstr "Mes appareils"
-
-msgid "In my PC"
-msgstr "Dans mon PC"
-
-msgid "Each its own"
-msgstr "Chacun la sienne"
-
-msgid "Click a device to leave it out."
-msgstr "Clique sur un appareil pour le laisser de côté."
-
 msgid "{}: turn its lights on once in “In my PC”."
 msgstr "{} : allume-le une fois dans « Dans mon PC »."
-
-msgid "Click a part to change only that one."
-msgstr "Clique sur un élément pour ne régler que lui."
-
-msgid "Same as your devices"
-msgstr "Comme tes appareils"
 
 msgid "Other PC lights"
 msgstr "Autres lumières"
@@ -7671,8 +6692,8 @@ msgstr "De tous tes réglages"
 msgid "Go back to your settings of {}?"
 msgstr "Revenir à tes réglages du {} ?"
 
-msgid "Have a look before you send it: it holds the versions, your devices and what RigsApp wrote in its logs."
-msgstr "Regarde-le avant de l’envoyer : il contient les versions, tes périphériques et ce que RigsApp a écrit dans ses journaux."
+msgid "Have a look before you send it: it holds the versions, your devices and what Rigsapp wrote in its logs."
+msgstr "Regarde-le avant de l’envoyer : il contient les versions, tes périphériques et ce que Rigsapp a écrit dans ses journaux."
 
 msgid "Health"
 msgstr "Santé"
@@ -7680,11 +6701,8 @@ msgstr "Santé"
 msgid "Measuring the processor…"
 msgstr "Mesure du processeur…"
 
-msgid "No copy yet: the first one is made a minute or two after RigsApp starts."
-msgstr "Pas encore de copie : la première se fait une minute ou deux après le démarrage de RigsApp."
-
-msgid "One file to send to whoever helps you, without your name or any serial numbers. It stays on this PC until you send it."
-msgstr "Un seul fichier à envoyer à qui t’aide, sans ton nom ni aucun numéro de série. Il reste sur ce PC tant que tu ne l’envoies pas."
+msgid "No copy yet: the first one is made a minute or two after Rigsapp starts."
+msgstr "Pas encore de copie : la première se fait une minute ou deux après le démarrage de Rigsapp."
 
 msgid "Profiles, voices, macros: they belong to your Windows account."
 msgstr "Profils, voix, macros : ils sont liés à ton compte Windows."
@@ -7698,11 +6716,11 @@ msgstr "Remise en place…"
 msgid "Read it"
 msgstr "Le lire"
 
-msgid "RigsApp copies all your settings once a week and before each update. Your sounds aren’t copied: they never change."
-msgstr "RigsApp copie tous tes réglages une fois par semaine et avant chaque mise à jour. Tes sons ne sont pas copiés : ils ne changent jamais."
+msgid "Rigsapp copies all your settings once a week and before each update. Your sounds aren’t copied: they never change."
+msgstr "Rigsapp copie tous tes réglages une fois par semaine et avant chaque mise à jour. Tes sons ne sont pas copiés : ils ne changent jamais."
 
-msgid "RigsApp went on with the last good version and kept the damaged files. If something is missing, put a copy of your settings back."
-msgstr "RigsApp a repris la dernière bonne version et a gardé les fichiers abîmés. S’il te manque quelque chose, remets une copie de tes réglages."
+msgid "Rigsapp went on with the last good version and kept the damaged files. If something is missing, put a copy of your settings back."
+msgstr "Rigsapp a repris la dernière bonne version et a gardé les fichiers abîmés. S’il te manque quelque chose, remets une copie de tes réglages."
 
 msgid "Show the files"
 msgstr "Voir les fichiers"
@@ -7713,11 +6731,11 @@ msgstr "Certains réglages n’ont pas pu être lus"
 msgid "Those you created to get help."
 msgstr "Ceux que tu as créés pour te faire aider."
 
-msgid "Today’s settings are copied first, so you can change your mind. RigsApp closes, then opens again. Your voice cuts out for a few seconds."
-msgstr "Tes réglages d’aujourd’hui sont copiés avant, tu pourras donc changer d’avis. RigsApp se ferme puis se rouvre. Ta voix se coupe quelques secondes."
+msgid "Today’s settings are copied first, so you can change your mind. Rigsapp closes, then opens again. Your voice cuts out for a few seconds."
+msgstr "Tes réglages d’aujourd’hui sont copiés avant, tu pourras donc changer d’avis. Rigsapp se ferme puis se rouvre. Ta voix se coupe quelques secondes."
 
-msgid "What your devices held before RigsApp changed it. They stay on this PC."
-msgstr "Ce que tes périphériques contenaient avant que RigsApp y touche. Elles restent sur ce PC."
+msgid "What your devices held before Rigsapp changed it. They stay on this PC."
+msgstr "Ce que tes périphériques contenaient avant que Rigsapp y touche. Elles restent sur ce PC."
 
 msgid "Windows gives no figures right now."
 msgstr "Windows ne donne aucune mesure pour l’instant."
@@ -7753,96 +6771,38 @@ msgstr "Ignorer les petits mouvements"
 msgid "Fully pushed from"
 msgstr "À fond à partir de"
 
-msgid "the game sees nothing"
-msgstr "le jeu ne voit rien"
-
-msgid "the game follows your thumb"
-msgstr "le jeu suit ton doigt"
-
 msgid "Shape of the ignored part"
 msgstr "Forme de la partie ignorée"
 
 msgid "Round"
 msgstr "Ronde"
 
-msgid "Shape, triggers"
-msgstr "Forme, gâchettes"
-
 msgid "Works with every game"
 msgstr "Marche avec tous les jeux"
 
 msgid "Games show × ○ □ △"
-msgstr "Les jeux montrent × ○ □ △"
+msgstr "Avec × ○ □ △"
 
 msgid "For a game without controller support"
 msgstr "Pour un jeu sans manette"
 
-msgctxt "controller"
-msgid "Back"
-msgstr "Dessous"
-
-msgid "Touchpad, back"
-msgstr "Pavé, dessous"
-
 msgid "My games see"
 msgstr "Mes jeux voient"
-
-msgid "An Xbox"
-msgstr "Une Xbox"
-
-msgid "A PlayStation"
-msgstr "Une PlayStation"
-
-msgid "A keyboard"
-msgstr "Un clavier"
 
 msgid "Wireless"
 msgstr "Sans fil"
 
-msgid "Done by RigsApp while it runs."
-msgstr "Fait par RigsApp, tant qu’il tourne."
-
-msgid "The controller keeps these, even on another PC."
-msgstr "Elle garde ces réglages, même branchée ailleurs."
-
 msgid "In the controller"
 msgstr "Dans la manette"
 
-msgid "Lights, vibration"
-msgstr "Lumières, vibrations"
-
 msgid "In my games"
 msgstr "Dans mes jeux"
-
-msgid "When you press it"
-msgstr "Appuyer dessus"
-
-msgid "It does nothing. It can do the same as:"
-msgstr "Il ne fait rien. Il peut faire la même chose que :"
-
-msgid "It does its usual job. It can do the same as:"
-msgstr "Il fait son travail habituel. Il peut faire la même chose que :"
-
-msgid "It does the same as:"
-msgstr "Il fait la même chose que :"
-
-msgid "Its other buttons"
-msgstr "Ses autres boutons"
 
 msgid "Left side"
 msgstr "Côté gauche"
 
 msgid "Right side"
 msgstr "Côté droit"
-
-msgid "Each side its own"
-msgstr "Côtés différents"
-
-msgid "{}% ignored"
-msgstr "{} % ignorés"
-
-msgid "From {}%"
-msgstr "Dès {} %"
 
 msgid "It can’t say how it is set: what you haven’t changed is shown as on a new one. A game may change it while you play."
 msgstr "Elle ne dit pas comment elle est réglée : ce que tu n’as pas changé est montré comme sur une neuve. Un jeu peut le changer pendant que tu joues."
@@ -7909,27 +6869,17 @@ msgstr "Si le pavé tactile ou les mouvements ne font rien en Bluetooth, branche
 msgid "“…” button"
 msgstr "Bouton « … »"
 
-msgctxt "controller"
-msgid "Connected"
-msgstr "Branchée"
+msgid "Install Rigsapp"
+msgstr "Installer Rigsapp"
 
-msgid "With a button"
-msgstr "Avec un bouton"
+msgid "Update Rigsapp"
+msgstr "Mettre à jour Rigsapp"
 
-msgid "Done by RigsApp, for all your controllers."
-msgstr "Fait par RigsApp, pour toutes tes manettes."
+msgid "Reinstall Rigsapp"
+msgstr "Réinstaller Rigsapp"
 
-msgid "Install RigsApp"
-msgstr "Installer RigsApp"
-
-msgid "Update RigsApp"
-msgstr "Mettre à jour RigsApp"
-
-msgid "Reinstall RigsApp"
-msgstr "Réinstaller RigsApp"
-
-msgid "RigsApp wasn’t installed"
-msgstr "RigsApp n’a pas été installé"
+msgid "Rigsapp wasn’t installed"
+msgstr "Rigsapp n’a pas été installé"
 
 msgid "Version {}. Nothing else to download."
 msgstr "Version {}. Rien à télécharger de plus."
@@ -7937,11 +6887,11 @@ msgstr "Version {}. Rien à télécharger de plus."
 msgid "Version {} replaces {}."
 msgstr "La version {} remplace la {}."
 
-msgid "Close any other copy of RigsApp, then run this file again."
-msgstr "Ferme les autres copies de RigsApp, puis relance ce fichier."
+msgid "Close any other copy of Rigsapp, then run this file again."
+msgstr "Ferme les autres copies de Rigsapp, puis relance ce fichier."
 
-msgid "So your friends hear the voice set in RigsApp. Windows will ask for your permission."
-msgstr "Pour que tes amis entendent la voix réglée par RigsApp. Windows te demandera ton accord."
+msgid "So your friends hear the voice set in Rigsapp. Windows will ask for your permission."
+msgstr "Pour que tes amis entendent la voix réglée par Rigsapp. Windows te demandera ton accord."
 
 msgid "Your settings are there as soon as the PC is on."
 msgstr "Tes réglages sont là dès l’allumage du PC."
@@ -7964,9 +6914,6 @@ msgstr "Copie des fichiers…"
 msgid "Installing the virtual microphone: accept what Windows asks."
 msgstr "Installation du micro virtuel : accepte ce que Windows demande."
 
-msgid "Starting RigsApp…"
-msgstr "Démarrage de RigsApp…"
-
 msgid "Reinstall"
 msgstr "Réinstaller"
 
@@ -7986,75 +6933,42 @@ msgstr "PNG, JPEG ou GIF animé, réduit à 128 × 40 points noirs ou blancs. De
 msgid "Accept the Windows prompt, it only asks once. The test takes about 30 seconds. If a program was filming, turn its camera off and on again afterwards."
 msgstr "Accepte la demande de Windows, posée une seule fois. L’essai prend environ 30 secondes. Si un programme filmait, coupe puis rallume sa caméra après."
 
-msgid "Each key takes the color of its part of the screen. RigsApp keeps no images. Some full-screen games and protected videos stay black."
-msgstr "Chaque touche prend la couleur de sa partie de l’écran. RigsApp ne garde aucune image. Certains jeux en plein écran et vidéos protégées restent noirs."
+msgid "Each key takes the color of its part of the screen. Rigsapp keeps no images. Some full-screen games and protected videos stay black."
+msgstr "Chaque touche prend la couleur de sa partie de l’écran. Rigsapp ne garde aucune image. Certains jeux en plein écran et vidéos protégées restent noirs."
 
-msgid "This keyboard can’t report its settings: it’s shown as new. A change may reset what you set in the maker’s app, and RigsApp can’t keep a copy."
+msgid "This keyboard can’t report its settings: it’s shown as new. A change may reset what you set in the maker’s app, and Rigsapp can’t keep a copy."
 msgstr "Ce clavier ne dit pas ses réglages : il est montré comme neuf. Un changement peut effacer ce que tu as réglé dans le logiciel de la marque, sans copie possible."
 
-msgid "What the keyboard does without RigsApp, on another PC or a console. Its keys and competition mode always come from here, its lighting only when RigsApp is closed."
-msgstr "Ce que le clavier fait sans RigsApp, sur un autre PC ou une console. Touches et mode compétition viennent toujours d’ici, l’éclairage seulement quand RigsApp est fermé."
+msgid "What the keyboard does without Rigsapp, on another PC or a console. Its keys and competition mode always come from here, its lighting only when Rigsapp is closed."
+msgstr "Ce que le clavier fait sans Rigsapp, sur un autre PC ou une console. Touches et mode compétition viennent toujours d’ici, l’éclairage seulement quand Rigsapp est fermé."
 
-msgid "RigsApp isn’t touching it for now. Once you start, its keys show what you put there while RigsApp runs. Unplug it and it’s back to how it was."
-msgstr "RigsApp n’y touche pas pour l’instant. Une fois commencé, ses touches montrent ce que tu y mets tant que RigsApp tourne. Débranché, il redevient comme avant."
+msgid "Rigsapp isn’t touching it for now. Once you start, its keys show what you put there while Rigsapp runs. Unplug it and it’s back to how it was."
+msgstr "Rigsapp n’y touche pas pour l’instant. Une fois commencé, ses touches montrent ce que tu y mets tant que Rigsapp tourne. Débranché, il redevient comme avant."
 
 msgid "Valorant and FACEIT may refuse to start with this driver. If you play them, choose the graphics card only. League of Legends worked in our test."
 msgstr "Valorant et FACEIT peuvent refuser de se lancer avec ce pilote. Si tu y joues, choisis la carte graphique seulement. League of Legends a marché à notre essai."
 
-msgid "Forgotten when it turns off: RigsApp gives them back."
-msgstr "Oubliés quand elle s’éteint : RigsApp les lui redonne."
-
-msgid "The game’s own touchpad"
-msgstr "Celle du jeu"
-
 msgid "Or click some of its keys."
 msgstr "Ou clique sur des touches."
-
-msgid "Turn off"
-msgstr "Éteindre"
 
 msgctxt "lamp"
 msgid "White"
 msgstr "Blanc"
 
-msgid "All the lamps"
-msgstr "Toutes les lampes"
-
 msgid "Set all the lamps"
 msgstr "Régler toutes les lampes"
 
-msgid "The lamp’s own effects"
-msgstr "Les effets de la lampe"
+msgid "{} no longer lets Rigsapp in."
+msgstr "{} ne laisse plus entrer Rigsapp."
 
-msgid "The lamps’ own effects"
-msgstr "Les effets des lampes"
-
-msgid "The lamp plays it by itself, even with RigsApp closed."
-msgstr "La lampe le joue toute seule, même RigsApp fermé."
-
-msgid "{} no longer lets RigsApp in."
-msgstr "{} ne laisse plus entrer RigsApp."
-
-msgid "Another device answers in place of {}. RigsApp doesn’t talk to it."
-msgstr "Un autre appareil répond à la place de {}. RigsApp ne lui parle pas."
+msgid "Another device answers in place of {}. Rigsapp doesn’t talk to it."
+msgstr "Un autre appareil répond à la place de {}. Rigsapp ne lui parle pas."
 
 msgid "{} doesn’t answer. Check that it’s plugged in and on the same network as this PC."
 msgstr "{} ne répond pas. Vérifie qu’il est branché, et sur le même réseau que ce PC."
 
 msgid "Link it again"
 msgstr "Relier à nouveau"
-
-msgctxt "lamp"
-msgid "Tint"
-msgstr "Teinte"
-
-msgctxt "lamp effect"
-msgid "None"
-msgstr "Aucun"
-
-msgctxt "lamp"
-msgid "Turn on"
-msgstr "Allumer"
 
 msgid "Your Hue lamps can move more smoothly"
 msgstr "Tes lampes Hue peuvent avoir des effets plus fluides"
@@ -8064,12 +6978,6 @@ msgstr "Relie ton pont une dernière fois : tu appuieras sur son gros bouton ro
 
 msgid "Same as my devices"
 msgstr "Comme mes appareils"
-
-msgid "Your lamps show the same effect as your devices, at the same time. Click a lamp to leave it out."
-msgstr "Tes lampes font le même effet que tes appareils, en même temps. Clique sur une lampe pour la laisser de côté."
-
-msgid "Or set your lamps here, together or one by one."
-msgstr "Sinon, règle tes lampes ici, ensemble ou une par une."
 
 msgid "Room"
 msgstr "Pièce"
@@ -8083,17 +6991,8 @@ msgstr "Tout allumer"
 msgid "No lamp yet: add yours in their maker’s app first, they show up here by themselves."
 msgstr "Aucune lampe pour l’instant : ajoute d’abord les tiennes dans l’application de la marque, elles apparaissent ici toutes seules."
 
-msgid "Scenes from your Hue app"
-msgstr "Ambiances de ton application Hue"
-
-msgid "Choose a scene"
-msgstr "Choisis une ambiance"
-
-msgid "Add lamps"
-msgstr "Ajouter des lampes"
-
-msgid "A color stays, even with RigsApp closed. An effect stops with it."
-msgstr "Une couleur reste, même RigsApp fermé. Un effet s’arrête avec lui."
+msgid "A color stays, even with Rigsapp closed. An effect stops with it."
+msgstr "Une couleur reste, même Rigsapp fermé. Un effet s’arrête avec lui."
 
 msgid "Philips Hue Bridge found"
 msgstr "Pont Philips Hue trouvé"
@@ -8107,8 +7006,8 @@ msgstr "Appuie sur le gros bouton rond"
 msgid "Hold its power button for 7 seconds"
 msgstr "Garde son bouton d’allumage appuyé 7 secondes"
 
-msgid "That’s how you give your OK. Just once: RigsApp remembers it."
-msgstr "C’est ta façon de donner ton accord. Une seule fois : RigsApp s’en souvient."
+msgid "That’s how you give your OK. Just once: Rigsapp remembers it."
+msgstr "C’est ta façon de donner ton accord. Une seule fois : Rigsapp s’en souvient."
 
 msgid "{n} second left"
 msgid_plural "{n} seconds left"
@@ -8368,8 +7267,8 @@ msgstr "Relier"
 msgid "Already linked"
 msgstr "Déjà reliés"
 
-msgid "No longer lets RigsApp in"
-msgstr "Ne laisse plus entrer RigsApp"
+msgid "No longer lets Rigsapp in"
+msgstr "Ne laisse plus entrer Rigsapp"
 
 msgid "Doesn’t answer"
 msgstr "Ne répond pas"
@@ -8401,28 +7300,8 @@ msgstr "Adresse du pont"
 msgid "Back to my lamps"
 msgstr "Revenir à mes lampes"
 
-msgid "RigsApp only searches your network when you ask."
-msgstr "RigsApp ne cherche sur ton réseau que quand tu le demandes."
-
-msgid "In my room"
-msgstr "Dans ma pièce"
-
-msgid "To link"
-msgstr "À relier"
-
-msgid "{n} of {} on"
-msgid_plural "{n} of {} on"
-msgstr[0] "{n} allumée sur {}"
-msgstr[1] "{n} allumées sur {}"
-
-msgid "Connected lamps"
-msgstr "Lampes connectées"
-
-msgid "Philips Hue, Nanoleaf, Govee and Elgato, with the same light as your devices or their own."
-msgstr "Philips Hue, Nanoleaf, Govee et Elgato, avec la même lumière que tes appareils ou la leur."
-
-msgid "Open my lamps"
-msgstr "Ouvrir mes lampes"
+msgid "Rigsapp only searches your network when you ask."
+msgstr "Rigsapp ne cherche sur ton réseau que quand tu le demandes."
 
 msgctxt "day"
 msgid "Sun"
@@ -8484,38 +7363,11 @@ msgctxt "day hour:minute, level"
 msgid "{0} {1}:{2}, {3}%"
 msgstr "{0} {1}:{2}, {3} %"
 
-msgid "Today"
-msgstr "Aujourd’hui"
-
-msgid "At your pace, charge it today."
-msgstr "À ton rythme, recharge-la aujourd’hui."
-
-msgid "At your pace, charge it tomorrow."
-msgstr "À ton rythme, recharge-la demain."
-
-msgid "At your pace, charge it around {}."
-msgstr "À ton rythme, à recharger vers {}."
-
-msgid "At your pace, it lasts about {} more days."
-msgstr "À ton rythme, elle tient encore {} jours environ."
-
-msgid "At your pace, it lasts more than a month."
-msgstr "À ton rythme, elle tient plus d’un mois."
-
-msgid "of use left, roughly ({}%)"
-msgstr "d’utilisation encore, environ ({} %)"
-
 msgid "Full, it lasts about {} of use."
 msgstr "Pleine, elle tient environ {} d’utilisation."
 
-msgid "RigsApp is learning how long it lasts. The estimate comes after a few hours of use."
-msgstr "RigsApp apprend combien de temps elle tient. L’estimation arrive après quelques heures d’utilisation."
-
-msgid "The battery is wearing out"
-msgstr "La batterie s’use"
-
-msgid "The battery is holding up well"
-msgstr "La batterie tient bien"
+msgid "Rigsapp is learning how long it lasts. The estimate comes after a few hours of use."
+msgstr "Rigsapp apprend combien de temps elle tient. L’estimation arrive après quelques heures d’utilisation."
 
 msgid "A full charge lasts about {0} of use, down from {1}. Brighter lights or a faster polling rate can shorten it too."
 msgstr "Pleine, elle tient environ {0} d’utilisation, contre {1} avant. Un éclairage plus fort ou une fréquence plus haute peuvent aussi jouer."
@@ -8529,23 +7381,23 @@ msgstr "C’est réglé pour tes jeux"
 msgid "One last step"
 msgstr "Il reste une étape"
 
-msgid "The setting is ready. Turn RigsApp on for your games to use it."
-msgstr "Le réglage est prêt. Active RigsApp pour tes jeux pour qu’il serve."
+msgid "The setting is ready. Turn Rigsapp on for your games to use it."
+msgstr "Le réglage est prêt. Active Rigsapp pour tes jeux pour qu’il serve."
 
-msgid "RigsApp ignores this movement in your games."
-msgstr "RigsApp ignore ce mouvement dans tes jeux."
+msgid "Rigsapp ignores this movement in your games."
+msgstr "Rigsapp ignore ce mouvement dans tes jeux."
 
 msgid "Your controller now ignores this movement. Start again to check."
 msgstr "Ta manette ignore maintenant ce mouvement. Recommence pour vérifier."
 
-msgid "RigsApp can make your games ignore it, with just what this stick needs."
-msgstr "RigsApp peut cacher ce mouvement à tes jeux, avec juste la zone qu’il faut."
+msgid "Rigsapp can make your games ignore it, with just what this stick needs."
+msgstr "Rigsapp peut cacher ce mouvement à tes jeux, avec juste la zone qu’il faut."
 
 msgid "It is too far off for a setting: this stick needs a repair."
 msgstr "Il est trop décalé pour un réglage : ce joystick est à réparer."
 
-msgid "Turn RigsApp on"
-msgstr "Activer RigsApp"
+msgid "Turn Rigsapp on"
+msgstr "Activer Rigsapp"
 
 msgid "Fix it for me"
 msgstr "Régler tout seul"
@@ -8718,12 +7570,6 @@ msgstr "Laisse vide pour l’app que tu utilises."
 msgid "Double press"
 msgstr "Double appui"
 
-msgid "Hold and turn left"
-msgstr "Enfoncée, à gauche"
-
-msgid "Hold and turn right"
-msgstr "Enfoncée, à droite"
-
 msgid "Two quick presses. A single press then waits a moment to see if a second one comes."
 msgstr "Deux appuis rapides. Un appui seul attend alors un instant pour voir s’il y en a un second."
 
@@ -8803,8 +7649,8 @@ msgstr "La rangée se vide quand tu perds de la vie : verte, puis orange, puis r
 msgid "The row empties as you use mana. Yellow if your champion uses energy, like the other keys if they use nothing."
 msgstr "La rangée se vide quand tu utilises du mana. Jaune si ton champion utilise de l’énergie, comme les autres touches s’il n’utilise rien."
 
-msgid "A spell lights up once you learn it, and gets brighter with each level. The game tells no app how long your spells take to come back, so RigsApp doesn’t show it."
-msgstr "Un sort s’allume dès que tu l’as appris, et brille plus à chaque niveau. Le jeu ne dit à aucune application dans combien de temps tes sorts reviennent, alors RigsApp ne le montre pas."
+msgid "A spell lights up once you learn it, and gets brighter with each level. The game tells no app how long your spells take to come back, so Rigsapp doesn’t show it."
+msgstr "Un sort s’allume dès que tu l’as appris, et brille plus à chaque niveau. Le jeu ne dit à aucune application dans combien de temps tes sorts reviennent, alors Rigsapp ne le montre pas."
 
 msgid "Each one in its own color: yellow for Flash, red for Ignite, purple for Teleport…"
 msgstr "Chacun dans sa couleur : jaune pour Saut éclair, rouge pour Embrasement, violet pour Téléportation…"
@@ -8824,8 +7670,8 @@ msgstr "Le même compte à rebours pour Nashor. Quand ton équipe le prend, les 
 msgid "A two-second flash when you get a kill, or when a dragon, Baron or a whole team falls. Red when it’s the enemies’."
 msgstr "Un éclair de deux secondes quand tu élimines quelqu’un, ou quand un dragon, Nashor ou toute une équipe tombe. Rouge quand c’est pour les ennemis."
 
-msgid "Back to RigsApp’s color"
-msgstr "Revenir à la couleur de RigsApp"
+msgid "Back to Rigsapp’s color"
+msgstr "Revenir à la couleur de Rigsapp"
 
 msgid "Dimmed"
 msgstr "Assombries"
@@ -8854,8 +7700,8 @@ msgstr "Choisir un fichier…"
 msgid "Windows can’t read this file. Try a JPEG or PNG photo, a GIF or an MP4 video."
 msgstr "Windows n’arrive pas à lire ce fichier. Essaie une photo JPEG ou PNG, un GIF ou une vidéo MP4."
 
-msgid "RigsApp can’t find this photo or video anymore. Choose its file again."
-msgstr "RigsApp ne retrouve plus cette photo ou cette vidéo. Choisis de nouveau son fichier."
+msgid "Rigsapp can’t find this photo or video anymore. Choose its file again."
+msgstr "Rigsapp ne retrouve plus cette photo ou cette vidéo. Choisis de nouveau son fichier."
 
 msgid "× {}"
 msgstr "× {}"
@@ -8872,8 +7718,8 @@ msgstr "Couleurs plus fortes"
 msgid "GIF or video: 12 seconds at most"
 msgstr "GIF ou vidéo : 12 secondes au plus"
 
-msgid "Health, score, timers…: only for games that share them. League of Legends works right away; the others once “My games”, in the colors, shows their matches. Skipped outside a match."
-msgstr "Vie, score, chronos… : seulement les jeux qui le disent. League of Legends marche tout de suite ; les autres dès que « Mes jeux », dans les couleurs, montre leurs parties. Passée hors d’une partie."
+msgid "Health, score, timers…: only for games that share them, like League of Legends. Skipped outside a match."
+msgstr "Vie, score, chronos… : seulement les jeux qui le disent, comme League of Legends. Passée hors d’une partie."
 
 msgid "Armor"
 msgstr "Armure"
@@ -8903,7 +7749,7 @@ msgid "Orange’s goals"
 msgstr "Buts des orange"
 
 msgid "Time left"
-msgstr "Temps restant"
+msgstr "Il reste"
 
 msgid "F1 to F12"
 msgstr "F1 à F12"
@@ -8932,8 +7778,8 @@ msgstr "Ce qui reste dans ton chargeur. Les touches passent au rouge et clignote
 msgid "One key for each kind you carry: white for a flashbang, gray for smoke, orange for fire… The last one lights up when you have the bomb."
 msgstr "Une touche pour chaque sorte que tu portes : blanche pour la flash, grise pour la fumigène, orange pour le feu… La dernière s’allume quand tu as la bombe."
 
-msgid "The arrows blink while the bomb is planted, and turn blue once it’s defused. The game tells no app how many seconds are left, so RigsApp doesn’t show it."
-msgstr "Les flèches clignotent tant que la bombe est posée, et passent au bleu une fois désamorcée. Le jeu ne dit à aucune application combien de secondes il reste, alors RigsApp ne le montre pas."
+msgid "The arrows blink while the bomb is planted, and turn blue once it’s defused. The game tells no app how many seconds are left, so Rigsapp doesn’t show it."
+msgstr "Les flèches clignotent tant que la bombe est posée, et passent au bleu une fois désamorcée. Le jeu ne dit à aucune application combien de secondes il reste, alors Rigsapp ne le montre pas."
 
 msgid "A spell is lit when it’s ready. Once used, its key starts red and brightens until the spell is back. Your ultimate, R, is golden."
 msgstr "Un sort prêt est allumé. Une fois utilisé, sa touche part du rouge et s’éclaire jusqu’à son retour. Ton ultime, R, est doré."
@@ -8971,8 +7817,8 @@ msgstr "Pas trouvé sur ce PC"
 msgid "Show my {} matches on the keys. Your own lighting comes back as soon as the match ends."
 msgstr "Montrer mes parties de {} sur les touches. Ton éclairage à toi revient dès que la partie est finie."
 
-msgid "RigsApp didn’t find this game on your PC. Install it, then come back here."
-msgstr "RigsApp n’a pas trouvé ce jeu sur ton PC. Installe-le, puis reviens ici."
+msgid "Rigsapp didn’t find this game on your PC. Install it, then come back here."
+msgstr "Rigsapp n’a pas trouvé ce jeu sur ton PC. Installe-le, puis reviens ici."
 
 msgid "If the game is open right now, restart it once: it only reads this choice when it starts."
 msgstr "Si le jeu est ouvert en ce moment, relance-le une fois : il ne lit ce choix qu’à son démarrage."
@@ -9005,8 +7851,8 @@ msgstr "La rangée se remplit jusqu’à ton prochain niveau."
 msgid "A short red flash each time you’re hit."
 msgstr "Un petit éclair rouge à chaque coup reçu."
 
-msgid "This game tells no app how you’re doing, so RigsApp reads it on your screen, just like you. Nothing changes in the game."
-msgstr "Ce jeu ne dit à aucune application où tu en es : RigsApp le lit donc sur ton écran, comme toi. Rien ne change dans le jeu."
+msgid "This game tells no app how you’re doing, so Rigsapp reads it on your screen, just like you. Nothing changes in the game."
+msgstr "Ce jeu ne dit à aucune application où tu en es : Rigsapp le lit donc sur ton écran, comme toi. Rien ne change dans le jeu."
 
 msgid "Armor plates"
 msgstr "Plaques de blindage"
@@ -9029,29 +7875,29 @@ msgstr "Il ne regarde que le coin où est ta vie. Aucun éditeur de jeu ne l’a
 msgid "Played by the keyboard"
 msgstr "Jouée par le clavier"
 
-msgid "RigsApp open: Fn or deep press"
-msgstr "RigsApp ouvert : Fn ou appui profond"
+msgid "Rigsapp open: Fn or deep press"
+msgstr "Rigsapp ouvert : Fn ou appui profond"
 
-msgid "RigsApp open: acts on release"
-msgstr "RigsApp ouvert : agit au relâchement"
+msgid "Rigsapp open: acts on release"
+msgstr "Rigsapp ouvert : agit au relâchement"
 
-msgid "RigsApp open: wheel or other clicks"
-msgstr "RigsApp ouvert : molette ou autres clics"
+msgid "Rigsapp open: wheel or other clicks"
+msgstr "Rigsapp ouvert : molette ou autres clics"
 
-msgid "RigsApp open: media keys"
-msgstr "RigsApp ouvert : touches multimédia"
+msgid "Rigsapp open: media keys"
+msgstr "Rigsapp ouvert : touches multimédia"
 
-msgid "RigsApp open: no room left"
-msgstr "RigsApp ouvert : plus de place"
+msgid "Rigsapp open: no room left"
+msgstr "Rigsapp ouvert : plus de place"
 
-msgid "Only while RigsApp is open"
-msgstr "Seulement avec RigsApp ouvert"
+msgid "Only while Rigsapp is open"
+msgstr "Seulement avec Rigsapp ouvert"
 
 msgid "Macros and actions"
 msgstr "Macros et actions"
 
-msgid "Without RigsApp, select this profile on the keyboard: it plays its macros by itself, on any PC. If you change a macro, save the profile again."
-msgstr "Sans RigsApp, choisis ce profil sur le clavier : il joue ses macros tout seul, sur n’importe quel PC. Si tu changes une macro, enregistre le profil à nouveau."
+msgid "Without Rigsapp, select this profile on the keyboard: it plays its macros by itself, on any PC. If you change a macro, save the profile again."
+msgstr "Sans Rigsapp, choisis ce profil sur le clavier : il joue ses macros tout seul, sur n’importe quel PC. Si tu changes une macro, enregistre le profil à nouveau."
 
 msgctxt "equalizer"
 msgid "Flat"
@@ -9071,7 +7917,7 @@ msgstr "Aigus"
 
 msgctxt "equalizer"
 msgid "Footsteps"
-msgstr "Bruits de pas"
+msgstr "Pas"
 
 msgctxt "equalizer"
 msgid "Soft"
@@ -9126,8 +7972,8 @@ msgstr "Tu entends tout dans : {}"
 msgid "Windows shows “{}” as muted. That’s normal, leave it that way."
 msgstr "Windows montre « {} » en muet. C’est normal, laisse comme ça."
 
-msgid "“{}” plays too: Windows won’t let RigsApp silence it. If speakers are plugged in, turn them off with their own button."
-msgstr "« {} » joue aussi : Windows ne laisse pas RigsApp la couper. Si des enceintes y sont branchées, éteins-les avec leur bouton."
+msgid "“{}” plays too: Windows won’t let Rigsapp silence it. If speakers are plugged in, turn them off with their own button."
+msgstr "« {} » joue aussi : Windows ne laisse pas Rigsapp la couper. Si des enceintes y sont branchées, éteins-les avec leur bouton."
 
 msgid "If you hear nothing"
 msgstr "Si tu n’entends rien"
@@ -9135,14 +7981,8 @@ msgstr "Si tu n’entends rien"
 msgid "The output kept silent"
 msgstr "La sortie gardée muette"
 
-msgid "RigsApp needs a second output of this PC, which stays silent. If you hear nothing, try another one."
-msgstr "RigsApp a besoin d’une deuxième sortie du PC, qui reste muette. Si tu n’entends rien, essaie-en une autre."
-
-msgid "Hear my {}"
-msgstr "Entendre mon {}"
-
-msgid "Your own voice in your headset, as loud as you like."
-msgstr "Ta propre voix dans ton casque, aussi fort que tu veux."
+msgid "Rigsapp needs a second output of this PC, which stays silent. If you hear nothing, try another one."
+msgstr "Rigsapp a besoin d’une deuxième sortie du PC, qui reste muette. Si tu n’entends rien, essaie-en une autre."
 
 msgid "Hear the headset’s microphone"
 msgstr "Entendre le micro du casque"
@@ -9168,8 +8008,8 @@ msgstr "Ce petit écran sert seulement à afficher : on ne peut pas appuyer des
 msgid "Shown on the station"
 msgstr "Affiché sur la station"
 
-msgid "RigsApp draws it while it is open. Turn the wheel, and the station shows its own for a moment."
-msgstr "RigsApp le dessine tant qu’il est ouvert. Tourne la molette : la station reprend le sien un instant."
+msgid "Rigsapp draws it while it is open. Turn the wheel, and the station shows its own for a moment."
+msgstr "Rigsapp le dessine tant qu’il est ouvert. Tourne la molette : la station reprend le sien un instant."
 
 msgid "The time"
 msgstr "L’heure"
@@ -9228,12 +8068,6 @@ msgstr "Paysage"
 msgid "Follow the time of day"
 msgstr "Suivre l’heure"
 
-msgid "Microphone muted"
-msgstr "Micro coupé"
-
-msgid "Microphone off"
-msgstr "Micro éteint"
-
 msgid "Morning"
 msgstr "Matin"
 
@@ -9249,20 +8083,14 @@ msgstr "Allumé tant que ton jeu tourne"
 msgid "Plain"
 msgstr "Sobre"
 
-msgid "Processor {0}%, graphics {1} °C"
-msgstr "Processeur {0} %, carte graphique {1} °C"
-
-msgid "Processor {}%"
-msgstr "Processeur {} %"
-
 msgid "Sunset"
 msgstr "Coucher de soleil"
 
 msgid "The colors change in the morning, during the day, in the evening and at night."
 msgstr "Les couleurs changent le matin, la journée, le soir et la nuit."
 
-msgid "This choice couldn’t be saved: it will be lost when RigsApp closes."
-msgstr "Ce choix n’a pas pu être enregistré : il sera perdu à la fermeture de RigsApp."
+msgid "This choice couldn’t be saved: it will be lost when Rigsapp closes."
+msgstr "Ce choix n’a pas pu être enregistré : il sera perdu à la fermeture de Rigsapp."
 
 msgid "Your Windows wallpaper couldn’t be read: the plain background is shown."
 msgstr "Ton fond d’écran Windows n’a pas pu être lu : le fond sobre le remplace."
@@ -9294,14 +8122,14 @@ msgstr "Changer les couleurs"
 msgid "Show the first steps again"
 msgstr "Revoir les premiers pas"
 
-msgid "RigsApp can’t read the depth of this keyboard’s keys, so it leaves it as it is."
-msgstr "RigsApp n’arrive pas à lire la profondeur des touches de ce clavier : il n’y touche donc pas."
+msgid "Rigsapp can’t read the depth of this keyboard’s keys, so it leaves it as it is."
+msgstr "Rigsapp n’arrive pas à lire la profondeur des touches de ce clavier : il n’y touche donc pas."
 
-msgid "RigsApp only changes the {} with firmware 2.13 or later. Update it in Wootility, then come back here."
-msgstr "RigsApp ne règle le {} qu’à partir du micrologiciel 2.13. Mets-le à jour dans Wootility, puis reviens ici."
+msgid "Rigsapp only changes the {} with firmware 2.13 or later. Update it in Wootility, then come back here."
+msgstr "Rigsapp ne règle le {} qu’à partir du micrologiciel 2.13. Mets-le à jour dans Wootility, puis reviens ici."
 
-msgid "One thing is missing: a virtual microphone, through which your voice apps and games hear your processed voice. RigsApp installs it for you, just once."
-msgstr "Il manque une chose : un micro virtuel, par lequel tes applis vocales et tes jeux entendent ta voix traitée. RigsApp l’installe pour toi, une seule fois."
+msgid "One thing is missing: a virtual microphone, through which your voice apps and games hear your processed voice. Rigsapp installs it for you, just once."
+msgstr "Il manque une chose : un micro virtuel, par lequel tes applis vocales et tes jeux entendent ta voix traitée. Rigsapp l’installe pour toi, une seule fois."
 
 msgid "One thing is missing: VB-CABLE, through which your voice apps and games hear your processed voice. Install it, or enable CABLE Input in Windows."
 msgstr "Il manque une chose : VB-CABLE, par lequel tes applis vocales et tes jeux entendent ta voix traitée. Installe-le, ou active CABLE Input dans Windows."
@@ -9321,8 +8149,8 @@ msgstr "Aucun de ceux-là"
 msgid "Not set up yet"
 msgstr "Pas encore réglé"
 
-msgid "Your voice apps and games hear your processed voice through a virtual microphone. RigsApp installs it for you, just once."
-msgstr "Tes applis vocales et tes jeux entendent ta voix traitée grâce à un micro virtuel. RigsApp l’installe pour toi, une seule fois."
+msgid "Your voice apps and games hear your processed voice through a virtual microphone. Rigsapp installs it for you, just once."
+msgstr "Tes applis vocales et tes jeux entendent ta voix traitée grâce à un micro virtuel. Rigsapp l’installe pour toi, une seule fois."
 
 msgid "A bar of light goes from one side to the other."
 msgstr "Une barre de lumière va d’un bord à l’autre."
@@ -9344,15 +8172,6 @@ msgstr "Bonbon"
 
 msgid "Cherry tree"
 msgstr "Cerisier"
-
-msgid "Choose a look, or give each one its own light, on its page."
-msgstr "Choisis une ambiance, ou donne à chacun sa propre lumière, sur sa page."
-
-msgid "Choose a look."
-msgstr "Choisis une ambiance."
-
-msgid "Choose a look, change its colors, then save it: it will be here."
-msgstr "Choisis une ambiance, change ses couleurs, puis enregistre-la : elle sera ici."
 
 msgid "Clouds"
 msgstr "Nuages"
@@ -9407,18 +8226,6 @@ msgctxt "looks"
 msgid "Static"
 msgstr "Fixes"
 
-msgid "Moves in its own way"
-msgstr "Animé, à sa façon"
-
-msgid "Its colors, not moving"
-msgstr "Ses couleurs, sans bouger"
-
-msgid "A simpler version"
-msgstr "En plus simple"
-
-msgid "Its main color only"
-msgstr "Couleur seule"
-
 msgid "Jungle"
 msgstr "Jungle"
 
@@ -9461,11 +8268,8 @@ msgstr "Nuit rouge"
 msgid "Red scanner"
 msgstr "Scanner rouge"
 
-msgid "RigsApp only reads key presses while a look answers them, and keeps nothing."
-msgstr "RigsApp ne lit les touches appuyées que lorsqu’une ambiance y réagit, et n’en garde rien."
-
-msgid "RigsApp sets the light"
-msgstr "RigsApp règle la lumière"
+msgid "Rigsapp only reads key presses while a look answers them, and keeps nothing."
+msgstr "Rigsapp ne lit les touches appuyées que lorsqu’une ambiance y réagit, et n’en garde rien."
 
 msgid "Save as another"
 msgstr "Enregistrer comme une autre"
@@ -9500,12 +8304,6 @@ msgstr "Les couleurs dérivent lentement, comme des nuages."
 msgid "Thunderstorm"
 msgstr "Orage bleu"
 
-msgid "Turn it off to get back the light of its page."
-msgstr "Éteins pour retrouver la lumière réglée sur sa page."
-
-msgid "When you press a key"
-msgstr "Quand tu appuies sur une touche"
-
 msgid "Work zone"
 msgstr "Chantier"
 
@@ -9529,9 +8327,6 @@ msgctxt "press"
 msgid "A ripple"
 msgstr "Une onde"
 
-msgid "They don’t show up here until you turn this on."
-msgstr "Tu ne les verras pas ici tant que ce n’est pas activé."
-
 msgid "Windows didn’t get your permission, so nothing changed."
 msgstr "Windows n’a pas eu ton accord, donc rien n’a changé."
 
@@ -9541,8 +8336,8 @@ msgstr "L’installation n’est pas allée au bout. Réessaie dans un instant."
 msgid "No fan is spinning on the motherboard"
 msgstr "Aucun ventilateur ne tourne sur la carte mère"
 
-msgid "Yours are probably plugged into a separate box or straight into the power supply. RigsApp can’t change their speed."
-msgstr "Les tiens sont sans doute branchés sur un boîtier à part ou directement sur l’alimentation. RigsApp ne peut pas changer leur vitesse."
+msgid "Yours are probably plugged into a separate box or straight into the power supply. Rigsapp can’t change their speed."
+msgstr "Les tiens sont sans doute branchés sur un boîtier à part ou directement sur l’alimentation. Rigsapp ne peut pas changer leur vitesse."
 
 msgid "No graphics card fan found"
 msgstr "Aucun ventilateur de carte graphique trouvé"
@@ -9550,26 +8345,17 @@ msgstr "Aucun ventilateur de carte graphique trouvé"
 msgid "Only NVIDIA cards can be adjusted for now."
 msgstr "Seules les cartes NVIDIA se règlent pour l’instant."
 
-msgid "RigsApp sees it, but can’t change its speed yet."
-msgstr "RigsApp le voit, mais ne sait pas encore régler sa vitesse."
+msgid "Rigsapp sees it, but can’t change its speed yet."
+msgstr "Rigsapp le voit, mais ne sait pas encore régler sa vitesse."
 
-msgid "Their colors"
-msgstr "Leurs couleurs"
+msgid "Rigsapp found no lights it can change in this PC"
+msgstr "Rigsapp n’a trouvé aucune lumière à régler dans ce PC"
 
-msgid "They’re on the Lights page. No need to turn anything on here first."
-msgstr "Elles sont sur la page Lumières. Rien à activer ici avant."
+msgid "Rigsapp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it."
+msgstr "Rigsapp ne sait pas encore régler les lumières de cette carte mère, ni ce qui est branché dessus."
 
-msgid "See the lights"
-msgstr "Voir les lumières"
-
-msgid "RigsApp found no lights it can change in this PC"
-msgstr "RigsApp n’a trouvé aucune lumière à régler dans ce PC"
-
-msgid "RigsApp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it."
-msgstr "RigsApp ne sait pas encore régler les lumières de cette carte mère, ni ce qui est branché dessus."
-
-msgid "RigsApp sees it, but can’t change its lights yet. Its maker’s app can."
-msgstr "RigsApp le voit, mais ne sait pas encore régler ses lumières. L’application de sa marque, si."
+msgid "Rigsapp sees it, but can’t change its lights yet. Its maker’s app can."
+msgstr "Rigsapp le voit, mais ne sait pas encore régler ses lumières. L’application de sa marque, si."
 
 msgid "Fans that light up anyway"
 msgstr "Des ventilateurs qui s’allument quand même"
@@ -9577,27 +8363,8 @@ msgstr "Des ventilateurs qui s’allument quand même"
 msgid "If they came with a button or a remote, that’s what changes their color. Some have only one color, and many have no lights at all."
 msgstr "S’ils ont un bouton ou une télécommande, c’est ça qui change leur couleur. Certains n’ont qu’une couleur, et beaucoup n’ont aucune lumière."
 
-msgctxt "lights"
-msgid "None found"
-msgstr "Rien trouvé"
-
 msgid "{} is a sound card"
 msgstr "{} est une carte son"
-
-msgid "In RigsApp: its volume and mute."
-msgstr "Dans RigsApp : son volume et sa coupure."
-
-msgid "On the card or in the {} app: gain, 48 V and direct monitoring."
-msgstr "Sur la carte ou dans l’app {} : gain, 48 V et retour direct."
-
-msgid "On the card, with its knobs and buttons: gain, 48 V and direct monitoring."
-msgstr "Sur la carte, avec ses molettes et ses boutons : gain, 48 V et retour direct."
-
-msgid "In the {} app: its own effects."
-msgstr "Dans l’app {} : ses propres effets."
-
-msgid "On the card, or in its maker’s app if it has one: gain, 48 V and direct monitoring."
-msgstr "Sur la carte, ou dans l’app de sa marque si elle en a une : gain, 48 V et retour direct."
 
 msgid "It’s plugged into a sound card"
 msgstr "Il est branché sur une carte son"
@@ -9616,3 +8383,1884 @@ msgstr "Ta carte son le fait peut-être elle-même, sans délai : c’est le re
 
 msgid "Windows can’t set its volume: use the card’s own knob."
 msgstr "Windows ne peut pas régler son volume : utilise la molette de la carte."
+
+msgid "A photo, a GIF or a video of 12 seconds at most."
+msgstr "Une photo, un GIF, ou une vidéo de 12 secondes au plus."
+
+msgid "After how long"
+msgstr "Au bout de combien de temps"
+
+msgid "All ({})"
+msgstr "Toutes ({})"
+
+msgid "All looks"
+msgstr "Toutes les ambiances"
+
+msgid "Another look"
+msgstr "Une autre ambiance"
+
+msgid "Bring back"
+msgstr "Le remettre"
+
+msgid "Ctrl K"
+msgstr "Ctrl K"
+
+msgid "Device color"
+msgstr "Selon l’appareil"
+
+msgid "Devices"
+msgstr "Appareils"
+
+msgid "Fill the whole keyboard"
+msgstr "Remplir tout le clavier"
+
+msgid "Fold the menu"
+msgstr "Replier le menu"
+
+msgid "Unfold the menu"
+msgstr "Déplier le menu"
+
+msgid "Its color"
+msgstr "Sa couleur"
+
+msgid "Just try, without saving"
+msgstr "Juste essayer, sans enregistrer"
+
+msgid "Keys to light"
+msgstr "Touches à éclairer"
+
+msgid "Lighting settings"
+msgstr "Réglages de l’éclairage"
+
+msgid "Make my own effect"
+msgstr "Créer mon propre effet"
+
+msgid "Match my other devices"
+msgstr "Suit mes autres appareils"
+
+msgid "Mixer"
+msgstr "Mixeur"
+
+msgid "More settings"
+msgstr "Plus de réglages"
+
+msgid "My backups"
+msgstr "Mes sauvegardes"
+
+msgid "My own effect"
+msgstr "Mon propre effet"
+
+msgid "Start of the video"
+msgstr "Début de la vidéo"
+
+msgid "The keyboard’s own lighting"
+msgstr "L’éclairage d’origine du clavier"
+
+msgid "The look while I’m away"
+msgstr "L’ambiance quand je m’absente"
+
+msgid "When I press a key"
+msgstr "Quand j’appuie"
+
+msgid "after 1 min"
+msgstr "après 1 min"
+
+msgid "after 5 min"
+msgstr "après 5 min"
+
+msgid "after 10 min"
+msgstr "après 10 min"
+
+msgid "after 30 min"
+msgstr "après 30 min"
+
+msgid "after 1 h"
+msgstr "après 1 h"
+
+msgctxt "one color"
+msgid "Solid"
+msgstr "Unie"
+
+msgctxt "of a light"
+msgid "Direction"
+msgstr "Sens"
+
+msgid "More actions"
+msgstr "Plus d’actions"
+
+msgid "Around me"
+msgstr "Autour de moi"
+
+msgid "Noise removed"
+msgstr "Bruit enlevé"
+
+msgid "Softer “s” sounds"
+msgstr "« S » adoucis"
+
+msgid "My microphone"
+msgstr "Mon micro"
+
+msgid "Filters"
+msgstr "Filtres"
+
+msgid "Your voice, set up in 15 seconds"
+msgstr "Ta voix, réglée en 15 secondes"
+
+msgid "You talk, Rigsapp does the rest"
+msgstr "Tu parles, Rigsapp s’occupe du reste"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Keep these settings"
+msgstr "Garder ces réglages"
+
+msgid "Hear the difference"
+msgstr "Écoute la différence"
+
+msgid "Volume of my own voice"
+msgstr "Volume du retour"
+
+msgid "Played in"
+msgstr "Sortie utilisée"
+
+msgid "Microphone on"
+msgstr "Micro allumé"
+
+msgid "Off: Rigsapp stops listening to it."
+msgstr "Éteint : Rigsapp ne l’écoute plus."
+
+msgid "Nobody hears you until you turn this off."
+msgstr "Personne ne t’entend tant que c’est activé."
+
+msgid "To choose in your voice apps"
+msgstr "À choisir dans tes applis vocales"
+
+msgid "As the microphone, in their sound settings."
+msgstr "Comme micro, dans leurs réglages audio."
+
+msgid "What it hears"
+msgstr "Ce qu’il entend"
+
+msgid "{}, automatic"
+msgstr "{} automatique"
+
+msgid "Fine settings"
+msgstr "Réglages fins"
+
+msgid "Volumes"
+msgstr "Volumes"
+
+msgid "Each device"
+msgstr "Chaque appareil"
+
+msgid "I hear it in"
+msgstr "Je l’entends dans"
+
+msgid "Silent right now"
+msgstr "Silencieux pour l’instant"
+
+msgid "This app can’t be copied right now."
+msgstr "Cette appli ne peut pas être copiée pour l’instant."
+
+msgctxt "volume"
+msgid "Everything"
+msgstr "Général"
+
+msgid "Who follows"
+msgstr "Qui suit"
+
+msgid "Hue scenes"
+msgstr "Scènes Hue"
+
+msgid "Click a lamp to leave it out."
+msgstr "Clique sur une lampe pour la laisser à part."
+
+msgid "Right now"
+msgstr "En ce moment"
+
+msgid "Parts"
+msgstr "Pièces"
+
+msgid "Drivers"
+msgstr "Pilotes"
+
+msgid "Connected"
+msgstr "Branchés"
+
+msgid "Graphics card fan"
+msgstr "Ventilateur de la carte graphique"
+
+msgid "{}% in use"
+msgstr "{} % utilisés"
+
+msgid "Graphics power"
+msgstr "Puissance graphique"
+
+msgctxt "profile"
+msgid "Active"
+msgstr "Actif"
+
+msgctxt "profile"
+msgid "Use"
+msgstr "Utiliser"
+
+msgid "It changes nothing yet: choose what in “What it changes”."
+msgstr "Il ne change rien pour l’instant : choisis quoi dans « Ce qu’il change »."
+
+msgid "My profiles"
+msgstr "Mes profils"
+
+msgid "For a game, or a moment"
+msgstr "Pour un jeu ou un moment"
+
+msgid "Export"
+msgstr "Exporter"
+
+msgid "A file to keep or to send"
+msgstr "Un fichier à garder ou à envoyer"
+
+msgid "Import"
+msgstr "Importer"
+
+msgid "Your settings, or a friend’s"
+msgstr "Tes réglages ou ceux d’un ami"
+
+msgid "Open the profiles folder"
+msgstr "Ouvrir le dossier des profils"
+
+msgid "Updates are off."
+msgstr "Les mises à jour sont coupées."
+
+msgid "Looks for updates every 3 hours"
+msgstr "Cherche les mises à jour toutes les 3 heures"
+
+msgid "Doesn’t look for updates by itself"
+msgstr "Ne cherche pas les mises à jour tout seul"
+
+msgid "Look for updates by itself"
+msgstr "Chercher les mises à jour tout seul"
+
+msgid "Every 3 hours. Nothing is installed without you."
+msgstr "Toutes les 3 heures. Rien ne s’installe sans toi."
+
+msgid "Animations"
+msgstr "Animations"
+
+msgid "The effects and the pages move."
+msgstr "Le mouvement des effets et des pages."
+
+msgid "Volumes in the menu"
+msgstr "Volumes dans le menu"
+
+msgid "The columns under Mixer."
+msgstr "Les colonnes sous Mixeur."
+
+msgid "In your voice apps, choose “CABLE Output” as the microphone."
+msgstr "Dans tes applis vocales, choisis « CABLE Output » comme micro."
+
+msgid "Help"
+msgstr "Aide"
+
+msgid "When both are held"
+msgstr "Quand les deux sont enfoncées"
+
+msgid "The {} profiles kept in the keyboard"
+msgstr "Les {} profils gardés dans le clavier"
+
+msgid "The keyboard plays it by itself, without Rigsapp, even on another PC or a console."
+msgstr "Le clavier le joue tout seul, sans Rigsapp, même sur un autre PC ou une console."
+
+msgid "New name (optional)"
+msgstr "Nouveau nom (facultatif)"
+
+msgid "Put my settings in it"
+msgstr "Y mettre mes réglages"
+
+msgid "Put the settings for {} in it"
+msgstr "Y mettre les réglages de {}"
+
+msgid "Put it back as it was before Rigsapp"
+msgstr "Remettre comme avant Rigsapp"
+
+msgid "Use its settings here instead of mine"
+msgstr "Utiliser ses réglages ici à la place des miens"
+
+msgid "Responds at {}"
+msgstr "Réagit à {}"
+
+msgid "Releases {} higher"
+msgstr "Se relâche {} plus haut"
+
+msgid "Second action at {}"
+msgstr "Deuxième action à {}"
+
+msgid "Responds to the lightest touch"
+msgstr "Réagit au moindre appui"
+
+msgid "Like an ordinary keyboard"
+msgstr "Comme un clavier normal"
+
+msgid "Avoids typing mistakes"
+msgstr "Évite les fautes de frappe"
+
+msgid "Responds at"
+msgstr "Réagit à"
+
+msgid "Ready again as soon as you lift your finger (Rapid Trigger)"
+msgstr "Prête dès que tu lèves un peu le doigt (Rapid Trigger)"
+
+msgid "Releases after"
+msgstr "Se relâche à"
+
+msgid "Chosen in “Keys”, under “Pressed further”"
+msgstr "À choisir dans « Touches », sous « Appuyée à fond »"
+
+msgid "Starts at"
+msgstr "Elle part à"
+
+msgid "Held together, only one counts"
+msgstr "Enfoncées ensemble, une seule compte"
+
+msgid "{} pages, one after the other"
+msgstr "{} pages, l’une après l’autre"
+
+msgid "Hide the pages"
+msgstr "Cacher les pages"
+
+msgid "Order of the pages…"
+msgstr "Ordre des pages…"
+
+msgid "When you hold a key down"
+msgstr "Quand tu gardes une touche appuyée"
+
+msgid "Play again"
+msgstr "Rejouer"
+
+msgid "Waits"
+msgstr "Attente"
+
+msgid "Then repeats"
+msgstr "Vitesse"
+
+msgid "{} / s"
+msgstr "{} / s"
+
+msgctxt "microphone"
+msgid "Mute"
+msgstr "Couper le micro"
+
+msgid "Keep this one"
+msgstr "Garder celle-ci"
+
+msgid "Color your keyboard the way you like, then keep it here under a name."
+msgstr "Règle les couleurs de ton clavier comme tu veux, puis garde-les ici sous un nom."
+
+msgid "Keep"
+msgstr "Garder"
+
+msgctxt "deck key"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgctxt "deck key"
+msgid "Shortcut"
+msgstr "Raccourci"
+
+msgctxt "deck key"
+msgid "Mute"
+msgstr "Couper"
+
+msgctxt "deck key"
+msgid "Timer"
+msgstr "Minuteur"
+
+msgid "Text color, position, size…"
+msgstr "Couleur du texte, place, taille…"
+
+msgid "Fewer settings"
+msgstr "Moins de réglages"
+
+msgid "My pages"
+msgstr "Mes pages"
+
+msgid "A game, its keys"
+msgstr "Un jeu, ses touches"
+
+msgid "The rest of the time"
+msgstr "Le reste du temps"
+
+msgid "No game yet"
+msgstr "Pas encore de jeu"
+
+msgid "The keys"
+msgstr "Les touches"
+
+msgid "Dials"
+msgstr "Molettes"
+
+msgctxt "lighting look"
+msgid "Aurora"
+msgstr "Aurore"
+
+msgctxt "action"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Type a text"
+msgstr "Écrire un texte"
+
+msgid "Mute the mic"
+msgstr "Couper le micro"
+
+msgid "Switch profile"
+msgstr "Changer de profil"
+
+msgid "Play a sound"
+msgstr "Jouer un son"
+
+msgid "Another key"
+msgstr "Autre touche"
+
+msgid "Choose a program or a website…"
+msgstr "Choisir un programme ou un site…"
+
+msgid "Write a new one…"
+msgstr "En écrire un…"
+
+msgid "Prepare it…"
+msgstr "La préparer…"
+
+msgid "New macro…"
+msgstr "Nouvelle macro…"
+
+msgid "It does what is written on it."
+msgstr "Elle fait ce qui est écrit dessus."
+
+msgid "Fn key"
+msgstr "Touche Fn"
+
+msgid "Ready-made settings"
+msgstr "Réglages tout faits"
+
+msgctxt "depth"
+msgid "Light"
+msgstr "Léger"
+
+msgctxt "depth"
+msgid "Deep"
+msgstr "Profond"
+
+msgid "WASD"
+msgstr "ZQSD"
+
+msgid "Numbers"
+msgstr "Chiffres"
+
+msgctxt "driver"
+msgid "Check"
+msgstr "Vérifier"
+
+msgid "Up to date"
+msgstr "À jour"
+
+msgid "With G-Shift"
+msgstr "Avec G-Shift"
+
+msgid "Another one…"
+msgstr "Choisir un fichier…"
+
+msgid "Switch windows"
+msgstr "Changer de fenêtre"
+
+msgid "Take a screenshot"
+msgstr "Capture d’écran"
+
+msgid "The pointer, for the same move"
+msgstr "Le pointeur, pour le même geste"
+
+msgid "My speeds"
+msgstr "Mes vitesses"
+
+msgid "Add one"
+msgstr "En ajouter une"
+
+msgid "To aim, button held"
+msgstr "Pour viser, bouton tenu"
+
+msgid "The speed while you hold the sniper button."
+msgstr "La vitesse tant que tu tiens le bouton sniper."
+
+msgid "At startup"
+msgstr "Au démarrage"
+
+msgid "The speed when you turn the mouse on."
+msgstr "La vitesse quand tu allumes la souris."
+
+msgid "The {} profiles kept in the mouse"
+msgstr "Les {} profils gardés dans la souris"
+
+msgid "{0}%, about {1}"
+msgstr "{0} %, environ {1}"
+
+msgid "Wear"
+msgstr "Usure"
+
+msgid "It is wearing out"
+msgstr "Elle fatigue"
+
+msgid "It holds up well"
+msgstr "Elle tient bien"
+
+msgid "Falls asleep after"
+msgstr "S’endort après"
+
+msgid "Turns off after"
+msgstr "S’éteint après"
+
+msgid "Windows acceleration"
+msgstr "Accélération de Windows"
+
+msgid "Off for most games."
+msgstr "À couper pour la plupart des jeux."
+
+msgid "Double click"
+msgstr "Double clic"
+
+msgid "Swap the two buttons"
+msgstr "Inverser les deux clics"
+
+msgid "Double-click here"
+msgstr "Double-clique ici"
+
+msgid "It opens if you are fast enough"
+msgstr "Le dossier s’ouvre si tu es assez rapide"
+
+msgid "It opened!"
+msgstr "Ouvert !"
+
+msgid "Battery: {}%"
+msgstr "Batterie : {} %"
+
+msgctxt "surround"
+msgid "With"
+msgstr "Avec"
+
+msgid "Back to flat"
+msgstr "Remettre à plat"
+
+msgid "To be charged"
+msgstr "À recharger"
+
+msgctxt "charge"
+msgid "Today"
+msgstr "Aujourd’hui"
+
+msgctxt "charge"
+msgid "Tomorrow"
+msgstr "Demain"
+
+msgctxt "charge"
+msgid "Around {}"
+msgstr "Vers {}"
+
+msgctxt "charge"
+msgid "In {} days"
+msgstr "Dans {} jours"
+
+msgctxt "charge"
+msgid "In over a month"
+msgstr "Dans plus d’un mois"
+
+msgid "Sound all around me"
+msgstr "Son autour de moi"
+
+msgid "The headset’s voice (on, low battery)"
+msgstr "Voix du casque (allumé, batterie faible)"
+
+msgid "The headset’s own microphone isn’t plugged in."
+msgstr "Le micro du casque n’est pas branché."
+
+msgid "The headset’s own microphone isn’t plugged in: you talk into your {}."
+msgstr "Le micro du casque n’est pas branché : tu parles dans ton {}."
+
+msgid "Before / after"
+msgstr "Avant / après"
+
+msgid "Without settings"
+msgstr "Sans réglage"
+
+msgid "What the others hear, and what you hear of yourself"
+msgstr "Ce que les autres entendent, et ce que tu entends de toi"
+
+msgid "Your friends"
+msgstr "Tes amis"
+
+msgid "You"
+msgstr "Toi"
+
+msgid "Footsteps"
+msgstr "Des pas"
+
+msgctxt "chart"
+msgid "Today"
+msgstr "Auj."
+
+msgid "What your friends hear"
+msgstr "Ce que tes amis entendent"
+
+msgid "More voices"
+msgstr "Plus de voix"
+
+msgid "Fewer voices"
+msgstr "Moins de voix"
+
+msgctxt "microphone"
+msgid "On"
+msgstr "Allumé"
+
+msgctxt "microphone"
+msgid "Off"
+msgstr "Éteint"
+
+msgctxt "microphone"
+msgid "Muted"
+msgstr "Coupé"
+
+msgid "What the microphone hears"
+msgstr "Ce que le micro entend"
+
+msgid "Your recorded voice, before and after the settings"
+msgstr "Ta voix enregistrée, avant et après les réglages"
+
+msgid "Isolate my voice"
+msgstr "Isoler ma voix"
+
+msgid "Talk… (Stop)"
+msgstr "Parle… (Arrêter)"
+
+msgid "Record again"
+msgstr "Enregistrer à nouveau"
+
+msgid "Record 3 seconds"
+msgstr "Enregistrer 3 secondes"
+
+msgid "Live in my headset"
+msgstr "En direct dans mon casque"
+
+msgid "Through it, your apps and games hear your processed voice."
+msgstr "C’est par lui que tes applis et tes jeux entendent ta voix traitée."
+
+msgctxt "virtual microphone"
+msgid "Ready"
+msgstr "Prêt"
+
+msgctxt "virtual microphone"
+msgid "Missing"
+msgstr "Absent"
+
+msgid "Stop everything with"
+msgstr "Tout arrêter avec"
+
+msgid "Volume in my headset"
+msgstr "Volume au casque"
+
+msgid "One click, and everyone hears it"
+msgstr "Un clic, et tout le monde l’entend"
+
+msgctxt "sound"
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "Fan, knocks on the desk"
+msgstr "Ventilateur, bureau qu’on cogne"
+
+msgid "The constant hiss"
+msgstr "Le souffle constant"
+
+msgid "Even while you type"
+msgstr "Même si tu tapes en parlant"
+
+msgid "Breath, room, street"
+msgstr "Souffle, pièce, rue"
+
+msgid "Goes up and down by itself"
+msgstr "Monte et descend tout seul"
+
+msgid "Takes the muffled side away"
+msgstr "Retire le côté étouffé"
+
+msgid "The microphone goes down by itself"
+msgstr "Le micro baisse tout seul"
+
+msgid "Bass, middle, treble"
+msgstr "Graves, milieu, aigus"
+
+msgid "Quieter shouts, audible whispers"
+msgstr "Les cris moins forts, les murmures audibles"
+
+msgid "Softened, without changing the rest"
+msgstr "Adoucis sans changer le reste"
+
+msgid "Never goes over this limit"
+msgstr "Ne dépasse jamais cette limite"
+
+msgid "Louder or quieter"
+msgstr "Plus fort ou moins fort"
+
+msgid "Cut below"
+msgstr "Coupe sous"
+
+msgid "Cut above"
+msgstr "Coupe au-dessus de"
+
+msgctxt "light"
+msgid "Cold"
+msgstr "Froid"
+
+msgctxt "light"
+msgid "Warm"
+msgstr "Chaud"
+
+msgctxt "light"
+msgid "Neutral"
+msgstr "Neutre"
+
+msgctxt "light"
+msgid "Temperature"
+msgstr "Température"
+
+msgid "Automatic whites"
+msgstr "Blancs automatiques"
+
+msgctxt "webcam background"
+msgid "None"
+msgstr "Rien"
+
+msgid "More backgrounds"
+msgstr "Plus de fonds"
+
+msgid "One click changes everything"
+msgstr "Un clic change tout"
+
+msgid "None yet. Set your webcam as you like it, then keep it here."
+msgstr "Aucun pour l’instant. Règle ta webcam comme tu l’aimes, puis garde-la ici."
+
+msgid "Delete “{}”"
+msgstr "Supprimer « {} »"
+
+msgid "A drawn example of your settings"
+msgstr "Un exemple dessiné de tes réglages"
+
+msgid "See my webcam"
+msgstr "Voir ma webcam"
+
+msgctxt "webcam"
+msgid "Filming"
+msgstr "Filme"
+
+msgctxt "webcam"
+msgid "No picture"
+msgstr "Pas d’image"
+
+msgid "Back to the factory settings"
+msgstr "Remettre les réglages d’usine"
+
+msgctxt "webcam preset"
+msgid "Keep this one"
+msgstr "Garder celui-ci"
+
+msgctxt "webcam look"
+msgid "Natural"
+msgstr "Naturel"
+
+msgctxt "webcam look"
+msgid "Warm"
+msgstr "Chaud"
+
+msgctxt "webcam look"
+msgid "Cool"
+msgstr "Froid"
+
+msgctxt "webcam look"
+msgid "Vivid"
+msgstr "Vif"
+
+msgctxt "webcam look"
+msgid "Soft"
+msgstr "Doux"
+
+msgctxt "webcam look"
+msgid "Black and white"
+msgstr "Noir et blanc"
+
+msgid "In all my programs"
+msgstr "Dans tous mes programmes"
+
+msgctxt "lights"
+msgid "In sync"
+msgstr "Synchronisées"
+
+msgctxt "lights"
+msgid "Each device"
+msgstr "Chaque appareil"
+
+msgid "My lamps"
+msgstr "Mes lampes"
+
+msgctxt "one of the looks"
+msgid "Look"
+msgstr "Ambiance"
+
+msgid "One color"
+msgstr "Une couleur"
+
+msgid "A single color, which doesn’t move, on all the devices linked."
+msgstr "Une seule couleur, qui ne bouge pas, sur tous les appareils reliés."
+
+msgid "More looks"
+msgstr "Plus d’ambiances"
+
+msgid "The whole case"
+msgstr "Tout le boîtier"
+
+msgid "Lamps"
+msgstr "Lampes"
+
+msgid "Link my lamps"
+msgstr "Relier mes lampes"
+
+msgid "Hide its colors"
+msgstr "Cacher ses couleurs"
+
+msgid "Change its colors"
+msgstr "Changer ses couleurs"
+
+msgid "Choose a look: your devices all take it."
+msgstr "Choisis une ambiance : tous tes appareils la prennent."
+
+msgid "All your devices are in sync."
+msgstr "Tous tes appareils sont synchronisés."
+
+msgid "The others keep their own light."
+msgstr "Les autres gardent leur propre lumière."
+
+msgid "Your PC, your devices and your lamps, lit as they are now"
+msgstr "Ton PC, tes appareils et tes lampes, avec leur lumière du moment"
+
+msgctxt "white"
+msgid "Warm"
+msgstr "Chaud"
+
+msgctxt "white"
+msgid "Neutral"
+msgstr "Neutre"
+
+msgctxt "white"
+msgid "Cool"
+msgstr "Froid"
+
+msgid "All together"
+msgstr "Toutes ensemble"
+
+msgid "Add a lamp"
+msgstr "Ajouter une lampe"
+
+msgctxt "lamps"
+msgid "Looks"
+msgstr "Ambiances"
+
+msgid "Looks for the room"
+msgstr "Ambiances de la pièce"
+
+msgid "Brightness of {}"
+msgstr "Luminosité de {}"
+
+msgid "Windows asks for your permission only once"
+msgstr "Windows te demande ton accord une seule fois"
+
+msgid "Everything goes back to how it was if you quit Rigsapp"
+msgstr "Tout redevient comme avant si tu fermes Rigsapp"
+
+msgid "You can take the permission back whenever you want"
+msgstr "Tu peux retirer l’autorisation quand tu veux"
+
+msgid "The lights of the case"
+msgstr "Les lumières du boîtier"
+
+msgid "Fans, LED strip and motherboard all go through the motherboard. Rigsapp needs your permission to talk to it: it adds a small program and PawnIO, a free signed driver."
+msgstr "Ventilateurs, bande LED et carte mère passent par la carte mère. Rigsapp a besoin de ton accord pour lui parler : il ajoute un petit programme et PawnIO, un pilote signé et gratuit."
+
+msgid "Allow"
+msgstr "Autoriser"
+
+msgctxt "light"
+msgid "With the others"
+msgstr "Avec les autres"
+
+msgctxt "light"
+msgid "On its own"
+msgstr "À part"
+
+msgid "Its own light"
+msgstr "Sa propre lumière"
+
+msgid "The same on the whole case"
+msgstr "Pareil sur tout le boîtier"
+
+msgid "This device follows the light of “In sync”. Choose “On its own” to give it another one."
+msgstr "Cet appareil suit la lumière de la section « Synchronisées ». Choisis « À part » pour lui donner la sienne."
+
+msgid "It lights what is plugged into the motherboard: fans, strips."
+msgstr "Elle allume ce qui est branché sur la carte mère : ventilateurs, bandes LED."
+
+msgid "It has its own light, on its page."
+msgstr "Il a sa propre lumière, sur sa page."
+
+msgid "Set its light"
+msgstr "Régler sa lumière"
+
+msgid "It keeps its own light, because it would save every change permanently."
+msgstr "Il garde sa lumière : il enregistrerait chaque changement pour de bon."
+
+msgid "It only takes lighting from the program that controls its fans. Choose a speed for one of them in Fans."
+msgstr "Il ne prend sa lumière que du programme qui règle ses ventilateurs. Choisis une vitesse pour l’un d’eux dans Ventilateurs."
+
+msgid "Each lamp has its light in “My lamps”."
+msgstr "Chaque lampe a sa lumière dans « Mes lampes »."
+
+msgid "Set my lamps"
+msgstr "Régler mes lampes"
+
+msgid "The graphics card, the memory and the water block keep their own lights: Rigsapp doesn’t touch them."
+msgstr "La carte graphique, la mémoire et le bloc d’eau gardent leurs propres lumières : Rigsapp n’y touche pas."
+
+msgid "Disk"
+msgstr "Disque"
+
+msgid "{} GiB free"
+msgstr "{} Go libres"
+
+msgid "The inside of your PC, part by part"
+msgstr "L’intérieur de ton PC, pièce par pièce"
+
+msgid "Normal temperature"
+msgstr "Température normale"
+
+msgid "It’s getting hot"
+msgstr "Ça chauffe"
+
+msgid "Too hot"
+msgstr "Trop chaud"
+
+msgid "out of {} GiB"
+msgstr "sur {} Go"
+
+msgid "Water at {} °C"
+msgstr "Eau à {} °C"
+
+msgid "Fans at {}%"
+msgstr "Ventilateurs à {} %"
+
+msgid "Follows the processor"
+msgstr "Suit le processeur"
+
+msgid "Follows the graphics card"
+msgstr "Suit la carte graphique"
+
+msgid "Follows the hottest one"
+msgstr "Suit le plus chaud"
+
+msgid "Follows the water"
+msgstr "Suit l’eau"
+
+msgid "Follows probe {}"
+msgstr "Suit la sonde {}"
+
+msgid "Rename it"
+msgstr "Renommer"
+
+msgid "The processor temperature is unknown, so it runs at 60% to be safe. Give Rigsapp its permission, or make it follow another temperature."
+msgstr "La température du processeur est inconnue : par sécurité, il tourne à 60 %. Autorise Rigsapp, ou fais-lui suivre une autre température."
+
+msgid "Remove one"
+msgstr "Enlever"
+
+msgid "Drag the points to draw your curve."
+msgstr "Tire les points pour dessiner ta courbe."
+
+msgid "If the PC gets too hot, it goes to full speed by itself."
+msgstr "Si le PC chauffe trop, il passe à fond tout seul."
+
+msgid "Take the permission back"
+msgstr "Retirer l’autorisation"
+
+msgid "It’s a fan, not a pump"
+msgstr "C’est un ventilateur, pas une pompe"
+
+msgid "It’s a pump"
+msgstr "C’est une pompe"
+
+msgid "Control your fans"
+msgstr "Régler tes ventilateurs"
+
+msgid "To change their speed, Rigsapp adds a small program and PawnIO, a free signed driver. Without them, the fans of the motherboard and of the graphics card stay as they are."
+msgstr "Pour changer leur vitesse, Rigsapp ajoute un petit programme et PawnIO, un pilote signé et gratuit. Sans eux, les ventilateurs de la carte mère et de la carte graphique restent comme ils sont."
+
+msgid "Only the graphics card, without a driver"
+msgstr "Seulement la carte graphique, sans pilote"
+
+msgid "Also the motherboard and graphics card fans"
+msgstr "Aussi ceux de la carte mère et de la carte graphique"
+
+msgid "Back to the fans"
+msgstr "Revenir aux ventilateurs"
+
+msgid "{0} °C, {1}%"
+msgstr "{0} °C, {1} %"
+
+msgid "Windows says nothing about its driver."
+msgstr "Windows ne dit rien de son pilote."
+
+msgid "Version {0}, supplied by {1}"
+msgstr "Version {0}, fourni par {1}"
+
+msgid "Open Windows"
+msgstr "Ouvrir Windows"
+
+msgid "Nothing is plugged in."
+msgstr "Rien n’est branché."
+
+msgid "Drivers come from Windows Update. Windows asks for your permission once, then everything installs with no other window."
+msgstr "Les pilotes viennent de Windows Update. Windows demande ton accord une seule fois, puis tout s’installe sans autre fenêtre."
+
+msgid "Look by itself"
+msgstr "Chercher tout seul"
+
+msgid "When {} is open"
+msgstr "Quand {} est ouvert"
+
+msgid "When {0} or {1} is open"
+msgstr "Quand {0} ou {1} est ouvert"
+
+msgid "When {0} or {1} others are open"
+msgstr "Quand {0} ou {1} autres sont ouverts"
+
+msgid "More for {}"
+msgstr "Plus de choix pour {}"
+
+msgid "Comes on with"
+msgstr "S’active avec"
+
+msgid "Add a game or an app"
+msgstr "Ajouter un jeu ou une appli"
+
+msgid "When you leave it, everything goes back to how it was."
+msgstr "Quand tu quittes, tout redevient comme avant."
+
+msgid "No program. You choose it yourself."
+msgstr "Aucun programme. Tu le choisis toi-même."
+
+msgid "One color…"
+msgstr "Une couleur…"
+
+msgid "Duplicate this profile"
+msgstr "Dupliquer ce profil"
+
+msgctxt "profile"
+msgid "Pointer"
+msgstr "Pointeur"
+
+msgid "Click another output to hear it in both places. Requires Windows 11, or build 20348 and later."
+msgstr "Clique une autre sortie pour l’entendre aux deux endroits. Il faut Windows 11, ou la version 20348 et plus."
+
+msgid "Each output"
+msgstr "Chaque sortie"
+
+msgid "A single output everywhere"
+msgstr "Une seule sortie partout"
+
+msgid "{}. Windows handles this, in its own settings."
+msgstr "{}. C’est Windows qui s’en occupe, dans ses réglages."
+
+msgid "Change one app’s output"
+msgstr "Changer la sortie d’une appli"
+
+msgid "1 button changed"
+msgstr "1 bouton changé"
+
+msgid "{} buttons changed"
+msgstr "{} boutons changés"
+
+msgid "2nd action"
+msgstr "2e action"
+
+msgid "A button"
+msgstr "Bouton A"
+
+msgid "B button"
+msgstr "Bouton B"
+
+msgid "X button"
+msgstr "Bouton X"
+
+msgid "Y button"
+msgstr "Bouton Y"
+
+msgid "A game, its settings"
+msgstr "Un jeu, ses réglages"
+
+msgid "Another button"
+msgstr "Autre bouton"
+
+msgid "Back (side button)"
+msgstr "Précédent (côté)"
+
+msgid "Forward (side button)"
+msgstr "Suivant (côté)"
+
+msgid "Back to every game"
+msgstr "Revenir à tous les jeux"
+
+msgid "Both"
+msgstr "Les deux"
+
+msgid "Connection and driver"
+msgstr "Connexion et pilote"
+
+msgid "Create button"
+msgstr "Bouton Créer"
+
+msgid "Options button"
+msgstr "Bouton Options"
+
+msgid "PlayStation button"
+msgstr "Bouton PlayStation"
+
+msgid "Microphone button"
+msgstr "Bouton micro"
+
+msgid "Does nothing"
+msgstr "Ne fait rien"
+
+msgid "During its games"
+msgstr "Pendant ses jeux"
+
+msgid "Every game"
+msgstr "Tous les jeux"
+
+msgid "Your usual settings"
+msgstr "Tes réglages de base"
+
+msgid "Its own settings"
+msgstr "Ses propres réglages"
+
+msgid "Game’s own"
+msgstr "Pavé du jeu"
+
+msgid "Ignored in the middle"
+msgstr "Ignorés au centre"
+
+msgid "It adds nothing to the game."
+msgstr "Rien de plus pour le jeu."
+
+msgid "It is used as"
+msgstr "Il sert de"
+
+msgid "Kept by the controller"
+msgstr "Gardés par la manette"
+
+msgid "Until it turns off"
+msgstr "Jusqu’à ce qu’elle s’éteigne"
+
+msgid "Left Fn"
+msgstr "Fn gauche"
+
+msgid "Right Fn"
+msgstr "Fn droite"
+
+msgid "Lights and vibration"
+msgstr "Lumière et vibration"
+
+msgid "My games feel the movements"
+msgstr "Mes jeux sentent les mouvements"
+
+msgid "Nothing more"
+msgstr "Rien de plus"
+
+msgid "Otherwise your games see it as it is."
+msgstr "Sinon, tes jeux la voient telle quelle."
+
+msgid "Rigsapp sets up my controller"
+msgstr "Rigsapp règle ma manette"
+
+msgid "Scrolling speed"
+msgstr "Vitesse du défilement"
+
+msgid "Set it by itself"
+msgstr "Régler tout seul"
+
+msgid "Settings of {}"
+msgstr "Réglages de {}"
+
+msgid "Sound, music"
+msgstr "Son, musique"
+
+msgid "Steam Controller touchpads"
+msgstr "Pavés du Steam Controller"
+
+msgid "Steam goes first"
+msgstr "Steam passe devant"
+
+msgctxt "steam"
+msgid "Never"
+msgstr "Jamais"
+
+msgctxt "steam"
+msgid "Always"
+msgstr "Toujours"
+
+msgid "Stick"
+msgstr "Joystick"
+
+msgid "Trigger"
+msgstr "Gâchette"
+
+msgctxt "stick"
+msgid "Left"
+msgstr "Gauche"
+
+msgctxt "stick"
+msgid "Right"
+msgstr "Droit"
+
+msgctxt "stick"
+msgid "you"
+msgstr "toi"
+
+msgctxt "trigger"
+msgid "Left"
+msgstr "Gauche"
+
+msgctxt "trigger"
+msgid "Right"
+msgstr "Droite"
+
+msgid "Strength in the games"
+msgstr "Force dans les jeux"
+
+msgid "Test my controller"
+msgstr "Tester ma manette"
+
+msgid "The game follows your finger"
+msgstr "Le jeu suit ton doigt"
+
+msgid "The game no longer sees this button."
+msgstr "Le jeu ne voit plus ce bouton."
+
+msgid "The touchpad does nothing"
+msgstr "Le pavé ne fait rien"
+
+msgid "The touchpad is used as"
+msgstr "Le pavé sert de"
+
+msgid "This button does what the game planned for it."
+msgstr "Ce bouton fait ce que le jeu a prévu."
+
+msgid "This is for pressing it. How it moves is under “Sticks”."
+msgstr "C’est quand tu appuies dessus. Ses mouvements sont dans « Joysticks »."
+
+msgid "Touchpad"
+msgstr "Pavé"
+
+msgid "When the game is in front, its settings come by themselves."
+msgstr "Quand le jeu est devant, ses réglages arrivent tout seuls."
+
+msgid "the game"
+msgstr "le jeu"
+
+msgid "{} key"
+msgstr "Touche {}"
+
+msgctxt "key"
+msgid "W"
+msgstr "Z"
+
+msgctxt "key"
+msgid "A"
+msgstr "Q"
+
+msgctxt "trigger"
+msgid "Free"
+msgstr "Libre"
+
+msgctxt "trigger"
+msgid "Firm"
+msgstr "Ferme"
+
+msgctxt "trigger"
+msgid "Burst"
+msgstr "Rafale"
+
+msgctxt "trigger"
+msgid "Gun"
+msgstr "Arme"
+
+msgctxt "trigger"
+msgid "Stop"
+msgstr "Butée"
+
+msgctxt "trigger"
+msgid "Engine"
+msgstr "Moteur"
+
+msgid "What it does to the app"
+msgstr "Ce que ça fait à l’app"
+
+msgid "Ochre"
+msgstr "Ocre"
+
+msgid "Teal"
+msgstr "Bleu canard"
+
+msgid "Icons…"
+msgstr "Dessins…"
+
+msgid "Use my own"
+msgstr "Mettre la mienne"
+
+msgid "Your own: PNG, JPEG or GIF, animated or not."
+msgstr "La tienne : PNG, JPEG ou GIF, animé ou non."
+
+msgid "1 hour"
+msgstr "1 h"
+
+msgid "App, file or website"
+msgstr "App, fichier ou site"
+
+msgid "Rigsapp profile"
+msgstr "Profil Rigsapp"
+
+msgid "My shortcut…"
+msgstr "Faire le mien…"
+
+msgid "One app"
+msgstr "Une app"
+
+msgid "A page"
+msgstr "Une page"
+
+msgid "New folder"
+msgstr "Nouveau dossier"
+
+msgid "Another game’s keys"
+msgstr "Touches d’un jeu"
+
+msgid "One of my sounds"
+msgstr "Un de mes sons"
+
+msgid "A voice"
+msgstr "Une voix"
+
+msgid "A sound file"
+msgstr "Un fichier son"
+
+msgid "Another length…"
+msgstr "Autre durée…"
+
+msgctxt "deck key"
+msgid "Music"
+msgstr "Musique"
+
+msgctxt "deck key"
+msgid "Go to"
+msgstr "Aller à"
+
+msgctxt "deck key"
+msgid "Sound, voice"
+msgstr "Son ou voix"
+
+msgctxt "deck key"
+msgid "Display"
+msgstr "Afficher"
+
+msgid "Then:"
+msgstr "Ensuite :"
+
+msgid "How it is pressed"
+msgstr "Comment on appuie"
+
+msgid "Turn it"
+msgstr "La tourner"
+
+msgid "Press it"
+msgstr "Appuyer dessus"
+
+msgid "Turn it while pressing"
+msgstr "La tourner en appuyant"
+
+msgid "Back to the dial"
+msgstr "Retour"
+
+msgid "Which way"
+msgstr "Dans quel sens"
+
+msgctxt "dial"
+msgid "PC volume"
+msgstr "Son du PC"
+
+msgctxt "dial"
+msgid "One app"
+msgstr "Une app"
+
+msgctxt "dial"
+msgid "Track"
+msgstr "Titres"
+
+msgctxt "dial"
+msgid "Page"
+msgstr "Pages"
+
+msgctxt "dial"
+msgid "Scroll"
+msgstr "Défiler"
+
+msgctxt "dial"
+msgid "Zoom"
+msgstr "Zoomer"
+
+msgctxt "dial"
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgctxt "dial"
+msgid "Other…"
+msgstr "Autre…"
+
+msgctxt "dial"
+msgid "Play, pause"
+msgstr "Lecture"
+
+msgctxt "dial"
+msgid "Nothing"
+msgstr "Rien"
+
+msgctxt "dial"
+msgid "Faster"
+msgstr "Plus vite"
+
+msgid "No key yet"
+msgstr "Aucune touche"
+
+msgid "One key"
+msgstr "Une touche"
+
+msgid "One page"
+msgstr "Une page"
+
+msgid "Your deck shows the page you click. Swipe its touch strip to go from one page to the next."
+msgstr "Ton boîtier affiche la page que tu cliques. Glisse le doigt sur son bandeau pour passer d’une page à l’autre."
+
+msgid "Your deck shows the page you click. A key can open a page or a folder."
+msgstr "Ton boîtier affiche la page que tu cliques. Une touche peut ouvrir une page ou un dossier."
+
+msgid "Sleeps after"
+msgstr "S’endort après"
+
+msgid "The time while it sleeps"
+msgstr "L’heure pendant qu’il dort"
+
+msgid "Stop using it here"
+msgstr "Ne plus m’en servir ici"
+
+msgid "Its keys are forgotten, for the maker’s own app."
+msgstr "Ses touches sont oubliées, pour l’app de sa marque."
+
+msgid "Choose keys"
+msgstr "Choisir des touches"
+
+msgid "Choose lights"
+msgstr "Choisir des lumières"
+
+msgid "The noise around you"
+msgstr "Le bruit autour de toi"
+
+msgctxt "noise"
+msgid "Remove it"
+msgstr "L’enlever"
+
+msgctxt "noise"
+msgid "Hear it"
+msgstr "L’entendre"
+
+msgctxt "noise"
+msgid "Do nothing"
+msgstr "Ne rien faire"
+
+msgid "Noise around"
+msgstr "Bruit autour"
+
+msgid "Base station"
+msgstr "Station"
+
+msgid "With Hypershift"
+msgstr "Avec Hypershift"
+
+msgctxt "depth"
+msgid "As before"
+msgstr "Comme avant"
+
+msgctxt "gesture"
+msgid "When"
+msgstr "Quand"
+
+msgid "{}k"
+msgstr "{}k"
+
+msgid "A and D together"
+msgstr "Q et D ensemble"
+
+msgid "W and S together"
+msgstr "Z et S ensemble"
+
+msgid "Opposite keys (Snap Tap)"
+msgstr "Touches opposées (Snap Tap)"
+
+msgid "A few choices, and you’re set"
+msgstr "Quelques choix, et c’est prêt"
+
+msgid "Turn on whatever you like, or nothing at all."
+msgstr "Active ce qui te plaît, ou rien du tout."
+
+msgid "Let’s go"
+msgstr "C’est parti"
+
+msgid "It’s installed. Rigsapp opens by itself."
+msgstr "C’est installé. Rigsapp s’ouvre tout seul."
+
+msgid "A sound card"
+msgstr "Une carte son"
+
+msgid "In Rigsapp"
+msgstr "Dans Rigsapp"
+
+msgid "its volume and its mute"
+msgstr "son volume et sa coupure"
+
+msgid "Its volume can’t be set by Windows: use the card’s own knob"
+msgstr "Windows ne peut pas régler son volume : utilise son bouton"
+
+msgid "On the card or in the {} app"
+msgstr "Sur la carte ou dans l’app {}"
+
+msgid "On the card, with its knobs and buttons"
+msgstr "Sur la carte, avec ses boutons"
+
+msgid "In the {} app"
+msgstr "Dans l’app {}"
+
+msgid "On the card, or in its maker’s app if it has one"
+msgstr "Sur la carte, ou dans l’app de sa marque si elle en a une"
+
+msgid "its own effects"
+msgstr "ses propres effets"
+
+msgid "gain, 48 V and direct monitoring"
+msgstr "gain, 48 V et retour direct"
+
+msgid "Rigsapp is watching for it"
+msgstr "Rigsapp surveille"
+
+msgid "Your mouse isn’t here"
+msgstr "Ta souris n’est pas là"
+
+msgid "Your keyboard isn’t here"
+msgstr "Ton clavier n’est pas là"
+
+msgid "Your headset isn’t here"
+msgstr "Ton casque n’est pas là"
+
+msgid "Your webcam isn’t here"
+msgstr "Ta webcam n’est pas là"
+
+msgid "Plug it in, or turn it on with its small USB receiver plugged in. Rigsapp finds it by itself, with your settings."
+msgstr "Branche-le, ou allume-le avec son petit récepteur USB branché. Rigsapp le retrouve tout seul, avec tes réglages."
+
+msgid "Plug its small USB receiver back in, or turn it on. Rigsapp finds it by itself, with your settings."
+msgstr "Rebranche son petit récepteur USB, ou rallume-le. Rigsapp le retrouve tout seul, avec tes réglages."
+
+msgid "Plug it in. Rigsapp finds it by itself, with your settings."
+msgstr "Branche-la. Rigsapp la retrouve tout seul, avec tes réglages."
+
+msgid "Your mouse isn’t responding"
+msgstr "Ta souris ne répond pas"
+
+msgid "Your keyboard isn’t responding"
+msgstr "Ton clavier ne répond pas"
+
+msgid "{} is asleep"
+msgstr "{} dort"
+
+msgid "{} isn’t responding"
+msgstr "{} ne répond pas"
+
+msgid "Move it, press a key or turn it on: its settings come back right away. It sleeps to spare its battery."
+msgstr "Bouge-le, appuie sur une touche ou allume-le : ses réglages reviennent tout de suite. Il s’endort pour garder sa batterie."
+
+msgid "Try it"
+msgstr "Essayer"
+
+msgid "See"
+msgstr "Voir"
+
+msgid "Version"
+msgstr "Version"
+
+msgid "Plug in a device"
+msgstr "Branche un appareil"
+
+msgid "Keyboard, mouse, headset, microphone or webcam: it shows up here by itself."
+msgstr "Clavier, souris, casque, micro ou webcam : il apparaît ici tout seul."
+
+msgctxt "mouse"
+msgid "Plug it in, or turn it on with its small USB receiver plugged in. Rigsapp finds it by itself, with your settings."
+msgstr "Branche-la, ou allume-la avec son petit récepteur USB branché. Rigsapp la retrouve tout seul, avec tes réglages."
+
+msgid "{}:00"
+msgstr "{} h"
+
+msgid "{0}:{1}"
+msgstr "{0} h {1}"
+
+msgid "Every day from {0} to {1}"
+msgstr "Tous les jours de {0} à {1}"
+
+msgid "Every day. Afterwards, everything goes back to how it was."
+msgstr "Tous les jours. Ensuite, tout redevient comme avant."
+
+msgid "Add a time of day"
+msgstr "Ajouter un moment de la journée"
+
+msgctxt "time of day"
+msgid "From"
+msgstr "De"
+
+msgctxt "time of day"
+msgid "to"
+msgstr "à"
+
+msgid "It comes on at"
+msgstr "Il s’active à"
+
+msgid "It goes off at"
+msgstr "Il s’arrête à"
+
+msgid "Remove the time of day"
+msgstr "Retirer le moment de la journée"
+
+msgid "Its volume"
+msgstr "Son volume"
+
+msgid "Its sound"
+msgstr "Son égaliseur"
+
+msgid "To choose its sound here, turn the equalizer on once in the Headset page."
+msgstr "Pour choisir le son ici, active une fois l’égaliseur dans la page Casque."
+
+msgid "Webcam background"
+msgstr "Arrière-plan de la webcam"
+
+msgctxt "profile"
+msgid "Lights"
+msgstr "Lumières"
+
+msgid "Every device in the same colors, or each with its own."
+msgstr "Tous les appareils aux mêmes couleurs, ou chacun les siennes."
+
+msgctxt "lights"
+msgid "Each its own"
+msgstr "Chacun la sienne"
+
+msgid "Another profile already comes on during this time."
+msgstr "Un autre profil s’active déjà pendant ce moment."
+
+msgid "Choose two different times."
+msgstr "Choisis deux heures différentes."
+
+msgid "Turn the equalizer on once in the Headset page first."
+msgstr "Active d’abord une fois l’égaliseur dans la page Casque."
+
+msgctxt "motherboard"
+msgid "All good"
+msgstr "Tout va bien"
+
+msgid "{} GHz"
+msgstr "{} GHz"
+
+msgid "{} MHz"
+msgstr "{} MHz"
+
+msgid "{} MT/s"
+msgstr "{} MT/s"
+
+msgid "To see its temperature, turn on the fan tool on the Fans tab."
+msgstr "Pour voir sa température, active l’outil des ventilateurs dans l’onglet Ventilateurs."
+
+msgid "Heard in two places, each at its own volume, until Rigsapp closes."
+msgstr "On l’entend à deux endroits, chacun à son volume, tant que Rigsapp est ouvert."
+
+msgid "In the headset"
+msgstr "Dans le casque"
+
+msgid "In the speakers"
+msgstr "Dans les enceintes"
+
+msgid "In the screen"
+msgstr "Dans l’écran"
+
+msgid "Voices come first"
+msgstr "Les voix passent devant"
+
+msgid "{} comes first"
+msgstr "{} passe devant"
+
+msgid "The others get quieter when someone talks to you."
+msgstr "Les autres baissent quand on te parle."
+
+msgid "Same level for all"
+msgstr "Même niveau pour tous"
+
+msgid "The loudest apps come down to the level of the others."
+msgstr "Les plus fortes redescendent au niveau des autres."
+
+msgid "Warn me at {}%"
+msgstr "Me prévenir à {} %"
+
+msgid "Change profile by itself"
+msgstr "Changer de profil tout seul"
+
+msgid "With your games and programs, or at its hour."
+msgstr "Avec tes jeux et tes programmes, ou à son heure."
+
+msgid "Swipe the touch strip"
+msgstr "Glisser le doigt sur le bandeau"
+
+msgid "From one page to the next."
+msgstr "Passe d’une page à l’autre."
+
+msgid "Smooth outline"
+msgstr "Lisser les contours"
+
+msgid "They go off with the PC"
+msgstr "Elles s’éteignent avec le PC"
+
+msgid "I’m listening to"
+msgstr "J’écoute"
+
+msgid "A film"
+msgstr "Un film"
+
+msgid "A game"
+msgstr "Un jeu"
+
+msgid "A helicopter"
+msgstr "Un hélicoptère"
+
+msgid "A page that scrolls at the pace of the wheel"
+msgstr "Une page qui défile au rythme de la molette"
+
+msgctxt "dial"
+msgid "Back to half"
+msgstr "Remettre à moitié"
+
+msgctxt "dial"
+msgid "Open the app"
+msgstr "Ouvrir l’app"
+
+msgctxt "Windows key"
+msgid "Blocked in games"
+msgstr "Bloquée en jeu"
+
+msgctxt "Windows key"
+msgid "Normal"
+msgstr "Normale"
+
+msgid "Windows key"
+msgstr "Touche Windows"
+
+msgid "Your curve: pull the points to change it."
+msgstr "Ta courbe : tire les points pour la changer."
+
+msgid "Export this profile"
+msgstr "Exporter ce profil"
+
+msgid "It’s asleep"
+msgstr "Il dort"
+
+msgid "See what it looks like"
+msgstr "Voir ce que ça donne"
+
+msgid "Put it to sleep"
+msgstr "L’endormir"
+
+msgid "Wake it up"
+msgstr "Le réveiller"
+
+msgid "PC volume to {}%"
+msgstr "Volume du PC à {} %"
+
+msgctxt "deck step"
+msgid "{0} to {1}%"
+msgstr "{0} à {1} %"
+
+msgid "Scrolling, response"
+msgstr "Défilement, réaction"
+
+msgid "Wheel and clicks"
+msgstr "Molette et clics"
+
+msgid "Sleeps with the PC"
+msgstr "Dort avec le PC"
+
+msgid "Undo my changes (Ctrl+Z)"
+msgstr "Annuler mes changements (Ctrl + Z)"
+
+msgid "Volume of my sounds"
+msgstr "Volume de mes sons"
+
+msgid "fast hand"
+msgstr "main rapide"
+
+msgid "slow hand"
+msgstr "main lente"
+
+msgctxt "equalizer"
+msgid "Games"
+msgstr "Jeux"
+
+msgctxt "equalizer"
+msgid "Music"
+msgstr "Musique"
+
+msgctxt "equalizer"
+msgid "Films"
+msgstr "Films"
+
+msgid "Choose “My own curve” to draw it yourself."
+msgstr "Choisis « Ma propre courbe » pour la dessiner."
+
+msgctxt "look"
+msgid "PC screen"
+msgstr "Écran du PC"
+
+msgid "You’re talking into your {}"
+msgstr "Tu parles dans ton {}"
+
+msgid "Set up another microphone"
+msgstr "Régler un autre micro"
+
+msgid "Set it up"
+msgstr "Le régler"
+
+msgid "Their colors are on the Lights page"
+msgstr "Leurs couleurs sont dans Lumières"

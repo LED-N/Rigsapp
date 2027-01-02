@@ -9,6 +9,7 @@ use rigsapp_core::log;
 use rigsapp_core::process_list::{Process, embedding_program, is_embedded_browser, running_processes};
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Instant;
 use windows::Win32::Media::Audio::{Endpoints::IAudioMeterInformation, ISimpleAudioVolume};
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
@@ -312,6 +313,8 @@ pub struct Meters {
     /// The programs listened to right now, by process.
     own: HashMap<u32, OwnSound>,
     programs: HashMap<u32, ProgramLevel>,
+    /// Those Windows does not let [`Meters::heard`] listen to.
+    deaf: HashSet<u32>,
     // Dropped last.
     _com: ComApartment,
 }
@@ -323,6 +326,7 @@ impl Meters {
             live: HashMap::new(),
             own: HashMap::new(),
             programs: HashMap::new(),
+            deaf: HashSet::new(),
         })
     }
 
@@ -343,12 +347,19 @@ impl Meters {
             plays
         });
         programs.retain(|pid, _| snapshot.channels.iter().any(|c| c.key.pid == *pid));
+        self.deaf
+            .retain(|pid| snapshot.channels.iter().any(|c| c.key.pid == *pid));
         Ok(snapshot)
     }
 
-    /// What this channel plays now, from 0 to 1. Its program is listened to for a moment, the first
-    /// time it is heard, then left alone ([`ProgramLevel`]).
+    /// What this channel plays now, from 0 to 1.
     pub fn level(&mut self, channel: &Channel) -> f32 {
+        self.source(channel) * f32::from(channel.volume) / 100.0
+    }
+
+    /// The same before its volume in the mixer. Its program is listened to for a moment, the first
+    /// time it is heard, then left alone ([`ProgramLevel`]).
+    pub fn source(&mut self, channel: &Channel) -> f32 {
         let Some(control) = self.live.get(&channel.key) else {
             return 0.0;
         };
@@ -356,6 +367,15 @@ impl Meters {
         // A silent session costs nothing.
         if metered == 0.0 || channel.system || channel.key.pid == 0 {
             return metered;
+        }
+        // Nothing of it can be heard to compare.
+        let volume = if channel.mute {
+            0.0
+        } else {
+            f32::from(channel.volume) / 100.0
+        };
+        if volume == 0.0 {
+            return 0.0;
         }
         let (pid, now) = (channel.key.pid, Instant::now());
         let program = self.programs.entry(pid).or_default();
@@ -377,7 +397,8 @@ impl Meters {
             }
         }
         let played = match self.own.get_mut(&pid).map(OwnSound::level) {
-            Some(Ok(own)) => program.hear(own, metered, now),
+            // What is captured comes after the volume, the meter before.
+            Some(Ok(own)) => program.hear((own / volume).min(1.0), metered, now),
             _ => {
                 program.refused();
                 program.level(metered)
@@ -388,6 +409,61 @@ impl Meters {
             log::line(format_args!("Mixer: {} is left alone.", channel.name));
         }
         played
+    }
+
+    /// What is really heard of this channel now, listened to for as long as it plays: its meter
+    /// also counts what a voice chat records.
+    pub fn heard(&mut self, channel: &Channel) -> f32 {
+        let pid = channel.key.pid;
+        if pid == 0
+            || self
+                .live
+                .get(&channel.key)
+                .is_none_or(|control| session_peak(control) == 0.0)
+        {
+            return 0.0;
+        }
+        if self.deaf.contains(&pid) {
+            return 0.0;
+        }
+        if let Entry::Vacant(place) = self.own.entry(pid) {
+            match OwnSound::open(pid) {
+                Ok(own) => {
+                    log::line(format_args!("Mixer: following the voices of {}.", channel.name));
+                    place.insert(own);
+                }
+                Err(error) => {
+                    log::line(format_args!("Mixer: {} cannot be listened to ({error}).", channel.name));
+                    self.deaf.insert(pid);
+                    return 0.0;
+                }
+            }
+        }
+        match self.own.get_mut(&pid).map(OwnSound::level) {
+            Some(Ok(level)) => level,
+            _ => {
+                // Its output changed: opened again at the next word.
+                self.own.remove(&pid);
+                0.0
+            }
+        }
+    }
+
+    /// Its volume in the mixer now, 0 to 100; `None`: it ended.
+    pub fn volume(&self, channel: &Channel) -> Option<u8> {
+        let volume: ISimpleAudioVolume = self.live.get(&channel.key)?.cast().ok()?;
+        // SAFETY: a live session of this thread.
+        let gain = unsafe { volume.GetMasterVolume() }.ok()?;
+        Some((gain.clamp(0.0, 1.0) * 100.0).round() as u8)
+    }
+
+    pub fn set_volume(&self, channel: &Channel, volume: u8) -> bool {
+        let gain = f32::from(volume.min(100)) / 100.0;
+        self.live
+            .get(&channel.key)
+            .and_then(|control| control.cast::<ISimpleAudioVolume>().ok())
+            // SAFETY: finite scalar in [0, 1], no event context, a live session of this thread.
+            .is_some_and(|volume| unsafe { volume.SetMasterVolume(gain, std::ptr::null()) }.is_ok())
     }
 
     /// Nobody looks at the levels any more: no capture stays open.
@@ -491,8 +567,33 @@ impl Drop for ProcessExit {
     }
 }
 
+/// How much louder or quieter than what is captured the copy plays. Set by another thread.
+#[derive(Clone)]
+struct Gain(Arc<AtomicU32>);
+impl Gain {
+    fn new() -> Self {
+        Self(Arc::new(AtomicU32::new(1.0_f32.to_bits())))
+    }
+    fn set(&self, gain: f32) {
+        self.0.store(gain.to_bits(), Ordering::Relaxed);
+    }
+    /// From `now` to what was set, evenly over this buffer: no click.
+    fn apply(&self, now: &mut f32, buffer: &mut [f32]) {
+        let wanted = f32::from_bits(self.0.load(Ordering::Relaxed));
+        let step = (wanted - *now) / (buffer.len() / 2).max(1) as f32;
+        for frame in buffer.chunks_exact_mut(2) {
+            *now += step;
+            for sample in frame {
+                *sample = (*sample * *now).clamp(-1.0, 1.0);
+            }
+        }
+        *now = wanted;
+    }
+}
+
 /// A cancellable copy. Drop it to stop. The original Windows route stays intact.
 pub struct CopyStream {
+    gain: Gain,
     stop: Stopper,
     worker: Option<std::thread::JoinHandle<Result<(), Error>>>,
 }
@@ -501,14 +602,25 @@ impl CopyStream {
     pub fn start(source: Key, destination: String) -> Result<Self, Error> {
         let stop = Stopper(Arc::new(OwnedEvent::new(true)?));
         let end = stop.clone();
+        let gain = Gain::new();
+        let played = gain.clone();
         let worker = std::thread::Builder::new()
             .name("application audio copy".into())
-            .spawn(move || copy_loop(&source, &destination, &end))
+            .spawn(move || copy_loop(&source, &destination, &end, &played))
             .map_err(|e| Error::Format(e.to_string()))?;
         Ok(Self {
+            gain,
             stop,
             worker: Some(worker),
         })
+    }
+    /// How loud the copy is, 0 to 100, while the program itself is at `own`: what is captured
+    /// has already been through the program's volume.
+    pub fn set_volume(&self, volume: u8, own: u8) {
+        // At 0 nothing is captured: said again once it is heard.
+        if own > 0 {
+            self.gain.set(f32::from(volume.min(100)) / f32::from(own));
+        }
     }
     pub fn finished(&self) -> bool {
         self.worker.as_ref().is_none_or(|t| t.is_finished())
@@ -529,7 +641,7 @@ impl Drop for CopyStream {
     }
 }
 
-fn copy_loop(source: &Key, destination: &str, stop: &Stopper) -> Result<(), Error> {
+fn copy_loop(source: &Key, destination: &str, stop: &Stopper, gain: &Gain) -> Result<(), Error> {
     // SAFETY: a synchronization-only handle keeps the selected process identity
     // alive throughout validation and capture. No process memory is accessed.
     let process = ProcessExit(unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, source.pid) }.context("OpenProcess")?);
@@ -545,6 +657,7 @@ fn copy_loop(source: &Key, destination: &str, stop: &Stopper) -> Result<(), Erro
     let mut rendered = vec![0.0; output.frames as usize * 2];
     let mut queue = Queue::new();
     let mut first = true;
+    let mut played = 1.0;
     let _priority = ProAudioPriority::enter();
     prefill_silence(&output.render, output.frames)?;
     // SAFETY: initialized clients and associated events, live until stopped.
@@ -572,6 +685,7 @@ fn copy_loop(source: &Key, destination: &str, stop: &Stopper) -> Result<(), Erro
                 if frames > 0 {
                     let data = &mut rendered[..frames as usize * 2];
                     queue.render(data);
+                    gain.apply(&mut played, data);
                     write_render(&output.render, frames, data, None)?;
                 }
             }
@@ -598,6 +712,17 @@ mod tests {
         q.push(&[0.4, 0.3], true);
         assert_eq!(q.0.len(), START + 2);
         assert_eq!(q.0.front(), Some(&0.0));
+    }
+    #[test]
+    fn a_copy_has_its_own_volume_without_a_click_nor_going_over() {
+        let gain = Gain::new();
+        gain.set(2.0);
+        let (mut now, mut buffer) = (1.0, [0.4; 8]);
+        gain.apply(&mut now, &mut buffer);
+        assert_eq!(now, 2.0);
+        assert!(buffer.windows(2).all(|pair| pair[0] <= pair[1]) && (buffer[7] - 0.8).abs() < 1e-5);
+        gain.apply(&mut now, &mut buffer);
+        assert_eq!(buffer[7], 1.0);
     }
     #[test]
     fn loudness_is_the_peak_of_a_sine() {

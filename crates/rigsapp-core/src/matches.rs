@@ -109,7 +109,7 @@ impl Game {
         self.programs().iter().any(|known| known.eq_ignore_ascii_case(program))
     }
 
-    /// The game speaks only once a file of its own folder says so, which RigsApp writes when asked.
+    /// The game speaks only once a file of its own folder says so, which Rigsapp writes when asked.
     pub fn must_be_connected(self) -> bool {
         self != Self::League && !self.is_seen()
     }
@@ -216,7 +216,7 @@ pub enum Part {
 }
 
 impl Part {
-    /// The colour RigsApp gives it. For some, only one of theirs.
+    /// The colour Rigsapp gives it. For some, only one of theirs.
     pub fn colour(self) -> Colour {
         Colour(match self {
             Self::Health => [0x30, 0xE0, 0x60],
@@ -310,7 +310,7 @@ pub struct Look {
     pub on: bool,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub hidden: BTreeSet<Part>,
-    /// Only the colours that are not RigsApp's.
+    /// Only the colours that are not Rigsapp's.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub colours: BTreeMap<Part, Colour>,
     /// The other keys keep the user's lighting as it is, instead of a dim one.
@@ -340,7 +340,7 @@ impl Look {
         self.colours.get(&part).copied().unwrap_or(usual)
     }
 
-    /// `None`: RigsApp's again.
+    /// `None`: Rigsapp's again.
     pub fn set_colour(&mut self, part: Part, colour: Option<Colour>) {
         match colour.filter(|colour| part.has_colour() && *colour != part.colour()) {
             Some(colour) => self.colours.insert(part, colour),

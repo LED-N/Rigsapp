@@ -55,7 +55,7 @@ pub fn save_settings(name: &str) -> Option<PathBuf> {
     choose(SETTINGS, Some(name))
 }
 
-const SETTINGS: &str = "RigsApp (*.rigsapp)\0*.rigsapp\0\0";
+const SETTINGS: &str = "Rigsapp (*.rigsapp)\0*.rigsapp\0\0";
 
 /// The file the user chose; `None`: none. Returns once the dialog is closed: to be called
 /// on a thread of its own, the window goes on drawing meanwhile.

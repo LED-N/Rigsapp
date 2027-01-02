@@ -5,10 +5,14 @@
 #[cfg(not(test))]
 pub use rigsapp_core::language::pick;
 
-/// Tests read the English texts, whatever this PC speaks.
+/// Tests read the English texts, whatever this PC speaks; a trial of the menu may ask for French.
 #[cfg(test)]
-pub fn pick<T>(english: T, _french: T) -> T {
-    english
+pub fn pick<T>(english: T, french: T) -> T {
+    if std::env::var_os("RIGSAPP_FRENCH").is_some() {
+        french
+    } else {
+        english
+    }
 }
 
 /// Why something was not done, for a notification: `error`, in the user's language.
@@ -34,7 +38,7 @@ const REASONS: &[(&str, &str)] = &[
     ),
     (
         "Windows refuses keys from a program for the window in front",
-        "Windows interdit à RigsApp d’écrire dans la fenêtre au premier plan.",
+        "Windows interdit à Rigsapp d’écrire dans la fenêtre au premier plan.",
     ),
     (
         "another program has the output open{}",
@@ -72,7 +76,7 @@ const REASONS: &[(&str, &str)] = &[
     // The microphone and the sounds.
     (
         "Rigsapp handles no microphone{}",
-        "Aucun micro n’est réglé dans RigsApp\u{A0}: active-le depuis la page Micro.",
+        "Aucun micro n’est réglé dans Rigsapp\u{A0}: active-le depuis la page Micro.",
     ),
     ("the microphone is not plugged in", "Le micro n’est pas branché."),
     (
@@ -90,7 +94,7 @@ const REASONS: &[(&str, &str)] = &[
     ),
     (
         "nobody would hear it{}",
-        "Personne ne l’entendrait\u{A0}: le micro est éteint dans RigsApp.",
+        "Personne ne l’entendrait\u{A0}: le micro est éteint dans Rigsapp.",
     ),
     (
         "this sound is no longer in the soundboard",

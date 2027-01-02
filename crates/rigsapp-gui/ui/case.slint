@@ -5,13 +5,19 @@
 // The program fills `CaseLights` and answers its callbacks (`src/case_page.rs`). Nothing is
 // written in what it lights.
 
+import { LitPlace } from "types.slint";
 import { Theme } from "theme.slint";
 import { Fans } from "fans.slint";
 import { Hardware } from "hardware.slint";
 import { OpenRgbPanel, PcLamps } from "lamps.slint";
-import { LightLook, LitPlace, LookSettings, LookTiles } from "lights.slint";
-import { LinkButton, SecondaryButton } from "widgets.slint";
-import { Drawers, Hint, PageFoot, Sections, SettingRow } from "parts.slint";
+import { Kinds } from "devices.slint";
+import { Glyph } from "glyph.slint";
+import { BrightnessSlider, Inkwell, LightLook, LightSync, LitDevice, RigScene, SpeedSlider, Strips } from "lights.slint";
+import { Motion, Pop } from "motion.slint";
+import { ColourField } from "mouse.slint";
+import { LinkButton, PrimaryButton, SecondaryButton, Segments } from "widgets.slint";
+import { Stage } from "stage.slint";
+import { Consent, Drawers, Hint, PageFoot, Sections, SettingRow, StripTile } from "parts.slint";
 
 export struct CasePart {
     id: string,
@@ -32,7 +38,6 @@ export struct CasePart {
     asks: bool,
     // This motherboard has no light of its own.
     sockets-only: bool,
-    place: LitPlace,
 }
 
 export global CaseLights {
@@ -55,12 +60,10 @@ export global CaseLights {
     in-out property <bool> looked;
     in-out property <string> motherboard;
     in-out property <[string]> unlit;
-    in-out property <image> scene;
-    in-out property <length> scene-height;
-
-    callback arrange(length);
-    // Only this one, or all of them again.
+    // Only this one; "": all of them.
     callback choose(string);
+    // The light of the one chosen, on all of them.
+    callback spread();
     // As in `LightLook`.
     callback set-pattern(int);
     callback set-colour(color);
@@ -75,134 +78,29 @@ export global CaseLights {
     callback try-again(string);
 }
 
-component StagedPart {
-    in property <CasePart> part;
-    in property <bool> alone;
-    property <LitPlace> place: root.part.place;
-    property <string> state: root.part.shows == "helper" ? @tr("Not turned on") :
-        root.part.shows == "fans" ? @tr("Waiting for its fans") :
-        root.part.shows == "stuck" ? @tr("Can’t be changed") :
-        root.part.shows == "unmoved" ? @tr("Doesn’t react") :
-        root.part.problem == "refused" ? @tr("Refuses the light") :
-        root.part.problem == "held" ? @tr("Controlled by {}", root.part.held-by) :
-        root.part.shows == "shared" ? @tr("Same as your devices") :
-        root.part.shows == "dark" ? @tr("lights" => "Off") :
-        root.part.shows == "own" ? @tr("Its original lighting") :
-        root.part.motherboard ? @tr("Motherboard and what’s plugged into it") : @tr("Cooling");
-
-    x: root.place.x + root.place.width / 2 - self.width / 2;
-    y: root.place.y;
-    width: max(root.place.width, root.place.name-width);
-    height: root.place.height + 44px;
-    accessible-role: button;
-    accessible-label: root.part.name;
-    accessible-description: root.state;
-    accessible-checkable: !root.alone;
-    accessible-checked: root.part.chosen;
-    accessible-action-default => {
-        CaseLights.choose(root.part.id);
-    }
-    forward-focus: focus;
-
-    Text {
-        x: (root.width - self.width) / 2;
-        y: root.place.height + 8px;
-        width: root.place.name-width;
-        text: root.part.name;
-        font-weight: 600;
-        color: root.part.chosen || touch.has-hover ? Theme.text : Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    Text {
-        x: (root.width - self.width) / 2;
-        y: root.place.height + 25px;
-        width: root.place.name-width;
-        text: root.state;
-        font-size: Theme.small-size;
-        color: Theme.text-label;
-        horizontal-alignment: center;
-        overflow: elide;
-    }
-    if focus.has-focus: Rectangle {
-        x: (root.width - self.width) / 2;
-        y: root.height - 2px;
-        width: 24px;
-        height: 2px;
-        background: Theme.accent;
-    }
-    focus := FocusScope {
-        enabled: !root.alone;
-        key-pressed(event) => {
-            if (event.text == " " || event.text == Key.Return) {
-                CaseLights.choose(root.part.id);
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: !root.alone;
-        mouse-cursor: self.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            CaseLights.choose(root.part.id);
-        }
-    }
-}
-
-component CaseScene {
-    in property <length> room;
-    // In pixels of the screen: another screen may show as much, but finer.
-    property <float> pixels: root.room / 1phx;
-
-    changed pixels => {
-        CaseLights.arrange(root.room);
-    }
-    init => {
-        CaseLights.arrange(root.room);
-    }
-    height: CaseLights.scene-height;
-    Image {
-        x: 0px;
-        y: 0px;
-        // On whole pixels: it is only copied.
-        width: self.source.width * 1phx;
-        height: self.source.height * 1phx;
-        source: CaseLights.scene;
-    }
-    for part in CaseLights.parts: StagedPart {
-        part: part;
-        alone: CaseLights.parts.length == 1;
-    }
-}
-
-// The motherboard's lights ask for RigsApp's small program: once.
+// The motherboard's lights ask for Rigsapp's small program: once.
 component HelperOffer inherits VerticalLayout {
-    spacing: 10px;
-    SettingRow {
-        text: Fans.helper == "ready" || Fans.helper == "outdated" ? @tr("Update the motherboard lighting helper") : @tr("Light up what’s plugged into the motherboard");
-        detail: @tr("Windows will ask you once. RigsApp adds a small program and PawnIO, a free signed driver it needs to talk to the motherboard. You can remove them from Fans.");
-        SecondaryButton {
-            text: Fans.helper == "ready" || Fans.helper == "outdated" ? (Fans.anti-cheat != "" ? @tr("Update anyway") : @tr("Update")) : Fans.anti-cheat != "" ? @tr("Turn on anyway") : @tr("Turn on");
-            enabled: Fans.installable && !Fans.working;
-            clicked => { Fans.install("board"); }
-        }
-    }
-    Text {
-        text: (Fans.anti-cheat != "" ? @tr("{} is running on this PC.", Fans.anti-cheat) + " " : "")
+    property <bool> again: Fans.helper == "ready" || Fans.helper == "outdated";
+    Consent {
+        icon: "desktop-tower"; // icon
+        title: root.again ? @tr("Update the motherboard lighting helper") : @tr("The lights of the case");
+        text: @tr("Fans, LED strip and motherboard all go through the motherboard. Rigsapp needs your permission to talk to it: it adds a small program and PawnIO, a free signed driver.");
+        action: root.again ? (Fans.anti-cheat != "" ? @tr("Update anyway") : @tr("Update")) : Fans.anti-cheat != "" ? @tr("Turn on anyway") : @tr("Allow");
+        alarming: Fans.anti-cheat != "";
+        note: Fans.working ? @tr("Answer the Windows prompt, then wait a few seconds…")
+            : !Fans.installable ? @tr("Only the installed version of Rigsapp can do it.")
+            : (Fans.anti-cheat != "" ? @tr("{} is running on this PC.", Fans.anti-cheat) + " " : "")
             + @tr("Valorant and FACEIT may refuse to start while this driver is installed. League of Legends started fine with it when we tried.");
-        color: Theme.warning;
-        wrap: word-wrap;
+        enabled: Fans.installable && !Fans.working;
+        clicked => { Fans.install("board"); }
     }
-    if Fans.working: Hint { text: @tr("Answer the Windows prompt, then wait a few seconds…"); }
-    if !Fans.installable: Hint { text: @tr("Only the installed version of RigsApp can do it."); }
 }
 
-// Nothing to set here, or not all of it: what RigsApp sees, and what else changes a light.
+// Nothing to set here, or not all of it: what Rigsapp sees, and what else changes a light.
 component NotLit inherits VerticalLayout {
     spacing: 4px;
     if !CaseLights.offered && Hardware.lamps.length == 0: Text {
-        text: @tr("RigsApp found no lights it can change in this PC");
+        text: @tr("Rigsapp found no lights it can change in this PC");
         font-size: Theme.heading-size;
         font-weight: 600;
         color: Theme.text;
@@ -212,13 +110,13 @@ component NotLit inherits VerticalLayout {
         icon: "cpu";
         hue: Theme.kind-device;
         text: CaseLights.motherboard != "" ? CaseLights.motherboard : @tr("Motherboard");
-        detail: @tr("RigsApp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it.");
+        detail: @tr("Rigsapp doesn’t know how to change this motherboard’s lights yet, or what’s plugged into it.");
     }
     for name in CaseLights.unlit: SettingRow {
         icon: "fan";
         hue: Theme.kind-web;
         text: name;
-        detail: @tr("RigsApp sees it, but can’t change its lights yet. Its maker’s app can.");
+        detail: @tr("Rigsapp sees it, but can’t change its lights yet. Its maker’s app can.");
     }
     if !CaseLights.offered: SettingRow {
         icon: "lightbulb";
@@ -228,29 +126,16 @@ component NotLit inherits VerticalLayout {
     }
 }
 
-export component CasePage inherits VerticalLayout {
-    in property <length> page-width;
-    property <length> room: root.page-width + 16px;
-    // Of the lights other than those drawn; -1: none.
-    property <int> open: Sections.open - 1;
-
-    spacing: Theme.page-gap;
-    alignment: start;
-    if CaseLights.parts.length > 1: Hint { text: @tr("Click a part to change only that one."); }
-    if CaseLights.error != "": Text {
-        text: @tr("The lights couldn’t be changed:") + " " + CaseLights.error;
-        color: Theme.warning;
-        wrap: word-wrap;
-    }
-    if CaseLights.offered: CaseScene { room: root.room; }
+// What a part needs, or what stands in its way.
+component PartTroubles inherits VerticalLayout {
     for part in CaseLights.parts: VerticalLayout {
         if part.shows == "stuck": SettingRow {
-            text: @tr("RigsApp can’t change these lights");
+            text: @tr("Rigsapp can’t change these lights");
             detail: @tr("The part of your motherboard that controls them doesn’t answer. Everything keeps its original lighting.");
         }
         if part.asks: SettingRow {
             text: @tr("Did the lights change?");
-            detail: @tr("RigsApp can’t see them from here.");
+            detail: @tr("Rigsapp can’t see them from here.");
             HorizontalLayout {
                 spacing: 8px;
                 SecondaryButton {
@@ -264,7 +149,7 @@ export component CasePage inherits VerticalLayout {
             }
         }
         if part.shows == "unmoved": SettingRow {
-            text: @tr("These lights don’t react to RigsApp");
+            text: @tr("These lights don’t react to Rigsapp");
             detail: (part.sockets-only ? @tr("This motherboard has no lights of its own: it only controls what’s plugged into its LED sockets.") : @tr("The motherboard accepts the color, but it only controls its own lights and what’s plugged into its LED sockets."))
                 + " " + @tr("Yours are probably plugged in somewhere else, like a box with its own button or remote. That’s what changes their color.");
             SecondaryButton {
@@ -274,36 +159,450 @@ export component CasePage inherits VerticalLayout {
         }
         if part.problem == "refused": SettingRow {
             text: @tr("{} refuses this light", part.name);
-            detail: @tr("Nothing will change for now. RigsApp keeps trying on its own.");
+            detail: @tr("Nothing will change for now. Rigsapp keeps trying on its own.");
         }
         if part.problem == "held": SettingRow {
             text: @tr("{} already controls these lights", part.held-by);
-            detail: @tr("Quit it completely, including its icon near the clock. RigsApp then takes them back by itself.");
+            detail: @tr("Quit it completely, including its icon near the clock. Rigsapp then takes them back by itself.");
         }
     }
-    if CaseLights.settable: LookTiles {
-        width: root.room;
-        rainbow: CaseLights.rainbow;
-        dark: true;
-        look: CaseLights.look;
-        chosen(pattern) => { CaseLights.set-pattern(pattern); }
+}
+
+// What a part shows, in a few words.
+global PartWords {
+    public pure function of(part: CasePart) -> string {
+        return part.shows == "helper" ? @tr("Not turned on") :
+            part.shows == "fans" ? @tr("Waiting for its fans") :
+            part.shows == "stuck" ? @tr("Can’t be changed") :
+            part.shows == "unmoved" ? @tr("Doesn’t react") :
+            part.problem == "refused" ? @tr("Refuses the light") :
+            part.problem == "held" ? @tr("Controlled by {}", part.held-by) :
+            part.shows == "shared" ? @tr("light" => "With the others") :
+            part.shows == "dark" ? @tr("lights" => "Off") :
+            part.shows == "own" ? @tr("Its original lighting") : @tr("Its own light");
     }
-    if CaseLights.settable && CaseLights.look.pattern >= 0 && CaseLights.look.pattern < 4: LookSettings {
-        room: root.room;
-        look: CaseLights.look;
-        set-colour(colour) => { CaseLights.set-colour(colour); }
-        type-colour(text) => { CaseLights.type-colour(text); }
-        set-speed(value) => { CaseLights.set-speed(value); }
-        set-brightness(value) => { CaseLights.set-brightness(value); }
+}
+
+// One of the devices under the scene.
+component DeviceTile {
+    in property <string> icon;
+    in property <string> name;
+    in property <string> state;
+    in property <bool> shared;
+    in property <bool> chosen;
+    // A part of the PC: what it says of itself.
+    in property <string> id;
+    out property <string> said;
+    callback clicked();
+    for part in CaseLights.parts: Rectangle {
+        property <string> here: part.id == root.id ? PartWords.of(part) : "";
+        visible: false;
+        init => { self.tell(); }
+        changed here => { self.tell(); }
+        function tell() {
+            if (self.here != "") {
+                root.said = self.here;
+            }
+        }
     }
-    if CaseLights.changed-here: HorizontalLayout {
+
+    height: 62px;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: root.state;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    Pop {
+        Rectangle {
+            border-radius: 9px;
+            background: touch.has-hover && !root.chosen ? #FFFFFF17 : #FFFFFF0D;
+            Glyph {
+                x: 13px;
+                y: (parent.height - self.height) / 2;
+                side: 19px;
+                name: root.icon;
+                hue: root.chosen ? Theme.tint : Theme.text-label;
+            }
+            Text {
+                x: 44px;
+                y: 13px;
+                width: parent.width - 52px;
+                text: root.name;
+                font-size: 13.5px;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            if root.shared: Glyph {
+                x: 44px;
+                y: 34px;
+                side: 14px;
+                name: "stack"; // icon
+                hue: Theme.text-label;
+            }
+            Text {
+                x: root.shared ? 63px : 44px;
+                y: 33px;
+                width: parent.width - self.x - 8px;
+                text: root.state;
+                font-size: 12px;
+                color: Theme.text-label;
+                overflow: elide;
+            }
+            if focus.has-focus: Rectangle {
+                border-radius: 9px;
+                border-width: 2px;
+                border-color: Theme.text;
+            }
+            focus := FocusScope {
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+}
+
+// Which device is looked at.
+export global OneLight {
+    in-out property <string> id;
+    public function look(id: string, inside: bool) {
+        root.id = id;
+        CaseLights.choose(inside ? id : "");
+    }
+}
+
+component Spot {
+    in property <LitPlace> place;
+    in property <string> id;
+    in property <bool> inside;
+    property <bool> on: OneLight.id == root.id;
+    x: root.place.x - 4px;
+    y: root.place.y - 4px;
+    width: root.place.width + 8px;
+    height: root.place.height + 8px;
+    visible: root.place.width > 0px;
+    Rectangle {
+        border-radius: 11px;
+        border-width: root.on ? 3px : 2px;
+        border-color: root.on ? white : touch.has-hover ? #FFFFFF80 : transparent;
+        animate border-color { duration: 140ms; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { OneLight.look(root.id, root.inside); }
+    }
+}
+
+// What is looked at on the scene, in a frame; a click looks at another one.
+component Picks {
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    // The fans stand before what is behind them.
+    for device in LightSync.devices: Spot {
+        place: device.place;
+        id: device.id;
+        inside: Kinds.inside(device.kind);
+    }
+    Spot {
+        place: LightSync.lamps;
+        id: "lamps";
+    }
+}
+
+component Tiles {
+    property <int> lamps: LightSync.lamps.width > 0px ? 1 : 0;
+    property <int> count: LightSync.devices.length + root.lamps;
+    property <int> columns: root.width >= 480px ? 3 : 2;
+    property <length> step: (root.width + 7px) / root.columns;
+    height: ceil(root.count / root.columns) * 69px - 7px;
+    for device[index] in LightSync.devices: tile := DeviceTile {
+        id: device.id;
+        x: mod(index, root.columns) * root.step;
+        y: floor(index / root.columns) * 69px;
+        width: root.step - 7px;
+        icon: Kinds.icon(device.kind);
+        name: device.alone ? Kinds.name(device.kind) : device.name;
+        shared: LightSync.on && device.follows;
+        chosen: OneLight.id == device.id;
+        state: self.shared ? @tr("light" => "With the others") : self.said != "" ? self.said
+            : device.instead == "never" ? @tr("Can’t be changed") : device.instead == "fans" ? @tr("Waiting for its fans") : @tr("Its own light");
+        clicked => { OneLight.look(device.id, Kinds.inside(device.kind)); }
+    }
+    if root.lamps == 1: DeviceTile {
+        x: mod(root.count - 1, root.columns) * root.step;
+        y: floor((root.count - 1) / root.columns) * 69px;
+        width: root.step - 7px;
+        icon: "lightbulb"; // icon
+        name: @tr("Lamps");
+        shared: LightSync.lamps-follow;
+        state: self.shared ? @tr("light" => "With the others") : @tr("Its own light");
+        chosen: OneLight.id == "lamps";
+        clicked => { OneLight.look("lamps", false); }
+    }
+    // Around the one looked at: it slides from one to the other.
+    property <int> at: -1;
+    for device[index] in LightSync.devices: Rectangle {
+        property <bool> on: OneLight.id == device.id;
+        visible: false;
+        init => { if (self.on) { root.at = index; } }
+        changed on => { if (self.on) { root.at = index; } }
+    }
+    if root.at >= 0 || OneLight.id == "lamps": Rectangle {
+        property <int> here: OneLight.id == "lamps" ? root.count - 1 : root.at;
+        x: mod(self.here, root.columns) * root.step;
+        y: floor(self.here / root.columns) * 69px;
+        width: root.step - 7px;
+        height: 62px;
+        border-radius: 9px;
+        border-width: 1.5px;
+        border-color: Theme.tint;
+        background: Theme.tint.with-alpha(0.2);
+        opacity: Motion.come(300, 400);
+        animate x, y { duration: 260ms; easing: cubic-bezier(0.2, 0, 0, 1); }
+    }
+}
+
+// The light of its own a part of the PC has.
+component OwnLight inherits VerticalLayout {
+    property <LightLook> look: CaseLights.look;
+    property <bool> fixed: root.look.pattern == 0;
+    property <[{ pattern: int, text: string, effect: string }]> moving: CaseLights.rainbow ? [
+        { pattern: 3, text: @tr("Rainbow"), effect: "wave" },
+        { pattern: 2, text: @tr("Color cycle"), effect: "cycle" },
+        { pattern: 1, text: @tr("Breathing"), effect: "breathing" },
+        { pattern: 4, text: @tr("lights" => "Off"), effect: "off" },
+    ] : [
+        { pattern: 2, text: @tr("Color cycle"), effect: "cycle" },
+        { pattern: 1, text: @tr("Breathing"), effect: "breathing" },
+        { pattern: 4, text: @tr("lights" => "Off"), effect: "off" },
+    ];
+    alignment: start;
+    Segments {
+        even: true;
+        options: [@tr("Effect"), @tr("One color")];
+        label: @tr("Light");
+        current: root.fixed ? 1 : root.look.pattern > 0 ? 0 : -1;
+        chosen(index) => { CaseLights.set-pattern(index == 1 ? 0 : root.moving[0].pattern); }
+    }
+    Rectangle { height: 14px; }
+    if !root.fixed: Strips {
+        columns: 3;
+        count: root.moving.length;
+        height: ceil(root.moving.length / 3) * 58px;
+        for one[index] in root.moving: StripTile {
+            x: mod(index, 3) * parent.step;
+            y: floor(index / 3) * 58px;
+            width: parent.step - 10px;
+            tall: 26px;
+            name-size: 12px;
+            text: one.text;
+            effect: one.effect;
+            first: root.look.colour;
+            chosen: root.look.pattern == one.pattern;
+            clicked => { CaseLights.set-pattern(one.pattern); }
+        }
+    }
+    if root.look.pattern == 0 || root.look.pattern == 1: VerticalLayout {
+        padding-bottom: 10px;
+        spacing: 12px;
+        HorizontalLayout {
+            alignment: start;
+            Inkwell {
+                columns: 5;
+                side: 44px;
+                gap: 9px;
+                colour: root.look.colour;
+                picked(colour) => { CaseLights.set-colour(colour); }
+            }
+        }
+        ColourField {
+            colour: root.look.colour;
+            picked(colour) => { CaseLights.set-colour(colour); }
+            typed(text) => { CaseLights.type-colour(text); }
+        }
+    }
+    if root.look.pattern >= 0 && root.look.pattern < 4: BrightnessSlider {
+        value: root.look.brightness;
+        changed(value) => { CaseLights.set-brightness(value); }
+    }
+    if root.look.pattern > 0 && root.look.pattern < 4: SpeedSlider {
+        value: root.look.speed;
+        changed(value) => { CaseLights.set-speed(value); }
+    }
+    VerticalLayout {
+        padding-top: 10px;
+        spacing: 10px;
         alignment: start;
-        LinkButton {
-            text: @tr("Restore its original lighting");
-            clicked => { CaseLights.give-back(); }
+        if CaseLights.parts.length > 1 && root.look.pattern >= 0: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                icon: "desktop-tower"; // icon
+                tight: true;
+                text: @tr("The same on the whole case");
+                clicked => { CaseLights.spread(); }
+            }
+        }
+        if CaseLights.changed-here: HorizontalLayout {
+            alignment: start;
+            LinkButton {
+                icon: "arrow-counter-clockwise"; // icon
+                tight: true;
+                text: @tr("Restore its original lighting");
+                clicked => { CaseLights.give-back(); }
+            }
         }
     }
-    if CaseLights.needs-helper: HelperOffer { }
+}
+
+// The device looked at: with the others, or with a light of its own.
+component DeviceLight inherits VerticalLayout {
+    in property <LitDevice> device;
+    callback go(int);
+    property <bool> inside: Kinds.inside(root.device.kind);
+    property <bool> shares: LightSync.on && root.device.follows;
+    property <bool> can: root.device.instead != "never" && root.device.instead != "fans" && root.device.instead != "helper";
+
+    alignment: start;
+    spacing: 14px;
+    Text {
+        text: root.device.alone ? Kinds.name(root.device.kind) : root.device.name;
+        font-size: 17px;
+        font-weight: 600;
+        color: Theme.text;
+        overflow: elide;
+    }
+    if root.can: Segments {
+        even: true;
+        options: [@tr("light" => "With the others"), @tr("light" => "On its own")];
+        label: @tr("Light");
+        current: root.shares ? 0 : 1;
+        chosen(index) => { LightSync.set-follows(root.device.id, index == 0); }
+    }
+    if root.can && root.shares: Hint { text: @tr("This device follows the light of “In sync”. Choose “On its own” to give it another one."); }
+    if root.can && root.shares && root.device.kind == "motherboard": Hint { text: @tr("It lights what is plugged into the motherboard: fans, strips."); }
+    if root.inside && !root.shares && CaseLights.settable: OwnLight { }
+    if !root.inside && !root.shares && root.can: Hint { text: @tr("It has its own light, on its page."); }
+    if !root.inside && (!root.shares || !root.can) && root.page > 0: PrimaryButton {
+        text: @tr("Set its light");
+        clicked => { root.go(root.page); }
+    }
+    property <int> page: root.device.kind == "keyboard" ? 3 : root.device.kind == "mouse" ? 2 : root.device.kind == "headset" ? 9 : root.device.kind == "microphone" ? 1 : root.device.kind == "gamepad" ? 6 : 0;
+    if root.device.instead == "never": Hint { text: @tr("It keeps its own light, because it would save every change permanently."); }
+    if root.device.instead == "fans": Hint { text: @tr("It only takes lighting from the program that controls its fans. Choose a speed for one of them in Fans."); }
+    if root.inside: PartTroubles { }
+}
+
+component LampsLight inherits VerticalLayout {
+    callback go(int);
+    alignment: start;
+    spacing: 14px;
+    Text {
+        text: @tr("Lamps");
+        font-size: 17px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Segments {
+        even: true;
+        options: [@tr("light" => "With the others"), @tr("light" => "On its own")];
+        label: @tr("Light");
+        current: LightSync.lamps-follow ? 0 : 1;
+        chosen(index) => { LightSync.set-lamps-follow(index == 0); }
+    }
+    Hint { text: LightSync.lamps-follow ? @tr("This device follows the light of “In sync”. Choose “On its own” to give it another one.") : @tr("Each lamp has its light in “My lamps”."); }
+    if !LightSync.lamps-follow: PrimaryButton {
+        text: @tr("Set my lamps");
+        clicked => { root.go(15); }
+    }
+}
+
+component OneSettings inherits VerticalLayout {
+    callback go(int);
+    property <bool> asks: CaseLights.needs-helper;
+    alignment: start;
+    for device in LightSync.devices: VerticalLayout {
+        if device.id == OneLight.id && !(Kinds.inside(device.kind) && root.asks): DeviceLight {
+            device: device;
+            go(page) => { root.go(page); }
+        }
+        if device.id == OneLight.id && Kinds.inside(device.kind) && root.asks: HelperOffer { }
+    }
+    if OneLight.id == "lamps": LampsLight { go(page) => { root.go(page); } }
+}
+
+export component CasePage inherits VerticalLayout {
+    in property <length> page-width;
+    callback go(int);
+    property <length> room: root.page-width;
+    property <bool> wide: root.room >= Stage.wide;
+    property <length> left: root.room - Stage.beside - 35px;
+    // Of the lights other than those drawn; -1: none.
+    property <int> open: Sections.open - 1;
+    // The first one: a part of the PC, if there is one.
+    for index in LightSync.devices.length: Rectangle {
+        property <LitDevice> device: LightSync.devices[LightSync.devices.length - 1 - index];
+        visible: false;
+        height: 0px;
+        init => {
+            if (OneLight.id == "" || Kinds.inside(self.device.kind)) {
+                OneLight.look(self.device.id, Kinds.inside(self.device.kind));
+            }
+        }
+    }
+
+    alignment: start;
+    if CaseLights.error != "": Text {
+        text: @tr("The lights couldn’t be changed:") + " " + CaseLights.error;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+    if root.wide: HorizontalLayout {
+        spacing: 35px;
+        VerticalLayout {
+            width: root.left;
+            alignment: start;
+            padding-top: 8px;
+            spacing: 8px;
+            RigScene {
+                room: root.left;
+                Picks { }
+            }
+            Tiles { width: root.left; }
+            if LightSync.cased: Hint {
+                text: @tr("The graphics card, the memory and the water block keep their own lights: Rigsapp doesn’t touch them.");
+                font-size: 12.8px;
+            }
+        }
+        OneSettings {
+            padding-top: 6px;
+            width: Stage.beside;
+            go(page) => { root.go(page); }
+        }
+    }
+    if !root.wide: VerticalLayout {
+        alignment: start;
+        spacing: 12px;
+        RigScene {
+            room: root.room;
+            Picks { }
+        }
+        Tiles { width: root.room; }
+        OneSettings { go(page) => { root.go(page); } }
+    }
+    Rectangle { height: 16px; }
     if CaseLights.offered && (Hardware.lamps.length > 0 || Hardware.sdk-present): Drawers {
         tabs: [
             { icon: "palette", hue: Theme.kind-media, there: Hardware.lamps.length > 0, name: @tr("Other PC lights"), value: Hardware.lamps.length == 1 ? Hardware.lamps[0].name : Hardware.lamps.length },
@@ -327,14 +626,14 @@ export component CasePage inherits VerticalLayout {
                 text: @tr("{}: may keep its last color until you turn the PC off.", part.name);
             }
             if part.sockets-only && part.shows != "unmoved": Hint {
-                text: @tr("{}: has no lights of its own. RigsApp sets what’s plugged into its LED sockets.", part.name);
+                text: @tr("{}: has no lights of its own. Rigsapp sets what’s plugged into its LED sockets.", part.name);
             }
             if part.shows == "fans": Hint {
                 text: @tr("{}: only takes lighting from the program that controls its fans. Choose a speed for one of them in Fans.", part.name);
             }
         }
         if !CaseLights.all-stuck: Hint {
-            text: @tr("Nothing is saved in your PC’s parts. Each one gets its original lighting back when you quit RigsApp.");
+            text: @tr("Nothing is saved in your PC’s parts. Each one gets its original lighting back when you quit Rigsapp.");
         }
     }
     PageFoot {

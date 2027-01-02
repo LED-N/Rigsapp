@@ -264,12 +264,9 @@ fn profile(id: &str, number: u8) -> MouseDetails {
                 .iter()
                 .map(|button| {
                     let mut action = factory(&button.id);
-                    // Made-up changes: the back button copies, G7 types a key on profile 2.
-                    if number == 2 && button.id == "g4" {
-                        action = ButtonAction::Key {
-                            usage: 0x06,
-                            modifiers: 1,
-                        };
+                    // Made-up changes: a button opens a program on profile 2.
+                    if number == 2 && button.id == "g5" {
+                        action = ButtonAction::Pc { name: "Discord".into() };
                     }
                     MouseButton {
                         button: button.id.clone(),

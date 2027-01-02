@@ -3,6 +3,7 @@
 import { Theme } from "theme.slint";
 import { KeyCap } from "types.slint";
 import { Drawing, Shades } from "drawings.slint";
+import { Motion } from "motion.slint";
 
 // `units` 0: the device has no drawing of its own.
 export struct DrawnModel {
@@ -21,13 +22,37 @@ export struct KeyName {
     h: float,
 }
 
+// The part of a drawing that moves, in its units: the "wheel" of a mouse, the "led" of a microphone,
+// the "lens" of a webcam. No kind: nothing does.
+export struct LiveShape {
+    path: string,
+    material: int,
+    own: color,
+    line: float,
+}
+
+export struct LivePart {
+    kind: string,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    // A wheel: itself, its ribs, what is drawn over them; from one rib to the next.
+    body: LiveShape,
+    ribs: LiveShape,
+    over: LiveShape,
+    pitch: float,
+}
+
 // Drawn once in a picture, then only copied (`sprites.rs`).
 export global Drawings {
     // The drawing of this id.
     pure callback of(string) -> DrawnModel;
+    pure callback live(string) -> LivePart;
     // The same, this many pixels wide with its margins, its light in this colour.
     pure callback picture(string, int, color) -> image;
     // The line around it, white, this many pixels thick.
+    pure callback shade(string) -> image;
     pure callback contour(string, int, float) -> image;
     // The drawing of a keyboard, this many pixels wide with its margins, each key in the colour it
     // has now: its id, its keys, the size of their layout; without their names' marks if they
@@ -35,6 +60,24 @@ export global Drawings {
     pure callback lit(string, [KeyCap], float, float, int, bool) -> image;
     // Where to write them; none when the keys told are not those of the drawing.
     pure callback names(string, [KeyCap], float, float) -> [KeyName];
+    // The place in its layout of this point of its drawing: on the nearest key drawn.
+    pure callback spot(string, [KeyCap], float, float, float, float) -> KeyName;
+    // How far down this drawing goes without its wrist rest, in its units.
+    pure callback foot(string) -> float;
+    // The light that rises from behind a keyboard: its keys, the width of their layout in keys, the
+    // size of the picture in pixels.
+    pure callback beams([KeyCap], float, int, int) -> image;
+    // The sound that goes through a device: where it is in its course, how loud and how ragged, its
+    // colours, its size in pixels.
+    pure callback waves(float, float, float, color, color, int, int) -> image;
+    // A voice that goes through a microphone: when it is, in seconds, how loud it is before and
+    // after, where the microphone is across, the pixels of one of the window, its size.
+    pure callback voice-sheet(float, float, float, float, float, int, int) -> image;
+    // The line of a voice of the voice changer at this time, 110 wide and 36 high.
+    pure callback voice-line(string, float) -> string;
+    // A fan seen from the front: how far it has turned, in degrees, its size in pixels, the colour of
+    // its ring.
+    pure callback fan(float, int, color) -> image;
     // A keyboard and its keys, without their letters: its layout in keys, its width, then in
     // pixels.
     pure callback keys([KeyCap], float, float, length, int) -> image;
@@ -94,17 +137,145 @@ export global Paint {
     }
 }
 
+// What the user does is seen on the device itself: the wheel turns with theirs, the eye of the webcam
+// follows the pointer, the light of the microphone breathes while it listens.
+// A part of a wheel, where it is on its drawing.
+component WheelPart inherits Path {
+    in property <LiveShape> shape;
+    in property <LivePart> part;
+    in property <length> unit;
+    in property <length> down;
+    // A path leaves room for its line around it.
+    x: -self.stroke-width / 2;
+    y: root.down - self.stroke-width / 2;
+    width: root.part.w * root.unit + self.stroke-width;
+    height: root.part.h * root.unit + self.stroke-width;
+    viewbox-x: root.part.x;
+    viewbox-y: root.part.y;
+    viewbox-width: root.part.w;
+    viewbox-height: root.part.h;
+    commands: root.shape.path;
+    fill: Paint.fill(root.shape.material, root.shape.own, Theme.ok);
+    stroke: Paint.stroke(root.shape.material, root.shape.own);
+    stroke-width: Paint.line(root.shape.material, root.shape.line) * root.unit;
+}
+
+component Living {
+    in property <LivePart> part;
+    in property <length> unit;
+    in property <bool> silent;
+    property <bool> wheel: root.part.kind == "wheel";
+    property <bool> eye: root.part.kind == "lens";
+    property <length> turned;
+    property <bool> turning;
+    property <float> breath: 1;
+    property <duration> course;
+    property <length> middle-x: (root.part.x + root.part.w / 2) * root.unit;
+    property <length> middle-y: (root.part.y + root.part.h / 2) * root.unit;
+
+    Timer {
+        interval: 600ms;
+        running: root.turning;
+        triggered => { root.turning = false; }
+    }
+    Timer {
+        interval: 66ms;
+        running: root.part.kind == "led" && !root.silent && Motion.awake;
+        triggered => {
+            root.course = mod(root.course + 66ms, 2856ms);
+            root.breath = 0.7 + 0.3 * sin(root.course / 2856ms * 360deg);
+        }
+    }
+    touch := TouchArea {
+        // Beside the device too, but never over what is above it or in the menu: it would take
+        // their clicks.
+        property <length> left: root.wheel ? 0px : min(root.width * 0.6, max(0px, root.absolute-position.x - 200px));
+        x: -self.left;
+        y: 0px;
+        width: root.width * (root.wheel ? 1 : 1.6) + self.left;
+        height: root.height;
+        enabled: root.wheel || root.eye;
+        scroll-event(event) => {
+            if (root.wheel && Motion.awake) {
+                root.turned += event.delta-y * 0.25;
+                root.turning = true;
+            }
+            reject
+        }
+    }
+    if root.wheel: Rectangle {
+        x: root.part.x * root.unit;
+        y: root.part.y * root.unit;
+        width: root.part.w * root.unit;
+        height: root.part.h * root.unit;
+        clip: true;
+        opacity: root.turning ? 1 : 0;
+        animate opacity { duration: 220ms; }
+        visible: self.opacity > 0;
+        WheelPart {
+            part: root.part;
+            unit: root.unit;
+            shape: root.part.body;
+        }
+        // Its own ribs, twice: those that leave at one end come back at the other.
+        for copy in 2: WheelPart {
+            property <float> step: max(0.5, root.part.pitch);
+            part: root.part;
+            unit: root.unit;
+            shape: root.part.ribs;
+            down: (mod(root.turned / root.unit, self.step) - copy * self.step) * root.unit;
+        }
+        if root.part.over.path != "": WheelPart {
+            part: root.part;
+            unit: root.unit;
+            shape: root.part.over;
+        }
+    }
+    if root.part.kind == "led": Rectangle {
+        x: root.part.x * root.unit - 1px;
+        y: root.part.y * root.unit - 1px;
+        width: root.part.w * root.unit + 2px;
+        height: root.part.h * root.unit + 2px;
+        border-radius: self.width / 2;
+        background: #0C0D0F;
+        opacity: root.silent ? 0.8 : 1 - root.breath;
+    }
+    if root.eye: Rectangle {
+        property <float> ahead: touch.has-hover ? (touch.mouse-x + touch.x - root.middle-x) / max(1px, root.width * 1.4) : 0;
+        property <float> down: touch.has-hover ? (touch.mouse-y + touch.y - root.middle-y) / max(1px, root.height * 0.8) : 0;
+        animate ahead, down { duration: touch.has-hover ? 90ms : 320ms; easing: ease-out; }
+        property <length> side: root.part.w * 0.38 * root.unit;
+        x: root.middle-x - self.side + clamp(self.ahead, -1, 1) * root.part.w * 0.26 * root.unit;
+        y: root.middle-y - self.side + clamp(self.down, -1, 1) * root.part.h * 0.26 * root.unit;
+        width: 2 * self.side;
+        height: 2 * self.side;
+        Rectangle {
+            border-radius: self.width / 2;
+            background: #2B4E9BBF;
+        }
+        Rectangle {
+            x: parent.width * 0.05;
+            y: parent.height * 0.05;
+            width: parent.width * 0.42;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #EAF2FF;
+        }
+    }
+}
+
 // The name of a key, as large as its few characters fit on it; too small to be read: a dash.
 component KeyLabel inherits Text {
     in property <KeyCap> key;
     // The width of a key.
     in property <length> side;
+    in property <bool> faint;
     property <float> size: min(root.key.label.character-count < 2 ? 0.4 : root.key.label.character-count < 4 ? 0.3 : 0.24,
         (root.key.w - 0.2) / (max(1, root.key.label.character-count) * 0.62));
     property <bool> written: root.side >= Drawings.named-from && root.key.label != "" && (root.key.label.character-count < 4 || root.side * root.size >= 6px);
     text: !root.key.placed ? "" : root.written ? root.key.label : "–";
     // A light too faint would leave the key without its letter.
-    color: root.key.colour.to-hsv().value > 0.35 ? Drawings.letter(root.key.colour) : Shades.letter;
+    color: root.key.colour.to-hsv().value > 0.35 ? Drawings.letter(root.key.colour) : root.faint ? Shades.letter.with-alpha(0.28) : Shades.letter;
     font-size: root.side * (root.written ? root.size : 0.6);
     font-weight: 600;
     horizontal-alignment: center;
@@ -119,6 +290,12 @@ export component ModelDrawing inherits Drawing {
     in property <length> line: 1.6px;
     // A keyboard whose keys are known: they show the colours they have now.
     in property <bool> live;
+    // A soft shadow under it: it stands in front of the page.
+    in property <bool> shaded;
+    // A microphone nobody hears: its light is out.
+    in property <bool> silent;
+    // Those without a light are hardly seen: what matters is elsewhere.
+    in property <bool> faint;
     in property <[KeyCap]> keys;
     // The size of their layout, in keys.
     in property <float> columns;
@@ -135,6 +312,15 @@ export component ModelDrawing inherits Drawing {
     property <length> side: 20 * root.unit;
     property <[KeyName]> names: root.live && root.side >= Drawings.named-from ? Drawings.names(root.model.id, root.keys, root.columns, root.rows) : [];
     property <bool> named: root.names.length > 0;
+    property <LivePart> living: root.shaded ? Drawings.live(root.model.id) : { };
+    if root.shaded: Image {
+        property <length> around: root.width * 0.16;
+        x: -self.around;
+        y: -self.around + root.width * 0.055;
+        width: root.width + 2 * self.around;
+        height: root.width * root.tall / root.units + 2 * self.around;
+        source: Drawings.shade(root.model.id);
+    }
     Image {
         x: -root.margin;
         y: -root.margin;
@@ -142,9 +328,17 @@ export component ModelDrawing inherits Drawing {
         width: self.source.width * 1phx;
         height: self.source.height * 1phx;
     }
+    if root.shaded && root.living.kind != "": Living {
+        width: root.width;
+        height: root.width * root.tall / root.units;
+        part: root.living;
+        unit: root.unit;
+        silent: root.silent;
+    }
     if root.named: Rectangle {
         for name in root.names: KeyLabel {
             key: root.keys[name.key];
+            faint: root.faint;
             side: root.side;
             x: name.x * root.unit;
             y: name.y * root.unit;

@@ -53,6 +53,7 @@ pub fn run(args: &[&str]) -> CliResult {
         ["brightness", percent] => Edit::Brightness {
             percent: percent.parse()?,
         },
+        ["sleep", on] => Edit::Sleep { on: super::switch(on)? },
         ["page", page] => {
             let details = read(&mut client, deck)?;
             let pages = details.profiles.get(details.profile).map(|profile| &profile.pages);

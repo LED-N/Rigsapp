@@ -13,6 +13,7 @@ type Handle = unsafe extern "C" fn(u32, *mut Device) -> i32;
 type Name = unsafe extern "C" fn(Device, *mut u8, u32) -> i32;
 type Value = unsafe extern "C" fn(Device, *mut u32) -> i32;
 type Temp = unsafe extern "C" fn(Device, *mut Temperature) -> i32;
+type Clock = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
 type LegacyTemp = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
 type Util = unsafe extern "C" fn(Device, *mut Utilization) -> i32;
 #[derive(Default)]
@@ -38,6 +39,7 @@ pub(crate) struct Reader {
     load: Option<Util>,
     fan: Option<Value>,
     power: Option<Value>,
+    clock: Option<Clock>,
     _module: Library,
 }
 
@@ -58,6 +60,7 @@ impl Reader {
             let legacy = module.get::<LegacyTemp>(b"nvmlDeviceGetTemperature\0").ok().map(|s| *s);
             let fan = module.get::<Value>(b"nvmlDeviceGetFanSpeed\0").ok().map(|s| *s);
             let power = module.get::<Value>(b"nvmlDeviceGetPowerUsage\0").ok().map(|s| *s);
+            let clock = module.get::<Clock>(b"nvmlDeviceGetClockInfo\0").ok().map(|s| *s);
             let load = module.get::<Util>(b"nvmlDeviceGetUtilizationRates\0").ok().map(|s| *s);
             if init() != 0 {
                 return None;
@@ -72,6 +75,7 @@ impl Reader {
                 load,
                 fan,
                 power,
+                clock,
                 _module: module,
             })
         }
@@ -129,7 +133,13 @@ impl Reader {
                 (unsafe { (self.legacy?)(device, 0, &raw mut out) } == 0).then_some(out as i32)
             })
             .filter(|c| (-40..=170).contains(c));
+        let mhz = self.clock.and_then(|query| {
+            let mut out = 0;
+            // SAFETY: NVML_CLOCK_GRAPHICS is 0, and the query fills one u32.
+            (unsafe { query(device, 0, &raw mut out) } == 0 && (1..10_000).contains(&out)).then_some(out)
+        });
         Some(Graphics {
+            mhz,
             name,
             load,
             temperature,

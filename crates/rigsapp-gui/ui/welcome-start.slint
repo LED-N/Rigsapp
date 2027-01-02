@@ -7,6 +7,10 @@ export global Welcome {
     in-out property <bool> open;
     // 0 what is plugged in, 1 the background, 2 a few settings.
     in-out property <int> step;
+    // The device shown is of this kind: the wall is of its colour.
+    in-out property <string> kind;
+    // How many more devices show themselves, each in turn, until the user picks one.
+    in-out property <int> tour: 12;
     in property <bool> mouse;
     // One of them has a battery that Rigsapp follows.
     in property <bool> battery;

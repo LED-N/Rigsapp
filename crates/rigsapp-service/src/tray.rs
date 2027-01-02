@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 use rigsapp_core::actions::{Library, Trigger};
 use rigsapp_core::autostart;
 use rigsapp_core::device_pictures;
+use rigsapp_core::habits::Habits;
 use rigsapp_core::light_sync::{Chosen, Sync};
 use rigsapp_core::matches::{Game, Match};
 use rigsapp_core::tray_memory;
@@ -60,21 +61,26 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     DBT_DEVTYP_DEVICEINTERFACE, DBT_DEVTYP_PORT, DEV_BROADCAST_DEVICEINTERFACE_W, DEV_BROADCAST_HDR,
     DEVICE_NOTIFY_WINDOW_HANDLE, DefWindowProcW, DestroyIcon, DestroyWindow, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
     GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId, HDEVNOTIFY, HICON, KillTimer,
-    MB_ICONERROR, MB_OK, MSG, MessageBoxW, PBT_APMRESUMEAUTOMATIC, PBT_POWERSETTINGCHANGE, PostMessageW,
-    PostQuitMessage, RegisterClassW, RegisterDeviceNotificationW, RegisterWindowMessageW, SM_CXICON, SM_CXSMICON,
-    SetTimer, TranslateMessage, UnregisterDeviceNotification, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP,
-    WM_CONTEXTMENU, WM_DESTROY, WM_DEVICECHANGE, WM_ENDSESSION, WM_HOTKEY, WM_INPUT, WM_POWERBROADCAST,
-    WM_SETTINGCHANGE, WM_TIMER, WM_USER, WM_WTSSESSION_CHANGE, WNDCLASSW, WS_OVERLAPPED,
+    MB_ICONERROR, MB_OK, MSG, MessageBoxW, PBT_APMRESUMEAUTOMATIC, PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE,
+    PostMessageW, PostQuitMessage, RegisterClassW, RegisterDeviceNotificationW, RegisterWindowMessageW, SM_CXICON,
+    SM_CXSMICON, SetTimer, TranslateMessage, UnregisterDeviceNotification, WINEVENT_OUTOFCONTEXT,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_DEVICECHANGE, WM_ENDSESSION, WM_HOTKEY, WM_INPUT,
+    WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_TIMECHANGE, WM_TIMER, WM_USER, WM_WTSSESSION_CHANGE, WNDCLASSW,
+    WS_OVERLAPPED,
 };
 use windows_sys::core::GUID;
 
 use crate::actions::{Actions, Asked, Source};
+use rigsapp_devices::apply::Room;
+use rigsapp_devices::profiles::{HeadsetSettings, LightsSettings};
+
 use crate::app::{App, Menu, MicrophoneItem, Notice, NoticeDevice, View, Wake};
 use crate::battery::{self, Batteries, BatteryIcon, MenuDevice};
 use crate::cooling::Cooling;
 use crate::decks::{Decks, Job as DeckJob};
 use crate::devices::DeviceThread;
 use crate::equalizer::Headphones;
+use crate::felt;
 use crate::games::GameProfiles;
 use crate::hands::{self, WindowsHands};
 use crate::icon::{self, BatteryLook, Look, Tone};
@@ -86,17 +92,22 @@ use crate::light_sync::{CaseLights, LightSync};
 use crate::log;
 use crate::logitech::Logitech;
 use crate::matches::Matches;
+use crate::mix_rules::Mixing;
 use crate::mouse::{Answer, Mice};
 use crate::onboard::{OnboardProfiles, Wish};
 use crate::plugged::Plugged;
 use crate::profiles::{self, Asker, Profiles, ProfilesMenu, Shows};
+use crate::room::{Rooms, Step};
 use crate::screen::Screen;
 use crate::soundboard::{Listeners, Soundboard};
 use crate::taskbar::{self, Taskbar, glyph};
-use crate::tray_menu::{self, Device, Entry, Group, Item, Mark, Tile, hue, icon as picture, notice_picture, words};
+use crate::tray_menu::{
+    self, Colour, Device, Entry, Group, Item, Mark, Tile, Voice, hue, icon as picture, notice_picture, words,
+};
 use crate::tuned::{TunedKeyboards, battery_facts};
 use crate::updates;
 use crate::webcams::{self, Webcams};
+use crate::windows_key;
 use crate::wireless_headset::WirelessHeadset;
 use crate::words::{pick, reason};
 use rigsapp_audio::DeviceInfo;
@@ -194,7 +205,12 @@ const SETUP_SAVE_DELAY_MS: u32 = 1000;
 const KEYBOARD_WRITE_DELAY_MS: u32 = 1000;
 /// What other devices keep in their memory is written this long after the last change.
 const HELD_WRITE_TIMER: usize = 11;
+
+/// The next moment a profile begins or ends by itself.
+const HOURS_TIMER: usize = 12;
 const HELD_WRITE_DELAY_MS: u32 = 1000;
+/// How long the PC going off waits for the lamps to go off.
+const LAMPS_OFF_WAIT: Duration = Duration::from_millis(1500);
 /// How long stopping waits for the keyboard's last changes to be stored.
 const KEYBOARD_FLUSH_WAIT: Duration = Duration::from_secs(10);
 /// How long stopping waits for what a game's profile changed to be put back.
@@ -234,6 +250,7 @@ const ID_PADS_GAMES_ONLY: usize = 16;
 const ID_PADS_STATE: usize = 17;
 const ID_MUTED: usize = 60;
 const ID_TASKBAR_BATTERY: usize = 18;
+const ID_MICROPHONE_USED: usize = 19;
 /// The microphones of the submenu: this, plus their index.
 const ID_MICROPHONE_FIRST: usize = 100;
 /// The presets in their submenu: this, plus their index (after the microphones').
@@ -286,6 +303,8 @@ thread_local! {
     static COOLING: RefCell<Option<Cooling>> = const { RefCell::new(None) };
     static LAMPS: RefCell<Option<Lamps>> = const { RefCell::new(None) };
     static MATCHES: RefCell<Option<Matches>> = const { RefCell::new(None) };
+    static HABITS: Cell<Habits> = Cell::new(Habits::default());
+    static MIXING: RefCell<Option<Mixing>> = const { RefCell::new(None) };
     static EQUALIZER: RefCell<Option<Headphones>> = const { RefCell::new(None) };
     static DECKS: RefCell<Option<Decks>> = const { RefCell::new(None) };
     /// The microphone is muted, as the decks were last told.
@@ -299,6 +318,7 @@ thread_local! {
     static LIGHT_SYNC: RefCell<Option<LightSync>> = const { RefCell::new(None) };
     static CASE_LIGHTS: RefCell<Option<CaseLights>> = const { RefCell::new(None) };
     static LOGITECH: RefCell<Option<Logitech>> = const { RefCell::new(None) };
+    static ROOMS: RefCell<Rooms> = RefCell::new(Rooms::default());
     static GAMES: RefCell<Option<GameProfiles>> = const { RefCell::new(None) };
     static ACTIONS: RefCell<Option<Actions>> = const { RefCell::new(None) };
     static SOUNDS: RefCell<Option<Soundboard>> = const { RefCell::new(None) };
@@ -376,6 +396,10 @@ fn with_cooling<R>(f: impl FnOnce(&Cooling) -> R) -> Option<R> {
 
 fn with_decks<R>(f: impl FnOnce(&Decks) -> R) -> Option<R> {
     DECKS.with(|decks| decks.try_borrow().ok()?.as_ref().map(f))
+}
+
+fn with_mixing<R>(f: impl FnOnce(&mut Mixing) -> R) -> Option<R> {
+    MIXING.with(|mixing| mixing.try_borrow_mut().ok()?.as_mut().map(f))
 }
 
 fn with_light_sync<R>(f: impl FnOnce(&mut LightSync) -> R) -> Option<R> {
@@ -465,6 +489,7 @@ fn with_tuned<R>(f: impl FnOnce(&mut TunedKeyboards) -> R) -> Option<R> {
 /// Starts the app, shows the icons and handles their events until "Quit" (or the end of the
 /// session). `demo_batteries`: made-up batteries instead of the devices'.
 pub fn run(demo_batteries: bool) -> io::Result<()> {
+    felt::offer();
     // SAFETY: no pointer (the constant is a pseudo-handle); called before any window exists.
     // A failure (awareness already set) only means a scaled icon.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
@@ -490,6 +515,8 @@ pub fn run(demo_batteries: bool) -> io::Result<()> {
         Arc::clone(&meters_wanted),
         Arc::clone(&levels_wanted),
     );
+    HABITS.set(crate::habits::load());
+    MIXING.set(Some(Mixing::start()));
     EQUALIZER.set(Some(Headphones::start(wake_for(window, EQUALIZER_MESSAGE))));
     let view = with_profile_line(app.view());
     APP.with(|cell| *cell.borrow_mut() = Some(app));
@@ -499,6 +526,7 @@ pub fn run(demo_batteries: bool) -> io::Result<()> {
     let battery_notices = start_devices(window, demo_batteries);
     start_actions(window);
     follow_front();
+    hour_changed(window);
     start_taskbar(window);
     // At sign-in the taskbar may not exist yet: "TaskbarCreated" will tell when it does.
     match show_icon(&view, true) {
@@ -557,7 +585,7 @@ fn sound_listeners(only_me: bool) -> Listeners<impl FnOnce() -> Result<DeviceInf
     Listeners {
         on_air: with_app(|app| app.on_air()).unwrap_or(false),
         only_me,
-        headset: || with_app(|app| app.headset_output()).unwrap_or_else(|| Err("RigsApp is busy".to_owned())),
+        headset: || with_app(|app| app.headset_output()).unwrap_or_else(|| Err("Rigsapp is busy".to_owned())),
     }
 }
 
@@ -714,6 +742,7 @@ fn start_devices(window: HWND, demo_batteries: bool) -> Vec<Notice> {
             WIRELESS_HEADSET.with(|cell| *cell.borrow_mut() = Some(headset));
             let games = GameProfiles::new(thread.queue(), wake_for(window, GAMES_MESSAGE));
             GAMES.with(|cell| *cell.borrow_mut() = Some(games));
+            follow_habits();
             if !demo_batteries {
                 let batteries = Batteries::start(thread.queue(), wake_for(window, BATTERY_MESSAGE));
                 BATTERIES.with(|cell| *cell.borrow_mut() = Some(batteries));
@@ -852,6 +881,7 @@ fn undo_game_profile() {
     }
     // The log says what was.
     games.take_finished();
+    follow_room(games.take_steps());
 }
 
 /// Asks Windows to report HID devices plugged in to the window (WM_DEVICECHANGE); null if it
@@ -974,7 +1004,7 @@ fn screen_changed(screen: Screen) {
         None => log::line("Screen seen again."),
     }
     with_channel(|channel| channel.set_screen_seen(screen.seen()));
-    with_tuned(|tuned| tuned.screen_seen(screen.seen()));
+    with_tuned(|tuned| tuned.screen_seen(screen.seen() || !HABITS.get().screens_rest));
     with_keyboards(|keyboards| keyboards.screen_seen(screen.seen()));
     with_logitech(|logitech| logitech.screen_seen(screen.seen()));
     with_cooling(|cooling| cooling.screen_seen(screen.seen()));
@@ -982,10 +1012,33 @@ fn screen_changed(screen: Screen) {
     follow_lights();
 }
 
+/// Tells those that do something by themselves whether they may.
+fn follow_habits() {
+    let habits = HABITS.get();
+    with_decks(|decks| decks.send(DeckJob::Swipes(habits.deck_swipe)));
+    with_tuned(|tuned| tuned.screen_seen(SCREEN.get().seen() || !habits.screens_rest));
+    if !habits.windows_key_held {
+        windows_key::follow(false);
+    }
+    follow_front();
+    with_games(|games| {
+        games.set_alone(habits.profiles_alone);
+        games.look(store_keyboard_changes)
+    });
+}
+
+/// The PC goes off or sleeps: so do the lamps, if the user wants it.
+fn lamps_off() {
+    if HABITS.get().lamps_off {
+        with_lamps(|lamps| lamps.turn_off(at_most(LAMPS_OFF_WAIT)));
+    }
+}
+
 /// Watches the program in front while something depends on it: a keyboard's setups, or a
 /// profile made for a program.
 fn follow_front() {
-    let wanted = with_tuned(|tuned| tuned.is_present()).unwrap_or(false)
+    let wanted = HABITS.get().windows_key_held
+        || with_tuned(|tuned| tuned.is_present()).unwrap_or(false)
         || with_decks(Decks::follows_programs).unwrap_or(false)
         || follow_matches()
         || rigsapp_devices::profiles::any_for_a_program();
@@ -1019,6 +1072,103 @@ fn profiles_changed() {
     } else {
         front_settled();
         with_games(|games| games.look(store_keyboard_changes));
+    }
+    if let Some(tray) = TRAY.get() {
+        wait_for_the_hour(tray.window);
+    }
+}
+
+/// The hour may be another: a profile begins or ends.
+fn hour_changed(window: HWND) {
+    with_games(|games| games.look(store_keyboard_changes));
+    wait_for_the_hour(window);
+}
+
+/// Waits for the next moment a profile begins or ends by itself; for nothing when none does.
+fn wait_for_the_hour(window: HWND) {
+    let (now, _) = rigsapp_core::local_time::now();
+    match rigsapp_devices::profiles::next_change(crate::games::minute_now()) {
+        Some(minutes) => {
+            // A second later: a timer may fire a little early.
+            let delay = u32::from(minutes) * 60_000 - u32::from(now.second.min(59)) * 1000 + 1000;
+            // SAFETY: our own window; the same timer starts again.
+            unsafe { SetTimer(window, HOURS_TIMER, delay, None) };
+        }
+        // SAFETY: our own window; not running, nothing happens.
+        None => unsafe {
+            KillTimer(window, HOURS_TIMER);
+        },
+    }
+}
+
+/// What a profile sets besides the devices.
+fn follow_room(steps: Vec<Step>) {
+    for step in steps {
+        for error in ROOMS.with_borrow_mut(|rooms| rooms.follow(step, &ThisPc)) {
+            log::line(format_args!("A profile's setting was left as it was: {error}."));
+        }
+    }
+}
+
+struct ThisPc;
+
+impl crate::room::Home for ThisPc {
+    fn now(&self) -> Room {
+        let output = with_app(|app| app.headset_output()).and_then(Result::ok);
+        let volume = output.and_then(|output| rigsapp_audio::device_volume(&output.id).ok());
+        let headset = HeadsetSettings {
+            volume: volume.map(|volume| volume.level),
+            bands: with_equalizer(|headphones| headphones.bands()).flatten(),
+        };
+        Room {
+            headset: Some(headset),
+            lights: with_light_sync(|light| LightsSettings {
+                together: light.get().on,
+            }),
+        }
+    }
+
+    fn put(&self, room: &Room, keep: bool) -> Vec<String> {
+        let mut errors = Vec::new();
+        let HeadsetSettings { volume, bands } = room.headset.clone().unwrap_or_default();
+        if let Some(level) = volume {
+            let output = with_app(|app| app.headset_output()).unwrap_or_else(|| Err("no sound".to_owned()));
+            let set = output.and_then(|output| {
+                rigsapp_audio::set_device_volume(&output.id, level).map_err(|error| error.to_string())
+            });
+            errors.extend(set.err().map(|error| format!("the volume ({error})")));
+        }
+        if let Some(bands) = bands {
+            let set = with_equalizer(|headphones| {
+                if keep {
+                    headphones.keep_bands(bands)
+                } else {
+                    headphones.set_for_now(bands)
+                }
+            });
+            let set = set.unwrap_or_else(|| Err("not started".to_owned()));
+            errors.extend(set.err().map(|error| format!("the equalizer ({error})")));
+        }
+        if let Some(LightsSettings { together }) = room.lights {
+            let set = with_light_sync(|light| {
+                if keep {
+                    let sync = Sync {
+                        on: together,
+                        ..light.get().clone()
+                    };
+                    light.set(sync)
+                } else {
+                    Ok(light.set_for_now(together))
+                }
+            });
+            match set {
+                Some(Ok(true)) => follow_light_sync(),
+                Some(Ok(false)) => {}
+                Some(Err(error)) => errors.push(error),
+                None => errors.push("the shared light (no device)".to_owned()),
+            }
+        }
+        errors
     }
 }
 
@@ -1088,12 +1238,18 @@ fn front_settled() {
         return;
     };
     if program.name.eq_ignore_ascii_case(INTERFACE) {
+        windows_key::follow(false);
         return;
     }
     with_tuned(|tuned| tuned.in_front(&program.name));
     with_matches(|matches| matches.in_front(&program.name));
     with_decks(|decks| decks.send(DeckJob::Front(program.name.clone())));
     with_games(|games| games.in_front(&program.name, store_keyboard_changes));
+    if HABITS.get().windows_key_held {
+        let has_profile = with_games(|games| games.current().is_some()).unwrap_or(false);
+        let game = windows_key::is_a_game(&program.name, has_profile, windows_key::full_screen());
+        windows_key::follow(game);
+    }
 }
 
 /// Before a profile is applied: a keyboard's changes that wait are stored first, as they belong
@@ -1111,6 +1267,7 @@ fn games_finished() {
         // The keyboards show other colours now, and the mice perhaps another profile.
         with_keyboards(Keyboards::profile_applied);
     }
+    follow_room(with_games(GameProfiles::take_steps).unwrap_or_default());
     refresh();
     notify(&notices);
 }
@@ -1215,7 +1372,7 @@ fn key_changed(lparam: LPARAM) {
 
 fn create_window() -> io::Result<HWND> {
     let class_name = wide("Rigsapp.Service");
-    let title = wide("RigsApp");
+    let title = wide("Rigsapp");
     // SAFETY: a null name asks for this program's own module, which stays loaded.
     let instance = unsafe { GetModuleHandleW(ptr::null()) };
     let class = WNDCLASSW {
@@ -1306,6 +1463,7 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
                     with_channel(|channel| channel.publish_meter(meter));
                 }
                 if let Some(levels) = levels {
+                    tray_menu::heard(levels.output_dbfs);
                     with_channel(|channel| channel.publish_levels(levels));
                 }
             }
@@ -1531,6 +1689,15 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
             with_tuned(TunedKeyboards::save);
             0
         }
+        WM_TIMER if wparam == HOURS_TIMER => {
+            hour_changed(window);
+            0
+        }
+        // The clock was set, or went an hour forward.
+        WM_TIMECHANGE => {
+            hour_changed(window);
+            0
+        }
         WM_TIMER if wparam == PRESET_SAVE_TIMER => {
             // SAFETY: our own window and timer.
             unsafe { KillTimer(window, PRESET_SAVE_TIMER) };
@@ -1544,6 +1711,7 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
                 log::line("The PC woke up.");
                 crate::settings_copy::when_due();
                 with_batteries(Batteries::slept);
+                hour_changed(window);
                 with_tuned(TunedKeyboards::woke_up);
                 with_cooling(Cooling::woke_up);
                 with_lamps(Lamps::woke_up);
@@ -1559,6 +1727,9 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
                     // SAFETY: as in `device_arrived`.
                     unsafe { SetTimer(window, REPLUG_TIMER, BATTERY_RESUME_DELAY_MS, None) };
                 }
+            } else if wparam == PBT_APMSUSPEND as usize {
+                // Windows leaves about two seconds.
+                lamps_off();
             } else if wparam == PBT_POWERSETTINGCHANGE as usize {
                 // SAFETY: with PBT_POWERSETTINGCHANGE, `lparam` is what `display_state` expects.
                 if let Some(state) = unsafe { display_state(lparam) } {
@@ -1589,9 +1760,11 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
             log::line("Windows session ending.");
             LEAVING_BY.set(Some(Instant::now() + SESSION_END_WAIT));
             with_tuned(TunedKeyboards::save);
+            lamps_off();
             close_channel();
             // Windows plays into the headphones again.
             drop(EQUALIZER.take());
+            drop(MIXING.take());
             stop_app();
             stop_devices();
             hide_icon();
@@ -1607,6 +1780,7 @@ extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lpara
             unwatch_screen();
             close_channel();
             drop(EQUALIZER.take());
+            drop(MIXING.take());
             stop_devices();
             stop_app();
             // SAFETY: no pointer; ends this thread's message loop.
@@ -1885,15 +2059,19 @@ fn batteries_changed(window: HWND) {
     }
     refresh();
     update_slow_timer(window);
-    notify(&notices);
+    if HABITS.get().battery_warnings {
+        notify(&notices);
+    }
 }
 
 /// The devices' thread finished: replies to the clients waiting for them, and what the user
 /// should know.
 fn profiles_finished() {
-    let Some((replies, notices, shows)) = with_profiles(|profiles| profiles.take_finished()) else {
+    let mut room = Vec::new();
+    let Some((replies, notices, shows)) = with_profiles(|profiles| profiles.take_finished(&mut room)) else {
         return;
     };
+    follow_room(room);
     for reply in replies {
         with_channel(|channel| channel.reply(reply.client, reply.id, reply.body));
     }
@@ -1945,6 +2123,9 @@ fn with_profile_line(mut view: View) -> View {
 /// Shows what the app and the batteries say now, in the tray and to the local channel's
 /// subscribers.
 fn refresh() {
+    if MENU_OPEN.get() {
+        tray_menu::changed();
+    }
     follow_lights();
     let muted = with_app(|app| app.is_muted()).unwrap_or_else(|| DECKS_MUTED.get());
     if DECKS_MUTED.replace(muted) != muted {
@@ -1999,6 +2180,8 @@ fn current_state() -> State {
         lights: lights_state(),
         lamps: with_lamps(Lamps::state).unwrap_or_default(),
         equalizer: with_equalizer(|equalizer| equalizer.state()).unwrap_or_default(),
+        mix_rules: with_mixing(|mixing| mixing.rules()).unwrap_or_default(),
+        habits: HABITS.get(),
     }
 }
 
@@ -2148,6 +2331,23 @@ fn answer(window: HWND, client: ClientId, id: u32, request: RequestBody, quit: &
         } => set_to(with_equalizer(|equalizer| {
             equalizer.set(on, &headphones, &through, &bands)
         })),
+        RequestBody::SetHabits { habits } => match crate::habits::save(habits) {
+            Ok(()) => {
+                HABITS.set(habits);
+                follow_habits();
+                refresh();
+                done()
+            }
+            Err(error) => ReplyBody::Error {
+                message: format!("what you chose could not be saved: {error}"),
+            },
+        },
+        RequestBody::SetMixRules { rules } => {
+            if with_mixing(|mixing| mixing.set(rules)).unwrap_or(false) {
+                refresh();
+            }
+            done()
+        }
         RequestBody::SetDisguise { disguise } => {
             let disguise = disguise.map(|worn| DisguiseSettings {
                 voice: worn.voice,
@@ -2889,24 +3089,35 @@ fn show_menu(window: HWND, x: i32, y: i32) {
     let mut parts = MenuParts::read();
     let mut choice = 0;
     if let Some(menu) = tray_menu::Menu::open(menu_entries(&parts), x, y) {
+        show_levels_in_menu(&parts);
         choice = menu.choice();
-        // A switch shows its new state: the menu stays open.
-        while is_switch(choice) {
-            choose(window, parts, choice);
+        while stays(choice) {
+            if choice != tray_menu::READ_AGAIN {
+                choose(window, parts, choice);
+            }
             parts = MenuParts::read();
+            show_levels_in_menu(&parts);
             menu.show(menu_entries(&parts));
             choice = menu.choice();
         }
+        with_channel(|channel| channel.show_levels_in_menu(false));
     }
     MENU_OPEN.set(false);
     choose(window, parts, choice);
 }
 
-/// What a click turns on or off, as opposed to what it chooses or opens.
-fn is_switch(id: usize) -> bool {
-    matches!(
+/// The voice is measured for the menu only while there is one.
+fn show_levels_in_menu(parts: &MenuParts) {
+    let live = parts.app_menu.as_ref().is_some_and(|menu| menu.used && menu.on);
+    with_channel(|channel| channel.show_levels_in_menu(live));
+}
+
+/// Whether the menu stays open after this choice, to show what it changed: all but what opens
+/// something else, or quits.
+fn stays(id: usize) -> bool {
+    !matches!(
         id,
-        ID_MICROPHONE_ON | ID_MUTED | ID_BYPASS | ID_TASKBAR_BATTERY | ID_AUTOSTART | ID_PADS | ID_PADS_GAMES_ONLY
+        0 | ID_TITLE | ID_OPEN_INTERFACE | ID_BATTERY | ID_OPEN_PROFILES | ID_QUIT
     )
 }
 
@@ -2952,11 +3163,9 @@ fn choose(window: HWND, parts: MenuParts, choice: usize) {
             return;
         }
         ID_MICROPHONE_ON => with_app(App::toggle_on).unwrap_or_default(),
+        ID_MICROPHONE_USED => with_app(|app| heard_as(app, false)).unwrap_or_default(),
         ID_MUTED => with_app(App::toggle_muted).unwrap_or_default(),
-        ID_BYPASS => {
-            with_app(App::toggle_bypass);
-            Vec::new()
-        }
+        ID_BYPASS => with_app(|app| heard_as(app, true)).unwrap_or_default(),
         ID_OPEN_PROFILES => {
             open_profiles_folder(window);
             Vec::new()
@@ -3053,8 +3262,8 @@ fn start_interface(window: HWND, program: &Path) {
             &format!(
                 "{}\n{}",
                 pick(
-                    "RigsApp’s window could not be opened:",
-                    "La fenêtre de RigsApp n’a pas pu s’ouvrir\u{A0}:"
+                    "Rigsapp’s window could not be opened:",
+                    "La fenêtre de Rigsapp n’a pas pu s’ouvrir\u{A0}:"
                 ),
                 reason(&error.to_string())
             ),
@@ -3062,7 +3271,20 @@ fn start_interface(window: HWND, program: &Path) {
     }
 }
 
-/// What the menu shows, read before it opens and after each switch.
+/// The others hear the user: with what Rigsapp does to the voice, or `raw`.
+fn heard_as(app: &mut App, raw: bool) -> Vec<Notice> {
+    let mut notices = Vec::new();
+    if !app.is_on() {
+        notices.extend(app.toggle_on());
+    }
+    if app.is_muted() {
+        notices.extend(app.toggle_muted());
+    }
+    app.set_bypass(raw);
+    notices
+}
+
+/// What the menu shows, read before it opens and after each change.
 struct MenuParts {
     /// `Rigsapp.exe` is there: the first line opens it.
     interface: bool,
@@ -3096,19 +3318,29 @@ impl MenuParts {
 /// The whole menu, from top to bottom.
 fn menu_entries(parts: &MenuParts) -> Vec<Entry> {
     let (id, text) = if parts.interface {
-        (ID_OPEN_INTERFACE, pick("Open RigsApp", "Ouvrir RigsApp"))
+        (ID_OPEN_INTERFACE, pick("Open Rigsapp", "Ouvrir Rigsapp"))
     } else {
-        (ID_TITLE, "RigsApp")
+        (ID_TITLE, "Rigsapp")
     };
     let mut entries = vec![Entry::Head {
         id,
         text: text.to_owned(),
         detail: rigsapp_core::distribution::label(env!("CARGO_PKG_VERSION")),
     }];
-    entries.extend(parts.batteries.iter().map(device_entry));
-    entries.push(Entry::Line);
+    let batteries = &parts.batteries;
+    entries.extend(batteries.iter().map(|device| {
+        // Its kind is enough, when it is the only one of it.
+        let alone = batteries.iter().filter(|other| other.kind == device.kind).count() == 1;
+        device_entry(device, alone)
+    }));
     // Nothing about a microphone while Rigsapp handles none: it may be used without one.
     if let Some(app_menu) = parts.app_menu.as_ref().filter(|app_menu| app_menu.used) {
+        entries.push(Entry::Voice(match app_menu {
+            Menu { muted: true, .. } => Voice::Muted,
+            Menu { on: false, .. } => Voice::Off,
+            Menu { bypass: true, .. } => Voice::Raw,
+            _ => Voice::Clean,
+        }));
         entries.extend(microphone_tiles(app_menu));
         entries.extend([
             microphone_entries(app_menu),
@@ -3116,6 +3348,8 @@ fn menu_entries(parts: &MenuParts) -> Vec<Entry> {
             disguise_entries(app_menu),
             Entry::Line,
         ]);
+    } else if !batteries.is_empty() {
+        entries.push(Entry::Line);
     }
     entries.push(profile_entries(&parts.profiles_menu));
     entries.extend(parts.controls.map(controller_entries));
@@ -3125,6 +3359,13 @@ fn menu_entries(parts: &MenuParts) -> Vec<Entry> {
         pick("Start with Windows", "Démarrer avec Windows"),
         Mark::Switch(parts.autostart_on),
     )];
+    if let Some(app_menu) = parts.app_menu.as_ref().filter(|app_menu| app_menu.used) {
+        options.push(item(
+            ID_MICROPHONE_ON,
+            pick("Microphone on", "Micro activé"),
+            Mark::Switch(app_menu.on),
+        ));
+    }
     if !parts.batteries.is_empty() || parts.taskbar_battery {
         options.push(item(
             ID_TASKBAR_BATTERY,
@@ -3135,11 +3376,11 @@ fn menu_entries(parts: &MenuParts) -> Vec<Entry> {
     entries.push(Entry::Group(Group {
         half: true,
         chosen: String::new(),
-        ..Group::choices(picture::GEAR, hue::GREY, "Options", options)
+        ..Group::choices(picture::GEAR, "Options", options)
     }));
     entries.push(item(
         ID_QUIT,
-        pick("Quit RigsApp", "Quitter RigsApp"),
+        pick("Quit Rigsapp", "Quitter Rigsapp"),
         Mark::Icon(picture::POWER),
     ));
     entries
@@ -3149,6 +3390,8 @@ fn item(id: usize, text: &str, mark: Mark) -> Entry {
     Entry::Item(Item {
         id,
         text: text.to_owned(),
+        detail: String::new(),
+        lights: Vec::new(),
         mark,
         enabled: true,
     })
@@ -3159,6 +3402,8 @@ fn greyed(id: usize, text: &str) -> Entry {
     Entry::Item(Item {
         id,
         text: text.to_owned(),
+        detail: String::new(),
+        lights: Vec::new(),
         mark: Mark::Check(false),
         enabled: false,
     })
@@ -3176,8 +3421,20 @@ fn kind_icon(kind: char) -> &'static str {
     }
 }
 
-/// A wireless device: its drawing, its name and what is left of its battery.
-fn device_entry(device: &MenuDevice) -> Entry {
+/// What a kind of device stands on, and what it is called.
+fn kind_look(kind: char) -> (Colour, Option<&'static str>) {
+    match kind {
+        glyph::MOUSE => (hue::MOUSE, Some(pick("Mouse", "Souris"))),
+        glyph::KEYBOARD => (hue::KEYBOARD, Some(pick("Keyboard", "Clavier"))),
+        glyph::HEADSET => (hue::HEADSET, Some(pick("Headset", "Casque"))),
+        glyph::GAMEPAD => (hue::CONTROLLER, Some(pick("Controller", "Manette"))),
+        _ => (hue::OTHER, None),
+    }
+}
+
+/// A wireless device: its drawing, its name (its kind, `alone` of it) and what is left of its
+/// battery.
+fn device_entry(device: &MenuDevice, alone: bool) -> Entry {
     let (level, written) = match device.look.shows {
         // French puts a (narrow, unbreakable) space before the sign.
         icon::Shows::Percent(percent) => (Some(percent), format!("{percent}{}", pick("%", "\u{202F}%"))),
@@ -3194,80 +3451,62 @@ fn device_entry(device: &MenuDevice) -> Entry {
         icon::Shows::Unknown => (None, "\u{2013}".to_owned()),
     };
     let asleep = device.look.tone == Tone::Asleep;
+    let (wall, kind) = kind_look(device.kind);
     Entry::Device(Device {
         id: ID_BATTERY,
-        name: device.name.clone(),
+        name: kind.filter(|_| alone).unwrap_or(&device.name).to_owned(),
         picture: device_pictures::load(&device.name).ok(),
         icon: kind_icon(device.kind),
+        wall,
         level,
         written,
         state: if asleep { pick("Asleep", "En veille") } else { "" }.to_owned(),
-        hue: match device.look.tone {
-            Tone::Normal | Tone::Charging => hue::GREEN,
-            Tone::Low => hue::YELLOW,
-            Tone::Critical => hue::RED,
-            Tone::Asleep => hue::GREY,
-        },
         charging: device.look.tone == Tone::Charging,
         asleep,
     })
 }
 
-/// What one turns on and off most, by its picture.
+/// What the others hear of the user: one of three, none while the microphone is off.
 fn microphone_tiles(app_menu: &Menu) -> [Entry; 3] {
-    let tile = |id: usize, icon: &'static str, hue, [text, detail, said]: [&str; 3], on: bool| {
+    let tile = |id: usize, icon: &'static str, hue, text: &str, said: &str, on: bool| {
         Entry::Tile(Tile {
             id,
             icon,
             hue,
             text: text.to_owned(),
-            detail: detail.to_owned(),
             said: said.to_owned(),
             on,
-            enabled: id != ID_BYPASS || app_menu.on,
         })
     };
+    let live = app_menu.on && !app_menu.muted;
     [
         tile(
-            ID_MICROPHONE_ON,
+            ID_MICROPHONE_USED,
             picture::MICROPHONE,
             hue::GREEN,
-            [
-                pick("Microphone", "Micro"),
-                if app_menu.on {
-                    pick("On", "Activé")
-                } else {
-                    pick("Off", "Désactivé")
-                },
-                pick("Microphone on", "Micro activé"),
-            ],
-            app_menu.on,
+            pick("Mic", "Micro"),
+            pick("Microphone on", "Micro activé"),
+            live && !app_menu.bypass,
         ),
         tile(
             ID_MUTED,
             picture::MUTED,
             hue::RED,
-            [
-                if app_menu.muted {
-                    pick("Muted", "Coupé")
-                } else {
-                    pick("Mute", "Couper")
-                },
-                pick("In every app", "Toutes les applis"),
-                pick("Mute the microphone (every app)", "Couper le micro (toutes les applis)"),
-            ],
+            if app_menu.muted {
+                pick("Muted", "Coupé")
+            } else {
+                pick("Mute", "Couper")
+            },
+            pick("Mute the microphone (every app)", "Couper le micro (toutes les applis)"),
             app_menu.muted,
         ),
         tile(
             ID_BYPASS,
             picture::WAVES,
-            hue::ORANGE,
-            [
-                pick("Raw voice", "Voix brute"),
-                pick("Untouched", "Sans traitement"),
-                pick("Raw voice (untouched)", "Voix brute (sans traitement)"),
-            ],
-            app_menu.bypass,
+            hue::CREAM,
+            pick("Raw voice", "Voix brute"),
+            pick("Raw voice (untouched)", "Voix brute (sans traitement)"),
+            live && app_menu.bypass,
         ),
     ]
 }
@@ -3287,6 +3526,8 @@ fn microphone_entries(app_menu: &Menu) -> Entry {
                 } else {
                     format!("{name} ({})", pick("unplugged", "débranché"))
                 },
+                detail: String::new(),
+                lights: Vec::new(),
                 mark: Mark::Check(microphone.chosen),
                 enabled: microphone.plugged,
             })
@@ -3303,7 +3544,8 @@ fn microphone_entries(app_menu: &Menu) -> Entry {
             pick("No microphone plugged in", "Aucun micro connecté"),
         ));
     }
-    Entry::Group(Group::choices(picture::MICROPHONE, hue::BLUE, "Microphone", entries))
+    let title = pick("Microphone in use", "Micro utilisé");
+    Entry::Group(Group::choices(picture::MICROPHONE, title, entries))
 }
 
 /// The voices (presets) the microphone can go through, its own checked.
@@ -3328,8 +3570,8 @@ fn preset_entries(app_menu: &Menu) -> Entry {
             &format!("{} ({error})", pick("Not listed", "Liste illisible")),
         ));
     }
-    let title = pick("Voice", "Voix");
-    Entry::Group(Group::choices(picture::SLIDERS, hue::ORANGE, title, entries))
+    let title = pick("My voice", "Ma voix");
+    Entry::Group(Group::choices(picture::SLIDERS, title, entries))
 }
 
 /// The voice changer: the user's own voice, then those made for fun, the one worn checked.
@@ -3344,10 +3586,10 @@ fn disguise_entries(app_menu: &Menu) -> Entry {
         item(ID_DISGUISE_FIRST + index, disguise_name(voice), Mark::Check(worn))
     });
     let voices = std::iter::once(own).chain(voices).collect();
-    let title = pick("Voice changer", "Modificateur");
+    let title = pick("Voice changer", "Transformer");
     Entry::Group(Group {
         columns: 2,
-        ..Group::choices(picture::MASK, hue::PINK, title, voices)
+        ..Group::choices(picture::MASK, title, voices)
     })
 }
 
@@ -3384,11 +3626,17 @@ fn profile_entries(profiles_menu: &ProfilesMenu) -> Entry {
         .iter()
         .enumerate()
         .map(|(index, name)| {
-            item(
-                ID_PROFILE_FIRST + index,
-                name,
-                Mark::Check(profiles_menu.is_active(name)),
-            )
+            Entry::Item(Item {
+                id: ID_PROFILE_FIRST + index,
+                text: name.clone(),
+                detail: profiles_menu
+                    .games
+                    .get(index)
+                    .map_or_else(String::new, |games| played(games)),
+                lights: profiles_menu.lights.get(index).cloned().unwrap_or_default(),
+                mark: Mark::Check(profiles_menu.is_active(name)),
+                enabled: true,
+            })
         })
         .collect();
     if let Some(error) = &profiles_menu.error {
@@ -3408,11 +3656,25 @@ fn profile_entries(profiles_menu: &ProfilesMenu) -> Entry {
         pick("Open the profiles folder", "Ouvrir le dossier des profils"),
         Mark::Icon(picture::FOLDER),
     ));
-    let mut group = Group::choices(picture::PROFILE, hue::VIOLET, pick("Profiles", "Profils"), entries);
+    let mut group = Group::choices(picture::PROFILE, pick("Profile", "Profil"), entries);
     if group.chosen.is_empty() {
         pick("None", "Aucun").clone_into(&mut group.chosen);
     }
     Entry::Group(group)
+}
+
+/// When a profile is applied by itself: "Quand Fortnite est ouvert".
+fn played(programs: &[String]) -> String {
+    use rigsapp_core::program_names::game_name;
+    match programs {
+        [] => String::new(),
+        [one] => pick("When {} is open", "Quand {} est ouvert").replace("{}", &game_name(one)),
+        [one, others @ ..] => {
+            let text = pick("When {} or {n} more are open", "Quand {} ou {n} autres sont ouverts");
+            text.replace("{}", &game_name(one))
+                .replace("{n}", &others.len().to_string())
+        }
+    }
 }
 
 fn controller_entries(pads: crate::gamepads::Menu) -> Entry {
@@ -3435,6 +3697,8 @@ fn controller_entries(pads: crate::gamepads::Menu) -> Entry {
         Entry::Item(Item {
             id,
             text: text.to_owned(),
+            detail: String::new(),
+            lights: Vec::new(),
             mark,
             enabled: pads.state != State::InvalidSettings,
         })
@@ -3442,9 +3706,9 @@ fn controller_entries(pads: crate::gamepads::Menu) -> Entry {
     let first = |priority: Priority| Mark::Check(pads.priority == priority);
     Entry::Group(Group {
         icon: picture::CONTROLLER,
-        hue: hue::CYAN,
         title: pick("Controllers", "Manettes").to_owned(),
         chosen: status.to_owned(),
+        lights: Vec::new(),
         columns: 1,
         half: false,
         entries: vec![
@@ -3472,7 +3736,7 @@ fn controller_entries(pads: crate::gamepads::Menu) -> Entry {
             ),
             choice(
                 ID_PADS_RIGSAPP,
-                pick("Keep RigsApp active", "Garder RigsApp actif"),
+                pick("Keep Rigsapp active", "Garder Rigsapp actif"),
                 first(Priority::Rigsapp),
             ),
         ],
@@ -3566,7 +3830,7 @@ fn set_autostart(on: bool) -> io::Result<String> {
 
 fn error_box(window: HWND, text: &str) {
     let text = wide(text);
-    let caption = wide("RigsApp");
+    let caption = wide("Rigsapp");
     // SAFETY: the strings are NUL-terminated UTF-16 buffers that live until the box closes;
     // `window` is alive.
     unsafe { MessageBoxW(window, text.as_ptr(), caption.as_ptr(), MB_OK | MB_ICONERROR) };
@@ -3628,6 +3892,16 @@ pub fn made_up_menu(shown: &str) -> Vec<Entry> {
         app_menu: Some(app_menu),
         profiles_menu: ProfilesMenu {
             names: vec!["Bureau".to_owned(), "Jeu".to_owned()],
+            lights: vec![
+                vec![[0xFF, 0x9A, 0x5A], [0xFF, 0x5C, 0x8A], [0x7A, 0x5C, 0xFF]],
+                vec![
+                    [0xE8, 0xF0, 0x4A],
+                    [0x5A, 0xF0, 0x6A],
+                    [0x4A, 0xF0, 0xE0],
+                    [0x5A, 0x7A, 0xFF],
+                ],
+            ],
+            games: vec![Vec::new(), vec!["FortniteClient-Win64-Shipping.exe".to_owned()]],
             active: (shown != "bare").then(|| "Jeu".to_owned()),
             error: None,
         },

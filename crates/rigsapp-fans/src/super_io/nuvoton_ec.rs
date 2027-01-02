@@ -80,6 +80,11 @@ impl Chip for Embedded {
         })
     }
 
+    fn board_temperature(&self, _: &str) -> Option<u16> {
+        // On the other two, which one is the motherboard's changes with the maker.
+        (self.name == "NCT6687D").then_some(0x102)
+    }
+
     fn registers(&self, fan: u8) -> Vec<u16> {
         vec![MODES, SPEED + u16::from(fan)]
     }

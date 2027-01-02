@@ -13,12 +13,16 @@ use rigsapp_ipc::KeyboardEdit;
 use slint::{Color, ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::clip_page::{self, ClipState};
+use crate::keyboard_looks::KeysLook;
 use crate::keyboard_page::KEYBOARD_PAGE;
-use crate::view::light::{FIRST, FRAME, Layer, LightView, Preview, apply, everyday, milliseconds, paint};
+use crate::my_looks::MyLooks;
+use crate::view::light::{
+    FIRST, FRAME, Layer, LightView, Preview, RISE, apply, everyday, milliseconds, paint, rising, soft,
+};
 use crate::view::setup::Tab;
 use crate::{
-    Controller, KeyCap, KeyboardCard, LightEditor, LightPreset, LightStop, MatchGame, MatchPart, NoticeKind, sync_rows,
-    with_controller,
+    Controller, KeptLook, KeyCap, KeyboardCard, LightEditor, LightPreset, LightStop, MatchGame, MatchPart, NoticeKind,
+    sync_rows, with_controller,
 };
 
 /// The effects, the drawing playing them, and the lists shown.
@@ -27,10 +31,18 @@ pub struct LightState {
     pub(crate) clip: ClipState,
     preview: Preview,
     pub(crate) began: Instant,
+    /// The keys light up when the page opens: since when; before that, they wait to be seen.
+    rising: Option<Instant>,
+    dark: bool,
+    /// The plain rainbow, drawn softer.
+    softly: bool,
     /// Runs while the drawing moves and can be seen.
     timer: slint::Timer,
     presets: Rc<VecModel<LightPreset>>,
     stops: Rc<VecModel<LightStop>>,
+    /// The lightings the user kept.
+    pub(crate) mine: MyLooks<KeysLook>,
+    kept: Rc<VecModel<KeptLook>>,
     /// The part of a match chosen, among those of its game.
     pub(crate) match_part: usize,
     pub(crate) match_games: Rc<VecModel<MatchGame>>,
@@ -44,9 +56,14 @@ impl Default for LightState {
             clip: ClipState::default(),
             preview: Preview::default(),
             began: Instant::now(),
+            rising: None,
+            dark: true,
+            softly: false,
             timer: slint::Timer::default(),
             presets: Rc::default(),
             stops: Rc::default(),
+            mine: MyLooks::default(),
+            kept: Rc::default(),
             match_part: 0,
             match_games: Rc::default(),
             match_parts: Rc::default(),
@@ -55,11 +72,19 @@ impl Default for LightState {
 }
 
 impl LightState {
+    pub fn load(demo: bool) -> Self {
+        Self {
+            mine: MyLooks::load_from(crate::keyboard_looks::FILE, demo),
+            ..Self::default()
+        }
+    }
+
     /// The window shows its lists.
     pub fn bind(&self, window: &crate::AppWindow) {
         let editor = window.global::<LightEditor>();
         editor.set_presets(ModelRc::from(self.presets.clone()));
         editor.set_stops(ModelRc::from(self.stops.clone()));
+        editor.set_kept(ModelRc::from(self.kept.clone()));
         crate::match_page::bind(
             window,
             ModelRc::from(self.match_games.clone()),
@@ -154,6 +179,7 @@ impl Controller {
         self.light.view = LightView::default();
         self.light.clip.leave();
         self.light.preview.clear();
+        (self.light.rising, self.light.dark) = (None, true);
         self.light.timer.stop();
     }
 
@@ -189,7 +215,7 @@ impl Controller {
             .map(|details| details.keys.iter().map(|key| key.key.clone()).collect())
             .unwrap_or_default();
         let (whole_preset, whole_motion) = LightView::summary(&light, &every);
-        if self.setup.tab != Tab::Colours {
+        if !self.on_light() {
             // The page still says what the keyboard shows.
             let mut card = editor.get_light();
             (card.whole_preset, card.whole_motion) = (whole_preset, whole_motion);
@@ -216,6 +242,10 @@ impl Controller {
         }
         let presets = self.light.view.presets(&light, &keys, alone);
         shown.beyond = presets.iter().skip(FIRST.len()).any(|preset| preset.chosen);
+        shown.at = presets
+            .iter()
+            .position(|preset| preset.chosen)
+            .map_or(-1, |at| at as i32);
         editor.set_light(shown);
         if effects {
             self.light.clip.read_all(&light);
@@ -224,6 +254,11 @@ impl Controller {
         }
         self.show_matches(&window);
         sync_rows(&self.light.presets, presets);
+        let kept = self.kept_looks(&light, effects);
+        let on = kept.iter().find(|one| one.chosen);
+        editor.set_kept_on(on.map_or(-1, |one| one.id));
+        editor.set_kept_name(on.map(|one| one.name.clone()).unwrap_or_default());
+        sync_rows(&self.light.kept, kept);
         sync_rows(&self.light.stops, self.light.view.stops(&light, &keys));
 
         if !effects {
@@ -236,10 +271,18 @@ impl Controller {
                 .preview
                 .follow(details, &light, &self.light.clip.clips, self.game_chosen());
         }
+        if self.light.dark && self.light_seen() {
+            (self.light.rising, self.light.dark) = (Some(Instant::now()), false);
+        }
         let layer = self.light.view.layer;
         let frame = self.light.preview.frame(layer, self.light_time());
+        let since = self.light_since();
+        let wide = card.width.max(1.0);
+        self.light.softly = editor.get_light().whole_preset == "rainbow" && layer == Layer::Background;
         for (cap, colour) in caps.iter_mut().zip(frame) {
-            paint(cap, colour);
+            let colour = if self.light.softly { soft(colour) } else { colour };
+            let along = cap.x / wide;
+            paint(cap, since.map_or(colour, |since| rising(colour, along, since)));
             cap.chosen &= layer == Layer::Background;
         }
         self.play_light();
@@ -261,12 +304,31 @@ impl Controller {
 
     fn light_seen(&self) -> bool {
         let view = &self.levels_view;
-        view.page == KEYBOARD_PAGE && view.focused && !view.minimized && self.setup.tab == Tab::Colours
+        view.page == KEYBOARD_PAGE && view.focused && !view.minimized && self.on_light()
+    }
+
+    /// Another profile is on: the light goes over the keys once more.
+    pub(crate) fn light_again(&mut self) {
+        if self.light_seen()
+            && self
+                .window
+                .upgrade()
+                .is_some_and(|window| window.global::<crate::Motion>().get_awake())
+        {
+            self.light.rising = Some(Instant::now());
+            self.play_light();
+        }
+    }
+
+    /// The section shown has the keyboard as it is lit.
+    fn on_light(&self) -> bool {
+        matches!(self.setup.tab, Tab::Colours | Tab::Stored)
     }
 
     /// Starts or stops the drawing: something moves, and it can be seen.
     pub(crate) fn play_light(&self) {
-        let plays = self.light_seen() && self.light.preview.moves(self.light.view.layer);
+        let plays =
+            self.light_seen() && (self.light.rising.is_some() || self.light.preview.moves(self.light.view.layer));
         if !plays {
             self.light.timer.stop();
         } else if !self.light.timer.running() {
@@ -278,23 +340,44 @@ impl Controller {
 
     /// Only the keys whose colour changes are drawn again.
     fn next_light_frame(&mut self) {
+        let since = self.light_since();
+        let wide = self
+            .window
+            .upgrade()
+            .map_or(1.0, |window| {
+                window.global::<crate::KeyboardEditor>().get_keyboard().width
+            })
+            .max(1.0);
         let frame = self
             .light
             .preview
             .frame(self.light.view.layer, self.light.began.elapsed());
         for (index, colour) in frame.into_iter().enumerate() {
-            if let Some(mut cap) = self.keyboard_keys.row_data(index)
-                && paint(&mut cap, colour)
-            {
+            let Some(mut cap) = self.keyboard_keys.row_data(index) else {
+                continue;
+            };
+            let colour = if self.light.softly { soft(colour) } else { colour };
+            let colour = since.map_or(colour, |since| rising(colour, cap.x / wide, since));
+            if paint(&mut cap, colour) {
                 self.keyboard_keys.set_row_data(index, cap);
             }
         }
+        if since.is_some_and(|since| since > RISE) {
+            self.light.rising = None;
+            self.play_light();
+        }
+    }
+
+    /// For how long the keys have been lighting up; `None`: they are lit.
+    fn light_since(&self) -> Option<Duration> {
+        self.light.rising.map(|began| began.elapsed())
     }
 }
 
 /// The tab asks for everything through the `LightEditor` global.
 pub fn connect(window: &crate::AppWindow) {
     clip_page::connect(window);
+    crate::keyboard_looks::connect(window);
     let editor = window.global::<LightEditor>();
     editor.on_show_layer(|layer| with_controller(|c| c.show_light_layer(layer)));
     editor.on_use_preset(|id| {

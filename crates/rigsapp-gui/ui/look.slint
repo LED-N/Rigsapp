@@ -1,0 +1,66 @@
+// The colour of each page, and the few measures its frame is made of (`side-menu.slint`,
+// `head.slint`).
+
+import { Gear } from "types.slint";
+
+export struct Dye {
+    // What the wall behind the page is painted with.
+    wall: color,
+    // What is chosen on it, and the light on the wall.
+    tint: color,
+}
+
+export global Look {
+    // The window's ground on the left, whatever the page.
+    out property <color> base: #141312;
+    out property <color> text: #F2EEE8;
+    out property <color> soft: #D9D3D0;
+    out property <color> quiet: #BEB7AF;
+    out property <color> line: #F2EEE824;
+    // Under what can be pressed.
+    out property <color> lift: #F2EEE812;
+    out property <color> lift-more: #F2EEE824;
+    // What opens over the page.
+    out property <color> sheet: #1F1D1B;
+    out property <length> round: 10px;
+
+    // From one page to another, and for what answers a press.
+    out property <duration> turn: 260ms;
+    out property <duration> quick: 140ms;
+
+    out property <length> open-menu: 177px;
+    out property <length> folded-menu: 64px;
+
+    public pure function dye(kind: string) -> Dye {
+        return kind == "keyboard" || kind == "lights" ? { wall: #1C284E, tint: #8BAEFF }
+            : kind == "mouse" ? { wall: #0D394B, tint: #45C8F5 }
+            : kind == "headset" ? { wall: #4A1C20, tint: #FF7461 }
+            : kind == "microphone" ? { wall: #133A2E, tint: #55DE98 }
+            : kind == "webcam" ? { wall: #472E15, tint: #FFAC47 }
+            : kind == "gamepad" ? { wall: #33235A, tint: #B79BFF }
+            : kind == "deck" ? { wall: #4B1D3C, tint: #FF8CC3 }
+            : kind == "hardware" ? { wall: #10383A, tint: #4FD6C0 }
+            : kind == "profiles" ? { wall: #44261A, tint: #FF9A5A }
+            : kind == "mixer" ? { wall: #1E2642, tint: #8C9EFF }
+            : { wall: #26252C, tint: #C3A0FF };
+    }
+
+    // The kind of page each one is (`AppWindow.page`).
+    public pure function kind(page: int, gear: string) -> string {
+        return page == 1 ? "microphone" : page == 2 ? "mouse" : page == 3 ? "keyboard" : page == 4 ? "profiles"
+            : page == 6 ? "gamepad" : page == 7 ? "mixer" : page == 8 || page == 11 ? "hardware" : page == 9 ? "headset"
+            : page == 10 ? "webcam" : page == 12 ? "deck" : page >= 13 && page <= 15 ? "lights" : page >= 20 ? gear : "";
+    }
+
+    // From the top of the menu down: where a page comes from.
+    public pure function rank(page: int) -> int {
+        return page == 3 ? 0 : page == 2 ? 1 : page == 9 ? 2 : page == 1 ? 3 : page == 10 ? 4 : page == 12 ? 5 : page == 6 ? 6
+            : page >= 20 ? 7 : page == 13 ? 20 : page == 14 ? 21 : page == 15 ? 22 : page == 8 ? 23 : page == 11 ? 24 : page == 4 ? 25 : 26;
+    }
+
+    // A battery's colour, from full to nearly empty.
+    public pure function charge(gear: Gear) -> color {
+        return gear.low || (gear.percent >= 0 && gear.percent <= 15) ? #FF7461
+            : gear.percent < 0 ? root.quiet : gear.percent <= 35 ? #FFC24A : gear.percent <= 65 ? #D2E35C : #6FDD9A;
+    }
+}

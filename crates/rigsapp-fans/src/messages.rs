@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// Of the helper: the window offers to update an older one. To raise when anything here or in
 /// what the helper does changes.
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 /// The setup's exit code when the user said no to Windows' prompt.
 pub const REFUSED: i32 = 2;
 pub const PIPE: &str = r"\\.\pipe\Rigsapp.Fans";
@@ -77,6 +77,14 @@ pub struct Fan {
 pub struct Reply {
     pub version: u32,
     pub processor_c: Option<f32>,
+    /// The motherboard's own temperature, and the hottest memory module's.
+    #[serde(default)]
+    pub board_c: Option<f32>,
+    #[serde(default)]
+    pub memory_c: Option<f32>,
+    /// What the processor draws, in watts.
+    #[serde(default)]
+    pub processor_w: Option<f32>,
     pub fans: Vec<Fan>,
     /// Too hot: everything runs at full speed until it has cooled.
     #[serde(default)]

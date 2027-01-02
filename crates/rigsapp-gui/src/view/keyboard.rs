@@ -169,7 +169,6 @@ impl KeyboardView {
                     h: place.h,
                     colour,
                     lit: key.color != "000000",
-                    dark_text: is_light(colour),
                     chosen: chosen.contains(&key.key),
                     note: SharedString::default(),
                     hue: slint::Color::default(),
@@ -233,15 +232,34 @@ impl KeyboardView {
             .collect()
     }
 
-    /// The keys of `group`; every key for "".
+    /// The keys of `group`; every key for "", those one moves with for "wasd".
     pub fn group_keys(&self, group: &str) -> Vec<String> {
         let Some(details) = &self.details else {
             return Vec::new();
         };
+        // On a French keyboard, Z is over S.
+        let line = |id: &str| {
+            details
+                .keys
+                .iter()
+                .find(|key| key.key == id)?
+                .place
+                .map(|place| place.y)
+        };
+        let french = matches!((line("z"), line("s")), (Some(z), Some(s)) if z < s);
+        let moving = if french {
+            ["z", "q", "s", "d"]
+        } else {
+            ["w", "a", "s", "d"]
+        };
         details
             .keys
             .iter()
-            .filter(|key| group.is_empty() || key.group.as_deref() == Some(group))
+            .filter(|key| match group {
+                "" => true,
+                "wasd" => moving.contains(&key.key.as_str()),
+                _ => key.group.as_deref() == Some(group),
+            })
             .map(|key| key.key.clone())
             .collect()
     }
@@ -320,12 +338,6 @@ pub fn apply(details: &mut KeyboardDetails, edit: &KeyboardEdit) {
         // What is kept comes back with the service's answer.
         KeyboardEdit::EndTrial | KeyboardEdit::Unknown => {}
     }
-}
-
-/// A colour light enough for dark text on it (its luma, as a television weighs the channels).
-pub fn is_light(colour: Color) -> bool {
-    let luma = 299 * u32::from(colour.red()) + 587 * u32::from(colour.green()) + 114 * u32::from(colour.blue());
-    luma > 150_000
 }
 
 #[cfg(test)]
@@ -450,8 +462,7 @@ pub(crate) mod tests {
         let keys = view.keys(&picked);
         assert_eq!(keys.len(), 6);
         assert!(!keys[0].lit && !keys[0].chosen && keys[0].placed);
-        assert!(keys[1].lit && keys[1].chosen && !keys[1].dark_text);
-        assert!(keys[4].dark_text, "dark text on a white key");
+        assert!(keys[1].lit && keys[1].chosen);
         assert!(!keys[5].placed);
         assert_eq!((keys[3].x, keys[3].w), (3.0, 2.0));
 

@@ -10,6 +10,7 @@ import { LinkButton } from "widgets.slint";
 // A small picture and its name: what the background would be.
 component BackdropTile inherits Rectangle {
     in property <image> picture;
+    in property <brush> ground: Theme.control;
     in property <string> text;
     in property <string> detail;
     in property <bool> chosen;
@@ -33,7 +34,7 @@ component BackdropTile inherits Rectangle {
         height: 70px;
         border-radius: Theme.radius;
         clip: true;
-        background: Theme.control;
+        background: root.ground;
         Image {
             width: 100%;
             height: 100%;
@@ -111,31 +112,39 @@ component Palettes inherits Rectangle {
 
 // The backgrounds there are, the one in use framed: on the settings page, and in the first steps.
 export component BackdropChoices inherits VerticalLayout {
-    in property <int> columns: 5;
+    in property <int> columns: 6;
 
     spacing: 12px;
     init => { Backdrop.look(); }
     Rectangle {
-        height: ceil(5 / root.columns) * 108px - 12px;
+        height: ceil(6 / root.columns) * 108px - 12px;
         BackdropTile {
-            x: mod(0, root.columns) * 124px;
-            y: floor(0 / root.columns) * 108px;
+            x: 0px;
+            y: 0px;
+            text: @tr("Device color");
+            ground: @linear-gradient(135deg, #2E4076 0%, #1C284E 50%, #181B28 100%);
+            chosen: Backdrop.kind == "device";
+            clicked => { Backdrop.choose-kind("device"); }
+        }
+        BackdropTile {
+            x: mod(1, root.columns) * 124px;
+            y: floor(1 / root.columns) * 108px;
             text: @tr("Landscape");
             picture: Backdrop.samples[Backdrop.follows ? Backdrop.moments[Backdrop.moment] : Backdrop.colours];
             chosen: Backdrop.kind == "mountains";
             clicked => { Backdrop.choose-kind("mountains"); }
         }
         BackdropTile {
-            x: mod(1, root.columns) * 124px;
-            y: floor(1 / root.columns) * 108px;
+            x: mod(2, root.columns) * 124px;
+            y: floor(2 / root.columns) * 108px;
             text: @tr("My wallpaper");
             picture: Backdrop.wallpaper-sample;
             chosen: Backdrop.kind == "wallpaper";
             clicked => { Backdrop.choose-kind("wallpaper"); }
         }
         BackdropTile {
-            x: mod(2, root.columns) * 124px;
-            y: floor(2 / root.columns) * 108px;
+            x: mod(3, root.columns) * 124px;
+            y: floor(3 / root.columns) * 108px;
             text: @tr("My own picture");
             picture: Backdrop.own-sample;
             empty: !Backdrop.has-own;
@@ -149,16 +158,16 @@ export component BackdropChoices inherits VerticalLayout {
             }
         }
         BackdropTile {
-            x: mod(3, root.columns) * 124px;
-            y: floor(3 / root.columns) * 108px;
+            x: mod(4, root.columns) * 124px;
+            y: floor(4 / root.columns) * 108px;
             text: @tr("Plain");
             picture: Backdrop.plain-sample;
             chosen: Backdrop.kind == "plain";
             clicked => { Backdrop.choose-kind("plain"); }
         }
         BackdropTile {
-            x: mod(4, root.columns) * 124px;
-            y: floor(4 / root.columns) * 108px;
+            x: mod(5, root.columns) * 124px;
+            y: floor(5 / root.columns) * 108px;
             text: @tr("Black");
             picture: Backdrop.black-sample;
             chosen: Backdrop.kind == "black";
@@ -176,7 +185,7 @@ export component BackdropChoices inherits VerticalLayout {
         wrap: word-wrap;
     }
     if Backdrop.unsaved: Text {
-        text: @tr("This choice couldn’t be saved: it will be lost when RigsApp closes.");
+        text: @tr("This choice couldn’t be saved: it will be lost when Rigsapp closes.");
         color: Theme.warning;
         wrap: word-wrap;
     }
@@ -204,13 +213,7 @@ export component BackdropSettings inherits VerticalLayout {
     ];
 
     spacing: 12px;
-    Text {
-        text: @tr("Background");
-        font-size: Theme.heading-size;
-        font-weight: 600;
-        color: Theme.text;
-    }
-    BackdropChoices { }
+    BackdropChoices { columns: max(2, min(6, floor((root.page-width + 12px) / 124px))); }
     if Backdrop.kind == "mountains": HorizontalLayout {
         alignment: start;
         spacing: 28px;

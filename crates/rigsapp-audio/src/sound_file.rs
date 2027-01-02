@@ -98,7 +98,7 @@ pub fn read(folder: &Path, id: &str) -> Result<Sound, Error> {
     let path = path_of(folder, id).ok_or_else(|| Error::Format(format!("{id} names no sound")))?;
     let (spec, samples) = wav::read_file(&path)?;
     if spec.sample_rate != SAMPLE_RATE || spec.channels != 1 {
-        return Err(Error::Format(format!("{} is not a sound of RigsApp", path.display())));
+        return Err(Error::Format(format!("{} is not a sound of Rigsapp", path.display())));
     }
     Ok(Sound::new(&samples))
 }

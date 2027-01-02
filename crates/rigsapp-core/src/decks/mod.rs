@@ -107,6 +107,21 @@ pub enum Step {
         program: String,
         by: i8,
     },
+    /// A volume straight to this, in percent: of one program, named as above, or of the PC.
+    VolumeTo {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        program: Option<String>,
+        percent: u8,
+    },
+    /// Opens a program Windows names so, or comes back to it.
+    OpenProgram {
+        program: String,
+    },
+}
+
+/// A program named alone, as Windows does.
+fn is_a_name(program: &str) -> bool {
+    program.chars().count() <= MAX_NAME * 4 && !program.contains(['\\', '/']) && !program.chars().any(char::is_control)
 }
 
 impl Step {
@@ -127,13 +142,16 @@ impl Step {
                 Err(format!("a timer lasts 1 to {MAX_TIMER} minutes"))
             }
             Self::Wait { ms } if *ms == 0 || *ms > MAX_WAIT => Err(format!("a pause lasts 1 to {MAX_WAIT} ms")),
-            Self::AppVolume { program, by }
-                if program.chars().count() > MAX_NAME * 4
-                    || program.contains(['\\', '/'])
-                    || program.chars().any(char::is_control)
-                    || !(-100..=100).contains(by) =>
-            {
+            Self::AppVolume { program, by } if !is_a_name(program) || !(-100..=100).contains(by) => {
                 Err("choose a program, by its name alone".to_owned())
+            }
+            Self::OpenProgram { program } if program.trim().is_empty() || !is_a_name(program) => {
+                Err("choose a program, by its name alone".to_owned())
+            }
+            Self::VolumeTo { program, percent }
+                if *percent > 100 || program.as_deref().is_some_and(|program| !is_a_name(program)) =>
+            {
+                Err("a volume goes up to 100".to_owned())
             }
             Self::Brightness { by: 0 } => Err("brighter or darker?".to_owned()),
             _ => Ok(()),
@@ -405,7 +423,10 @@ impl Layout {
             media("louder", 0xE9),
             media("muted", 0xE2),
             Key {
-                face: Face::icon("microphone"),
+                face: Face {
+                    ground: face::GREEN,
+                    ..Face::icon("microphone")
+                },
                 press: vec![Step::Pc {
                     action: Action::ToggleMicrophone,
                 }],

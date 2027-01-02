@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use rigsapp_audio::equalizer::{BANDS, MOST_DB};
 use rigsapp_audio::preset::{find_preset, user_preset_dir};
 use rigsapp_core::device_db::{DeviceDb, DeviceSpec};
 use rigsapp_core::light_show::Show;
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::keys;
 use crate::open::{Family, target_spec};
+use crate::webcam::background::{Choice, Kind, Wall};
 
 /// Written at the top of each profile file: its format.
 const HEADER: &str = "\
@@ -35,6 +37,7 @@ const HEADER: &str = "\
 # Changed by `rigsapp-cli profiles set`, or by hand (a mistake is reported when the profile is used).
 #
 # programs = [\"cs2.exe\"] applied while one of these programs is in front, then undone (first line)
+# hours = \"22:00-07:00\"  applied every day between these, then undone (the first lines too)
 # [device.<id>]          a device, by its id (`rigsapp-cli list`)
 #   onboard = 3          a mouse: the profile of its internal memory to make active (from 1)
 #   colours = [[\"all\", \"202020\"], [\"z,q,s,d\", \"FF0000\"]]
@@ -47,6 +50,11 @@ const HEADER: &str = "\
 # [windows]              Windows' own settings: speed (1-20), acceleration, wheel-lines,
 #                        wheel-characters, double-click-ms, swap-buttons, repeat-delay (0-3),
 #                        repeat-speed (0-31)
+# [headset]              what the user hears in: volume (0-100), bands (ten, in dB)
+# [webcam]
+#   background = \"blur\"   what is behind the user: none, blur, own, or one of Rigsapp's pictures
+# [lights]
+#   together = true      every device shows the same light (Lights page), or each its own
 ";
 
 /// Longest profile name.
@@ -63,6 +71,9 @@ pub struct Profile {
     /// The programs it is applied for by itself, while one is in front ("cs2.exe").
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub programs: Vec<String>,
+    /// It is applied by itself every day between these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hours: Option<Hours>,
     /// The `[device.<id>]` tables, by device id. A `BTreeMap` keeps them sorted (a `std::map`).
     #[serde(default, rename = "device", skip_serializing_if = "BTreeMap::is_empty")]
     pub devices: BTreeMap<String, DeviceSettings>,
@@ -72,6 +83,150 @@ pub struct Profile {
     /// The `[windows]` table.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub windows: Option<Pointer>,
+    /// The `[headset]` table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub headset: Option<HeadsetSettings>,
+    /// The `[webcam]` table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webcam: Option<WebcamSettings>,
+    /// The `[lights]` table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lights: Option<LightsSettings>,
+}
+
+/// A part of every day, in minutes since midnight; it may go past midnight.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Hours {
+    from: u16,
+    until: u16,
+}
+
+const DAY: u16 = 24 * 60;
+
+impl Hours {
+    /// `None`: not two different moments of a day.
+    pub fn new(from: u16, until: u16) -> Option<Self> {
+        (from < DAY && until < DAY && from != until).then_some(Self { from, until })
+    }
+
+    pub fn from(self) -> u16 {
+        self.from
+    }
+
+    pub fn until(self) -> u16 {
+        self.until
+    }
+
+    pub fn holds(self, minute: u16) -> bool {
+        // How far into it, whatever midnight does.
+        let into = |minute: u16| (minute + DAY - self.from) % DAY;
+        into(minute % DAY) < into(self.until)
+    }
+
+    /// Some minute of the day is in both.
+    pub fn meets(self, other: Self) -> bool {
+        self.holds(other.from) || other.holds(self.from)
+    }
+
+    /// In how many minutes it begins or ends, at least 1.
+    fn next_change(self, minute: u16) -> u16 {
+        let wait = |at: u16| match (at + DAY - minute % DAY) % DAY {
+            0 => DAY,
+            wait => wait,
+        };
+        wait(self.from).min(wait(self.until))
+    }
+}
+
+impl TryFrom<String> for Hours {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let minute = |text: &str| {
+            let (hour, minute) = text.trim().split_once(':')?;
+            let (hour, minute): (u16, u16) = (hour.parse().ok()?, minute.parse().ok()?);
+            (hour < 24 && minute < 60).then_some(hour * 60 + minute)
+        };
+        text.split_once('-')
+            .and_then(|(from, until)| Self::new(minute(from)?, minute(until)?))
+            .ok_or_else(|| format!("\"{text}\" is not a part of the day (\"22:00-07:00\")"))
+    }
+}
+
+impl From<Hours> for String {
+    fn from(Hours { from, until }: Hours) -> Self {
+        format!("{:02}:{:02}-{:02}:{:02}", from / 60, from % 60, until / 60, until % 60)
+    }
+}
+
+/// What the user hears in. Put in place by the service, which plays the equalizer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HeadsetSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume: Option<u8>,
+    /// The equalizer's, in dB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bands: Option<[i8; BANDS]>,
+}
+
+impl HeadsetSettings {
+    pub fn check(&self) -> Result<(), String> {
+        if self.volume.is_some_and(|volume| volume > 100) {
+            return Err("volume goes from 0 to 100".to_owned());
+        }
+        let most = MOST_DB.unsigned_abs();
+        if (self.bands).is_some_and(|bands| bands.iter().any(|band| band.unsigned_abs() > most)) {
+            return Err(format!("bands go from -{most} to {most}"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WebcamSettings {
+    /// "none", "blur", "own" (the user's picture) or `Wall::id`.
+    pub background: String,
+}
+
+impl WebcamSettings {
+    pub fn of(choice: &Choice) -> Self {
+        let background = match choice.kind {
+            Kind::Off => "none",
+            Kind::Blur => "blur",
+            Kind::Own => "own",
+            Kind::Wall => &choice.wall,
+        };
+        Self {
+            background: background.to_owned(),
+        }
+    }
+
+    /// `choice` with this background, and the rest of it as it was.
+    pub fn over(&self, choice: &Choice) -> Result<Choice, String> {
+        let mut choice = choice.clone();
+        choice.kind = match self.background.as_str() {
+            "none" => Kind::Off,
+            "blur" => Kind::Blur,
+            "own" => Kind::Own,
+            wall => {
+                let wall = Wall::from_id(wall).ok_or_else(|| format!("no background is called \"{wall}\""))?;
+                choice.wall = wall.id().to_owned();
+                Kind::Wall
+            }
+        };
+        Ok(choice)
+    }
+}
+
+/// The light the devices share. Put in place by the service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LightsSettings {
+    /// Every device shows the same light, or each its own.
+    pub together: bool,
 }
 
 /// What a profile sets on one device; which fields apply depends on its protocol family.
@@ -107,7 +262,12 @@ impl Profile {
 
     /// Sets nothing at all.
     pub fn is_empty(&self) -> bool {
-        self.devices.is_empty() && self.microphone.is_none() && self.windows.is_none_or(|windows| windows.is_empty())
+        self.devices.is_empty()
+            && self.microphone.is_none()
+            && self.windows.is_none_or(|windows| windows.is_empty())
+            && self.headset.is_none()
+            && self.webcam.is_none()
+            && self.lights.is_none()
     }
 
     /// It is applied by itself while `program` is in front.
@@ -136,6 +296,14 @@ impl Profile {
         }
         if let Some(windows) = &self.windows {
             windows.check().map_err(|error| format!("[windows]: {error}"))?;
+        }
+        if let Some(headset) = &self.headset {
+            headset.check().map_err(|error| format!("[headset]: {error}"))?;
+        }
+        if let Some(webcam) = &self.webcam {
+            webcam
+                .over(&Choice::default())
+                .map_err(|error| format!("[webcam]: {error}"))?;
         }
         if self.programs.len() > MAX_PROGRAMS {
             return Err(format!("programs: {MAX_PROGRAMS} at most"));
@@ -167,6 +335,9 @@ impl Profile {
             let programs: Vec<String> = self.programs.iter().map(|program| quote(program)).collect();
             text.push_str(&format!("\nprograms = [{}]\n", programs.join(", ")));
         }
+        if let Some(hours) = self.hours {
+            text.push_str(&format!("\nhours = {}\n", quote(&String::from(hours))));
+        }
         for (id, settings) in &self.devices {
             text.push_str(&format!("\n[device.{}]\n", key(id)));
             if let Some(onboard) = settings.onboard {
@@ -185,6 +356,21 @@ impl Profile {
         }
         if let Some(windows) = self.windows.as_ref().filter(|windows| !windows.is_empty()) {
             text.push_str(&windows_toml(windows));
+        }
+        if let Some(HeadsetSettings { volume, bands }) = &self.headset {
+            text.push_str("\n[headset]\n");
+            if let Some(volume) = volume {
+                text.push_str(&format!("volume = {volume}\n"));
+            }
+            if let Some(bands) = bands {
+                text.push_str(&format!("bands = {bands:?}\n"));
+            }
+        }
+        if let Some(webcam) = &self.webcam {
+            text.push_str(&format!("\n[webcam]\nbackground = {}\n", quote(&webcam.background)));
+        }
+        if let Some(lights) = self.lights {
+            text.push_str(&format!("\n[lights]\ntogether = {}\n", lights.together));
         }
         text
     }
@@ -390,6 +576,28 @@ pub fn for_program(program: &str) -> Result<Option<String>, Error> {
         .map(|listed| listed.name))
 }
 
+/// The profile applied by itself at this minute of the day: the first by name.
+pub fn for_minute(minute: u16) -> Result<Option<String>, Error> {
+    Ok(list()?
+        .into_iter()
+        .find(|listed| hours_of(listed).is_some_and(|hours| hours.holds(minute)))
+        .map(|listed| listed.name))
+}
+
+/// In how many minutes a profile begins or ends by itself; `None`: none has hours.
+pub fn next_change(minute: u16) -> Option<u16> {
+    let hours = list().ok()?;
+    hours
+        .iter()
+        .filter_map(hours_of)
+        .map(|hours| hours.next_change(minute))
+        .min()
+}
+
+fn hours_of(listed: &Listed) -> Option<Hours> {
+    listed.profile.as_ref().ok()?.hours
+}
+
 /// Some profile is applied by itself for a program: the one in front matters.
 pub fn any_for_a_program() -> bool {
     list().is_ok_and(|listed| {
@@ -575,6 +783,71 @@ mod tests {
             ..Profile::default()
         };
         assert_eq!(Profile::parse(&odd.to_toml()), Ok(odd));
+    }
+
+    #[test]
+    fn a_profile_can_have_its_hours() {
+        let hours = |text: &str| Hours::try_from(text.to_owned());
+        let night = hours("22:00-7:05").unwrap();
+        assert_eq!(String::from(night), "22:00-07:05");
+        for (minute, inside) in [
+            (22 * 60, true),
+            (22 * 60 - 1, false),
+            (0, true),
+            (424, true),
+            (425, false),
+        ] {
+            assert_eq!(night.holds(minute), inside, "{minute}");
+        }
+        assert_eq!(night.next_change(22 * 60 - 1), 1);
+        assert_eq!(night.next_change(22 * 60), 2 * 60 + 425);
+        let day = hours("09:00-17:30").unwrap();
+        assert!(day.holds(9 * 60) && !day.holds(17 * 60 + 30) && !day.holds(0));
+        for wrong in ["", "22:00", "22:00-22:00", "24:00-07:00", "9:60-10:00"] {
+            assert!(hours(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_profile_can_set_the_headset_the_webcam_and_the_lights() {
+        let profile = Profile {
+            hours: Hours::new(22 * 60, 7 * 60),
+            headset: Some(HeadsetSettings {
+                volume: Some(40),
+                bands: Some([5, 4, 2, 0, 0, 0, 0, 0, -1, -2]),
+            }),
+            webcam: Some(WebcamSettings {
+                background: "blur".into(),
+            }),
+            lights: Some(LightsSettings { together: true }),
+            ..Profile::default()
+        };
+        let db = DeviceDb::builtin().unwrap();
+        assert_eq!(profile.check(&db), Ok(()));
+        assert!(!profile.is_empty());
+        assert_eq!(Profile::parse(&profile.to_toml()).unwrap(), profile);
+        for wrong in [
+            "[headset]\nvolume = 101",
+            "[headset]\nbands = [90, 0, 0, 0, 0, 0, 0, 0, 0, 0]",
+            "[webcam]\nbackground = \"moon\"",
+        ] {
+            assert!(Profile::parse(wrong).unwrap().check(&db).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn a_background_goes_over_the_rest_of_the_choice() {
+        let mut choice = Choice {
+            strength: 35,
+            ..Choice::default()
+        };
+        for background in ["none", "blur", "own", Wall::Charcoal.id()] {
+            let settings = WebcamSettings {
+                background: background.into(),
+            };
+            choice = settings.over(&choice).unwrap();
+            assert_eq!((WebcamSettings::of(&choice), choice.strength), (settings, 35));
+        }
     }
 
     #[test]

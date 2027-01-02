@@ -1,0 +1,305 @@
+// A keyboard's own drawing, on which its keys are chosen: in the light it has now, or with what the
+// page shown says of its keys.
+
+import { Theme } from "theme.slint";
+import { Motion } from "motion.slint";
+import { Callout, KeyCap, KeyboardCard } from "types.slint";
+import { DropMenu, MenuLine, MenuRow } from "menu.slint";
+import { HeadButton } from "head.slint";
+import { KeyboardEditor, KeyboardText } from "keymap.slint";
+import { MouseText } from "mouse.slint";
+import { DrawnModel, Drawings, KeyName, ModelDrawing } from "model.slint";
+import { SetupEditor } from "setup-editor.slint";
+
+// The keyboard itself: what it shows now, and the keys chosen on it.
+export component Board {
+    in property <string> id;
+    in property <bool> enabled;
+    // The keys drawn, and the size of their layout.
+    in property <[KeyCap]> keys: KeyboardEditor.keys;
+    in property <float> columns: root.keyboard.width;
+    in property <float> rows: root.keyboard.height;
+    // Its height at most.
+    in property <length> most: 300px;
+    // Lit as it is now; if not, what the page shows of its keys.
+    in property <bool> lighting: true;
+    // Its keys without a light are hardly seen.
+    in property <bool> faint;
+    // What its keys do, in words around it.
+    in property <bool> worded;
+    // Its keys can be chosen.
+    in property <bool> choosable: true;
+    // It plays a light only it knows.
+    in property <bool> own: root.keyboard.own-lighting;
+    // A key held down, by what is written on it.
+    in property <string> held;
+    // On its small screen, when the drawing has one.
+    in property <image> screen;
+    callback click-at(float, float, bool);
+    callback select-area(float, float, float, float, bool);
+    callback toggle-key(string);
+    click-at(x, y, adding) => { KeyboardEditor.click-at(x, y, adding); }
+    select-area(x0, y0, x1, y1, adding) => { KeyboardEditor.select-area(x0, y0, x1, y1, adding); }
+    toggle-key(key) => { KeyboardEditor.toggle-key(key); }
+    property <KeyboardCard> keyboard: KeyboardEditor.keyboard;
+    // Its keys are where they are in the layout.
+    out property <bool> known: root.names.length > 0;
+    property <DrawnModel> model: Drawings.of(root.id);
+    property <bool> live: !root.lighting || !root.own;
+    property <[Callout]> words: root.worded ? KeyboardEditor.callouts(root.names, root.keys, SetupEditor.shortcuts, root.model.units, root.foot) : [];
+    property <bool> over: root.words.length > 0 && root.words[0].above;
+    property <bool> under: root.words.length > 0 && !root.words[root.words.length - 1].above;
+    // For the light over it, or the words.
+    property <length> rise: root.over ? 50px : root.lighting ? round(root.drawn * 0.066 / 1phx) * 1phx : 46px;
+    // No light over it.
+    in property <bool> beams: root.lighting;
+    property <length> drawn: root.fit(root.width - (root.lighting ? 30px : 0px), root.most);
+    // Where its screen is, in the units of the drawing.
+    out property <bool> has-screen: root.id == "apex";
+    out property <length> screen-x: drawing.x + 334 * root.unit;
+    out property <length> screen-y: drawing.y + 21 * root.unit;
+    // Without its wrist rest: the keys as large as they can be.
+    property <float> foot: Drawings.foot(root.id);
+    property <length> tall: root.drawn * root.foot / root.model.units;
+    property <length> unit: root.drawn / root.model.units;
+    property <[KeyName]> names: Drawings.names(root.id, root.keys, root.columns, root.rows);
+
+    // As wide as it can be in this room, and never larger than what it needs to be read.
+    pure function fit(across: length, down: length) -> length {
+        return min(across, min(800px, max(200px, down) * root.model.units / root.foot));
+    }
+
+    // It slides in with the page.
+    property <float> arrived: Motion.device(0, 620);
+
+    height: root.rise + root.tall + (root.under ? 66px : 6px);
+    opacity: root.enabled ? 1 : 0.6;
+
+    if root.beams && root.live: Image {
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        opacity: Motion.device(420, 700);
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        source: Drawings.beams(root.keys, root.columns, round(root.drawn * 1.045 / 1phx), round((root.rise + root.drawn * 0.02) / 1phx));
+    }
+    drawing := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: root.rise + (1 - root.arrived) * 300px * Motion.from;
+        opacity: min(1, root.arrived * 1.3);
+        width: root.drawn;
+        height: root.tall;
+        Rectangle {
+            // The light around it is wider than it is.
+            x: -root.drawn * 0.04;
+            y: -root.drawn * 0.04;
+            width: root.drawn * 1.08;
+            height: root.tall - self.y + (root.foot < root.model.tall ? 0px : root.drawn * 0.04);
+            clip: true;
+            ModelDrawing {
+                x: -parent.x;
+                y: -parent.y;
+                width: root.drawn;
+                model: root.model;
+                live: root.live;
+                faint: root.faint;
+                keys: root.keys;
+                columns: root.columns;
+                rows: root.rows;
+            }
+        }
+        if root.has-screen && root.screen.width > 0: Rectangle {
+            x: 317 * root.unit;
+            y: 21 * root.unit;
+            width: 34 * root.unit;
+            height: 16 * root.unit;
+            background: #07080A;
+            Image {
+                x: root.unit;
+                width: parent.width - 2 * root.unit;
+                height: self.width * 40 / 128;
+                source: root.screen;
+            }
+        }
+        for name in root.names: Rectangle {
+            property <KeyCap> key: root.keys[name.key];
+            x: name.x * root.unit - 1px;
+            y: name.y * root.unit - 1px;
+            width: name.w * root.unit + 2px;
+            height: name.h * root.unit + 3px;
+            accessible-role: button;
+            accessible-label: MouseText.pick(self.key.name, self.key.fr);
+            accessible-checkable: true;
+            accessible-checked: self.key.chosen;
+            accessible-action-default => { root.toggle-key(self.key.key); }
+            if !root.lighting && !root.worded && self.key.note != "" && root.unit * 20 >= 24px: Text {
+                x: 0px;
+                y: parent.height - self.height - 1px;
+                width: 100%;
+                text: root.keys[name.key].note;
+                font-size: 8px;
+                color: root.keys[name.key].hue.brighter(40%);
+                horizontal-alignment: center;
+                overflow: clip;
+            }
+            if (self.key.chosen && root.choosable) || (root.held != "" && self.key.label == root.held): Rectangle {
+                border-radius: 5px;
+                border-width: 2px;
+                border-color: #FFFFFF;
+                background: #FFFFFF26;
+            }
+        }
+        // A rectangle drawn over the keys chooses them.
+        property <bool> drags;
+        if drawing.drags: Rectangle {
+            x: min(touch.pressed-x, touch.mouse-x);
+            y: min(touch.pressed-y, touch.mouse-y);
+            width: abs(touch.pressed-x - touch.mouse-x);
+            height: abs(touch.pressed-y - touch.mouse-y);
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.tint;
+            background: Theme.tint.with-alpha(0.16);
+        }
+        touch := TouchArea {
+            enabled: root.enabled && root.choosable && root.columns > 0;
+            mouse-cursor: pointer;
+            property <bool> adding;
+            pure function spot(x: length, y: length) -> KeyName {
+                return Drawings.spot(root.id, root.keys, root.columns, root.rows, x / root.unit, y / root.unit);
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.adding = event.modifiers.control || event.modifiers.shift;
+                }
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                    let from = self.spot(self.pressed-x, self.pressed-y);
+                    let to = self.spot(self.mouse-x, self.mouse-y);
+                    if (drawing.drags) {
+                        root.select-area(from.x, from.y, to.x, to.y, self.adding);
+                    } else {
+                        root.click-at(to.x, to.y, self.adding);
+                    }
+                    drawing.drags = false;
+                }
+                if (event.kind == PointerEventKind.cancel) {
+                    drawing.drags = false;
+                }
+            }
+            moved => {
+                if (self.pressed && abs(self.mouse-x - self.pressed-x) + abs(self.mouse-y - self.pressed-y) > 8px) {
+                    drawing.drags = true;
+                }
+            }
+        }
+    }
+    for one[index] in root.words: Rectangle {
+        // The line leaves the key, one after the other, then its words come.
+        property <float> drawn: Motion.come(160 + min(index, 12) * 70, 420);
+        property <float> said: Motion.come(340 + min(index, 12) * 70, 320);
+        property <length> reach: self.drawn * (abs(self.edge - self.turn) + abs(self.from - self.to) + abs(self.end - self.turn));
+        property <length> first: min(self.reach, abs(self.edge - self.turn));
+        property <length> second: clamp(self.reach - abs(self.edge - self.turn), 0px, abs(self.from - self.to));
+        property <length> third: clamp(self.reach - abs(self.edge - self.turn) - abs(self.from - self.to), 0px, abs(self.end - self.turn));
+        visible: self.drawn > 0;
+        property <length> edge: root.rise + one.y * root.unit;
+        property <length> from: drawing.x + one.x * root.unit;
+        property <length> to: drawing.x + one.words * root.unit + 1px;
+        // Where the line turns, out of the drawing.
+        property <length> turn: one.above ? root.rise - 8px - one.step * 4px : root.rise + root.tall + 8px + one.step * 4px;
+        property <length> end: one.above ? root.rise - 24px : root.rise + root.tall + 24px;
+        property <color> line: SetupEditor.setup.key-name == SetupEditor.shortcuts[one.at].name ? Theme.tint : Theme.text.with-alpha(0.7);
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        Rectangle {
+            x: parent.from;
+            y: parent.turn < parent.edge ? parent.edge - self.height : parent.edge;
+            width: 1px;
+            height: parent.first;
+            background: parent.line;
+        }
+        Rectangle {
+            x: parent.to < parent.from ? parent.from - parent.second : parent.from;
+            y: parent.turn;
+            width: parent.second > 0 ? parent.second + 1px : 0px;
+            height: 1px;
+            background: parent.line;
+        }
+        Rectangle {
+            x: parent.to;
+            y: parent.end < parent.turn ? parent.turn - self.height : parent.turn;
+            width: 1px;
+            height: parent.third;
+            background: parent.line;
+        }
+        Rectangle {
+            x: parent.from - 3px;
+            y: parent.edge - 3px;
+            width: 7px;
+            height: 7px;
+            border-radius: 3.5px;
+            background: parent.line.with-alpha(1);
+        }
+        Text {
+            x: parent.to;
+            y: one.above ? root.rise - 57px : root.rise + root.tall + 27px;
+            width: root.drawn / 4 - 10px;
+            opacity: parent.said;
+            text: SetupEditor.shortcuts[one.at].name;
+            font-weight: 600;
+            font-size: 13px;
+            color: SetupEditor.setup.key-name == SetupEditor.shortcuts[one.at].name ? Theme.tint : Theme.text;
+            overflow: elide;
+        }
+        Text {
+            x: parent.to;
+            y: (one.above ? root.rise - 57px : root.rise + root.tall + 27px) + 17px;
+            width: root.drawn / 4 - 10px;
+            opacity: parent.said;
+            text: SetupEditor.action-text(SetupEditor.shortcuts[one.at].action);
+            font-size: Theme.small-size;
+            color: Theme.text-soft;
+            overflow: elide;
+        }
+    }
+}
+
+// Which keys the choices are for.
+export component Which {
+    property <int> count: KeyboardEditor.keyboard.chosen;
+    HeadButton {
+        text: root.count == 0 ? @tr("The whole keyboard") : root.count == 1 ? @tr("1 key selected") : @tr("{} keys selected", root.count);
+        label: @tr("Keys to light");
+        opens: true;
+        clicked => { menu.show(); }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            least: 190px;
+            count: KeyboardEditor.groups.length + 1;
+            lines: 1;
+            label: @tr("Keys to light");
+            picked(index) => {
+                KeyboardEditor.choose-none();
+                if (index > 0) {
+                    KeyboardEditor.toggle-group(KeyboardEditor.groups[index - 1].group);
+                }
+            }
+            MenuRow {
+                place: 0;
+                title: @tr("The whole keyboard");
+                checked: root.count == 0;
+                clicked => { menu.pick(0); }
+            }
+            MenuLine { }
+            for group[index] in KeyboardEditor.groups: MenuRow {
+                place: index + 1;
+                title: KeyboardText.group-name(group.group);
+                checked: group.chosen && root.count > 0;
+                clicked => { menu.pick(index + 1); }
+            }
+        }
+    }
+}

@@ -31,8 +31,8 @@ const KNOWN: [(&[&str], (&str, &str)); 21] = [
     (
         &["service did not answer", "closed the channel", "service is not running"],
         (
-            "RigsApp’s service isn’t answering. Try again in a moment.",
-            "Le service de RigsApp ne répond pas. Réessaie dans un instant.",
+            "Rigsapp’s service isn’t answering. Try again in a moment.",
+            "Le service de Rigsapp ne répond pas. Réessaie dans un instant.",
         ),
     ),
     (
@@ -42,8 +42,8 @@ const KNOWN: [(&[&str], (&str, &str)); 21] = [
             "of the service does not know",
         ],
         (
-            "The running service comes from another version of RigsApp. Quit RigsApp and open it again.",
-            "Le service en marche vient d’une autre version de RigsApp. Quitte RigsApp, puis rouvre-le.",
+            "The running service comes from another version of Rigsapp. Quit Rigsapp and open it again.",
+            "Le service en marche vient d’une autre version de Rigsapp. Quitte Rigsapp, puis rouvre-le.",
         ),
     ),
     (
@@ -78,8 +78,8 @@ const KNOWN: [(&[&str], (&str, &str)); 21] = [
     (
         &["only changes the"],
         (
-            "This keyboard’s firmware is too old for RigsApp to change it. Update it in Wootility, then try again.",
-            "Le micrologiciel de ce clavier est trop ancien pour que RigsApp le règle. Mets-le à jour dans Wootility, puis réessaie.",
+            "This keyboard’s firmware is too old for Rigsapp to change it. Update it in Wootility, then try again.",
+            "Le micrologiciel de ce clavier est trop ancien pour que Rigsapp le règle. Mets-le à jour dans Wootility, puis réessaie.",
         ),
     ),
     (
@@ -99,8 +99,8 @@ const KNOWN: [(&[&str], (&str, &str)); 21] = [
     (
         &["backup folder", "backup could not", "cannot save the backup"],
         (
-            "RigsApp couldn’t save a copy of the settings first, so it changed nothing.",
-            "RigsApp n’a pas pu garder une copie des réglages avant : rien n’a été changé.",
+            "Rigsapp couldn’t save a copy of the settings first, so it changed nothing.",
+            "Rigsapp n’a pas pu garder une copie des réglages avant : rien n’a été changé.",
         ),
     ),
     (
@@ -123,8 +123,8 @@ const KNOWN: [(&[&str], (&str, &str)); 21] = [
             "nothing is ever written",
         ],
         (
-            "RigsApp doesn’t do that on this device, to be safe. Nothing was changed.",
-            "Par prudence, RigsApp ne fait pas ça sur cet appareil. Rien n’a été changé.",
+            "Rigsapp doesn’t do that on this device, to be safe. Nothing was changed.",
+            "Par prudence, Rigsapp ne fait pas ça sur cet appareil. Rien n’a été changé.",
         ),
     ),
     (

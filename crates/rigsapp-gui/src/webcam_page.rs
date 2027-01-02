@@ -24,7 +24,7 @@ use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
 
 use crate::hardware_page::update_list;
 use crate::setup_page::choose_picture;
-use crate::{AppWindow, Overview, Webcam, WebcamBackground, WebcamPreset, WebcamSetting};
+use crate::{AppWindow, Overview, Sitting, Webcam, WebcamBackground, WebcamPreset, WebcamSetting};
 
 pub const PAGE: i32 = 10;
 
@@ -123,6 +123,8 @@ pub fn connect(window: &AppWindow) -> Page {
     page.on_reset(move || act(Action::Reset));
     let act = send.clone();
     page.on_undo(move || act(Action::Undo));
+    let act = send.clone();
+    page.on_set_soft(move |soft| act(Action::Adjust(Adjustment::Sharp, i32::from(!soft))));
     let act = send.clone();
     page.on_use_preset(move |name| act(Action::Preset(name.into())));
     let act = send.clone();
@@ -225,13 +227,25 @@ impl Desk {
                 .ok()
         });
         Self {
-            background: store.as_ref().map(Store::choice).unwrap_or_default(),
-            adjust: store.as_ref().map(Store::adjust).unwrap_or_default(),
-            presets: if demo { Presets::default() } else { load_presets() },
+            background: if demo {
+                Choice {
+                    kind: Kind::Blur,
+                    strength: 55,
+                    ..Choice::default()
+                }
+            } else {
+                store.as_ref().map(Store::choice).unwrap_or_default()
+            },
+            adjust: if demo {
+                demo_adjust()
+            } else {
+                store.as_ref().map(Store::adjust).unwrap_or_default()
+            },
+            presets: if demo { demo_presets() } else { load_presets() },
             ask: None,
             own: store.as_ref().and_then(own_thumbnail),
             store,
-            module: Module::Absent,
+            module: if demo { Module::Present } else { Module::Absent },
             working: None,
             window,
             news,
@@ -360,6 +374,14 @@ impl Desk {
                 if let Some(preset) = preset {
                     self.change(&preset.settings);
                     self.set_adjust(preset.adjust());
+                    if let Some(background) = preset.background(&self.background)
+                        && background != self.background
+                        && (background.kind != Kind::Own || self.own.is_some())
+                    {
+                        let kind = background.kind;
+                        self.background = background;
+                        self.set_background(kind);
+                    }
                 }
             }
             Action::SavePreset(name) => self.save_preset(&name),
@@ -545,7 +567,7 @@ impl Desk {
         let Some(key) = self.camera().map(|camera| camera.key.clone()) else {
             return;
         };
-        let preset = Preset::of(&self.readings, &self.adjust);
+        let preset = Preset::of(&self.readings, &self.adjust, &self.background);
         self.edit_presets(|presets| presets.add(&key, name, preset).map(drop));
     }
 
@@ -674,7 +696,10 @@ impl Desk {
             Ok(readings) => {
                 self.readings = readings;
                 if self.opened.is_none() {
-                    self.opened = Some((Preset::of(&self.readings, &self.adjust), self.background.clone()));
+                    self.opened = Some((
+                        Preset::of(&self.readings, &self.adjust, &self.background),
+                        self.background.clone(),
+                    ));
                 }
             }
             Err(error) => {
@@ -830,11 +855,45 @@ impl Desk {
     /// Something is no longer as the page found it.
     fn can_undo(&self) -> bool {
         self.opened.as_ref().is_some_and(|(camera, background)| {
-            let now = &self.background;
-            !camera.is_now(&self.readings, &self.adjust)
-                || (now.kind, now.strength) != (background.kind, background.strength)
-                || (now.kind == Kind::Wall && now.wall != background.wall)
+            !camera.is_now(&self.readings, &self.adjust, &self.background)
+                || self.background.strength != background.strength
         })
+    }
+
+    /// How someone filmed with these settings would look, for the drawing of the page.
+    fn sitting(&self, settings: &Settings, adjust: &Adjust) -> Sitting {
+        let find = |control| self.readings.iter().find(|reading| reading.control == control);
+        // From 0 to 100, the camera's own default in the middle.
+        let share = |control| {
+            let Some((reading, value)) = find(control).zip(settings.get(&control)) else {
+                return 50.0;
+            };
+            let (range, value) = (&reading.range, value.value as f32);
+            let middle = range.default.unwrap_or((range.min + range.max) / 2) as f32;
+            let end = if value < middle { range.min } else { range.max } as f32;
+            let far = if end == middle {
+                0.0
+            } else {
+                (value - middle) / (end - middle).abs()
+            };
+            50.0 + 50.0 * far
+        };
+        let kelvins = settings.get(&Control::WhiteBalance).filter(|setting| !setting.auto);
+        let warmth = kelvins.map_or(0.0, |setting| (setting.value as f32 - 4600.0) / 4000.0);
+        Sitting {
+            behind: "off".into(),
+            blur: 0.0,
+            light: share(Control::Brightness),
+            contrast: share(Control::Contrast),
+            colours: share(Control::Saturation),
+            warmth: warmth + adjust.get(Adjustment::Tint) as f32 / 200.0,
+            zoom: adjust.get(Adjustment::Zoom) as f32 / 100.0,
+            across: 0.0,
+            up: 0.0,
+            mirror: adjust.get(Adjustment::Mirror) != 0,
+            upside_down: adjust.get(Adjustment::UpsideDown) != 0,
+            sway: 0.0,
+        }
     }
 
     /// Gives the window everything it shows.
@@ -848,12 +907,14 @@ impl Desk {
         };
         let light = rows(&[
             Control::Exposure,
-            Control::Iris,
-            Control::Gain,
+            Control::Sharpness,
+            Control::Focus,
             Control::WhiteBalance,
+            Control::Gain,
+            Control::AntiFlicker,
             Control::LowLight,
             Control::Backlight,
-            Control::AntiFlicker,
+            Control::Iris,
         ]);
         let mut picture = rows(&[
             Control::Brightness,
@@ -862,7 +923,6 @@ impl Desk {
             Control::Saturation,
             Control::Hue,
             Control::Gamma,
-            Control::Sharpness,
         ]);
         let mut framing = rows(&[
             Control::Zoom,
@@ -870,7 +930,6 @@ impl Desk {
             Control::Pan,
             Control::Tilt,
             Control::Roll,
-            Control::Focus,
         ]);
         picture.extend(adjust_rows(
             &self.adjust,
@@ -890,11 +949,19 @@ impl Desk {
             ],
         ));
         let adjusted = !self.adjust.is_neutral();
-        let presets: Vec<WebcamPreset> = self
+        let soft = self.adjust.get(Adjustment::Sharp) == 0;
+        let presets: Vec<(slint::SharedString, bool, Sitting)> = self
             .presets()
-            .map(|(name, preset)| WebcamPreset {
-                name: name.into(),
-                current: preset.is_now(&self.readings, &self.adjust),
+            .map(|(name, preset)| {
+                let behind = preset.background(&self.background);
+                let behind = behind.as_ref().unwrap_or(&self.background);
+                let look = Sitting {
+                    behind: behind_id(behind).into(),
+                    blur: f32::from(behind.strength),
+                    ..self.sitting(&preset.settings, &preset.adjust())
+                };
+                let current = preset.is_now(&self.readings, &self.adjust, &self.background);
+                (name.into(), current, look)
             })
             .collect();
         // The looks are mostly about colour: a camera without saturation has none.
@@ -907,6 +974,8 @@ impl Desk {
             .filter(|_| has_looks)
             .map(|look| look.id().into())
             .collect();
+        let now = Preset::of(&self.readings, &self.adjust, &self.background);
+        let sitting = self.sitting(&now.settings, &self.adjust);
         let look = Look::of(&self.readings).map_or("", Look::id);
         let cameras: Vec<slint::SharedString> = self.cameras.iter().map(|camera| camera.name.as_str().into()).collect();
         let selected = self
@@ -919,13 +988,7 @@ impl Desk {
         let preview = self.preview;
         let holder = self.holder.clone();
         let shown = self.shown;
-        let background = match self.background.kind {
-            Kind::Off => "off",
-            Kind::Blur => "blur",
-            Kind::Wall => &self.background.wall,
-            Kind::Own => "own",
-        }
-        .to_owned();
+        let background = behind_id(&self.background).to_owned();
         let blur = i32::from(self.background.strength);
         let own = self.own.clone();
         let wall = self.background.wall.clone();
@@ -942,6 +1005,21 @@ impl Desk {
                 crate::with_controller(|controller| controller.show_gear());
             }
             let page = window.global::<Webcam>();
+            // Made here: images do not cross threads.
+            let tiles = backgrounds(own.clone());
+            let presets = presets
+                .into_iter()
+                .map(|(name, current, look)| WebcamPreset {
+                    name,
+                    current,
+                    wall: tiles
+                        .iter()
+                        .find(|tile| tile.id == look.behind)
+                        .map(|tile| tile.picture.clone())
+                        .unwrap_or_default(),
+                    look,
+                })
+                .collect();
             // A ComboBox shows another name only when given another list.
             if !slint::Model::iter(&page.get_cameras()).eq(cameras.iter().cloned()) {
                 page.set_cameras(slint::ModelRc::new(slint::VecModel::from(cameras)));
@@ -954,10 +1032,9 @@ impl Desk {
             update_list(page.get_looks(), looks, |list| page.set_looks(list));
             page.set_look(look.into());
             page.set_adjusted(adjusted);
+            page.set_sitting(sitting);
             update_list(page.get_presets(), presets, |list| page.set_presets(list));
-            update_list(page.get_backgrounds(), backgrounds(own), |list| {
-                page.set_backgrounds(list)
-            });
+            update_list(page.get_backgrounds(), tiles, |list| page.set_backgrounds(list));
             let tiles = page.get_backgrounds();
             let picture = |id: &str| {
                 slint::Model::iter(&tiles)
@@ -970,6 +1047,7 @@ impl Desk {
             page.set_can_undo(can_undo);
             page.set_background(background.into());
             page.set_blur(blur);
+            page.set_soft(soft);
             page.set_effects(effects.into());
             page.set_problem(problem.into());
             page.set_details(details.into());
@@ -982,6 +1060,55 @@ impl Desk {
             page.set_ready(shown);
         });
     }
+}
+
+/// The demo's user is followed, and seen as in a mirror.
+fn demo_adjust() -> Adjust {
+    let mut adjust = Adjust::default();
+    adjust.set(Adjustment::Follow, 1);
+    adjust.set(Adjustment::Mirror, 1);
+    adjust.set(Adjustment::Zoom, 115);
+    adjust
+}
+
+/// What is behind, as the page names it.
+fn behind_id(choice: &Choice) -> &str {
+    match choice.kind {
+        Kind::Off => "off",
+        Kind::Blur => "blur",
+        Kind::Wall => &choice.wall,
+        Kind::Own => "own",
+    }
+}
+
+/// Those of the demo's camera.
+fn demo_presets() -> Presets {
+    let camera = Simulated::default();
+    let mut presets = Presets::default();
+    for (name, look, kind, wall) in [
+        (
+            crate::demo::word("Appel", "Calls"),
+            Look::Natural,
+            Kind::Blur,
+            Wall::Grey,
+        ),
+        ("Stream", Look::Vivid, Kind::Wall, Wall::Blue),
+        (crate::demo::word("Cours", "Class"), Look::Soft, Kind::Wall, Wall::Grey),
+    ] {
+        let mut preset = Preset::of(
+            &camera.readings,
+            &demo_adjust(),
+            &Choice {
+                kind,
+                wall: wall.id().to_owned(),
+                ..Choice::default()
+            },
+        );
+        preset.settings.extend(look.settings(&camera.readings));
+        let added = presets.add("demo", name, preset);
+        debug_assert!(added.is_ok(), "{added:?}");
+    }
+    presets
 }
 
 fn load_presets() -> Presets {
@@ -1023,7 +1150,7 @@ fn open_picture(news: &Sender<Action>) {
 
 const TILE: (u32, u32) = (192, 108);
 
-/// In the order of the page. The pictures are made once: only the user's own changes.
+/// The pictures are made once: only the user's own changes.
 fn backgrounds(own: Option<Picture>) -> Vec<WebcamBackground> {
     thread_local! {
         static WALLS: Vec<slint::Image> = Wall::ALL
@@ -1048,6 +1175,14 @@ fn backgrounds(own: Option<Picture>) -> Vec<WebcamBackground> {
         );
     });
     tiles.push(tile("own", own.map(slint::Image::from_rgba8).unwrap_or_default()));
+    // The most used first: the page shows the others on request.
+    let place = |tile: &WebcamBackground| {
+        ["blur", "off", "grey", "blue", "green", "own"]
+            .iter()
+            .position(|id| tile.id == *id)
+            .unwrap_or(usize::MAX)
+    };
+    tiles.sort_by_key(place);
     tiles
 }
 

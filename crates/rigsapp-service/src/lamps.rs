@@ -64,6 +64,8 @@ enum Job {
     /// The light of all the devices, if there is one.
     Shared(Option<Look>),
     WokeUp,
+    /// All of them go off, until the PC wakes up or Rigsapp starts again.
+    Off(Sender<()>),
     Stop(Sender<()>),
 }
 
@@ -115,6 +117,14 @@ impl Lamps {
 
     pub fn take_finished(&self) -> Vec<Finished> {
         self.finished.try_iter().collect()
+    }
+
+    /// Every lamp goes off: the PC does, or sleeps. Waits for it at most this long.
+    pub fn turn_off(&self, wait: Duration) {
+        let (done, off) = mpsc::channel();
+        if self.jobs.send(Job::Off(done)).is_ok() {
+            let _ = off.recv_timeout(wait);
+        }
     }
 
     /// Gives back the lamps that Rigsapp was moving.
@@ -170,6 +180,10 @@ fn run(
             }
             Ok(Job::Shared(look)) => keeper.room.set_shared(look),
             Ok(Job::WokeUp) => keeper.room.woke_up(),
+            Ok(Job::Off(done)) => {
+                keeper.room.turn_off();
+                let _ = done.send(());
+            }
             Ok(Job::Stop(done)) => {
                 keeper.room.close();
                 let _ = done.send(());

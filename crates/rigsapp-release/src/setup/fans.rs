@@ -85,8 +85,8 @@ fn add(board: bool) -> Result<()> {
     ensure(
         !HELPER.is_empty() && (!board || !DRIVER.is_empty()),
         pick(
-            "This version of RigsApp was built without what the fans need.",
-            "Cette version de RigsApp a été construite sans ce qu’il faut pour les ventilateurs.",
+            "This version of Rigsapp was built without what the fans need.",
+            "Cette version de Rigsapp a été construite sans ce qu’il faut pour les ventilateurs.",
         ),
     )?;
     let folder = folder()?;

@@ -59,6 +59,11 @@ trait Chip {
         true
     }
     fn turning(&self, io: &mut dyn Ports, fan: u8) -> io::Result<Turning>;
+    /// Where the motherboard's own temperature is, on the chips that say which one it is.
+    fn board_temperature(&self, maker: &str) -> Option<u16> {
+        let _ = maker;
+        None
+    }
     /// The registers that [`Chip::set`] changes, in the order they are put back.
     fn registers(&self, fan: u8) -> Vec<u16>;
     fn get(&self, io: &mut dyn Ports, register: u16) -> io::Result<u8>;
@@ -125,6 +130,16 @@ impl<P: Ports> Board<P> {
     pub fn turning(&mut self, chip: usize, fan: u8) -> io::Result<Turning> {
         let (ports, chip) = self.chip(chip)?;
         chip.turning(ports, fan)
+    }
+
+    /// The motherboard's own temperature, in degrees. `maker`: who made the motherboard, as
+    /// Windows has it.
+    pub fn temperature(&mut self, maker: &str) -> Option<f32> {
+        self.chips.iter_mut().find_map(|(ports, chip)| {
+            let value = chip.get(ports, chip.board_temperature(maker)?).ok()?;
+            // Nothing plugged in reads as far too cold or too hot.
+            (5..=110).contains(&value).then(|| f32::from(value))
+        })
     }
 
     pub fn wake(&mut self) -> io::Result<()> {

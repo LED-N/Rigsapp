@@ -2,5 +2,5 @@
 mod resources;
 
 fn main() {
-    resources::embed("rigsapp-cli", "RigsApp diagnostics");
+    resources::embed("rigsapp-cli", "Rigsapp diagnostics");
 }

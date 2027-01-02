@@ -49,12 +49,18 @@ pub fn embedding_program(processes: &[Process], mut id: u32) -> Option<&Process>
 }
 
 #[cfg(windows)]
-pub use win32::{running_processes, usage, wait_for_exit};
+pub use win32::{program_file, running_processes, usage, wait_for_exit};
 
 /// Process enumeration is only implemented on Windows; elsewhere nothing is reported.
 #[cfg(not(windows))]
 pub fn running_processes() -> std::io::Result<Vec<Process>> {
     Ok(Vec::new())
+}
+
+/// Elsewhere than on Windows, nothing is known.
+#[cfg(not(windows))]
+pub fn program_file(_id: u32) -> Option<std::path::PathBuf> {
+    None
 }
 
 /// Elsewhere than on Windows, nothing is known.

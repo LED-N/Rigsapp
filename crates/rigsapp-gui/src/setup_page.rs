@@ -222,7 +222,7 @@ impl Controller {
                 facts.game = Some(game);
             }
             sync_rows(&lists.pages, self.setup.pages(&facts));
-            sync_rows(&lists.kinds, self.setup.kinds());
+            sync_rows(&lists.kinds, self.setup.kinds(&facts));
             let frames = self.setup.animation();
             if frames != self.animation {
                 let rows = frames.iter().map(|frame| ScreenFrame {

@@ -3,6 +3,7 @@
 //! is then a few mixes a point: an effect changes them many times a second.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 
 use slint::{Color, Model, ModelExt, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
@@ -106,6 +107,43 @@ pub fn names(id: &str, keys: &ModelRc<KeyCap>, layout: [f32; 2]) -> ModelRc<KeyN
     ModelRc::new(VecModel::from(names))
 }
 
+/// How far down the drawing goes without the wrist rest under its keys; all of it when it has none.
+pub fn foot(id: &str) -> f32 {
+    /// The edge of a keyboard under its last row.
+    const EDGE: f32 = 7.4;
+    drawings::of(id).map_or(1.0, |model| {
+        let last = caps(model).iter().map(|cap| cap[3]).fold(0.0, f32::max);
+        if last > 0.0 && model.height - last > 2.0 * KEY {
+            last + EDGE
+        } else {
+            model.height
+        }
+    })
+}
+
+/// Where this point of the drawing is in the layout of the keys: as far along the nearest key drawn
+/// as it is along that key.
+pub fn spot(id: &str, keys: &ModelRc<KeyCap>, layout: [f32; 2], [x, y]: [f32; 2]) -> KeyName {
+    let found = drawings::of(id).and_then(|model| {
+        let caps = caps(model);
+        let (at, &[left, top, right, bottom]) = nearest(&caps, x, y)?;
+        let key = keys_of(&caps, &places(keys, layout))[at]?;
+        let cap = keys.row_data(key)?;
+        let along = |from: f32, to: f32, point: f32| ((point - from) / (to - from)).clamp(0.02, 0.98);
+        Some(KeyName {
+            key: key as i32,
+            x: cap.x + cap.w * along(left, right, x),
+            y: cap.y + cap.h * along(top, bottom, y),
+            w: 0.0,
+            h: 0.0,
+        })
+    });
+    found.unwrap_or(KeyName {
+        key: -1,
+        ..KeyName::default()
+    })
+}
+
 impl Board {
     fn new(paint: &Paint, id: &str, width: i32, named: bool) -> Option<Self> {
         let model = drawings::of(id).filter(|_| width > 0)?;
@@ -168,8 +206,9 @@ impl Board {
         for point in &self.points {
             let mut colour = colours[point.cap];
             if (colour.red(), colour.green(), colour.blue()) == (0, 0, 0) {
-                // What is around it stays in the dark.
-                if !point.mark {
+                // What is around it stays in the dark; its name is not drawn here when it is written
+                // over it.
+                if self.named || !point.mark {
                     continue;
                 }
                 colour = OFF;
@@ -234,8 +273,64 @@ fn whole<'a>(areas: impl Iterator<Item = &'a Area>) -> Option<Area> {
     })
 }
 
-/// The key of the layout that each key drawn is.
+/// The key of the layout that each key drawn is. The keys of a compact keyboard may be told at
+/// their usual places, further apart than they are: then each row is followed along.
 fn keys_of(caps: &[Area], places: &[Option<Area>]) -> Vec<Option<usize>> {
+    let here = keys_at(caps, places);
+    let told = places.iter().flatten().count();
+    let lit = |keys: &[Option<usize>]| keys.iter().flatten().collect::<BTreeSet<_>>().len();
+    if of_zones(caps, places) || lit(&here) + 3 > told.min(caps.len()) {
+        return here;
+    }
+    let along = keys_along(caps, places);
+    if lit(&along) > lit(&here) { along } else { here }
+}
+
+/// The same, row by row from the lowest: as far along its row as it is drawn.
+fn keys_along(caps: &[Area], places: &[Option<Area>]) -> Vec<Option<usize>> {
+    let placed = places
+        .iter()
+        .enumerate()
+        .filter_map(|(at, place)| Some((at, (*place)?)));
+    let told = rows(placed.collect(), 1.0);
+    let drawn = rows(caps.iter().copied().enumerate().collect(), KEY);
+    let mut keys = vec![None; caps.len()];
+    for (caps, places) in drawn.iter().zip(&told) {
+        let ends = |row: &[(usize, Area)]| (row[0].1[0], row[row.len() - 1].1[2]);
+        let ((left, right), (first, last)) = (ends(caps), ends(places));
+        for (at, (cap, area)) in caps.iter().enumerate() {
+            let x = first + ((area[0] + area[2]) / 2.0 - left) / (right - left).max(1.0) * (last - first);
+            let far = |place: &Area| (x - x.clamp(place[0], place[2])).abs();
+            let closest = places
+                .iter()
+                .min_by(|(_, one), (_, next)| far(one).total_cmp(&far(next)));
+            keys[*cap] = match caps.len() == places.len() {
+                true => Some(places[at].0),
+                false => closest.map(|(key, _)| *key),
+            };
+        }
+    }
+    keys
+}
+
+/// Areas by rows, the lowest first, each from left to right.
+fn rows(mut areas: Vec<(usize, Area)>, key: f32) -> Vec<Vec<(usize, Area)>> {
+    areas.sort_by(|(_, one), (_, next)| next[3].total_cmp(&one[3]));
+    let mut rows: Vec<Vec<(usize, Area)>> = Vec::new();
+    for area in areas {
+        match rows.last_mut().filter(|row| row[0].1[3] - area.1[3] < 0.5 * key) {
+            Some(row) => row.push(area),
+            None => rows.push(vec![area]),
+        }
+    }
+    for row in &mut rows {
+        row.sort_by(|(_, one), (_, next)| one[0].total_cmp(&next[0]));
+    }
+    rows
+}
+
+/// The same, each at its very place.
+fn keys_at(caps: &[Area], places: &[Option<Area>]) -> Vec<Option<usize>> {
     let (Some(drawn), Some(told)) = (whole(caps.iter()), whole(places.iter().flatten())) else {
         return vec![None; caps.len()];
     };

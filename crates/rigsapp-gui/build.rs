@@ -8,7 +8,7 @@ mod drawings;
 mod resources;
 
 fn main() {
-    resources::embed("Rigsapp", "RigsApp");
+    resources::embed("Rigsapp", "Rigsapp");
     // It is started again as administrator to install a driver.
     resources::system_libraries_only();
     drawings::build();

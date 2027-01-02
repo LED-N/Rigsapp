@@ -814,11 +814,11 @@ mod tests {
         let g6 = g502.button("g6").unwrap();
         assert_eq!(g6.position.map(|position| position.view), Some(View::Left));
         let left = g502.button("left").unwrap();
-        assert_eq!(left.name_in("fr-FR"), "Bouton gauche");
-        assert_eq!(left.name_in("FR_ca"), "Bouton gauche");
-        assert_eq!(left.name_in("fr"), "Bouton gauche");
-        assert_eq!(left.name_in("en-US"), "Left button");
-        assert_eq!(left.name_in("frr"), "Left button");
+        assert_eq!(left.name_in("fr-FR"), "Clic gauche");
+        assert_eq!(left.name_in("FR_ca"), "Clic gauche");
+        assert_eq!(left.name_in("fr"), "Clic gauche");
+        assert_eq!(left.name_in("en-US"), "Left click");
+        assert_eq!(left.name_in("frr"), "Left click");
         assert_eq!(g502.led("dpi").unwrap().name_in("fr-FR"), "Indicateur DPI");
     }
 

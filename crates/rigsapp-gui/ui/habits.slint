@@ -1,0 +1,48 @@
+// What Rigsapp does by itself, whatever the device, and that the user may not want. Each is set on
+// the page it is about.
+
+import { Theme } from "theme.slint";
+import { Selector, SettingRow, SwitchRow } from "parts.slint";
+
+export global Habits {
+    in-out property <bool> profiles-alone: true;
+    in-out property <bool> battery-warnings: true;
+    in-out property <bool> deck-swipe: true;
+    in-out property <bool> lamps-off;
+    in-out property <bool> windows-key-held;
+    in-out property <bool> screens-rest: true;
+    callback changed();
+}
+
+export component BatteryWarning inherits SwitchRow {
+    icon: "warning"; // icon
+    text: @tr("Warn me at {}%", 15);
+    checked: Habits.battery-warnings;
+    toggled(on) => {
+        Habits.battery-warnings = on;
+        Habits.changed();
+    }
+}
+
+export component WindowsKey inherits SettingRow {
+    icon: "game-controller"; // icon
+    text: @tr("Windows key");
+    Selector {
+        options: [@tr("Windows key" => "Normal"), @tr("Windows key" => "Blocked in games")];
+        current: Habits.windows-key-held ? 1 : 0;
+        chosen(index) => {
+            Habits.windows-key-held = index == 1;
+            Habits.changed();
+        }
+    }
+}
+
+export component ScreenRest inherits SwitchRow {
+    icon: "moon"; // icon
+    text: @tr("Sleeps with the PC");
+    checked: Habits.screens-rest;
+    toggled(on) => {
+        Habits.screens-rest = on;
+        Habits.changed();
+    }
+}

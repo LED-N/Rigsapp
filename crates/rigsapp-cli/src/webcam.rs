@@ -84,7 +84,11 @@ pub fn run(args: &[&str]) -> CliResult {
             let mut presets = Presets::load(&path)?;
             match *action {
                 "save" => {
-                    presets.add(&camera.key, name, Preset::of(&readings, &store.adjust()))?;
+                    presets.add(
+                        &camera.key,
+                        name,
+                        Preset::of(&readings, &store.adjust(), &store.choice()),
+                    )?;
                     presets.save(&path)?;
                 }
                 "delete" => {
@@ -95,6 +99,9 @@ pub fn run(args: &[&str]) -> CliResult {
                     let preset = presets.of(&camera.key).find(|(of, _)| of == name);
                     let (_, preset) = preset.ok_or_else(|| format!("no preset is called '{name}'"))?;
                     store.set_adjust(&preset.adjust())?;
+                    if let Some(background) = preset.background(&store.choice()) {
+                        store.choose(&background)?;
+                    }
                     change(&camera, &readings, &preset.settings)?;
                 }
             }

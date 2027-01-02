@@ -58,6 +58,16 @@ impl VolumesState {
         };
         if demo {
             state.ends = example();
+            if !crate::demo::whole() {
+                // The usual PC of the new design's pictures has a screen with speakers.
+                let mut screen = state.ends[1].clone();
+                screen.name = "LG UltraGear (NVIDIA High Definition Audio)".to_owned();
+                (screen.number, screen.level) = (4, 50);
+                state.ends.insert(2, screen);
+                if let Some(microphone) = state.ends.last_mut() {
+                    microphone.current = true;
+                }
+            }
             return state;
         }
         let (asks, asked) = mpsc::channel();
@@ -191,7 +201,7 @@ fn ends_of<'a>(ends: &'a [End], headset: Option<&str>) -> Vec<&'a End> {
 }
 
 /// The device itself, in the name Windows gives its end: "Speakers (<device>)".
-fn model(name: &str) -> &str {
+pub(crate) fn model(name: &str) -> &str {
     let inside = name
         .split_once('(')
         .and_then(|(_, rest)| rest.trim_end().strip_suffix(')'))

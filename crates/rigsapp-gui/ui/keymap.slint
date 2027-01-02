@@ -3,7 +3,8 @@
 
 import { Frame } from "menu.slint";
 import { Theme } from "theme.slint";
-import { KeyCap, KeyCapGroup, KeyboardCard } from "types.slint";
+import { Callout, KeyCap, KeyCapGroup, KeyShortcut, KeyboardCard } from "types.slint";
+import { Drawings, KeyName } from "model.slint";
 import { MouseText } from "mouse.slint";
 import { Shades } from "drawings.slint";
 import { LinkButton } from "widgets.slint";
@@ -33,6 +34,9 @@ export global KeyboardEditor {
     callback own-lighting();
     callback undo();
     callback open-backups();
+    // Where the words go around its drawing: where the keys are on it, the keys, what some of them
+    // do, its size in its own units.
+    pure callback callouts([KeyName], [KeyCap], [KeyShortcut], float, float) -> [Callout];
 }
 
 // The key an arrow leads to (`src/key_walk.rs`); -1: none.
@@ -113,7 +117,10 @@ export component KeyMap {
         height: key.h * root.unit - 2 * root.gap;
         border-radius: max(2px, root.unit * 0.1);
         property <bool> marked: !key.lit && key.hue != #00000000;
-        background: key.lit ? key.colour : self.marked ? Theme.panel.mix(key.hue, 0.8) : Shades.part;
+        // Its light goes around it, as on the drawings.
+        background: Shades.part;
+        border-width: key.lit || self.marked ? max(1.4px, root.unit * 0.045) : 0px;
+        border-color: key.lit ? key.colour : key.hue;
         accessible-role: button;
         accessible-label: MouseText.pick(key.name, key.fr);
         accessible-checkable: true;
@@ -135,7 +142,7 @@ export component KeyMap {
             height: parent.height * 0.42;
             text: key.note;
             font-size: clamp(root.unit * 0.22, 7px, 10px);
-            color: !key.lit ? (key.hue != #00000000 ? key.hue : Theme.accent) : key.dark-text ? #16151CD0 : #FFFFFFD0;
+            color: !key.lit ? (key.hue != #00000000 ? key.hue : Theme.accent) : Drawings.letter(key.colour);
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: clip;
@@ -147,7 +154,7 @@ export component KeyMap {
             text: key.label;
             font-size: clamp(root.unit * 0.27, 7px, 11px);
             font-weight: key.chosen ? 600 : 400;
-            color: !key.lit ? (key.hue != #00000000 ? Theme.text : Theme.text-label) : key.dark-text ? #16151C : #FFFFFF;
+            color: !key.lit ? (key.hue != #00000000 ? Theme.text : Theme.text-label) : key.colour.to-hsv().value > 0.35 ? Drawings.letter(key.colour) : Theme.text-label;
             horizontal-alignment: center;
             vertical-alignment: center;
             overflow: clip;

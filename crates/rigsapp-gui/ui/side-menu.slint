@@ -1,0 +1,557 @@
+// The left of the window, on every page: the devices plugged in, the other pages, the volumes of
+// what plays. It folds to its pictures, by itself in a window that is not wide.
+
+import { Theme } from "theme.slint";
+import { Preferences } from "preferences.slint";
+import { Look } from "look.slint";
+import { DockEntry, Gear } from "types.slint";
+import { Desk } from "desk.slint";
+import { Entry, Icons } from "navigation.slint";
+import { DevicePicture, Kinds } from "devices.slint";
+import { DrawnModel, Drawings } from "model.slint";
+import { Glyph } from "glyph.slint";
+import { Tip } from "widgets.slint";
+import { AppLogo } from "brands.slint";
+import { Fresh, Motion } from "motion.slint";
+import { Mixer, MixTrack } from "mixer.slint";
+import { LightSync } from "lights.slint";
+import { CaseLights } from "case.slint";
+import { Room } from "room.slint";
+import { Decks } from "decks.slint";
+import { LogitechEditor } from "logitech.slint";
+import { MouseEditor } from "mouse.slint";
+import { KeyboardEditor } from "keymap.slint";
+
+component DeviceRow inherits Entry {
+    in property <Gear> gear;
+    in property <bool> folded;
+    in property <bool> microphone-on;
+    in property <bool> microphone-muted;
+
+    // A microphone may have two pages: how it sounds, and its lights.
+    property <bool> voice: root.gear.page == 1;
+    property <bool> cut: root.voice && root.microphone-muted;
+    property <bool> live: root.voice && root.microphone-on;
+    property <string> kind: root.gear.kind == "microphone" && !root.voice ? @tr("Microphone lights") : Kinds.name(root.gear.kind);
+    property <string> text: (root.gear.several || root.gear.kind == "deck") && root.gear.name != "" ? root.gear.name : root.kind;
+    property <DrawnModel> model: Drawings.of(root.gear.model);
+    property <bool> pictured: root.model.units > 0 || root.gear.kind == "keyboard" || (root.voice && root.gear.name != "");
+    property <bool> charged: root.gear.percent >= 0 || root.gear.low;
+
+    name: root.kind + (root.gear.name != "" ? ", " + root.gear.name : "");
+    state: root.gear.percent >= 0 ? @tr("{}%", root.gear.percent) : root.gear.low ? @tr("low") : root.gear.asleep ? @tr("asleep") :
+        root.cut ? @tr("muted") : root.live ? @tr("on") : "";
+    tip: root.folded ? root.text : root.gear.several ? "" : root.gear.name;
+    beside: true;
+
+    voice-fresh := Fresh { value: root.cut ? "cut" : ""; length: 400ms; }
+    if root.hovered && !root.selected: Rectangle {
+        border-radius: Look.round;
+        background: Look.lift;
+    }
+    drawing := Rectangle {
+        x: root.folded ? (Look.folded-menu - 18px - self.width) / 2 : 6px;
+        y: (parent.height - self.height) / 2;
+        width: 48px;
+        height: 38px;
+        opacity: root.gear.asleep ? 0.45 : 1;
+        if root.pictured: DevicePicture {
+            width: 100%;
+            height: 100%;
+            free: true;
+            gear: root.gear;
+            around: root.selected || root.hovered ? Look.text.with-alpha(0.55) : Look.text.with-alpha(0.2);
+            light: !root.voice || root.live ? Theme.ok : Theme.asleep;
+        }
+        // No drawing of this very model: the sign of its kind.
+        if !root.pictured: Path {
+            width: 24px;
+            height: 24px;
+            viewbox-width: 20;
+            viewbox-height: 20;
+            commands: Icons.of(root.gear.kind);
+            stroke: Look.soft;
+            stroke-width: 1.5px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+        }
+    }
+    if !root.folded: HorizontalLayout {
+        x: 63px;
+        width: parent.width - self.x - 7px;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: root.gear.asleep ? Look.quiet : Look.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.charged && !root.gear.asleep: Text {
+            text: root.state;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: Look.charge(root.gear);
+            vertical-alignment: center;
+        }
+        if root.gear.asleep: VerticalLayout {
+            alignment: center;
+            Glyph { name: "moon"; side: 15px; hue: Look.quiet; } // icon
+        }
+        if root.cut || root.live: VerticalLayout {
+            alignment: center;
+            Glyph {
+                name: "microphone"; // icon
+                side: round(17px * (0.4 + 0.6 * voice-fresh.here) / 1phx) * 1phx;
+                hue: root.cut ? #FF7461 : Look.quiet;
+            }
+        }
+    }
+    // Folded, only what matters: a battery to charge, a microphone that is cut.
+    if root.folded && (root.gear.low || root.cut): Rectangle {
+        x: Look.folded-menu - 30px;
+        y: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: #FF7461;
+    }
+}
+
+component PageRow inherits Entry {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> folded;
+    in property <string> value;
+
+    name: root.text;
+    state: root.value;
+    tip: root.folded ? root.text : "";
+    beside: true;
+    height: 42px;
+    Rectangle {
+        border-radius: Look.round;
+        background: !root.selected && root.hovered ? Look.lift : transparent;
+    }
+    Glyph {
+        x: root.folded ? (Look.folded-menu - 18px - self.width) / 2 : 12px;
+        y: (parent.height - self.height) / 2;
+        side: 21px;
+        name: root.icon;
+        hue: root.selected ? Theme.tint : Look.soft;
+    }
+    if !root.folded: Text {
+        x: 45px;
+        width: parent.width - self.x - 8px;
+        text: root.text;
+        font-size: 15px;
+        font-weight: root.selected ? 600 : 500;
+        color: root.selected || root.hovered ? Look.text : Look.soft;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// The volume of a program, as a column: dragged, or turned by the wheel.
+component VolumeColumn {
+    in property <MixTrack> track;
+    in property <color> hue;
+    // What it plays now, from 0 to 1.
+    in property <float> playing;
+    property <string> text: Mixer.name(root.track) + " · " + (root.track.muted ? @tr("muted") : @tr("{}%", root.shown));
+    property <string> sign: Mixer.sign(root.track);
+    property <int> held;
+    property <int> shown: touch.pressed ? root.held : root.track.volume;
+
+    accessible-role: slider;
+    accessible-label: Mixer.name(root.track);
+    accessible-value: root.track.volume;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-action-increment => { Mixer.volume(root.track.id, min(100, root.track.volume + 5)); }
+    accessible-action-decrement => { Mixer.volume(root.track.id, max(0, root.track.volume - 5)); }
+
+    function say() {
+        Tip.show(root.text, root.absolute-position.x + root.width + 4px, root.absolute-position.y + 46px, true);
+    }
+    changed text => {
+        if (touch.has-hover) {
+            root.say();
+        }
+    }
+
+    fresh := Fresh { value: root.track.muted ? "muted" : ""; length: 400ms; }
+    property <length> side: round(18px * (0.4 + 0.6 * fresh.here) / 1phx) * 1phx;
+    bar := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 0px;
+        width: 16px;
+        height: 92px;
+        border-radius: 5px;
+        background: Look.text.with-alpha(0.07);
+        clip: true;
+        Rectangle {
+            y: parent.height - self.height;
+            height: parent.height * root.shown / 100;
+            background: root.hue.mix(#1B1A1D, root.track.muted ? 0.15 : 0.36);
+            border-radius: 5px;
+            animate height { duration: touch.pressed ? 0ms : Look.turn; easing: ease-out; }
+            animate background { duration: Look.turn; }
+        }
+        // What is heard of it: as much of its volume as it plays.
+        Rectangle {
+            y: parent.height - self.height;
+            height: root.track.muted ? 0px : parent.height * root.shown / 100 * clamp(root.playing, 0, 1);
+            background: root.hue;
+            border-radius: 5px;
+        }
+    }
+    if root.sign != "": Glyph {
+        x: (parent.width - self.width) / 2;
+        y: 111px - self.height / 2;
+        side: root.side;
+        name: root.sign;
+        hue: root.track.muted ? Look.quiet.with-alpha(0.5) : Look.quiet;
+    }
+    if root.sign == "" && root.track.icon.width > 0: Image {
+        x: (parent.width - self.width) / 2;
+        y: 111px - self.height / 2;
+        width: root.side;
+        height: root.side;
+        source: root.track.icon;
+        opacity: root.track.muted ? 0.4 : 1;
+    }
+    if root.sign == "" && root.track.icon.width == 0: Glyph {
+        x: (parent.width - self.width) / 2;
+        y: 111px - self.height / 2;
+        side: root.side;
+        name: "speaker-high"; // icon
+        hue: Look.quiet;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        function aim() {
+            root.held = clamp(round((1 - self.mouse-y / bar.height) * 100), 0, 100);
+            Mixer.volume(root.track.id, root.held);
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left && self.mouse-y < bar.height + 4px) {
+                self.aim();
+            }
+        }
+        moved => {
+            if (self.pressed && self.pressed-y < bar.height + 4px) {
+                self.aim();
+            }
+        }
+        clicked => {
+            // On its icon: silent, or heard again.
+            if (self.pressed-y >= bar.height + 4px) {
+                Mixer.mute(root.track.id, !root.track.muted);
+            }
+        }
+        scroll-event(event) => {
+            Mixer.volume(root.track.id, clamp(root.track.volume + (event.delta-y > 0px ? 4 : -4), 0, 100));
+            accept
+        }
+        changed has-hover => {
+            if (self.has-hover) {
+                root.say();
+            } else {
+                Tip.hide(root.text);
+            }
+        }
+    }
+}
+
+export component SideMenu inherits Rectangle {
+    in property <[DockEntry]> devices;
+    in property <bool> folded;
+    // The user is folding it, or unfolding it.
+    in property <bool> turning;
+    in property <bool> microphone-on;
+    in property <bool> microphone-muted;
+    in-out property <int> page;
+    callback pick(DockEntry);
+    callback fold();
+
+    property <length> edge: 9px;
+    property <bool> lights: LightSync.offered || CaseLights.offered || Room.linked > 0 || (root.page >= 13 && root.page <= 15);
+    property <int> pages: root.lights ? 3 : 2;
+    property <int> columns: min(4, Mixer.tracks.length);
+    property <bool> volumes: Preferences.menu-volumes && !root.folded && root.columns > 0 && root.height >= 640px;
+    // What is under the devices, down to the foot of the window.
+    property <length> under: 21px + root.pages * 42px + 33px + 42px + (root.volumes ? 158px : 12px);
+    property <length> top: root.folded ? 104px : 99px;
+    property <length> spare: max(52px, root.height - root.top - 17px - root.under);
+    // A little closer together before they scroll.
+    property <length> step: clamp(root.spare / max(1, root.devices.length), 42px, 52px);
+    property <length> listed: root.devices.length * root.step;
+    property <length> list: min(root.listed, root.spare);
+    property <length> first-line: root.top + root.list + 17px;
+    property <length> first-page: root.first-line + 21px;
+    // Which of the pages is shown, from the top: lights, hardware, profiles, mixer; -1: none.
+    property <int> page-row: root.page >= 13 && root.page <= 15 ? 0 : root.page == 8 || root.page == 11 ? 1 : root.page == 4 ? 2 : root.page == 7 ? 3 : -1;
+    // What is chosen, devices first; -1: nothing, while one gives way to another.
+    property <int> where: root.chosen >= 0 ? root.chosen : root.page-row >= 0 ? 1000 + root.page-row : -1;
+    property <int> here: root.where;
+    property <int> before: -1;
+    pure function page-top(at: int) -> length {
+        return root.first-page + (root.lights ? at : at - 1) * 42px + (at == 3 ? 33px : 0px);
+    }
+    pure function top-of(at: int) -> length {
+        return at >= 1000 ? root.page-top(at - 1000) : root.top + at * root.step + row.content-y;
+    }
+    pure function tall(at: int) -> length {
+        return at >= 1000 ? 42px : root.step;
+    }
+    changed where => {
+        if (root.where >= 0 && root.where != root.here) {
+            root.before = root.here;
+            root.here = root.where;
+            if (root.before >= 0) {
+                glide.again();
+            }
+        }
+    }
+    init => { root.here = root.where; }
+    glide := Fresh { length: 360ms; }
+    // The rows come from the left when the window opens.
+    pure function away(at: int) -> length {
+        return round((1 - Motion.arrive(at * 40, 500)) * -120px / 1phx) * 1phx;
+    }
+    function leave(y: length) {
+        Motion.keep(root.width, 66px);
+        Motion.spread(root.width / 2, y);
+    }
+    // The place of the device whose page is shown; -1: none.
+    property <int> chosen: -1;
+
+    pure function shown(entry: DockEntry) -> bool {
+        // Several controllers, or key decks, share a page.
+        if (entry.gear.page == 6 && root.page == 6) {
+            return LogitechEditor.pad-tile < 0 || LogitechEditor.pad-tile >= LogitechEditor.pad-tiles.length || LogitechEditor.pad-tiles[LogitechEditor.pad-tile].gear.name == entry.gear.name;
+        }
+        if (entry.gear.page == 12 && root.page == 12) {
+            return Decks.deck < 0 || Decks.deck >= Decks.names.length || Decks.names[Decks.deck] == entry.gear.device;
+        }
+        return entry.gear.page == root.page && (entry.gear.unit == "" || (root.page != 2 && root.page != 3)
+            || (root.page == 2 && entry.gear.unit == MouseEditor.mouse.device) || (root.page == 3 && entry.gear.unit == KeyboardEditor.keyboard.device));
+    }
+
+    clip: true;
+    Rectangle { background: Look.base; }
+    AppLogo {
+        x: (root.folded ? (Look.folded-menu - self.width) / 2 : 17px) + root.away(0);
+        y: 25px;
+        size: 26px;
+        tint: Theme.tint;
+    }
+    if !root.folded: Text {
+        x: 54px + root.away(0);
+        y: 24px;
+        height: 28px;
+        text: "Rigsapp";
+        color: Look.text;
+        font-size: 21px;
+        letter-spacing: -0.3px;
+        font-weight: 650;
+        vertical-alignment: center;
+    }
+    folder := Rectangle {
+        x: root.folded ? (Look.folded-menu - self.width) / 2 : Look.open-menu - 40px;
+        y: root.folded ? 62px : 23px;
+        animate x, y { duration: root.turning ? 360ms : 0ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: fold-touch.has-hover ? Look.lift-more : transparent;
+        accessible-role: button;
+        accessible-label: root.folded ? @tr("Unfold the menu") : @tr("Fold the menu");
+        accessible-action-default => { root.fold(); }
+        Glyph {
+            x: 7px;
+            y: 7px;
+            side: 18px;
+            name: "sidebar-simple"; // icon
+            hue: Look.soft;
+        }
+        fold-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.fold(); }
+        }
+    }
+    if !root.folded: Text {
+        x: 19px;
+        y: 71px;
+        text: @tr("Devices");
+        color: Look.quiet;
+        font-size: 13px;
+        font-weight: 500;
+    }
+
+    // It slides from what was shown to what is, devices and pages alike.
+    if root.where >= 0 || root.here >= 0: Rectangle {
+        property <bool> listed: root.here < 1000 && (root.before < 1000 || glide.here == 1);
+        y: self.listed ? root.top : 0px;
+        height: self.listed ? root.list : root.height;
+        clip: true;
+        Rectangle {
+            property <length> from: root.before < 0 ? root.top-of(root.here) : root.top-of(root.before);
+            x: root.edge + root.away(1);
+            y: self.from + (root.top-of(root.here) - self.from) * glide.here - parent.y;
+            width: parent.width - 2 * root.edge;
+            height: root.tall(root.before < 0 ? root.here : root.before) + (root.tall(root.here) - root.tall(root.before < 0 ? root.here : root.before)) * glide.here;
+            opacity: root.where >= 0 ? 1 : 0;
+            border-radius: Look.round;
+            background: Look.base.mix(Theme.tint, 0.72);
+            clip: true;
+            animate background { duration: Look.turn; }
+            Rectangle {
+                x: 0px;
+                width: 3px;
+                background: Theme.tint;
+            }
+        }
+    }
+    row := Flickable {
+        y: root.top;
+        height: root.list;
+        content-width: self.width;
+        content-height: root.listed;
+        accessible-role: tab-list;
+        accessible-label: @tr("Your devices");
+
+        function reveal(y: length) {
+            if (y + self.content-y < 0px) {
+                self.content-y = -y;
+            } else if (y + root.step + self.content-y > self.height) {
+                self.content-y = self.height - y - root.step;
+            }
+        }
+        for entry[index] in root.devices: DeviceRow {
+            property <DockEntry> held: entry;
+            x: root.edge + root.away(1 + index);
+            y: index * root.step;
+            height: root.step;
+            width: parent.width - 2 * root.edge;
+            gear: entry.gear;
+            folded: root.folded;
+            microphone-on: root.microphone-on;
+            microphone-muted: root.microphone-muted;
+            selected: root.shown(entry);
+            function tell() {
+                if (self.selected) {
+                    root.chosen = index;
+                    Desk.shown = entry.gear;
+                    row.reveal(self.y);
+                } else if (root.chosen == index) {
+                    root.chosen = -1;
+                }
+            }
+            init => { self.tell(); }
+            changed selected => { self.tell(); }
+            changed held => { self.tell(); }
+            clicked => {
+                if (!self.selected) {
+                    root.leave(self.absolute-position.y + root.step / 2);
+                }
+                root.pick(entry);
+            }
+            wanted => { row.reveal(self.y); }
+        }
+    }
+    Rectangle {
+        x: root.edge;
+        y: root.first-line;
+        width: parent.width - 2 * root.edge;
+        height: 1px;
+        background: Look.line;
+    }
+    if root.lights: PageRow {
+        x: root.edge + root.away(root.devices.length + 1);
+        y: root.page-top(0);
+        width: parent.width - 2 * root.edge;
+        text: @tr("Lights");
+        value: LightSync.on ? @tr("on") : "";
+        icon: "lightbulb"; // icon
+        folded: root.folded;
+        selected: root.page-row == 0;
+        clicked => {
+            if (!self.selected) {
+                root.leave(self.absolute-position.y + 21px);
+                root.page = LightSync.offered ? 13 : CaseLights.offered ? 14 : 15;
+            }
+        }
+    }
+    PageRow {
+        x: root.edge + root.away(root.devices.length + 2);
+        y: root.page-top(1);
+        width: parent.width - 2 * root.edge;
+        text: @tr("Hardware");
+        icon: "cpu"; // icon
+        folded: root.folded;
+        selected: root.page-row == 1;
+        clicked => {
+            if (root.page != 8) {
+                root.leave(self.absolute-position.y + 21px);
+                root.page = 8;
+            }
+        }
+    }
+    PageRow {
+        x: root.edge + root.away(root.devices.length + 3);
+        y: root.page-top(2);
+        width: parent.width - 2 * root.edge;
+        text: @tr("Profiles");
+        icon: "user-square"; // icon
+        folded: root.folded;
+        selected: root.page-row == 2;
+        clicked => {
+            if (root.page != 4) {
+                root.leave(self.absolute-position.y + 21px);
+                root.page = 4;
+            }
+        }
+    }
+    PageRow {
+        x: root.edge + root.away(root.devices.length + 4);
+        y: root.page-top(3);
+        width: parent.width - 2 * root.edge;
+        text: @tr("Mixer");
+        icon: "faders"; // icon
+        folded: root.folded;
+        selected: root.page-row == 3;
+        clicked => {
+            if (root.page != 7) {
+                root.leave(self.absolute-position.y + 21px);
+                root.page = 7;
+            }
+        }
+    }
+    Rectangle {
+        x: root.edge;
+        y: root.page-top(3) - 18px;
+        width: parent.width - 2 * root.edge;
+        height: 1px;
+        background: Look.line;
+    }
+    if root.volumes: Rectangle {
+        x: 12px;
+        y: parent.height - 142px + round((1 - Motion.arrive(200, 600)) * 110px / 1phx) * 1phx;
+        width: 38.3px * root.columns;
+        height: 130px;
+        for track[index] in Mixer.tracks: VolumeColumn {
+            visible: index < 4;
+            x: index * 38.3px;
+            y: 0px;
+            height: 130px;
+            width: 38.3px;
+            track: track;
+            hue: Mixer.column-hue(track, index);
+            playing: index < Mixer.levels.length ? Mixer.levels[index].level : 0;
+        }
+    }
+}

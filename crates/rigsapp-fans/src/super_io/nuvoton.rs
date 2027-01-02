@@ -120,6 +120,11 @@ impl Chip for Nuvoton {
         })
     }
 
+    fn board_temperature(&self, _: &str) -> Option<u16> {
+        // "SYSTIN", whatever the fans follow.
+        Some(0x490)
+    }
+
     fn registers(&self, fan: u8) -> Vec<u16> {
         vec![MODE[usize::from(fan)], SPEED[usize::from(fan)]]
     }

@@ -9,14 +9,14 @@ use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::windows::io::AsRawHandle;
 use std::ptr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::IO::DeviceIoControl;
 
 use rigsapp_core::single_instance;
 
-use crate::smbus_light;
 use crate::super_io::Ports;
+use crate::{memory, smbus_light};
 
 const DEVICE: &str = r"\\?\GLOBALROOT\Device\PawnIO";
 const LOAD: u32 = (41394 << 16) | (0x821 << 2);
@@ -178,8 +178,44 @@ impl smbus_light::Bus for LightChip {
     }
 }
 
+/// The same bus, to read the memory's thermometers: on Intel's boards, and never written to.
+pub struct MemoryBus(Script);
+
+impl MemoryBus {
+    /// Two bytes, in one register.
+    const WORD: u64 = 3;
+
+    pub fn open() -> io::Result<Self> {
+        Script::load(INTEL_SMBUS).map(Self)
+    }
+
+    fn read(&self, address: u8, register: u8, size: u64) -> io::Result<u64> {
+        let busy = || io::Error::new(io::ErrorKind::TimedOut, "another program keeps the memory's bus busy");
+        let _turn = single_instance::wait(LightChip::SHARED, LightChip::TURN)?.ok_or_else(busy)?;
+        let arguments = [address.into(), 1, register.into(), size];
+        let [value] = self.0.call("ioctl_smbus_xfer", &arguments)?;
+        Ok(value)
+    }
+}
+
+impl memory::Bus for MemoryBus {
+    fn byte(&mut self, address: u8, register: u8) -> io::Result<u8> {
+        self.read(address, register, LightChip::BYTE).map(|value| value as u8)
+    }
+
+    fn word(&mut self, address: u8, register: u8) -> io::Result<u16> {
+        self.read(address, register, Self::WORD).map(|value| value as u16)
+    }
+}
+
 /// The processor's own thermometer.
-pub enum Processor {
+pub struct Processor {
+    maker: Maker,
+    /// What it had drawn in all, and when.
+    drawn: Option<(Instant, u32)>,
+}
+
+enum Maker {
     Intel { script: IntelScript, limit: f32 },
     Amd(AmdScript),
 }
@@ -196,25 +232,50 @@ impl Processor {
                 Ok([target]) if (50..=125).contains(&(target >> 16 & 0xFF)) => (target >> 16 & 0xFF) as f32,
                 _ => 100.0,
             };
-            let intel = Self::Intel {
+            let intel = Self::of(Maker::Intel {
                 script: IntelScript(script),
                 limit,
-            };
+            });
             if intel.temperature().is_some() {
                 return Some(intel);
             }
         }
-        let amd = Self::Amd(AmdScript(Script::load(AMD).ok()?));
+        let amd = Self::of(Maker::Amd(AmdScript(Script::load(AMD).ok()?)));
         amd.temperature().is_some().then_some(amd)
     }
 
+    fn of(maker: Maker) -> Self {
+        Self { maker, drawn: None }
+    }
+
+    /// What it draws, in watts, since this was last asked; `None` the first time.
+    pub fn power(&mut self) -> Option<f32> {
+        let (script, unit, drawn) = match &self.maker {
+            Maker::Intel { script, .. } => (&script.0, 0x606, 0x611),
+            Maker::Amd(script) => (&script.0, 0xC001_0299, 0xC001_029B),
+        };
+        let [unit] = script.call("ioctl_read_msr", &[unit]).ok()?;
+        let [drawn] = script.call("ioctl_read_msr", &[drawn]).ok()?;
+        let now = (Instant::now(), drawn as u32);
+        let (then, before) = self.drawn.unwrap_or(now);
+        let seconds = now.0.duration_since(then).as_secs_f32();
+        if self.drawn.is_some() && seconds < 0.5 {
+            return None;
+        }
+        self.drawn = Some(now);
+        // A count that starts again from 0, in parts of a joule.
+        let joules = now.1.wrapping_sub(before) as f32 / (1u32 << (unit >> 8 & 0x1F)) as f32;
+        let watts = joules / seconds;
+        (0.5..=1000.0).contains(&watts).then_some(watts)
+    }
+
     pub fn temperature(&self) -> Option<f32> {
-        let celsius = match self {
-            Self::Intel { script, limit } => {
+        let celsius = match &self.maker {
+            Maker::Intel { script, limit } => {
                 let [status] = script.0.call("ioctl_read_msr", &[0x1B1]).ok()?;
                 limit - (status >> 16 & 0x7F) as f32
             }
-            Self::Amd(script) => {
+            Maker::Amd(script) => {
                 let [value] = script.0.call("ioctl_read_smn", &[0x0005_9800]).ok()?;
                 let shifted = value >> 19 & 1 == 1 || value >> 16 & 3 == 3;
                 (value >> 21 & 0x7FF) as f32 / 8.0 - if shifted { 49.0 } else { 0.0 }

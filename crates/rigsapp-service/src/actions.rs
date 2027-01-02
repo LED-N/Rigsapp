@@ -48,6 +48,14 @@ pub trait Hands: Send + Sync {
     fn app_volume(&self, _program: &str, _by: i8) -> Result<(), String> {
         Err("no mixer here".to_owned())
     }
+    /// A volume straight to this, in percent: of one program, as above, or of what Windows plays on.
+    fn volume_to(&self, _program: Option<&str>, _percent: u8) -> Result<(), String> {
+        Err("no mixer here".to_owned())
+    }
+    /// Where a program runs from, for Windows to open it; its name alone while it does not run.
+    fn file_of(&self, program: &str) -> String {
+        program.to_owned()
+    }
     /// Windows' own notification sound.
     fn ring(&self) {}
 }

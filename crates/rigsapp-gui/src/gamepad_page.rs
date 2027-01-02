@@ -26,6 +26,23 @@ const FAMILIES: [Family; 6] = [
     Family::Classic,
 ];
 
+/// Sound and music: mute, volume, next, previous, play.
+const MEDIA: [u8; 6] = [179, 176, 177, 173, 175, 174];
+
+/// What a button does, for the tiles of the page: one of the controller's, a key, one of the
+/// mouse, something of the PC, nothing.
+fn kind(binding: Binding) -> i32 {
+    match binding.0 {
+        14 => 4,
+        12 | 13 => 2,
+        19 => 3,
+        0..=21 => 0,
+        code if code >> 16 == 2 => 2,
+        code if code >> 24 == 0 && MEDIA.contains(&(code as u8)) => 3,
+        _ => 1,
+    }
+}
+
 mod shortcut;
 
 fn model<T: 'static + Clone>(items: impl IntoIterator<Item = T>) -> ModelRc<T> {
@@ -95,6 +112,12 @@ pub fn name_keys(window: &AppWindow) {
     let keys = keys();
     editor.set_common(model(
         COMMON
+            .iter()
+            .filter_map(|vk| keys.iter().position(|(key, _)| key == vk))
+            .map(|index| index as i32),
+    ));
+    editor.set_media(model(
+        MEDIA
             .iter()
             .filter_map(|vk| keys.iter().position(|(key, _)| key == vk))
             .map(|index| index as i32),
@@ -398,6 +421,31 @@ impl Page {
             e.set_profiles(model(names));
         }
         e.set_profile(profile as i32);
+        let all = || std::iter::once(&self.draft.profile).chain(self.draft.games.values());
+        let seen = all().map(|profile| match profile.output {
+            Output::Xbox => 0,
+            Output::DualShock => 1,
+            Output::Desktop => 2,
+        });
+        if e.get_profile_sees().iter().ne(seen.clone()) {
+            e.set_profile_sees(model(seen));
+        }
+        let changed = all().map(|profile| {
+            if profile.follow_default {
+                return -1;
+            }
+            let usual = Profile::default();
+            let buttons = profile
+                .buttons
+                .iter()
+                .zip(&usual.buttons)
+                .filter(|(one, other)| one != other);
+            let back = profile.back.iter().filter(|binding| **binding != Binding::OFF);
+            i32::try_from(buttons.count() + back.count()).unwrap_or(0)
+        });
+        if e.get_profile_changes().iter().ne(changed.clone()) {
+            e.set_profile_changes(model(changed));
+        }
         let p = self.current().clone();
         e.set_follow(p.follow_default);
         let desktop = p.output == Output::Desktop;
@@ -473,6 +521,12 @@ impl Page {
                 outer: stick.outer.into(),
             }
         });
+        let kinds = bindings
+            .iter()
+            .map(|binding| kind(if desktop { binding.desktop() } else { *binding }));
+        if e.get_kinds().iter().ne(kinds.clone()) {
+            e.set_kinds(model(kinds));
+        }
         if self.bindings != bindings || e.get_actions().iter().ne(actions.iter().cloned()) {
             self.bindings = bindings;
             e.set_actions(model(actions));

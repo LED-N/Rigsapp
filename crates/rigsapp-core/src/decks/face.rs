@@ -95,6 +95,14 @@ impl Live {
 const INK: Colour = Colour([0xF2, 0xF2, 0xF4]);
 const GROUND: Colour = Colour([0x1C, 0x1C, 0x20]);
 
+/// The grounds a key gets with its first action, dark enough for white letters.
+pub const RED: Colour = Colour([0xC3, 0x28, 0x3A]);
+pub const OCHRE: Colour = Colour([0xC0, 0x7A, 0x12]);
+pub const GREEN: Colour = Colour([0x1E, 0x8F, 0x5C]);
+pub const TEAL: Colour = Colour([0x1F, 0x7F, 0xA8]);
+pub const BLUE: Colour = Colour([0x4B, 0x57, 0xD1]);
+pub const VIOLET: Colour = Colour([0x7A, 0x3F, 0xD0]);
+
 fn ink() -> Colour {
     INK
 }

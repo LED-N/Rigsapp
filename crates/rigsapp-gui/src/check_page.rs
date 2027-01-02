@@ -62,7 +62,7 @@ struct Fixed {
 enum Before {
     /// In the controller itself.
     Own([i32; 2]),
-    /// In what RigsApp gives to games, every profile's.
+    /// In what Rigsapp gives to games, every profile's.
     Games(Vec<[Stick; 2]>),
 }
 
@@ -245,7 +245,11 @@ impl Controller {
             }
             .into(),
         );
-        let of_kind = if kind == Kind::Controller { "gamepad" } else { "mouse" };
+        let of_kind = match kind {
+            Kind::Controller => "gamepad",
+            Kind::Keyboard => "keyboard",
+            _ => "mouse",
+        };
         page.set_drawn(drawings::drawn(
             drawings::named(of_kind, &name).map_or("", |model| model.id),
         ));
@@ -369,7 +373,7 @@ impl Controller {
                 &cap.name
             };
             let name = name.to_string();
-            (cap.lit, cap.dark_text, cap.note) = (false, false, SharedString::default());
+            (cap.lit, cap.note) = (false, SharedString::default());
             if usage.is_none() {
                 cap.label = SharedString::default();
                 mute = true;
@@ -485,7 +489,7 @@ impl Controller {
             None => self.wanted_zones(sticks),
         };
         let zones = wanted.map(ignored_by);
-        // What RigsApp gives to games is not what the test hears: it may be large enough already.
+        // What Rigsapp gives to games is not what the test hears: it may be large enough already.
         let enough =
             own.is_none() && (0..2).all(|side| zones[side].is_none_or(|zone| self.pads.ignored(side) >= Some(zone)));
         let mut state = match (zones, enough) {
@@ -512,7 +516,7 @@ impl Controller {
         page.set_right(right);
     }
 
-    /// Ignores what the test found, in the controller when it can, in what RigsApp gives to
+    /// Ignores what the test found, in the controller when it can, in what Rigsapp gives to
     /// games otherwise. Only what is needed: a stick that is fine keeps its setting.
     fn fix_sticks(&mut self) {
         let Some(Session {
@@ -626,7 +630,7 @@ impl Controller {
                 return cap;
             };
             if keyboard.pressed(usage) {
-                (cap.lit, cap.dark_text, cap.colour) = (true, true, ok);
+                (cap.lit, cap.colour) = (true, ok);
             }
             cap.hue = match keyboard.doubled(usage) {
                 Tone::Good => ok,
@@ -634,6 +638,12 @@ impl Controller {
                 _ if self.check.pressed_all => danger,
                 _ => Color::default(),
             };
+            // On the drawing of the keyboard, only the light of a key tells.
+            if cap.hue != Color::default() {
+                (cap.lit, cap.colour) = (true, cap.hue);
+            } else if !cap.lit {
+                cap.colour = Color::from_rgb_u8(0, 0, 0);
+            }
             cap
         });
         sync_rows(&self.check.lists.keys, caps.collect());

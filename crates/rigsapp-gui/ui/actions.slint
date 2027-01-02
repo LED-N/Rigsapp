@@ -323,7 +323,7 @@ component StepMark inherits Rectangle {
     height: 26px;
     width: row.preferred-width;
     border-radius: Theme.radius;
-    background: root.chosen ? Theme.control-hover : root.pause ? transparent : Theme.control;
+    background: root.chosen || touch.has-hover ? Theme.control-hover : root.pause ? transparent : Theme.control;
     border-width: root.chosen ? 1px : 0;
     border-color: Theme.accent;
     accessible-role: button;
@@ -362,7 +362,7 @@ component StepMark inherits Rectangle {
             root.clicked();
         }
     }
-    TouchArea {
+    touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
             root.clicked();
@@ -594,7 +594,7 @@ component ActionsBlock inherits Block {
         }
     }
     Note {
-        text: @tr("Put an action on any key or button. It works as long as RigsApp is running.");
+        text: @tr("Put an action on any key or button. It works as long as Rigsapp is running.");
     }
 }
 

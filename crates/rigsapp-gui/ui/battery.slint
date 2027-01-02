@@ -2,9 +2,10 @@
 // left, in hours of use; its level over the last days, and where it goes from here; whether it
 // wears out. An estimate only shows once enough was seen to be honest.
 
+import { Come, Motion } from "motion.slint";
+import { BatteryWarning } from "habits.slint";
 import { Theme } from "theme.slint";
-import { Glyph } from "glyph.slint";
-import { Hint, Rule } from "parts.slint";
+import { Hint, Rule, SettingRow } from "parts.slint";
 import { BatteryDay, BatteryMoment, BatteryStory } from "types.slint";
 
 export global BatteryEditor {
@@ -46,46 +47,35 @@ component Curve {
     property <BatteryStory> story: BatteryEditor.story;
     property <int> across: max(1, round(plot.width / 1px));
     property <int> down: max(1, round(plot.height / 1px));
-    property <bool> narrow: BatteryEditor.day-width * plot.width < 40px;
+    property <bool> narrow: BatteryEditor.day-width * plot.width < 64px;
 
-    height: 176px;
+    height: 136px;
     accessible-role: image;
     accessible-label: @tr("Battery level over the last days");
 
     for level in [100, 50, 0]: Rectangle {
-        property <length> level-y: plot.y + plot.height * (100 - level) / 100;
-        Rectangle {
-            x: plot.x;
-            y: parent.level-y;
-            width: plot.width;
-            height: 1px;
-            background: Theme.line.with-alpha(level == 0 ? 1 : 0.5);
-        }
-        Text {
-            x: 0;
-            y: parent.level-y - self.height / 2;
-            width: plot.x - 8px;
-            text: @tr("{}%", level);
-            font-size: Theme.small-size;
-            color: Theme.text-label;
-            horizontal-alignment: right;
-        }
+        y: plot.y + plot.height * (100 - level) / 100;
+        height: 1px;
+        background: Theme.line;
     }
     plot := Rectangle {
-        x: 44px;
         y: 10px;
-        width: root.width - self.x;
-        height: 136px;
+        height: 92px;
 
+        // From the past to now.
+        drawn := Rectangle {
+            x: 0px;
+            width: plot.width * Motion.come(150, 1200);
+            clip: true;
         for line in [
-            { kind: "area", tint: Theme.accent.with-alpha(0.12), wide: 0px },
             { kind: "gap", tint: Theme.leader, wide: 2px },
             { kind: "ahead", tint: Theme.accent.with-alpha(0.7), wide: 2px },
             { kind: "level", tint: Theme.accent, wide: 2px },
-            { kind: "charge", tint: Theme.ok, wide: 2px },
+            { kind: "charge", tint: Theme.accent, wide: 2px },
         ]: Path {
-            width: 100%;
-            height: 100%;
+            x: 0px;
+            width: plot.width;
+            height: plot.height;
             viewbox-width: root.across;
             viewbox-height: root.down;
             commands: BatteryEditor.line(line.kind, BatteryEditor.revision, root.across, root.down);
@@ -94,8 +84,9 @@ component Curve {
             stroke-width: line.wide;
             stroke-line-join: round;
         }
+        }
         // Now.
-        if root.story.percent >= 0: Rectangle {
+        if Motion.time > 1250 && root.story.percent >= 0: Rectangle {
             x: clamp(BatteryEditor.now * plot.width - 5px, 0px, plot.width - 10px);
             y: plot.height * (100 - root.story.percent) / 100 - 5px;
             width: 10px;
@@ -133,7 +124,7 @@ component Curve {
     for day in BatteryEditor.days: Text {
         x: plot.x + day.place * plot.width - self.width / 2;
         y: plot.y + plot.height + 10px;
-        text: day.today && !root.narrow ? @tr("Today") : BatteryEditor.short-day(day.weekday);
+        text: day.today && !root.narrow ? @tr("chart" => "Today") : BatteryEditor.short-day(day.weekday);
         font-size: Theme.small-size;
         color: day.today ? Theme.text : Theme.text-label;
     }
@@ -149,56 +140,61 @@ export component BatteryPart inherits VerticalLayout {
     property <bool> worn: root.story.full-use-before >= 0;
 
     pure function by-when() -> string {
-        return root.story.days-left < 0 ? "" : root.story.days-left == 0 ? @tr("At your pace, charge it today.") : root.story.days-left == 1 ? @tr("At your pace, charge it tomorrow.")
-            : root.story.days-left < 7 ? @tr("At your pace, charge it around {}.", BatteryEditor.long-day(root.story.weekday)) : root.story.days-left <= 30 ? @tr("At your pace, it lasts about {} more days.", root.story.days-left) : @tr("At your pace, it lasts more than a month.");
+        return root.story.days-left == 0 ? @tr("charge" => "Today") : root.story.days-left == 1 ? @tr("charge" => "Tomorrow")
+            : root.story.days-left < 7 ? @tr("charge" => "Around {}", BatteryEditor.long-day(root.story.weekday)) : root.story.days-left <= 30 ? @tr("charge" => "In {} days", root.story.days-left) : @tr("charge" => "In over a month");
     }
 
-    spacing: 20px;
-    if root.story.percent >= 0: HorizontalLayout {
-        spacing: 20px;
-        alignment: start;
-        Text {
-            text: root.told ? BatteryEditor.hours(root.story.use-left) : @tr("{}%", root.story.percent);
-            font-size: Theme.big-size;
-            font-weight: 600;
-            color: root.low ? Theme.warning : Theme.ok;
-            vertical-alignment: center;
-        }
-        VerticalLayout {
-            alignment: center;
-            spacing: 3px;
+    spacing: 14px;
+    if root.story.percent >= 0: Come {
+        HorizontalLayout {
+            height: 38px;
+            spacing: 12px;
             Text {
-                text: root.story.charging ? @tr("Charging") : root.told ? @tr("of use left, roughly ({}%)", root.story.percent) : root.low ? @tr("Charge it soon.") : @tr("battery left");
-                font-weight: 600;
+                text: root.story.charging ? @tr("Charging") : @tr("Time left");
+                font-weight: 500;
+                font-size: 15px;
                 color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
             }
-            if root.story.charging && root.story.full-use >= 0: Hint { text: @tr("Full, it lasts about {} of use.", BatteryEditor.hours(root.story.full-use)); }
-            if root.told && root.by-when() != "": Hint { text: root.by-when(); }
-            if !root.told && !root.story.charging: Hint { text: @tr("RigsApp is learning how long it lasts. The estimate comes after a few hours of use."); }
+            Text {
+                text: root.told ? @tr("{0}%, about {1}", root.story.percent, BatteryEditor.hours(root.story.use-left)) : @tr("{}%", root.story.percent);
+                font-weight: 700;
+                font-size: 15px;
+                color: root.low ? Theme.warning : Theme.text;
+                vertical-alignment: center;
+            }
         }
     }
     if root.story.drawn: Curve { }
-    if root.story.full-use >= 0 && (root.worn || root.story.wear-known): HorizontalLayout {
-        spacing: 12px;
-        Glyph {
-            side: 24px;
-            name: "heartbeat";
-            hue: root.worn ? Theme.warning : Theme.ok;
-        }
-        VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 1;
-            spacing: 3px;
-            Text {
-                text: root.worn ? @tr("The battery is wearing out") : @tr("The battery is holding up well");
-                font-weight: 600;
-                color: Theme.text;
-            }
-            Hint {
-                text: root.worn ? @tr("A full charge lasts about {0} of use, down from {1}. Brighter lights or a faster polling rate can shorten it too.", BatteryEditor.hours(root.story.full-use), BatteryEditor.hours(root.story.full-use-before))
-                    : @tr("A full charge still lasts about {} of use, as before.", BatteryEditor.hours(root.story.full-use));
-            }
-        }
+    if root.story.percent >= 0 && !root.told: Hint {
+        visible: self.text != "";
+        text: !root.story.charging ? @tr("Rigsapp is learning how long it lasts. The estimate comes after a few hours of use.") : root.story.full-use >= 0 ? @tr("Full, it lasts about {} of use.", BatteryEditor.hours(root.story.full-use)) : "";
     }
-    if root.ruled: Rule { }
+    VerticalLayout {
+        if root.ruled || root.told || root.worn || root.story.wear-known: Rule { }
+        if root.told && root.story.days-left >= 0: SettingRow {
+            icon: "lightning"; // icon
+            text: @tr("To be charged");
+            Text {
+                text: root.by-when();
+                font-weight: 600;
+                color: root.low ? Theme.warning : Theme.text;
+                vertical-alignment: center;
+            }
+        }
+        if root.story.full-use >= 0 && (root.worn || root.story.wear-known): SettingRow {
+            icon: "battery-high"; // icon
+            text: @tr("Wear");
+            detail: root.worn ? @tr("A full charge lasts about {0} of use, down from {1}. Brighter lights or a faster polling rate can shorten it too.", BatteryEditor.hours(root.story.full-use), BatteryEditor.hours(root.story.full-use-before))
+                : @tr("A full charge still lasts about {} of use, as before.", BatteryEditor.hours(root.story.full-use));
+            Text {
+                text: root.worn ? @tr("It is wearing out") : @tr("It holds up well");
+                font-weight: 600;
+                color: root.worn ? Theme.warning : Theme.text;
+                vertical-alignment: center;
+            }
+        }
+        if root.story.percent >= 0: BatteryWarning { }
+    }
 }

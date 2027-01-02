@@ -454,6 +454,31 @@ fn a_light_that_moves_gives_the_lamp_its_own_back() {
 }
 
 #[test]
+fn the_lamps_go_off_with_the_pc_and_keep_what_was_chosen() {
+    let bridge = Simulated::start();
+    let mut lamps = home(&bridge);
+    lamps.set(&chosen(A, moves(Pattern::Wave))).unwrap();
+    let mut now = Instant::now();
+    for _ in 0..3 {
+        now = lamps.play(now, 0).unwrap();
+    }
+    bridge.take_orders();
+    lamps.turn_off();
+    let orders = bridge.take_orders();
+    assert!(
+        !orders.is_empty()
+            && orders
+                .iter()
+                .all(|(_, order)| *order == json!({ "on": { "on": false } }))
+    );
+    assert_eq!(lamps.play(now, 0), None, "nothing lights them again");
+    // Rigsapp stops with the PC: not lit again either.
+    lamps.close();
+    assert!(bridge.take_orders().is_empty());
+    assert_eq!(lamps.choice().moving.len(), 1);
+}
+
+#[test]
 fn a_light_that_moves_is_streamed_to_a_bridge_that_can() {
     let bridge = Simulated::that_streams();
     let area = |name: &str, status: &str| json!({ "id": name, "metadata": { "name": name }, "status": status });

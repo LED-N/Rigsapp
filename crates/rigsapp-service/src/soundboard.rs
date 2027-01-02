@@ -315,7 +315,7 @@ impl Soundboard {
                 continue;
             };
             if one.in_microphone {
-                commands.push(BoardCommand::SetGain(one.number, gain(sound)));
+                commands.push(BoardCommand::SetGain(one.number, self.gain(sound)));
             }
             if let Some(headset) = self.headset.as_ref().filter(|_| one.in_headset) {
                 headset.send(BoardCommand::SetGain(one.number, self.own_gain(sound)));
@@ -325,7 +325,12 @@ impl Soundboard {
     }
 
     fn own_gain(&self, sound: &Kept) -> f32 {
-        gain(sound) * f32::from(self.board.hear_volume) / 50.0
+        self.gain(sound) * f32::from(self.board.hear_volume) / 50.0
+    }
+
+    /// What the others get.
+    fn gain(&self, sound: &Kept) -> f32 {
+        f32::from(sound.volume) / 100.0 * f32::from(self.board.all_volume) / 100.0
     }
 
     /// Turns `file` into a sound, on a thread of its own: [`Soundboard::take_news`] has the
@@ -425,7 +430,7 @@ impl Soundboard {
         let in_microphone = listeners.on_air && !listeners.only_me;
         let mut in_headset = listeners.only_me || self.board.hear;
         if !in_microphone && !in_headset {
-            return Err("nobody would hear it: the microphone is off in RigsApp".to_owned());
+            return Err("nobody would hear it: the microphone is off in Rigsapp".to_owned());
         }
         if in_headset && let Err(error) = self.open_headset(listeners.headset) {
             if !in_microphone {
@@ -493,7 +498,7 @@ impl Soundboard {
             headset.send(play(own_gain));
         }
         if one.in_microphone {
-            self.begun.commands.push(play(gain(&sound)));
+            self.begun.commands.push(play(self.gain(&sound)));
         }
     }
 
@@ -604,10 +609,6 @@ impl Soundboard {
             self.hands.forget(shortcut);
         }
     }
-}
-
-fn gain(sound: &Kept) -> f32 {
-    f32::from(sound.volume) / 100.0
 }
 
 fn name_of(file: &Path) -> String {
@@ -937,6 +938,9 @@ mod tests {
         assert_eq!(bench.headset.told(), ["1 at 0.5"]);
         bench.edit(Edit::HearVolume { percent: 100 });
         assert_eq!(bench.headset.told(), ["1 at 1"]);
+        let all = Edit::AllVolume { percent: 50 };
+        assert_eq!(bench.edit(all), (None, vec!["1 at 0.25".to_owned()]));
+        assert_eq!(bench.headset.told(), ["1 at 0.5"]);
     }
 
     #[test]

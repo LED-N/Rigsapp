@@ -1,0 +1,520 @@
+// What the buttons of a controller do: chosen on its drawing, set beside it. Two sides of the same
+// page: what the controller does by itself, and what Rigsapp does with it for the games.
+
+import { LogitechEditor } from "logitech.slint";
+import { PadArt, PadPlan, PadStage } from "pad-stage.slint";
+import { PadEditor } from "pad-controls.slint";
+import { PadText } from "pad-text.slint";
+import { Choice, ChoiceGrid, Hint, ListChoice, Rule } from "parts.slint";
+import { Stage } from "stage.slint";
+import { Theme } from "theme.slint";
+import { ActionKind } from "tiles.slint";
+import { DeviceSettingRow } from "types.slint";
+import { LinkButton, SecondaryButton } from "widgets.slint";
+
+// The buttons by their places on the drawing (`pad_places.rs`), then 22 and 23: the two other
+// buttons under it.
+export global PadSpots {
+    // The drawing of the controller in hand.
+    out property <string> model: LogitechEditor.pad-tiles.length > 0 ? LogitechEditor.pad-tiles[LogitechEditor.pad-tile].gear.model
+        : PadEditor.family == 1 ? "dualsense" : PadEditor.family == 0 ? "controller26" : "any-gamepad";
+    // One whose own settings are known has no such thing.
+    property <bool> unknown: PadArt.plan(root.model).any && (LogitechEditor.pad-tiles.length == 0 || LogitechEditor.pad-tiles[LogitechEditor.pad-tile].own < 0);
+    // It has a touchpad like PlayStation's, or those of a Steam Controller.
+    out property <bool> touch: PadEditor.family == 1 || (PadEditor.family == 3 && (root.unknown || root.shapes));
+    out property <bool> valve: PadEditor.family == 0 || PadEditor.family == 5 || (PadEditor.family == 3 && (root.unknown || root.model == "controller26"));
+    property <bool> shapes: PadArt.plan(root.model).sony;
+    // What Rigsapp sends for it: -1 a trigger, which stays one.
+    pure public function button(id: int) -> int {
+        return [-1, 4, 6, 7, 8, 9, 12, -1, 5, 3, 1, 0, 2, 13, 11, 10, 14][clamp(id, 0, 16)];
+    }
+    pure function back(id: int) -> int {
+        return id == 17 ? 0 : id == 18 ? 2 : id == 22 ? 1 : id == 23 ? 3 : 4;
+    }
+    pure public function field(id: int) -> string {
+        return id == 0 || id == 7 ? (PadEditor.desktop ? "desktop-key" : "trigger") : id == 19 ? "sony-click" : id == 20 ? "sony-mic" : id > 16 ? "back" : "buttons";
+    }
+    pure public function index(id: int) -> int {
+        return id == 0 || id == 7 ? (PadEditor.desktop ? 8 : 0) + (id == 7 ? 1 : 0) : id == 19 || id == 20 ? 0 : id > 16 ? root.back(id) : root.button(id);
+    }
+    pure public function value(id: int) -> int {
+        return id == 0 || id == 7 ? (PadEditor.desktop ? PadEditor.sides[id == 7 ? 1 : 0].desktop-key : PadEditor.sides[id == 7 ? 1 : 0].dual ? PadEditor.sides[id == 7 ? 1 : 0].full : 14)
+            : id == 19 ? PadEditor.sony-click : id == 20 ? PadEditor.sony-mic : id > 16 ? PadEditor.back[root.back(id)] : PadEditor.buttons[root.button(id)];
+    }
+    pure function usual(button: int) -> int {
+        return button < 6 ? button : button < 10 ? button + 2 : button < 14 ? button + 5 : 20;
+    }
+    pure public function changed-one(id: int) -> bool {
+        return root.field(id) == "buttons" ? root.value(id) != root.usual(root.button(id)) : root.field(id) != "desktop-key" && root.value(id) != 14;
+    }
+    pure public function there(id: int) -> bool {
+        return id < 17 || (id == 19 || id == 20 ? root.touch : id == 21 ? PadEditor.modern && root.valve : id == 17 || id == 18 ? PadEditor.family != 4 && !root.plain : PadEditor.family != 4 && PadEditor.family != 5 && !root.plain);
+    }
+    // These have nothing under them.
+    property <bool> plain: root.model == "dualsense" || root.model == "dualshock4" || root.model == "wireless";
+    pure public function does(id: int) -> string {
+        return !root.changed-one(id) && root.field(id) != "desktop-key" ? (root.field(id) == "buttons" && PadEditor.desktop ? PadEditor.labels[root.value(id)] : @tr("Original"))
+            : root.value(id) == 14 ? @tr("Does nothing")
+            : PadEditor.kinds[root.value(id)] == 1 && PadEditor.labels[root.value(id)].character-count < 3 ? @tr("{} key", PadEditor.labels[root.value(id)])
+            : PadEditor.labels[root.value(id)];
+    }
+    pure public function name(id: int) -> string {
+        return id == 0 ? @tr("Left trigger") : id == 7 ? @tr("Right trigger") : id == 1 ? @tr("Top left") : id == 8 ? @tr("Top right")
+            : id == 2 ? @tr("D-pad up") : id == 3 ? @tr("D-pad down") : id == 4 ? @tr("D-pad left") : id == 5 ? @tr("D-pad right")
+            : id == 6 ? @tr("Left stick") : id == 13 ? @tr("Right stick")
+            : id == 9 ? (root.shapes ? @tr("Triangle") : @tr("Y button")) : id == 10 ? (root.shapes ? @tr("shape" => "Circle") : @tr("B button"))
+            : id == 11 ? (root.shapes ? @tr("Cross") : @tr("A button")) : id == 12 ? (root.shapes ? @tr("shape" => "Square") : @tr("X button"))
+            : root.smaller(id);
+    }
+    pure function smaller(id: int) -> string {
+        return id == 14 ? (root.shapes ? @tr("Create button") : @tr("View button")) : id == 15 ? (root.shapes ? @tr("Options button") : @tr("Menu button"))
+            : id == 16 ? (root.shapes ? @tr("PlayStation button") : @tr("Home button"))
+            : id == 19 ? @tr("Touchpad") : id == 20 ? @tr("Microphone button") : id == 21 ? @tr("“…” button")
+            : root.touch && !root.valve ? (id == 17 ? @tr("Left paddle") : id == 18 ? @tr("Right paddle") : id == 22 ? @tr("Left Fn") : @tr("Right Fn"))
+            : PadEditor.family == 2 || (!root.valve && !root.touch) ? "P" + (root.back(id) + 1)
+            : root.valve && !root.touch ? ["L4", "L5", "R4", "R5"][root.back(id)] : ["L4  /  P1", "L5  /  P2", "R4  /  P3", "R5  /  P4"][root.back(id)];
+    }
+    // On the drawing of this one.
+    pure public function drawn(id: int) -> bool {
+        return id < 17 || (root.model == "dualsenseedge" && id < 21) || (root.model == "dualsense" && (id == 19 || id == 20)) || ((root.model == "dualshock4" || root.model == "raijuv3pro" || root.model == "octapro") && id == 19) || (root.model == "controller26" && id == 21);
+    }
+}
+
+// Two columns of choices, the one that holds marked.
+component Choices {
+    in property <[string]> options;
+    in property <int> current: -1;
+    in property <int> columns: 2;
+    callback chosen(int);
+    property <length> cell: (root.width - (root.columns - 1) * 6px) / root.columns;
+
+    height: ceil(root.options.length / root.columns) * 36px;
+    for name[index] in root.options: ListChoice {
+        x: mod(index, root.columns) * (root.cell + 6px);
+        y: floor(index / root.columns) * 36px;
+        width: root.cell;
+        text: name;
+        chosen: index == root.current;
+        clicked => { root.chosen(index); }
+    }
+}
+
+// The name of the button chosen, and the way back.
+component Head inherits HorizontalLayout {
+    in property <string> name;
+    in property <bool> changed;
+    callback reset();
+    spacing: 12px;
+    min-height: 30px;
+    Text {
+        text: root.name;
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    if root.changed: VerticalLayout {
+        alignment: center;
+        LinkButton {
+            text: @tr("Reset");
+            icon: "arrow-counter-clockwise"; // icon
+            tight: true;
+            clicked => { root.reset(); }
+        }
+    }
+}
+
+// What a button does for the games: its kind, then which one.
+export component GamesChooser inherits VerticalLayout {
+    in property <string> name;
+    in property <string> field;
+    in property <int> index;
+    in property <int> value;
+    in property <bool> changed-one;
+    // It does nothing until it is told to.
+    in property <bool> idle;
+    property <int> now: root.value == 14 ? (root.idle ? 0 : 5) : !root.changed-one && !PadEditor.desktop ? 0 : PadEditor.kinds[root.value] == 1 ? 1 : PadEditor.kinds[root.value] == 2 ? 2 : PadEditor.kinds[root.value] == 3 ? 3 : root.changed-one ? 4 : 0;
+    // The kind looked at; -1: that of what it does now.
+    property <int> picked: -1;
+    property <int> kind: root.picked >= 0 ? root.picked : root.now;
+    property <bool> every;
+    property <bool> ctrl;
+    property <bool> alt;
+    property <bool> shift;
+    property <bool> win;
+    property <string> which: root.field + root.index;
+    changed which => {
+        root.picked = -1;
+        root.every = false;
+    }
+    property <[int]> mouse: [12, 13, 22, 23, 24];
+    property <[int]> others: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20, 15, 16, 17, 18, 21];
+
+    spacing: 12px;
+    alignment: start;
+    Head {
+        name: root.name;
+        changed: root.changed-one;
+        reset => {
+            root.picked = -1;
+            PadEditor.origin(root.field, root.index);
+        }
+    }
+    kinds := Rectangle {
+        property <length> cell: (self.width - 16px) / 3;
+        height: 2 * 77px - 8px;
+        for entry[index] in [
+            { icon: "arrow-counter-clockwise", name: @tr("Original") },
+            { icon: "keyboard", name: @tr("Key") },
+            { icon: "mouse", name: @tr("Mouse") },
+            { icon: "lightning", name: @tr("Sound, music") },
+            { icon: "game-controller", name: @tr("Another button") },
+            { icon: "prohibit", name: @tr("Nothing") },
+        ]: ActionKind {
+            visible: !(index == 4 && PadEditor.desktop) && !(index == 5 && root.idle);
+            x: mod(index, 3) * (kinds.cell + 8px);
+            y: floor(index / 3) * 77px;
+            width: kinds.cell;
+            height: 69px;
+            icon: entry.icon;
+            text: index == 0 && root.idle ? @tr("Nothing more") : entry.name;
+            chosen: root.kind == index;
+            clicked => {
+                root.every = false;
+                root.picked = index;
+                if (index == 0) {
+                    PadEditor.origin(root.field, root.index);
+                } else if (index == 5) {
+                    PadEditor.edit(root.field, root.index, 14);
+                }
+            }
+        }
+    }
+    Rule { }
+    if root.kind == 0: Hint {
+        text: root.idle ? @tr("It adds nothing to the game.") : @tr("This button does what the game planned for it.");
+    }
+    if root.kind == 5: Hint { text: @tr("The game no longer sees this button."); }
+    if root.kind == 1 && root.now == 1: Hint { text: @tr("Now: {}", PadEditor.labels[root.value]); }
+    if root.kind == 1 && !root.every: keys := Rectangle {
+        property <length> cell: (self.width - 12px) / 3;
+        height: ceil(PadEditor.common.length / 3) * 36px;
+        for key[index] in PadEditor.common: ListChoice {
+            x: mod(index, 3) * (keys.cell + 6px);
+            y: floor(index / 3) * 36px;
+            width: keys.cell;
+            text: PadEditor.keys[key];
+            chosen: root.now == 1 && PadEditor.labels[root.value] == PadEditor.keys[key];
+            clicked => { PadEditor.shortcut(root.field, root.index, key, 0); }
+        }
+    }
+    if root.kind == 1 && root.every: VerticalLayout {
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for held[number] in ["Ctrl", "Alt", "Shift", "Win"]: Choice {
+                width: 62px;
+                text: held;
+                chosen: number == 0 ? root.ctrl : number == 1 ? root.alt : number == 2 ? root.shift : root.win;
+                clicked => {
+                    if (number == 0) {
+                        root.ctrl = !root.ctrl;
+                    } else if (number == 1) {
+                        root.alt = !root.alt;
+                    } else if (number == 2) {
+                        root.shift = !root.shift;
+                    } else {
+                        root.win = !root.win;
+                    }
+                }
+            }
+        }
+        ChoiceGrid {
+            columns: 4;
+            options: PadEditor.keys;
+            chosen(key) => {
+                PadEditor.shortcut(root.field, root.index, key, (root.ctrl ? 1 : 0) + (root.alt ? 2 : 0) + (root.shift ? 4 : 0) + (root.win ? 8 : 0));
+            }
+        }
+    }
+    if root.kind == 1: HorizontalLayout {
+        spacing: 14px;
+        SecondaryButton {
+            text: @tr("Press a key…");
+            clicked => { PadEditor.listen(root.field, root.index, root.name); }
+        }
+        LinkButton {
+            text: root.every ? @tr("Fewer keys") : @tr("Every key");
+            tight: true;
+            clicked => { root.every = !root.every; }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if root.kind == 2: Choices {
+        options: [PadEditor.basic[12], PadEditor.basic[13], PadEditor.basic[22], @tr("Back (side button)"), @tr("Forward (side button)")];
+        current: root.value == 12 ? 0 : root.value == 13 ? 1 : root.value >= 22 && root.value <= 24 ? root.value - 20 : -1;
+        chosen(index) => { PadEditor.edit(root.field, root.index, root.mouse[index]); }
+    }
+    if root.kind == 3: sounds := Rectangle {
+        property <length> cell: (self.width - 6px) / 2;
+        height: 4 * 36px;
+        for key[index] in PadEditor.media: ListChoice {
+            x: mod(index, 2) * (sounds.cell + 6px);
+            y: floor(index / 2) * 36px;
+            width: sounds.cell;
+            text: PadEditor.keys[key];
+            chosen: root.now == 3 && PadEditor.labels[root.value] == PadEditor.keys[key];
+            clicked => { PadEditor.shortcut(root.field, root.index, key, 0); }
+        }
+        ListChoice {
+            x: 0px;
+            y: 3 * 36px;
+            width: sounds.cell;
+            text: PadEditor.basic[19];
+            chosen: root.value == 19;
+            clicked => { PadEditor.edit(root.field, root.index, 19); }
+        }
+    }
+    if root.kind == 4: buttons := Rectangle {
+        property <length> cell: (self.width - 12px) / 3;
+        height: 6 * 36px;
+        for id[index] in root.others: ListChoice {
+            x: mod(index, 3) * (buttons.cell + 6px);
+            y: floor(index / 3) * 36px;
+            width: buttons.cell;
+            text: PadEditor.basic[id];
+            chosen: root.changed-one && root.value == id;
+            clicked => { PadEditor.edit(root.field, root.index, id); }
+        }
+    }
+}
+
+// The buttons the drawing does not show; all of them when there is no drawing.
+component GamesLoose inherits Rectangle {
+    in property <bool> every;
+    property <[int]> under: [17, 18, 22, 23, 19, 20, 21];
+    property <int> first: root.every ? 17 : 0;
+    property <int> count: root.first + root.place(7);
+    property <int> columns: max(1, floor((root.width + 8px) / 132px));
+    property <length> cell: (root.width - (root.columns - 1) * 8px) / root.columns;
+
+    height: root.count == 0 ? 0px : ceil(root.count / root.columns) * 42px - 8px;
+    pure function here(index: int) -> bool {
+        return PadSpots.there(root.under[index]) && (root.every || !PadSpots.drawn(root.under[index]));
+    }
+    pure function one(index: int) -> int {
+        return root.here(index) ? 1 : 0;
+    }
+    // Among those that show.
+    pure function place(index: int) -> int {
+        return (index > 0 ? root.one(0) : 0) + (index > 1 ? root.one(1) : 0) + (index > 2 ? root.one(2) : 0) + (index > 3 ? root.one(3) : 0) + (index > 4 ? root.one(4) : 0) + (index > 5 ? root.one(5) : 0) + (index > 6 ? root.one(6) : 0);
+    }
+    for id in root.first: Choice {
+        x: mod(id, root.columns) * (root.cell + 8px);
+        y: floor(id / root.columns) * 42px;
+        width: root.cell;
+        text: PadSpots.name(id);
+        chosen: PadEditor.chosen == id;
+        clicked => { PadEditor.chosen = id; }
+    }
+    for id[index] in root.under: Choice {
+        property <int> at: root.first + root.place(index);
+        visible: root.here(index);
+        x: mod(self.at, root.columns) * (root.cell + 8px);
+        y: floor(self.at / root.columns) * 42px;
+        width: root.here(index) ? root.cell : 0px;
+        text: PadSpots.name(id);
+        chosen: PadEditor.chosen == id;
+        clicked => { PadEditor.chosen = id; }
+    }
+}
+
+export component GamesButtons inherits HorizontalLayout {
+    in property <bool> wide;
+    in property <length> column;
+    property <int> chosen: PadEditor.chosen;
+
+    spacing: 28px;
+    if root.wide: VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 10px;
+        PadStage {
+            model: PadSpots.model;
+            chosen: root.chosen;
+            shown: [root.says(0), root.says(1), root.says(2), root.says(3), root.says(4), root.says(5), root.says(6), root.says(7), root.says(8), root.says(9), root.says(10), root.says(11), root.says(12), root.says(13), root.says(14), root.says(15), root.says(16), root.says(17), root.says(18), root.says(19), root.says(20), root.says(21)];
+            left-pull: PadEditor.active ? PadEditor.live.levels[4] / 100 : 0;
+            right-pull: PadEditor.active ? PadEditor.live.levels[5] / 100 : 0;
+            there(id) => { return PadSpots.there(id); }
+            name(id) => { return PadSpots.name(id); }
+            note(id) => { return PadSpots.does(id); }
+            // Green while it is pressed, on a controller that is on.
+            pressed(id) => { return PadEditor.active && id < 17 && PadSpots.button(id) >= 0 && PadEditor.live.pressed[PadSpots.button(id)]; }
+            choose(id) => { PadEditor.chosen = id; }
+        }
+        GamesLoose { }
+    }
+    VerticalLayout {
+        width: root.column;
+        alignment: start;
+        spacing: 12px;
+        padding-top: root.wide ? 76px : 0px;
+        @children
+        if !root.wide: GamesLoose { every: true; }
+        GamesChooser {
+            name: PadSpots.name(root.chosen);
+            field: PadSpots.field(root.chosen);
+            index: PadSpots.index(root.chosen);
+            value: PadSpots.value(root.chosen);
+            changed-one: PadSpots.changed-one(root.chosen);
+            idle: PadSpots.field(root.chosen) != "buttons" && PadSpots.field(root.chosen) != "desktop-key";
+        }
+        if PadSpots.field(root.chosen) == "trigger": Hint {
+            text: @tr("It stays a normal trigger. What you choose here also happens once it’s fully pressed.");
+        }
+        if root.chosen == 6 || root.chosen == 13: Hint {
+            text: @tr("This is for pressing it. How it moves is under “Sticks”.");
+        }
+    }
+    pure function says(id: int) -> bool {
+        return PadSpots.there(id) && (root.chosen == id || PadSpots.changed-one(id));
+    }
+}
+
+// The same for what the controller keeps itself: its rows are found by their places (`pad-at`).
+global OwnButton {
+    pure public function row(place: int) -> int {
+        return place >= 0 && place < LogitechEditor.pad-at.length ? LogitechEditor.pad-at[place] : -1;
+    }
+    pure public function changed-one(place: int) -> bool {
+        return root.row(place) >= 0 && LogitechEditor.pad-buttons[root.row(place)].value != 0;
+    }
+    pure function is(row: int, place: int) -> int {
+        return row >= 0 && root.row(place) == row ? place + 1 : 0;
+    }
+    // The place of a row; -1: none.
+    pure public function place(row: int) -> int {
+        return root.is(row, 0) + root.is(row, 1) + root.is(row, 2) + root.is(row, 3) + root.is(row, 4) + root.is(row, 5) + root.is(row, 6) + root.is(row, 7) + root.is(row, 8) + root.is(row, 9)
+            + root.is(row, 10) + root.is(row, 11) + root.is(row, 12) + root.is(row, 13) + root.is(row, 14) + root.is(row, 15) + root.is(row, 16) + root.is(row, 17) + root.is(row, 18) - 1;
+    }
+    pure public function name(row: int) -> string {
+        return row < 0 ? "" : PadText.named(LogitechEditor.pad-buttons[row].part);
+    }
+    pure public function says(place: int) -> bool {
+        return root.row(place) >= 0 && (root.row(place) == LogitechEditor.pad-button || root.changed-one(place));
+    }
+    pure public function does(row: int) -> string {
+        return row < 0 || LogitechEditor.pad-buttons[row].value == 0 ? @tr("Original") : LogitechEditor.pad-buttons[row].value == 99 ? @tr("Does nothing") : PadText.brief(LogitechEditor.pad-buttons[row].value);
+    }
+}
+
+// The buttons the drawing does not show; all of them when there is no drawing.
+component LooseButtons inherits Rectangle {
+    in property <bool> every;
+    property <int> count: root.every ? LogitechEditor.pad-buttons.length : LogitechEditor.pad-loose.length;
+    property <int> columns: max(1, floor((root.width + 8px) / 132px));
+    property <length> cell: (root.width - (root.columns - 1) * 8px) / root.columns;
+
+    height: root.count == 0 ? 0px : ceil(root.count / root.columns) * 42px - 8px;
+    for index in root.count: Choice {
+        property <int> at: root.every ? index : LogitechEditor.pad-loose[index];
+        x: mod(index, root.columns) * (root.cell + 8px);
+        y: floor(index / root.columns) * 42px;
+        width: root.cell;
+        text: PadText.button(LogitechEditor.pad-buttons[self.at].part);
+        chosen: LogitechEditor.pad-button == self.at;
+        clicked => { LogitechEditor.pad-button = self.at; }
+    }
+}
+
+export component OwnButtons inherits HorizontalLayout {
+    in property <bool> wide;
+    in property <length> column;
+    property <int> index: LogitechEditor.pad-button;
+    property <DeviceSettingRow> item: LogitechEditor.pad-buttons[root.index];
+    property <int> count: root.item.values.length;
+    // The first one is its own work, the last one nothing at all: they have their tiles.
+    property <int> from: root.count > 0 && root.item.values[0] == 0 ? 1 : 0;
+    property <bool> mutes: root.count > 0 && root.item.values[root.count - 1] == 99;
+    property <int> shown: root.count - root.from - (root.mutes ? 1 : 0);
+    property <bool> picked;
+    property <int> kind: root.picked ? 1 : root.item.value == 99 ? 2 : root.item.value == 0 ? 0 : 1;
+    changed index => { root.picked = false; }
+
+    spacing: 28px;
+    if root.wide: VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        spacing: 10px;
+        PadStage {
+            model: PadSpots.model;
+            chosen: OwnButton.place(LogitechEditor.pad-button);
+            shown: [OwnButton.says(0), OwnButton.says(1), OwnButton.says(2), OwnButton.says(3), OwnButton.says(4), OwnButton.says(5), OwnButton.says(6), OwnButton.says(7), OwnButton.says(8), OwnButton.says(9), OwnButton.says(10), OwnButton.says(11), OwnButton.says(12), OwnButton.says(13), OwnButton.says(14), OwnButton.says(15), OwnButton.says(16), OwnButton.says(17), OwnButton.says(18)];
+            there(id) => { return OwnButton.row(id) >= 0; }
+            name(id) => { return OwnButton.name(OwnButton.row(id)); }
+            note(id) => { return OwnButton.does(OwnButton.row(id)); }
+            pressed(id) => { return false; }
+            choose(id) => { LogitechEditor.pad-button = OwnButton.row(id); }
+        }
+        LooseButtons { }
+    }
+    VerticalLayout {
+        width: root.column;
+        alignment: start;
+        spacing: 12px;
+        padding-top: root.wide ? 76px : 0px;
+        @children
+        if !root.wide: LooseButtons { every: true; }
+        Head {
+            name: OwnButton.name(root.index);
+            changed: root.item.value != 0 && root.from == 1;
+            reset => {
+                root.picked = false;
+                LogitechEditor.set(root.item.from, root.item.setting, 0);
+            }
+        }
+        kinds := Rectangle {
+            property <length> cell: (self.width - 16px) / 3;
+            height: 69px;
+            for entry[index] in [
+                { icon: "arrow-counter-clockwise", name: @tr("Original") },
+                { icon: "game-controller", name: @tr("Another button") },
+                { icon: "prohibit", name: @tr("Nothing") },
+            ]: ActionKind {
+                visible: !(index == 0 && root.from == 0) && !(index == 2 && !root.mutes);
+                x: index * (kinds.cell + 8px);
+                y: 0px;
+                width: kinds.cell;
+                height: 69px;
+                icon: entry.icon;
+                text: entry.name;
+                chosen: root.kind == index;
+                clicked => {
+                    root.picked = index == 1;
+                    if (index != 1) {
+                        LogitechEditor.set(root.item.from, root.item.setting, index == 0 ? 0 : 99);
+                    }
+                }
+            }
+        }
+        Rule { }
+        if root.kind == 0: Hint { text: @tr("This button does what the game planned for it."); }
+        if root.kind == 2: Hint { text: @tr("The game no longer sees this button."); }
+        if root.kind == 1: grid := Rectangle {
+            property <length> cell: (self.width - 6px) / 2;
+            height: ceil(root.shown / 2) * 36px;
+            for value[index] in root.item.values: ListChoice {
+                visible: index >= root.from && index - root.from < root.shown;
+                x: mod(index - root.from + 2, 2) * (grid.cell + 6px);
+                y: floor((index - root.from) / 2) * 36px;
+                width: self.visible ? grid.cell : 0px;
+                text: PadText.brief(value);
+                chosen: value == root.item.value;
+                clicked => { LogitechEditor.set(root.item.from, root.item.setting, value); }
+            }
+        }
+    }
+}

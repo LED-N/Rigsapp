@@ -1,0 +1,265 @@
+// What moves when a page opens: one clock, that runs for two seconds and then rests. Everything
+// that arrives is drawn from it, so nothing else has to count time.
+
+export global Motion {
+    // The user looks at the window, and wants it to move: said by the window, which runs the clock.
+    in-out property <bool> awake;
+    // Since the page, or one of its sections, opened, in milliseconds.
+    in-out property <float> time: 9999;
+    // Since the page opened: what the sections of a page share stays still between them.
+    in-out property <float> page-time: 9999;
+    // Counts the arrivals: what is shown looks up its place again.
+    in-out property <int> run;
+    // Where it comes from: 1 the right, or below; -1 the left, or above.
+    in-out property <int> side: 1;
+    in-out property <int> from: 1;
+    // The pages already seen come twice as fast.
+    in-out property <float> pace: 1;
+    property <[bool]> seen: [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false];
+    // Asks the window to start the clock, for the whole page or only what its section holds.
+    in-out property <int> asked;
+    in-out property <bool> whole;
+    // Pages that share their line of sections: it stays where it is from one to the other.
+    property <int> family: -1;
+    in-out property <bool> settled;
+    // What the page shown before looked like, while it leaves (`src/leaving.rs`).
+    in property <image> gone;
+    // Kept from this corner of the window on.
+    in-out property <length> gone-x;
+    in-out property <length> gone-y;
+    // Which way it goes.
+    in-out property <int> gone-side: 1;
+    // The large picture beside the settings, now and in the section before. The same in both: it
+    // does not leave, and what leaves begins at its right edge.
+    in-out property <string> look;
+    in-out property <string> look-before;
+    in-out property <length> still;
+    callback taken();
+    public function keep(x: length, y: length) {
+        if (root.awake) {
+            root.gone-x = x;
+            root.gone-y = y;
+            root.taken();
+        }
+    }
+    // Where the last click on the menu was: the colour of the new page spreads from there.
+    in-out property <length> click-x;
+    in-out property <length> click-y;
+    in-out property <bool> clicked;
+    public function spread(x: length, y: length) {
+        root.click-x = x;
+        root.click-y = y;
+        root.clicked = true;
+    }
+    // Since the window was first looked at, in milliseconds: the frame comes in once.
+    in-out property <float> launch: 9999;
+    public pure function arrive(start: float, length: float) -> float {
+        return root.along(root.launch, start, length);
+    }
+    // The section a search led to shines for a moment.
+    in-out property <bool> found;
+    function begin(whole: bool) {
+        root.gone-side = whole ? root.from : root.side;
+        root.look-before = whole ? "" : root.look;
+        root.look = "";
+        root.still = 0px;
+        root.whole = whole || root.whole;
+        root.time = 0;
+        if (whole) {
+            root.page-time = 0;
+        }
+        root.asked += 1;
+    }
+
+    public function open(page: int, side: int) {
+        if (root.awake) {
+            let place = mod(page, 24);
+            root.pace = root.seen[place] ? 2 : 1;
+            root.seen[place] = true;
+            root.side = 1;
+            root.from = side;
+            let family = page >= 13 && page <= 15 ? 13 : page == 11 ? 8 : page;
+            root.settled = family == root.family;
+            root.family = family;
+            root.begin(true);
+        }
+    }
+    public function turn(side: int) {
+        if (root.awake) {
+            root.side = side;
+            root.begin(false);
+        }
+    }
+    // From 0 to 1, fast then slow.
+    pure function along(time: float, start: float, length: float) -> float {
+        return time >= start + length ? 1 : time <= start ? 0 : 1 - pow(1 - (time - start) / length, 4);
+    }
+    public pure function come(start: float, length: float) -> float {
+        return root.along(root.time, start, length);
+    }
+    // What a section holds, all at once: what has no turn of its own does not show before the rest.
+    public pure function shown() -> float {
+        return root.along(root.time, 40, 320);
+    }
+    public pure function device(start: float, length: float) -> float {
+        return root.along(root.page-time, start, length);
+    }
+    // The title and the line of sections, which related pages share.
+    public pure function heading(start: float, length: float) -> float {
+        return root.settled ? 1 : root.device(start, length);
+    }
+    // When what is at this place of the window comes: from the top down.
+    public pure function turn-of(y: length) -> float {
+        return 120 + clamp((y - 110px) / 54px, 0, 10) * 60;
+    }
+}
+
+// What it holds slides in, in its turn.
+export component Come inherits VerticalLayout {
+    property <float> wait;
+    property <int> run: Motion.run;
+    property <float> here: Motion.come(root.wait, 560);
+    property <length> off: round((1 - root.here) * 90px * Motion.side / 1phx) * 1phx;
+    changed run => { root.wait = Motion.turn-of(root.absolute-position.y); }
+    padding-left: root.off;
+    padding-right: -root.off;
+    opacity: min(1, root.here * 1.4);
+}
+
+// A tile among others: it comes up in its turn, from the left, then from the top down.
+export component Pop inherits VerticalLayout {
+    property <float> wait;
+    property <int> run: Motion.run;
+    property <float> here: Motion.come(root.wait, 480);
+    changed run => { root.wait = Motion.turn-of(root.absolute-position.y) + clamp((root.absolute-position.x - 180px) / 1px, 0, 1000) * 0.28; }
+    property <length> off: round((1 - root.here) * 20px / 1phx) * 1phx;
+    padding-top: root.off;
+    padding-bottom: -root.off;
+    opacity: min(1, root.here * 1.4);
+}
+
+// In a large picture beside the settings: which one it is. Another than in the section before
+// comes in as the other fades out.
+export component Stays {
+    in property <string> look;
+    // Where it ends.
+    in property <length> right;
+    property <bool> same: Motion.look-before == root.look;
+    out property <float> shown: root.same ? 1 : Motion.shown();
+    property <float> time: Motion.time;
+    function tell() {
+        Motion.look = root.look;
+        Motion.still = root.same ? root.right : 0px;
+    }
+    changed time => { root.tell(); }
+    changed right => { root.tell(); }
+    width: 0px;
+    height: 0px;
+}
+
+// How new a value is: from 0 when it changes, to 1. Once there, nothing is drawn any more.
+export component Fresh {
+    in property <string> value;
+    in property <duration> length: 320ms;
+    // Each change goes the other way: nothing has to be put back.
+    property <bool> over;
+    property <float> course: root.over ? 1 : 0;
+    out property <float> here: root.over ? root.course : 1 - root.course;
+    animate course { duration: root.length; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    width: 0px;
+    height: 0px;
+    public function again() {
+        if (Motion.awake) {
+            root.over = !root.over;
+        }
+    }
+    changed value => { root.again(); }
+}
+
+// What goes round for as long as something is awaited: from 0 to 1, in this much time. It rests as
+// soon as nobody looks.
+export component Cycle {
+    in property <duration> length: 1600ms;
+    in property <bool> running: true;
+    out property <float> at;
+    width: 0px;
+    height: 0px;
+    Timer {
+        interval: 33ms;
+        running: root.running && Motion.awake;
+        triggered => { root.at = mod(root.at + 33ms / root.length, 1); }
+    }
+}
+
+// Work that does not say how far it is.
+export component WaitingBar inherits Rectangle {
+    in property <color> hue;
+    height: 4px;
+    border-radius: 2px;
+    background: #FFFFFF1F;
+    clip: true;
+    cycle := Cycle { length: 2600ms; }
+    Rectangle {
+        // There and back, without a jolt at either end.
+        x: (parent.width - self.width) * (0.5 - 0.5 * cos(cycle.at * 360deg));
+        width: parent.width * 0.34;
+        border-radius: 2px;
+        background: root.hue;
+    }
+}
+
+// Rings that leave from the middle, one after the other.
+export component Ripples {
+    in property <color> hue;
+    in property <int> count: 3;
+    in property <duration> length: 2100ms;
+    // Their size when they leave and when they fade, as a part of this one's.
+    in property <float> from: 0.3;
+    in property <float> to: 1.5;
+    in property <length> line: 2px;
+    in property <bool> running: true;
+    cycle := Cycle { length: root.length; running: root.running; }
+    for ring in root.count: Rectangle {
+        property <float> far: mod(cycle.at + ring / root.count, 1);
+        width: root.width * (root.from + (root.to - root.from) * self.far);
+        height: self.width;
+        border-radius: self.width / 2;
+        border-width: root.line;
+        border-color: root.hue;
+        opacity: 0.9 * (1 - self.far);
+    }
+}
+
+// What opens inside a page already there, or what is shown there when `value` changes: it comes
+// from this far, in its turn, while the rest stays still.
+export component Arrives inherits VerticalLayout {
+    in property <string> value;
+    in property <length> across;
+    in property <length> down;
+    in property <int> place;
+    // It comes with what opens around it: only what changes after that is shown so.
+    in property <bool> quiet;
+    property <bool> over;
+    property <float> course: root.over ? 1 : 0;
+    property <float> here: root.over ? root.course : 1 - root.course;
+    property <length> off-x: round((1 - root.here) * root.across / 1phx) * 1phx;
+    property <length> off-y: round((1 - root.here) * root.down / 1phx) * 1phx;
+    animate course { delay: root.place * 40ms; duration: 340ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    function begin() {
+        // While a page opens, what it holds comes with it.
+        if (Motion.awake && Motion.time > 500) {
+            root.over = !root.over;
+        }
+    }
+    init => {
+        if (!root.quiet) {
+            root.begin();
+        }
+    }
+    changed value => { root.begin(); }
+    padding-left: root.off-x;
+    padding-right: -root.off-x;
+    padding-top: root.off-y;
+    padding-bottom: -root.off-y;
+    opacity: root.here;
+}

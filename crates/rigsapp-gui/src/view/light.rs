@@ -15,11 +15,12 @@ use rigsapp_core::matches::{Game, Look, Match, Painting};
 use rigsapp_ipc::{KeyboardDetails, KeyboardEdit};
 use slint::{Color, SharedString};
 
-use super::keyboard::is_light;
 use crate::{KeyCap, LightCard, LightPreset, LightStop, LightStrip};
 
 /// How long between two pictures of the drawing.
-pub const FRAME: Duration = Duration::from_millis(66);
+pub const FRAME: Duration = Duration::from_millis(33);
+/// How long the keys take to light up, from left to right, when the page opens.
+pub const RISE: Duration = Duration::from_millis(750);
 /// How long between two invented key presses, while the user settles what they do.
 const PRESS_EVERY: Duration = Duration::from_millis(800);
 
@@ -46,7 +47,9 @@ impl Layer {
 }
 
 /// The effects the page shows before the user asks for the others: as different as can be.
-pub const FIRST: [&str; 6] = ["rainbow", "drain", "ice", "dusk", "spectrum", "mirror"];
+pub const FIRST: [&str; 9] = [
+    "rainbow", "tide", "embers", "aurora", "ice", "dusk", "disco", "spectrum", "mirror",
+];
 
 /// The moment of the invented match that a still drawing shows.
 pub const MATCH_STILL: Duration = Duration::from_secs(16);
@@ -360,6 +363,7 @@ impl LightView {
         let idle = light.show.idle.as_ref();
         LightCard {
             beyond: false,
+            at: -1,
             whole_preset: SharedString::default(),
             whole_motion: SharedString::default(),
             layer: self.layer as i32,
@@ -386,6 +390,7 @@ impl LightView {
             has_colours: motion.is_none_or(Motion::has_colours),
             echo: reaction.map_or("none", |reaction| echo_name(reaction.echo)).into(),
             lasts: reaction.map_or(0.0, |reaction| reaction.lasts_ms as f32 / 1000.0),
+            echo_colour: reaction.map_or(still, |reaction| shown(reaction.colour)),
             idle: match idle {
                 None => "never",
                 Some(Idle { effect: None, .. }) => "off",
@@ -559,7 +564,7 @@ impl Preview {
         self.stage.as_ref().is_some_and(|stage| {
             stage.moves(layer == Layer::Away)
                 || (layer == Layer::Match && self.look.on)
-                || (layer == Layer::Presses && self.light.show.reaction.is_some())
+                || (matches!(layer, Layer::Presses | Layer::Background) && self.light.show.reaction.is_some())
         })
     }
 
@@ -573,7 +578,11 @@ impl Preview {
     pub fn frame(&mut self, layer: Layer, now: Duration) -> Vec<Colour> {
         let Some(stage) = &self.stage else { return Vec::new() };
         let count = self.light_keys();
-        let reaction = self.light.show.reaction.filter(|_| layer == Layer::Presses);
+        let reaction = self
+            .light
+            .show
+            .reaction
+            .filter(|_| matches!(layer, Layer::Presses | Layer::Background));
         if reaction.is_some() && count > 0 && now.saturating_sub(self.pressed) >= PRESS_EVERY {
             // Here and there: far enough from one another to be told apart.
             let turn = now.as_millis() / PRESS_EVERY.as_millis();
@@ -641,13 +650,26 @@ pub fn invented_screen(time: f32) -> Vec<Colour> {
         .collect()
 }
 
+/// A rainbow as on the other drawings: a screen is harsher than the keys.
+pub fn soft(Colour(colour): Colour) -> Colour {
+    Colour(colour.map(|part| (88.0 + f32::from(part) * 160.0 / 255.0) as u8))
+}
+
+/// A colour while the keys light up: `along`, from 0 on the left of the keyboard to 1.
+pub fn rising(Colour(colour): Colour, along: f32, since: Duration) -> Colour {
+    /// How much of the time one key takes.
+    const SOFT: f32 = 0.35;
+    let done = since.as_secs_f32() / RISE.as_secs_f32();
+    let share = ((done * (1.0 + SOFT) - along) / SOFT).clamp(0.0, 1.0);
+    Colour(colour.map(|channel| (f32::from(channel) * share) as u8))
+}
+
 /// The keys in these colours; `false`: this key had it already.
 pub fn paint(cap: &mut KeyCap, colour: Colour) -> bool {
     let shown = shown(colour);
     let changed = cap.colour != shown;
     cap.colour = shown;
     cap.lit = colour != Colour::BLACK;
-    cap.dark_text = is_light(shown);
     changed
 }
 
@@ -766,7 +788,7 @@ mod tests {
                 "{motion:?}"
             );
         }
-        // Presses show on their own layer only.
+        // Presses show on the page's own drawing too, with its background.
         let light = Light {
             show: light_show::Show {
                 reaction: Some(Reaction {
@@ -780,9 +802,10 @@ mod tests {
         };
         let mut preview = Preview::default();
         preview.follow(&details, &light, &Clips::new(), Game::League);
-        assert!(preview.moves(Layer::Presses) && !preview.moves(Layer::Background));
+        assert!(preview.moves(Layer::Presses) && preview.moves(Layer::Background) && !preview.moves(Layer::Away));
         let lit = |frame: &[Colour]| frame.iter().any(|colour| *colour != Colour::BLACK);
         assert!(lit(&preview.frame(Layer::Presses, PRESS_EVERY)));
-        assert!(!lit(&preview.frame(Layer::Background, PRESS_EVERY)));
+        assert!(lit(&preview.frame(Layer::Background, PRESS_EVERY)));
+        assert!(!lit(&preview.frame(Layer::Away, PRESS_EVERY)));
     }
 }

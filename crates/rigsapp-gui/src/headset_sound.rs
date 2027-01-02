@@ -22,15 +22,31 @@ use crate::{
 };
 
 /// The ready-made sounds, named in `HeadsetSound.preset-name`: flat, bass, voices, bright,
-/// footsteps, soft.
-const PRESETS: [[i8; BANDS]; 6] = [
+/// footsteps, soft, games, music, films.
+const PRESETS: [[i8; BANDS]; 9] = [
     [0; BANDS],
     [6, 5, 4, 2, 0, 0, 0, 0, 0, 0],
     [-4, -3, -2, 0, 2, 4, 4, 3, 1, 0],
     [0, 0, 0, 0, 0, 0, 2, 4, 5, 5],
     [-5, -4, -2, 0, 1, 2, 4, 5, 3, 0],
     [2, 2, 1, 0, 0, -1, -3, -4, -5, -6],
+    [4, 3, 1, -1, -1, 0, 2, 4, 4, 3],
+    [4, 3, 2, 0, -1, -1, 0, 2, 3, 4],
+    [5, 4, 2, 0, 1, 2, 2, 1, 2, 2],
 ];
+
+/// The bands of a ready-made sound, by its place on the page.
+pub(crate) fn ready_made(at: i32) -> Option<[i8; BANDS]> {
+    PRESETS.get(usize::try_from(at).ok()?).copied()
+}
+
+/// The place on the page of the sound these bands are; -1: the user's own.
+pub(crate) fn place_of(bands: &[i8; BANDS]) -> i32 {
+    PRESETS
+        .iter()
+        .position(|preset| preset == bands)
+        .map_or(-1, |at| at as i32)
+}
 
 /// The headphones a page is about.
 #[derive(Debug, Clone, PartialEq, Eq)]

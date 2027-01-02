@@ -37,7 +37,8 @@ const SHOWN_PRESSES: usize = 40;
 enum Request {
     /// The page was opened: whether something can be put back.
     Open,
-    Send,
+    /// Everything, or this profile alone to begin with.
+    Send(Option<String>),
     Receive,
     Toggle(usize, bool),
     Accept,
@@ -394,7 +395,7 @@ impl Worker {
     fn act(&mut self, request: Request) -> Outcome {
         let done = match request {
             Request::Open => Ok(Outcome::default()),
-            Request::Send => self.send(),
+            Request::Send(profile) => self.send(profile.as_deref()),
             Request::Receive => self.receive(),
             Request::Toggle(piece, on) => {
                 self.toggle(piece, on);
@@ -414,7 +415,7 @@ impl Worker {
         done.unwrap_or_else(Outcome::issue)
     }
 
-    fn send(&mut self) -> Result<Outcome, &'static str> {
+    fn send(&mut self, profile: Option<&str>) -> Result<Outcome, &'static str> {
         let mut pc = self.pc()?;
         let here = pc.read(true)?;
         let mice = match &mut pc {
@@ -429,6 +430,14 @@ impl Worker {
         self.chosen = BTreeSet::new();
         let all: Vec<&Piece> = pieces.iter().collect();
         let plain = |at: usize| !all[at].is_delicate();
+        let only = profile.and_then(|wanted| {
+            (all.iter()).position(|piece| matches!(piece, Piece::Profile { name, .. } if name == wanted))
+        });
+        if let Some(at) = only {
+            shared::choose(&all, |_| true, &mut self.chosen, at, true);
+            self.sheet = Some(Sheet::Send { pieces, kept });
+            return Ok(Outcome::default());
+        }
         for at in (0..all.len()).filter(|&at| plain(at)) {
             shared::choose(&all, |_| true, &mut self.chosen, at, true);
         }
@@ -497,7 +506,7 @@ impl Worker {
         let count = given.len();
         let bytes = shared::write(given).map_err(|_| "write")?;
         if self.demo.is_none() {
-            let Some(path) = crate::setup_page::save_settings(&format!("RigsApp.{}", shared::EXTENSION)) else {
+            let Some(path) = crate::setup_page::save_settings(&format!("Rigsapp.{}", shared::EXTENSION)) else {
                 return Ok(Outcome::default());
             };
             storage::atomic(&path, &bytes).map_err(|error| {
@@ -925,7 +934,7 @@ fn demo_here() -> Here {
         microphone: Some(MicrophoneSettings {
             preset: "broadcast".to_owned(),
         }),
-        windows: None,
+        ..Profile::default()
     };
     let builtin = preset::list_presets(None).unwrap_or_default();
     Here {
@@ -992,7 +1001,7 @@ fn demo_file(db: &DeviceDb) -> Vec<u8> {
             microphone: Some(MicrophoneSettings {
                 preset: "Voix grave".to_owned(),
             }),
-            windows: None,
+            ..Profile::default()
         }),
     )];
     let deep = preset::list_presets(None).unwrap_or_default();
@@ -1228,7 +1237,9 @@ pub fn connect(window: &AppWindow) {
     let ask = submit.clone();
     share.on_open(move || ask(Request::Open, ""));
     let ask = submit.clone();
-    share.on_send(move || ask(Request::Send, "reading"));
+    share.on_send(move || ask(Request::Send(None), "reading"));
+    let ask = submit.clone();
+    share.on_send_profile(move |name| ask(Request::Send(Some(name.into())), "reading"));
     let ask = submit.clone();
     share.on_receive(move || ask(Request::Receive, "opening"));
     let ask = submit.clone();

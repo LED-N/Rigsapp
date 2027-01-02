@@ -5,26 +5,32 @@
 // The program fills `LogitechEditor` and answers its callbacks. Each change goes to the device at
 // once, then shows what the device says.
 
-import { EqualizerPart, HeadsetSound, SidetonePart, SurroundPart } from "headset-sound.slint";
+import { Band, EqualizerPart, HeadsetSound, SidetonePart, SurroundPart } from "headset-sound.slint";
 import { Plain, Problem } from "problem.slint";
-import { CheckButton } from "check.slint";
+import { Check } from "check.slint";
+import { HeadButton } from "head.slint";
+import { Motion, Stays } from "motion.slint";
+import { Board as KeyDrawing } from "board.slint";
+import { AwayStage, DeviceStage, LinkState, ReachStage, SoundStage, Stage } from "stage.slint";
+import { ActionKind } from "tiles.slint";
 import { FollowsNote } from "lights.slint";
-import { BrandedName } from "brands.slint";
-import { DevicePicture, Kinds } from "devices.slint";
-import { DriverCard, DriverFolder } from "drivers.slint";
+import { Kinds } from "devices.slint";
+import { DriverCard } from "drivers.slint";
 import { ColourRow } from "lighting.slint";
 import { KeyMap, KeyboardText } from "keymap.slint";
-import { DropMenu, MenuRow } from "menu.slint";
+import { DropMenu, MenuLine, MenuRow } from "menu.slint";
 import { PadText } from "pad-text.slint";
-import { PointerPart, RepeatPart } from "pointer.slint";
+import { PointerPart, WheelPart } from "pointer.slint";
 import { ButtonMaps, MouseText, Reach } from "mouse.slint";
+import { Mixer } from "mixer.slint";
 import { Glyph } from "glyph.slint";
-import { Drawings } from "model.slint";
-import { KeyTravel, SetupEditor } from "setup.slint";
+import { Drawings, DrawnModel } from "model.slint";
+import { Feel, KeyTravel, RepeatAside, RepeatUnder, SetupEditor } from "setup.slint";
 import { LibraryEditor, LibraryPanel, PcActions } from "actions.slint";
-import { Choice, DropButton, EffectArt, Folder, Hint, ListChoice, PageFoot, PageTitle, PictureTile, Rule, SectionBar, SectionTab, Sections, SettingRow, SliderLine, StripTile, SwitchRow, Word } from "parts.slint";
+import { DropButton, EffectArt, Hint, ListChoice, PageFoot, Rule, SectionBar, SectionTab, Sections, Selector, SettingRow, SliderLine, StripTile, SwitchRow, UntriedMark } from "parts.slint";
 import { Theme } from "theme.slint";
 import { BatteryEditor, BatteryPart } from "battery.slint";
+import { WindowsKey } from "habits.slint";
 import { DeviceControlRow, DeviceKeysCard, DeviceLightCard, DeviceSettingRow, Gear, KeyCap, KeyCapGroup, LogitechCard, MouseAction, MouseButtonRow, OwnPadName, PadTile } from "types.slint";
 import { LinkButton, SecondaryButton, Segments, Slider } from "widgets.slint";
 
@@ -37,8 +43,14 @@ export global LogitechEditor {
     in property <[[DeviceSettingRow]]> sections;
     in property <[[DeviceSettingRow]]> rest;
     in property <[DeviceSettingRow]> equalizer;
+    // The points of a mouse’s own acceleration, and whether it is the one it follows.
+    in property <[DeviceSettingRow]> speed-curve;
+    in property <[DeviceSettingRow]> speed-kind;
+    pure callback curve-at([DeviceSettingRow], float) -> float;
     // The headset corrects its sound itself, with those bands or with ready-made curves.
     in property <bool> own-equalizer;
+    // Its keyboard has a way of its own to hold the Windows key.
+    in property <bool> blocks-windows;
     in property <[DeviceControlRow]> controls;
     // All that the buttons of a mouse that keeps them itself can do.
     in property <[string]> own-jobs;
@@ -64,7 +76,11 @@ export global LogitechEditor {
     in property <[PadTile]> pad-tiles;
     in property <int> pad-tile;
     callback choose-tile(int);
-    // Where each button is on the drawing (`PadPlaces`): its row in `pad-buttons`, or -1; the
+    // The sections of the one shown that it keeps itself, and those it forgets when it goes off:
+    // one bit for each.
+    in property <int> pad-own;
+    in property <int> pad-forgets;
+    // Where each button is on the drawing (`pad_places.rs`): its row in `pad-buttons`, or -1; the
     // rows of those without a label there; the row chosen.
     in property <[int]> pad-at;
     in property <[int]> pad-loose;
@@ -90,6 +106,14 @@ export global LogitechEditor {
     callback set(string, string, int);
     // Its effect, colour, period in ms and brightness in %.
     callback set-light(string, string, string, color, int, int);
+    // The effect shown goes on by so many ms, on the drawing.
+    callback play-light(int);
+    // Every band of the headset's equalizer back to nothing.
+    callback flatten();
+    // What the keys do is being chosen, not how deep they act: the drawing shows that.
+    in-out property <bool> mapping;
+    // Through the bands of an equalizer, in a view of this size; filled down to its middle or not.
+    pure callback curve([DeviceSettingRow], int, int, bool) -> string;
     callback type-colour(string, string, string);
     // Of the page's device.
     callback choose-control(int);
@@ -147,7 +171,7 @@ global Places {
     }
     // What a section without a single value is about.
     pure function about(place: int) -> string {
-        return place == 1 ? @tr("How the keys answer") : place == 2 ? @tr("DPI, polling rate") : place == 3 ? @tr("Response, scrolling") : place == 4 ? @tr("What I hear") : place == 5 ? @tr("What others hear") : place == 6 ? @tr("Colors") : place == 7 ? @tr("Sleep") : place == 8 ? @tr("Everything else") : root.number(place);
+        return place == 1 ? @tr("How the keys answer") : place == 2 ? @tr("DPI, polling rate") : place == 3 ? @tr("Scrolling, response") : place == 4 ? @tr("What I hear") : place == 5 ? @tr("What others hear") : place == 6 ? @tr("Colors") : place == 7 ? @tr("Sleep") : place == 8 ? @tr("Everything else") : root.number(place);
     }
     public pure function number(place: int) -> string {
         return root.count(place) == 1 ? @tr("1 setting") : @tr("{} settings", root.count(place));
@@ -231,7 +255,7 @@ export global LogitechText {
             : row.family == "speed-curve" ? (row.number == 1 ? @tr("My curve: very slow moves") : row.number == 2 ? @tr("My curve: slow moves") : row.number == 3 ? @tr("My curve: normal moves") : row.number == 4 ? @tr("My curve: fast moves") : @tr("My curve: very fast moves"))
             : row.family == "wheel-acceleration" ? @tr("Scroll acceleration")
             : row.family == "smart-reel" ? @tr("Free spin when you scroll fast")
-            : row.family == "last-key-wins" ? @tr("Opposite keys: last one pressed wins (Snap Tap)")
+            : row.family == "last-key-wins" ? @tr("Opposite keys (Snap Tap)")
             : row.family == "rapid-trigger-continuous" ? @tr("Rapid Trigger all the way up")
             : row.family == "auto-sleep" ? @tr("Sleep when idle for")
             : row.family == "low-battery" ? (LogitechEditor.card.kind == "headset" ? @tr("Low battery warning at") : @tr("Low battery light at"))
@@ -311,8 +335,8 @@ export global LogitechText {
             : row.family == "magnetic-clicks" ? @tr("Magnetic clicks")
             : row.family == "receiver-shows" ? @tr("The receiver shows")
             : row.family == "tachyon" ? @tr("Tachyon mode: fastest response")
-            : row.family == "opposite-left-right" ? @tr("Left and right held together (A and D)")
-            : row.family == "opposite-up-down" ? @tr("Forward and back held together (W and S)")
+            : row.family == "opposite-left-right" ? @tr("A and D together")
+            : row.family == "opposite-up-down" ? @tr("W and S together")
             : row.family == "lights-sleep" ? @tr("Lights off when nobody’s typing")
             : row.family == "lights-dim-minutes" ? @tr("Dim the lights after")
             : row.family == "lights-off-minutes" ? @tr("Turn the lights off after")
@@ -427,7 +451,7 @@ export global LogitechText {
             : row.family == "key-priority" ? @tr("Of two opposite keys, the last one pressed wins. Some games ban it.")
             : row.family == "top-dead-zone" ? @tr("A short travel that doesn't count, so a brushed key does nothing.")
             : row.family == "bottom-dead-zone" ? @tr("The last bit of travel doesn't count, so a key held down never lets go.")
-            : row.family == "station-screen" ? @tr("RigsApp draws it while it is open. Turn the wheel, and the station shows its own for a moment.")
+            : row.family == "station-screen" ? @tr("Rigsapp draws it while it is open. Turn the wheel, and the station shows its own for a moment.")
             : "";
     }
 
@@ -598,6 +622,11 @@ export global LogitechText {
         return mod(mask, 2) == 1 ? "Windows" : mod(floor(mask / 32), 2) == 1 ? "macOS" : mod(floor(mask / 64), 2) == 1 ? "iOS" : mod(floor(mask / 16), 2) == 1 ? "Android" : mod(floor(mask / 8), 2) == 1 ? "ChromeOS" : mod(floor(mask / 4), 2) == 1 ? "Linux" : @tr("Another system");
     }
 
+    // A band of an equalizer, as short as can be.
+    public pure function band(row: DeviceSettingRow) -> string {
+        return row.detail >= 1000 ? @tr("{}k", round(row.detail / 100) / 10) : row.detail;
+    }
+
     public pure function number(row: DeviceSettingRow, value: float) -> string {
         return LogitechEditor.card.kind == "gamepad" ? PadText.number(row, value)
             : row.family == "dpi" || row.family == "dpi-vertical" || row.family == "dpi-step" || row.family == "zone-dpi" ? @tr("{} DPI", round(value))
@@ -764,9 +793,248 @@ export global LogitechText {
     }
 }
 
-component Words inherits FlexboxLayout {
-    spacing-horizontal: 18px;
-    spacing-vertical: 8px;
+// The choices of a setting, side by side: the one in use slides to what is pressed.
+component Choices {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+    // Every choice as wide as the others, over the whole width.
+    in property <bool> even;
+    in property <string> label;
+    property <length> at;
+    property <length> wide;
+
+    height: 34px;
+    preferred-width: row.preferred-width;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+    Rectangle {
+        border-radius: Theme.radius;
+        background: Theme.card;
+    }
+    Rectangle {
+        visible: root.item.place >= 0 && root.wide > 0px;
+        x: root.at;
+        y: 3px;
+        width: root.wide;
+        height: root.height - 6px;
+        border-radius: Theme.radius - 2px;
+        background: Theme.tint;
+        opacity: root.enabled ? 1 : 0.5;
+        animate x, width { duration: 320ms; easing: cubic-bezier(0.16, 0.84, 0.3, 1); }
+    }
+    row := HorizontalLayout {
+        padding: 3px;
+        for value[index] in root.item.values: cell := Rectangle {
+            property <bool> on: index == root.item.place;
+            horizontal-stretch: root.even ? 1 : 0;
+            function settle() {
+                if (self.on) {
+                    root.at = self.x;
+                    root.wide = self.width;
+                }
+            }
+            function ask() {
+                if (root.enabled) {
+                    LogitechEditor.set(root.item.from, root.item.setting, value);
+                }
+            }
+            changed on => { self.settle(); }
+            changed x => { self.settle(); }
+            changed width => { self.settle(); }
+            init => { self.settle(); }
+            accessible-role: tab;
+            accessible-label: words.text;
+            accessible-item-selected: self.on;
+            accessible-enabled: root.enabled;
+            accessible-action-default => { self.ask(); }
+            forward-focus: focus;
+            HorizontalLayout {
+                padding-left: root.even ? 5px : 11px;
+                padding-right: self.padding-left;
+                words := Text {
+                    text: LogitechText.choice(root.item, value);
+                    color: cell.on ? Theme.on-solid : !root.enabled ? Theme.text-label : touch.has-hover ? Theme.text : Theme.text-soft;
+                    font-weight: cell.on ? 600 : 500;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        cell.ask();
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            touch := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => { cell.ask(); }
+            }
+            if focus.has-focus: Rectangle {
+                border-width: 2px;
+                border-color: Theme.text;
+                border-radius: Theme.radius;
+            }
+        }
+    }
+}
+
+// A choice among many: a list that opens on a click.
+export component ListedChoice inherits SettingRow {
+    in property <DeviceSettingRow> item;
+    in property <length> room: 400px;
+    property <int> current: LogitechEditor.card.kind == "gamepad" ? root.item.number : root.item.place;
+
+    icon: root.item.icon;
+    text: LogitechText.setting(root.item);
+    detail: LogitechText.detail(root.item);
+    told: root.room >= 380px;
+    Rectangle {
+        width: LogitechEditor.card.kind == "keyboard" ? 150px : 200px;
+        DropButton {
+            width: 100%;
+            shown: LogitechText.choice(root.item, root.item.value);
+            enabled: root.enabled;
+            label: root.text;
+            open => {
+                menu.show();
+            }
+        }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            least: 200px;
+            count: root.item.values.length;
+            current: root.current;
+            label: root.text;
+            picked(index) => {
+                LogitechEditor.set(root.item.from, root.item.setting, root.item.values[index]);
+            }
+            for value[index] in root.item.values: MenuRow {
+                place: index;
+                title: LogitechText.choice(root.item, value);
+                checked: value == root.item.value;
+                clicked => {
+                    menu.pick(index);
+                }
+            }
+        }
+    }
+}
+
+// A choice, as its words allow: beside its name, under it, or in a list that opens.
+component ChoiceRow inherits VerticalLayout {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+    in property <length> room;
+    property <bool> few: root.item.values.length < 8;
+    property <length> natural: probe.preferred-width + 6px;
+    property <bool> beside: root.few && root.natural <= root.room * 0.54;
+    property <bool> under: root.few && !root.beside && root.natural <= root.room;
+
+    Rectangle {
+        height: 0px;
+        clip: true;
+        probe := HorizontalLayout {
+            visible: false;
+            for value in root.item.values: HorizontalLayout {
+                padding-left: 11px;
+                padding-right: 11px;
+                Text {
+                    text: LogitechText.choice(root.item, value);
+                    font-weight: 600;
+                }
+            }
+        }
+    }
+    if root.beside: SettingRow {
+        icon: root.item.icon;
+        text: LogitechText.setting(root.item);
+        detail: LogitechText.detail(root.item);
+        told: root.room >= 380px;
+        enabled: root.enabled;
+        Choices {
+            item: root.item;
+            enabled: root.enabled;
+            label: LogitechText.setting(root.item);
+        }
+    }
+    if root.under: VerticalLayout {
+        padding-top: 12px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                Glyph {
+                    side: 20px;
+                    name: root.item.icon;
+                    hue: root.enabled ? Theme.accent : Theme.kind-none;
+                }
+            }
+            Text {
+                text: LogitechText.setting(root.item);
+                font-size: 15px;
+                font-weight: 500;
+                color: root.enabled ? Theme.text : Theme.text-label;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+        }
+        if LogitechText.detail(root.item) != "": Text {
+            text: LogitechText.detail(root.item);
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            wrap: word-wrap;
+        }
+        Choices {
+            item: root.item;
+            enabled: root.enabled;
+            even: true;
+            label: LogitechText.setting(root.item);
+        }
+        Rectangle { height: 2px; }
+        Rule { }
+    }
+    if !root.beside && !root.under: ListedChoice {
+        item: root.item;
+        room: root.room;
+        enabled: root.enabled;
+    }
+}
+
+// What a headset does of the noise around it, as large tiles.
+component NoiseTiles inherits VerticalLayout {
+    in property <DeviceSettingRow> item;
+    in property <bool> enabled: true;
+
+    spacing: 12px;
+    padding-bottom: 6px;
+    Text {
+        text: @tr("The noise around you");
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Rectangle {
+        height: 69px;
+        // Taken away first: what people buy it for.
+        for value[index] in [2, 1, 0]: ActionKind {
+            x: index * (self.width + 8px);
+            width: (parent.width - 16px) / 3;
+            height: 69px;
+            icon: value == 2 ? "waves" : value == 1 ? "ear" : "prohibit"; // icon
+            text: value == 2 ? @tr("noise" => "Remove it") : value == 1 ? @tr("noise" => "Hear it") : @tr("noise" => "Do nothing");
+            chosen: root.item.value == value;
+            enabled: root.enabled;
+            clicked => { LogitechEditor.set(root.item.from, root.item.setting, value); }
+        }
+    }
 }
 
 // The effects, side by side, each in its colours.
@@ -883,44 +1151,6 @@ component LightRow inherits VerticalLayout {
     Rule { }
 }
 
-// A choice among many: a list that opens on a click.
-export component ListedChoice inherits SettingRow {
-    in property <DeviceSettingRow> item;
-
-    text: LogitechText.setting(root.item);
-    detail: LogitechText.detail(root.item);
-    Rectangle {
-        width: 200px;
-        DropButton {
-            width: 100%;
-            shown: LogitechText.choice(root.item, root.item.value);
-            enabled: root.enabled;
-            label: root.text;
-            open => {
-                menu.show();
-            }
-        }
-        menu := DropMenu {
-            width: 100%;
-            height: 100%;
-            count: root.item.values.length;
-            current: root.item.number;
-            label: root.text;
-            picked(index) => {
-                LogitechEditor.set(root.item.from, root.item.setting, root.item.values[index]);
-            }
-            for value[index] in root.item.values: MenuRow {
-                place: index;
-                title: LogitechText.choice(root.item, value);
-                checked: value == root.item.value;
-                clicked => {
-                    menu.pick(index);
-                }
-            }
-        }
-    }
-}
-
 // The effects its maker numbers, each with what it does; many of them wait behind a link.
 component NumberedEffects inherits VerticalLayout {
     in property <DeviceSettingRow> item;
@@ -968,6 +1198,8 @@ component NumberedEffects inherits VerticalLayout {
 component SpeedRow inherits VerticalLayout {
     in property <DeviceSettingRow> item;
     in property <bool> enabled: true;
+    // The drawing beside it shows what it does.
+    in property <bool> staged;
 
     padding-top: 6px;
     spacing: 8px;
@@ -997,7 +1229,7 @@ component SpeedRow inherits VerticalLayout {
             LogitechEditor.set(root.item.from, root.item.setting, round(value));
         }
     }
-    Reach { dpi: round(slider.shown); }
+    if !root.staged: Reach { dpi: round(slider.shown); }
     Rule { }
 }
 
@@ -1005,17 +1237,21 @@ component SpeedRow inherits VerticalLayout {
 export component SettingList inherits VerticalLayout {
     in property <[DeviceSettingRow]> rows;
     in property <bool> enabled: true;
+    // The family of those the page shows itself.
+    in property <string> without;
     // How wide it may be.
     in property <length> room;
+    // What its speed does shows beside it.
+    in property <bool> staged;
 
     // A controller's button can become any other: too many words to show at once.
     pure function listed(row: DeviceSettingRow) -> bool {
         return LogitechEditor.card.kind == "gamepad" && row.values.length > 8;
     }
 
-    spacing: 6px;
     for row in root.rows: VerticalLayout {
-        if row.kind == "switch": SwitchRow {
+        if row.family != root.without && row.kind == "switch": SwitchRow {
+            icon: row.icon;
             text: LogitechText.setting(row);
             detail: LogitechText.detail(row);
             checked: row.on;
@@ -1024,49 +1260,55 @@ export component SettingList inherits VerticalLayout {
                 LogitechEditor.set(row.from, row.setting, on ? 1 : 0);
             }
         }
-        if row.kind == "choice" && root.listed(row): ListedChoice {
+        if row.family != root.without && row.kind == "choice" && root.listed(row): ListedChoice {
             item: row;
             enabled: root.enabled;
         }
-        if row.kind == "choice" && !root.listed(row): VerticalLayout {
+        if row.family == "noise-mode" && row.values.length == 3 && row.family != root.without: NoiseTiles {
+            item: row;
+            enabled: root.enabled;
+        }
+        if row.family == "light-effect" && row.family != root.without: VerticalLayout {
             padding-top: 10px;
             spacing: 10px;
             Text {
                 text: LogitechText.setting(row);
+                font-size: 15px;
                 font-weight: 600;
                 color: root.enabled ? Theme.text : Theme.text-label;
-                wrap: word-wrap;
             }
-            if LogitechText.detail(row) != "": Text {
-                text: LogitechText.detail(row);
-                color: Theme.text-label;
-                wrap: word-wrap;
-            }
-            if row.family == "light-effect": NumberedEffects {
+            if LogitechText.detail(row) != "": Hint { text: LogitechText.detail(row); }
+            NumberedEffects {
                 item: row;
                 room: root.room;
                 enabled: root.enabled;
             }
-            if row.family != "light-effect": Words {
-                for value in row.values: Word {
-                    text: LogitechText.choice(row, value);
-                    chosen: row.value == value;
-                    enabled: root.enabled;
-                    clicked => {
-                        LogitechEditor.set(row.from, row.setting, value);
-                    }
-                }
-            }
             Rule { }
         }
-        if row.kind == "range" && row.family == "dpi": SpeedRow {
+        if row.family != root.without && row.kind == "choice" && !root.listed(row) && row.family != "light-effect" && (row.family != "noise-mode" || row.values.length != 3): ChoiceRow {
             item: row;
             enabled: root.enabled;
+            room: root.room;
         }
-        if row.kind == "range" && row.family != "dpi": VerticalLayout {
+        // Beside a keyboard there is no room for it under the name, and it matters.
+        if row.family == "opposite-up-down" && row.place > 0 && root.room < 380px: VerticalLayout {
             padding-top: 10px;
-            spacing: 10px;
+            padding-bottom: 4px;
+            Text {
+                text: LogitechText.detail(row);
+                font-size: Theme.small-size;
+                color: Theme.warning;
+                wrap: word-wrap;
+            }
+        }
+        if row.family != root.without && row.kind == "range" && row.family == "dpi": SpeedRow {
+            item: row;
+            staged: root.staged;
+            enabled: root.enabled;
+        }
+        if row.family != root.without && row.kind == "range" && row.family != "dpi": VerticalLayout {
             SliderLine {
+                icon: row.icon;
                 text: LogitechText.setting(row);
                 enabled: root.enabled;
                 minimum: row.minimum;
@@ -1074,7 +1316,6 @@ export component SettingList inherits VerticalLayout {
                 step: max(1, row.step);
                 log: row.minimum > 0 && row.maximum > row.minimum * 20;
                 default-value: row.family == "equalizer" ? 0 : row.value;
-                coloured: row.family == "dpi-vertical" || row.family == "dpi-step" || row.family == "zone-dpi" || row.family == "pointer-speed";
                 value: row.value;
                 value-text: LogitechText.number(row, self.shown);
                 changed(value) => {
@@ -1083,12 +1324,12 @@ export component SettingList inherits VerticalLayout {
             }
             if LogitechText.detail(row) != "": Text {
                 text: LogitechText.detail(row);
+                font-size: Theme.small-size;
                 color: Theme.text-label;
                 wrap: word-wrap;
             }
-            Rule { }
         }
-        if row.kind == "light": LightRow {
+        if row.family != root.without && row.kind == "light": LightRow {
             item: row;
             enabled: root.enabled;
             room: root.room;
@@ -1097,7 +1338,7 @@ export component SettingList inherits VerticalLayout {
 }
 
 // Which keys a change is for, and the ways to choose others.
-component KeysLine inherits VerticalLayout {
+component KeysLine inherits HorizontalLayout {
     in property <int> count;
     in property <string> name;
     in property <string> whole;
@@ -1105,54 +1346,138 @@ component KeysLine inherits VerticalLayout {
     in property <bool> lights;
     in property <bool> all;
     in property <[KeyCapGroup]> groups;
-    property <bool> open;
     // "": every key.
     callback toggle(string);
 
-    spacing: 10px;
-    HorizontalLayout {
-        spacing: 14px;
-        alignment: start;
-        Text {
-            text: root.count == 0 ? root.whole : root.lights ? (root.count == 1 ? @tr("1 light selected") : @tr("{} lights selected", root.count)) : root.count == 1 ? (root.name != "" ? @tr("Selected key: {}", root.name) : @tr("1 key selected")) : @tr("{} keys selected", root.count);
-            font-size: Theme.heading-size;
-            font-weight: 600;
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        if root.count > 0: LinkButton {
-            text: root.lights ? @tr("Select all lights") : @tr("Select the whole keyboard");
-            tight: true;
-            clicked => {
-                // Once lets go of all of them, else twice.
-                if (!root.all) {
+    height: 34px;
+    Text {
+        text: root.count == 0 ? root.whole : root.lights ? (root.count == 1 ? @tr("1 light selected") : @tr("{} lights selected", root.count)) : root.count == 1 ? (root.name != "" ? @tr("Selected key: {}", root.name) : @tr("1 key selected")) : @tr("{} keys selected", root.count);
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+        overflow: elide;
+    }
+    if root.groups.length > 0 || root.count > 0: HeadButton {
+        horizontal-stretch: 0;
+        width: self.preferred-width;
+        text: root.lights ? @tr("Choose lights") : @tr("Choose keys");
+        label: self.text;
+        opens: true;
+        clicked => { menu.show(); }
+        menu := DropMenu {
+            width: 100%;
+            height: 100%;
+            least: 210px;
+            count: root.groups.length + 1;
+            lines: 1;
+            label: root.lights ? @tr("Choose lights") : @tr("Choose keys");
+            picked(index) => {
+                if (index > 0) {
+                    root.toggle(root.groups[index - 1].group);
+                } else {
+                    // Once lets go of all of them, else twice.
+                    if (!root.all) {
+                        root.toggle("");
+                    }
                     root.toggle("");
                 }
-                root.toggle("");
             }
-        }
-        if root.groups.length > 0: LinkButton {
-            text: root.open ? @tr("Hide the groups") : @tr("Select by group…");
-            tight: true;
-            clicked => {
-                root.open = !root.open;
+            MenuRow {
+                place: 0;
+                title: root.lights ? @tr("All the lights") : @tr("The whole keyboard");
+                checked: root.count == 0;
+                clicked => { menu.pick(0); }
+            }
+            MenuLine { }
+            for group[index] in root.groups: MenuRow {
+                place: index + 1;
+                title: LogitechText.group(group.group);
+                checked: group.chosen;
+                clicked => { menu.pick(index + 1); }
             }
         }
     }
-    if root.open: Words {
-        Word {
-            text: root.lights ? @tr("All the lights") : @tr("All keys");
-            chosen: root.all;
-            clicked => {
-                root.toggle("");
-            }
+}
+
+// A keyboard as it is, its keys in the light they have or as what the page says of them. One that is not drawn
+// shows its keys alone.
+component KeyStage {
+    stays := Stays { look: root.lit ? "lit" : "keys"; right: root.absolute-position.x + root.width; }
+    in property <length> most: 300px;
+    // Its light plays; if not, its keys say what they do or how deep they act.
+    in property <bool> lighting;
+    in property <bool> faint;
+    // What is being set is its keys.
+    in property <bool> set;
+    in property <bool> choosable;
+    property <LogitechCard> card: LogitechEditor.card;
+    property <DeviceLightCard> light: LogitechEditor.light;
+    property <DeviceKeysCard> board: LogitechEditor.board;
+    // The keys it lights, else those that are set.
+    property <bool> lit: root.light.keys && (root.lighting || !root.set || !root.board.present);
+    property <bool> blank: !root.light.keys && !root.board.present;
+    property <bool> unknown: root.lighting && (root.light.effect == "own" || root.light.effect == "unknown" || !root.light.keys);
+    property <bool> drawn: Drawings.of(root.card.drawing).units > 0 && (root.blank || board.known);
+    property <bool> moves: root.lighting && root.light.keys && !root.unknown && root.light.effect != "fixed" && root.light.effect != "off";
+
+    height: root.drawn ? board.height : map.height;
+    Timer {
+        interval: 80ms;
+        running: root.moves && Motion.awake;
+        triggered => { LogitechEditor.play-light(80); }
+    }
+    board := KeyDrawing {
+        visible: root.drawn;
+        opacity: stays.shown;
+        width: 100%;
+        id: root.card.drawing;
+        enabled: root.card.connected;
+        keys: root.lit ? LogitechEditor.keys : LogitechEditor.board-keys;
+        columns: root.lit ? root.light.width : root.board.width;
+        rows: root.lit ? root.light.height : root.board.height;
+        most: root.most;
+        lighting: root.lighting || root.blank;
+        beams: root.lighting && root.light.keys;
+        own: root.unknown || root.blank;
+        faint: root.faint;
+        choosable: root.choosable;
+        click-at(x, y, adding) => { root.click-at(x, y, adding); }
+        select-area(x0, y0, x1, y1, adding) => { root.select-area(x0, y0, x1, y1, adding); }
+        toggle-key(key) => { root.toggle-key(key); }
+    }
+    map := KeyMap {
+        visible: !root.drawn && !root.blank;
+        width: 100%;
+        enabled: root.card.connected;
+        keys: root.drawn ? [] : root.lit ? LogitechEditor.keys : LogitechEditor.board-keys;
+        columns: root.lit ? root.light.width : root.board.width;
+        rows: root.lit ? root.light.height : root.board.height;
+        shown-only: !root.choosable;
+        click-at(x, y, adding) => { root.click-at(x, y, adding); }
+        select-area(x0, y0, x1, y1, adding) => { root.select-area(x0, y0, x1, y1, adding); }
+        toggle-key(key) => { root.toggle-key(key); }
+    }
+    function click-at(x: float, y: float, adding: bool) {
+        if (root.lit) {
+            LogitechEditor.click-at(x, y, adding);
+        } else {
+            LogitechEditor.board-click-at(x, y, adding);
         }
-        for group in root.groups: Word {
-            text: LogitechText.group(group.group);
-            chosen: group.chosen;
-            clicked => {
-                root.toggle(group.group);
-            }
+    }
+    function select-area(x0: float, y0: float, x1: float, y1: float, adding: bool) {
+        if (root.lit) {
+            LogitechEditor.select-area(x0, y0, x1, y1, adding);
+        } else {
+            LogitechEditor.board-select-area(x0, y0, x1, y1, adding);
+        }
+    }
+    function toggle-key(key: string) {
+        if (root.lit) {
+            LogitechEditor.toggle-key(key);
+        } else {
+            LogitechEditor.board-toggle-key(key);
         }
     }
 }
@@ -1169,19 +1494,17 @@ component Lighting inherits VerticalLayout {
         LogitechEditor.show-light(effect, root.light.colour, period, brightness, direction);
     }
 
-    spacing: 20px;
+    property <bool> keyboard: LogitechEditor.card.kind == "keyboard";
+    property <bool> picks: root.light.keys && root.light.effect == "fixed";
+
+    spacing: 16px;
     alignment: start;
-    EffectTiles {
-        width: root.room;
-        effects: root.light.effects;
-        current: root.light.effect;
-        colour: root.light.colour;
-        own: !LogitechEditor.card.keeps;
-        chosen(effect) => {
-            root.show(effect, root.light.period, root.light.brightness, root.light.direction);
-        }
+    if root.keyboard: KeyStage {
+        most: 360px;
+        lighting: true;
+        choosable: root.picks;
     }
-    if root.light.keys && root.light.effect == "fixed": KeyMap {
+    if !root.keyboard && root.picks: KeyMap {
         keys: LogitechEditor.keys;
         columns: root.light.width;
         rows: root.light.height;
@@ -1195,14 +1518,32 @@ component Lighting inherits VerticalLayout {
             LogitechEditor.toggle-key(key);
         }
     }
-    if root.light.keys && root.light.effect == "fixed": KeysLine {
+    if root.picks: KeysLine {
         count: root.light.chosen;
         whole: self.lights ? @tr("All the lights") : @tr("The whole keyboard");
-        lights: LogitechEditor.card.kind != "keyboard";
+        lights: !root.keyboard;
         all: root.light.all-chosen;
         groups: LogitechEditor.groups;
         toggle(group) => {
             LogitechEditor.toggle-group(group);
+        }
+    }
+    if !root.picks: Text {
+        height: 34px;
+        text: @tr("Its light");
+        font-size: Theme.heading-size;
+        font-weight: 600;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    EffectTiles {
+        width: root.room;
+        effects: root.light.effects;
+        current: root.light.effect;
+        colour: root.light.colour;
+        own: !LogitechEditor.card.keeps;
+        chosen(effect) => {
+            root.show(effect, root.light.period, root.light.brightness, root.light.direction);
         }
     }
     if root.coloured: ColourRow {
@@ -1217,16 +1558,18 @@ component Lighting inherits VerticalLayout {
             LogitechEditor.type-key-colour(text);
         }
     }
-    if root.light.effect == "wave": Words {
-        for direction in root.directions: Word {
-            text: LogitechText.direction(direction);
-            chosen: root.light.direction == direction;
-            clicked => {
-                root.show(root.light.effect, root.light.period, root.light.brightness, direction);
-            }
+    if root.light.effect == "wave": Segments {
+        property <[string]> names: root.light.paced ? [LogitechText.direction("right"), LogitechText.direction("left"), LogitechText.direction("up"), LogitechText.direction("down"), LogitechText.direction("outwards")] : [LogitechText.direction("right"), LogitechText.direction("left")];
+        even: true;
+        label: @tr("Lighting");
+        options: self.names;
+        current: root.light.direction == "right" ? 0 : root.light.direction == "left" ? 1 : root.light.direction == "up" ? 2 : root.light.direction == "down" ? 3 : 4;
+        chosen(index) => {
+            root.show(root.light.effect, root.light.period, root.light.brightness, root.directions[index]);
         }
     }
     if root.timed: SliderLine {
+        icon: "timer"; // icon
         text: @tr("One turn lasts");
         minimum: 1000;
         maximum: 20000;
@@ -1240,6 +1583,7 @@ component Lighting inherits VerticalLayout {
     }
     // Its own slider only when the device has none for all its lights.
     if root.timed && (!LogitechEditor.dims || root.light.brightness != 100): SliderLine {
+        icon: "sun"; // icon
         text: @tr("Brightness");
         minimum: 1;
         maximum: 100;
@@ -1251,7 +1595,7 @@ component Lighting inherits VerticalLayout {
         }
     }
     Hint {
-        text: LogitechEditor.card.keeps ? (root.light.effect == "unknown" ? @tr("The keyboard is showing another of its own effects. What you choose here is saved in its memory.") : @tr("The keyboard keeps this lighting in its own memory, even on another computer.")) : LogitechEditor.card.alone ? @tr("RigsApp restores this lighting every time the device turns on. “As before” brings back its own lighting.") : LogitechEditor.card.driven ? @tr("This lighting stays while RigsApp is running. “As before” gives a static rainbow if you changed something else here, otherwise its own lighting.") : @tr("This lighting stays while RigsApp is running. “As before” gives the device its own lights back.");
+        text: LogitechEditor.card.keeps ? (root.light.effect == "unknown" ? @tr("The keyboard is showing another of its own effects. What you choose here is saved in its memory.") : @tr("The keyboard keeps this lighting in its own memory, even on another computer.")) : LogitechEditor.card.alone ? @tr("Rigsapp restores this lighting every time the device turns on. “As before” brings back its own lighting.") : LogitechEditor.card.driven ? @tr("This lighting stays while Rigsapp is running. “As before” gives a static rainbow if you changed something else here, otherwise its own lighting.") : @tr("This lighting stays while Rigsapp is running. “As before” gives the device its own lights back.");
     }
 }
 
@@ -1370,7 +1714,6 @@ component JobPanel inherits VerticalLayout {
     changed about => {
         root.part = root.part-of(root.card.job, root.card.action);
     }
-    property <color> hue: LogitechText.job-hue(root.card.job, root.card.action);
     property <bool> clicks: root.own-kind || (!root.card.clicks-only && !root.card.keeps && !root.card.single-keys);
     property <bool> itself: root.told || root.own-kind;
     property <bool> free: !root.card.clicks-only;
@@ -1398,78 +1741,64 @@ component JobPanel inherits VerticalLayout {
     alignment: start;
     spacing: 16px;
     HorizontalLayout {
-        spacing: 14px;
-        Rectangle {
-            width: 60px;
-            height: 60px;
-            border-radius: Theme.radius;
-            background: root.hue.with-alpha(0.14);
-            Glyph {
-                name: LogitechText.job-icon(root.card.job, root.card.action);
-                hue: root.hue;
-                side: 32px;
-            }
-        }
-        VerticalLayout {
-            alignment: center;
+        height: 30px;
+        spacing: 12px;
+        Text {
+            text: root.card.of-key ? @tr("Key {}", LogitechEditor.board.key-name) : LogitechText.control(root.card.control);
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
             horizontal-stretch: 1;
-            spacing: 2px;
-            Text {
-                text: LogitechText.job(root.card.job, root.card.action);
-                font-size: Theme.title-size;
-                font-weight: 600;
-                color: Theme.text;
-                overflow: elide;
-            }
-            HorizontalLayout {
-                spacing: 12px;
-                Text {
-                    text: root.card.of-key ? LogitechEditor.board.key-name : LogitechText.control(root.card.control);
-                    color: Theme.text-label;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                }
-                if root.card.job != "own": LinkButton {
-                    text: @tr("As before");
-                    tight: true;
-                    clicked => {
-                        LogitechEditor.set-job("own");
-                    }
-                }
+        }
+        if root.card.job != "own": LinkButton {
+            text: @tr("As before");
+            icon: "arrow-counter-clockwise";
+            clicked => {
+                LogitechEditor.set-job("own");
             }
         }
     }
-    if root.wheel || root.card.gestures: Words {
-        for way in root.ways: Word {
-            text: LogitechText.way(way, root.wheel);
-            chosen: root.card.way == way;
-            clicked => {
-                LogitechEditor.choose-way(way);
-            }
+    if root.wheel: Segments {
+        even: true;
+        label: @tr("gesture" => "When");
+        options: [LogitechText.way("left", true), LogitechText.way("right", true)];
+        current: root.card.way == "left" ? 0 : 1;
+        chosen(index) => { LogitechEditor.choose-way(root.ways[index]); }
+    }
+    if !root.wheel && root.card.gestures: SettingRow {
+        text: @tr("gesture" => "When");
+        Selector {
+            width: 200px;
+            label: @tr("gesture" => "When");
+            options: [LogitechText.way("press", false), LogitechText.way("up", false), LogitechText.way("down", false), LogitechText.way("left", false), LogitechText.way("right", false)];
+            current: root.card.way == "press" ? 0 : root.card.way == "up" ? 1 : root.card.way == "down" ? 2 : root.card.way == "left" ? 3 : 4;
+            chosen(index) => { LogitechEditor.choose-way(root.ways[index]); }
         }
     }
     kinds := Rectangle {
-        property <int> columns: root.before(8) < 4 ? root.before(8) : 4;
-        property <length> cell: min(120px, (self.width - (self.columns - 1) * 8px) / self.columns);
-        height: ceil(root.before(8) / self.columns) * 82px - 8px;
+        property <int> columns: self.width >= 500px ? 4 : 3;
+        property <length> cell: (self.width - (self.columns - 1) * 8px) / self.columns;
+        height: ceil(root.before(8) / self.columns) * 77px - 8px;
         for kind[index] in [
-            { part: 4, icon: "mouse", name: @tr("Click"), hue: Theme.kind-click },
-            { part: 0, icon: "keyboard", name: @tr("Key"), hue: Theme.kind-key },
-            { part: 3, icon: "music-notes", name: @tr("Music"), hue: Theme.kind-media },
-            { part: 5, icon: "sliders-horizontal", name: Kinds.name(root.card.kind), hue: Theme.kind-device },
-            { part: 1, icon: "command", name: @tr("Shortcut"), hue: Theme.kind-key },
-            { part: 2, icon: "windows-logo", name: "Windows", hue: Theme.kind-web },
-            { part: 6, icon: "app-window", name: @tr("Program"), hue: Theme.kind-pc },
-            { part: 7, icon: "prohibit", name: @tr("Nothing"), hue: Theme.kind-none },
-        ]: PictureTile {
+            { part: 4, icon: "mouse", name: @tr("Click") },
+            { part: 0, icon: "keyboard", name: @tr("Key") },
+            { part: 3, icon: "music-notes", name: @tr("Music") },
+            { part: 5, icon: "sliders-horizontal", name: Kinds.name(root.card.kind) },
+            { part: 1, icon: "lightning", name: @tr("Shortcut") },
+            { part: 2, icon: "windows-logo", name: "Windows" },
+            { part: 6, icon: "squares-four", name: @tr("Program") },
+            { part: 7, icon: "prohibit", name: @tr("Nothing") },
+        ]: ActionKind {
             property <int> place: root.before(index);
             visible: root.there(kind.part);
             x: mod(self.place, kinds.columns) * (kinds.cell + 8px);
-            y: floor(self.place / kinds.columns) * 82px;
+            y: floor(self.place / kinds.columns) * 77px;
             width: kinds.cell;
+            height: 69px;
             icon: kind.icon;
             text: kind.name;
-            hue: kind.hue;
             chosen: root.part == kind.part;
             clicked => {
                 root.part = kind.part;
@@ -1541,19 +1870,19 @@ component JobPanel inherits VerticalLayout {
             text: root.card.of-key ? @tr("This key is off.") : @tr("This button is off.");
         }
         if root.card.clicks-only: Hint {
-            text: @tr("On this mouse, RigsApp can only give a button a click or a change of speed.");
+            text: @tr("On this mouse, Rigsapp can only give a button a click or a change of speed.");
         }
     }
 }
 
 // Which set of jobs the page shows: M1, M2 or M3, or alone and with another key held.
-component KeySets inherits HorizontalLayout {
+component KeySets inherits VerticalLayout {
     property <LogitechCard> card: LogitechEditor.card;
     property <[string]> three: ["M1", "M2", "M3"];
-    property <[string]> two: [@tr("Pressed on its own"), root.card.keeps ? @tr("With Fn held") : @tr("With Hypershift held")];
+    property <[string]> two: [@tr("Normal press"), root.card.keeps ? @tr("With Fn") : @tr("With Hypershift")];
 
-    alignment: start;
     Segments {
+        even: true;
         label: @tr("Buttons and keys");
         options: root.card.key-sets > 2 || (!root.card.alone && !root.card.keeps) ? root.three : root.two;
         current: root.card.key-set - 1;
@@ -1563,125 +1892,108 @@ component KeySets inherits HorizontalLayout {
     }
 }
 
-// The keyboard drawn to set its keys, and those chosen.
-component Board inherits VerticalLayout {
-    in property <string> whole;
+// Under the keyboard: the keys chosen, and how deep they act.
+component DepthUnder inherits VerticalLayout {
     property <DeviceKeysCard> board: LogitechEditor.board;
 
-    spacing: 16px;
-    KeyMap {
-        keys: LogitechEditor.board-keys;
-        columns: root.board.width;
-        rows: root.board.height;
-        click-at(x, y, adding) => {
-            LogitechEditor.board-click-at(x, y, adding);
-        }
-        select-area(x0, y0, x1, y1, adding) => {
-            LogitechEditor.board-select-area(x0, y0, x1, y1, adding);
-        }
-        toggle-key(key) => {
-            LogitechEditor.board-toggle-key(key);
-        }
-    }
+    spacing: 10px;
     KeysLine {
         count: root.board.chosen;
         name: root.board.key-name;
-        whole: root.whole;
+        whole: @tr("The whole keyboard");
         all: root.board.all-chosen;
         groups: LogitechEditor.board-groups;
         toggle(group) => {
             LogitechEditor.board-toggle-group(group);
         }
     }
-}
-
-// How deep the keys act, and how soon they act again.
-component Depths inherits VerticalLayout {
-    in property <bool> wide;
-    property <DeviceKeysCard> board: LogitechEditor.board;
-
-    spacing: 20px;
     if root.board.chosen > 1 && root.board.mixed: Hint {
         text: @tr("These keys don’t all share the same settings. A change applies to all of them.");
     }
     HorizontalLayout {
-        spacing: 24px;
+        spacing: 20px;
         KeyTravel {
-            press: press.shown / 10;
+            horizontal-stretch: 1;
+            press: root.board.press / 10;
+            rapid: root.board.rapid / 10;
             name: root.board.chosen == 1 ? root.board.key-name : "";
         }
         VerticalLayout {
-            horizontal-stretch: 1;
+            width: 204px;
             alignment: start;
-            spacing: 6px;
             Text {
-                text: @tr("The key responds after");
-                color: Theme.text-label;
-            }
-            Text {
-                text: SetupEditor.depth(press.shown / 10);
-                font-size: Theme.big-size;
+                text: @tr("Ready-made settings");
+                font-size: 14.5px;
                 font-weight: 600;
-                color: SetupEditor.depth-hue(press.shown / 10);
+                color: Theme.text;
             }
-            press := Slider {
-                colours: Theme.depth;
-                coloured: true;
-                minimum: 1;
-                maximum: root.board.travel;
-                step: 1;
-                default-value: 20;
-                value: root.board.press;
-                label: @tr("The key responds after");
-                value-text: SetupEditor.depth(self.shown / 10);
-                changed(depth) => {
-                    LogitechEditor.set-depth(round(depth), root.board.rapid);
-                }
-            }
-            HorizontalLayout {
-                alignment: space-between;
-                Text {
-                    text: @tr("Barely touched");
-                    font-size: Theme.small-size;
-                    color: Theme.text-label;
-                }
-                Text {
-                    text: @tr("Pressed all the way");
-                    font-size: Theme.small-size;
-                    color: Theme.text-label;
+            Rectangle { height: 6px; }
+            for feel in [
+                { icon: "lightning", title: @tr("For gaming"), detail: @tr("Responds to the lightest touch"), press: 4, rapid: 2 },
+                { icon: "sliders-horizontal", title: @tr("Balanced"), detail: @tr("Like an ordinary keyboard"), press: 12, rapid: 0 },
+                { icon: "keyboard", title: @tr("For typing"), detail: @tr("Avoids typing mistakes"), press: 20, rapid: 0 },
+            ]: Feel {
+                icon: feel.icon;
+                text: feel.title;
+                detail: feel.detail;
+                chosen: !root.board.mixed && root.board.press == feel.press && root.board.rapid == feel.rapid;
+                enabled: root.board.travel >= feel.press;
+                clicked => {
+                    LogitechEditor.set-depth(feel.press, feel.rapid);
                 }
             }
         }
     }
-    VerticalLayout {
-        spacing: 12px;
-        SwitchRow {
-            text: @tr("Quick release");
-            detail: @tr("The key releases as soon as you lift your finger a little (Rapid Trigger).");
-            checked: root.board.rapid > 0;
-            toggled(on) => {
-                LogitechEditor.set-depth(root.board.press, on ? 2 : 0);
-            }
+}
+
+// Beside it: how deep the keys act, and how soon they act again.
+component DepthAside inherits VerticalLayout {
+    property <DeviceKeysCard> board: LogitechEditor.board;
+
+    alignment: start;
+    SliderLine {
+        icon: "arrow-fat-down"; // icon
+        text: @tr("Responds at");
+        minimum: 1;
+        maximum: root.board.travel;
+        default-value: 20;
+        value: root.board.press;
+        value-text: SetupEditor.depth(self.shown / 10);
+        changed(depth) => {
+            LogitechEditor.set-depth(round(depth), root.board.rapid);
         }
-        if root.board.rapid > 0: SliderLine {
-            text: @tr("Release and press again after");
-            minimum: 1;
-            maximum: 10;
-            default-value: 2;
-            value: root.board.rapid;
-            value-text: SetupEditor.depth(self.shown / 10);
-            changed(depth) => {
-                LogitechEditor.set-depth(root.board.press, round(depth));
-            }
+    }
+    SwitchRow {
+        icon: "lightning"; // icon
+        text: @tr("Quick release");
+        detail: @tr("The key releases as soon as you lift your finger a little (Rapid Trigger).");
+        checked: root.board.rapid > 0;
+        toggled(on) => {
+            LogitechEditor.set-depth(root.board.press, on ? 2 : 0);
         }
-        HorizontalLayout {
-            alignment: start;
-            LinkButton {
-                text: LogitechEditor.card.keeps ? @tr("Give every key the profile’s main depth") : @tr("Give every key its own depth back");
-                tight: true;
-                clicked => {
-                    LogitechEditor.own-depths();
-                }
+    }
+    if root.board.rapid > 0: SliderLine {
+        icon: "arrow-fat-up"; // icon
+        text: @tr("Releases after");
+        minimum: 1;
+        maximum: 10;
+        default-value: 2;
+        value: root.board.rapid;
+        value-text: SetupEditor.depth(self.shown / 10);
+        changed(depth) => {
+            LogitechEditor.set-depth(root.board.press, round(depth));
+        }
+    }
+    HorizontalLayout {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        alignment: start;
+        LinkButton {
+            text: @tr("depth" => "As before");
+            label: LogitechEditor.card.keeps ? @tr("Give every key the profile’s main depth") : @tr("Give every key its own depth back");
+            icon: "arrow-counter-clockwise";
+            clicked => {
+                LogitechEditor.own-depths();
             }
         }
     }
@@ -1691,7 +2003,7 @@ component Depths inherits VerticalLayout {
 component ButtonNotes inherits Hint {
     property <LogitechCard> card: LogitechEditor.card;
 
-    text: (root.card.keeps && root.card.guessed ? @tr("Saved in its own memory, even on another computer.") : root.card.keeps && root.card.kind == "keyboard" ? @tr("The keyboard saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change.") : root.card.keeps ? @tr("The mouse saves this in its own memory, so it works on any computer. RigsApp keeps a copy on this PC before your first change.") : root.card.alone ? @tr("The device does this on its own. RigsApp restores your choices every time it turns on.") : @tr("Your choices work as long as RigsApp is running, even with its window closed.")) + (!root.card.alone && !root.card.keeps && root.card.key-sets > 0 ? " " + @tr("Once one G key has a job, the others do nothing until you give them one too.") : "") + (root.card.keeps && root.card.of-key ? " " + @tr("What a key does is saved in the keyboard, for Windows only. Nothing changes on a Mac.") : "");
+    text: (root.card.keeps && root.card.guessed ? @tr("Saved in its own memory, even on another computer.") : root.card.keeps && root.card.kind == "keyboard" ? @tr("The keyboard saves this in its own memory, so it works on any computer. Rigsapp keeps a copy on this PC before your first change.") : root.card.keeps ? @tr("The mouse saves this in its own memory, so it works on any computer. Rigsapp keeps a copy on this PC before your first change.") : root.card.alone ? @tr("The device does this on its own. Rigsapp restores your choices every time it turns on.") : @tr("Your choices work as long as Rigsapp is running, even with its window closed.")) + (!root.card.alone && !root.card.keeps && root.card.key-sets > 0 ? " " + @tr("Once one G key has a job, the others do nothing until you give them one too.") : "") + (root.card.keeps && root.card.of-key ? " " + @tr("What a key does is saved in the keyboard, for Windows only. Nothing changes on a Mac.") : "");
 }
 
 // A mouse drawn large, a line from each button to its name and what else it does.
@@ -1709,25 +2021,23 @@ component MouseButtons inherits VerticalLayout {
         unplaced: root.card.unplaced;
         drawn: Drawings.of(root.card.drawing);
         selected: root.card.control;
-        widest: 236px;
+        widest: 205px;
         title-of(row) => {
             return LogitechText.control(row.control);
         }
         detail-of(row) => {
-            return row.job == "own" ? "" : LogitechText.does(row.job, row.action, row.moves);
+            return LogitechText.does(row.job, row.action, row.moves);
         }
         detailed(row) => {
-            return true;
+            return row.job != "own";
         }
         hue-of(row) => {
-            return LogitechText.job-hue(row.job, row.action);
+            return Theme.tint;
         }
-        // A second click leaves the button.
         picked(row) => {
-            LogitechEditor.choose-control(row.control == root.card.control ? -1 : row.control);
+            LogitechEditor.choose-control(row.control);
         }
     }
-    if root.card.key-sets > 1: KeySets { }
 }
 
 // The buttons without a drawing to show them on, in a list.
@@ -1742,84 +2052,35 @@ component ControlList inherits VerticalLayout {
     }
 }
 
-component NothingChosen inherits VerticalLayout {
-    in property <bool> key;
-    spacing: 6px;
-    alignment: start;
-    Text {
-        text: root.key ? @tr("Choose a key") : @tr("Choose a button");
-        font-size: Theme.title-size;
-        font-weight: 600;
-        color: Theme.text;
-    }
-    Hint {
-        text: root.key ? @tr("Click a key on the drawing to change what it does.") : @tr("Click it on the drawing, or click its name, to see what it can do.");
-    }
-}
-
-// What the buttons of a mouse do, or the keys and dials of a keyboard.
-component ButtonsPart inherits VerticalLayout {
-    in property <bool> wide;
-    in property <length> room;
+// Under a keyboard, or beside a device: what the chosen key or button does.
+component JobPart inherits VerticalLayout {
     property <LogitechCard> card: LogitechEditor.card;
     property <DeviceKeysCard> board: LogitechEditor.board;
-    property <bool> mapped: root.card.top-rows > 0;
-    property <bool> listed: LogitechEditor.controls.length > 0;
 
-    spacing: 24px;
-    if root.mapped && root.wide: HorizontalLayout {
-        spacing: 32px;
-        MouseButtons {
-            width: root.room - 352px;
+    spacing: 12px;
+    alignment: start;
+    if root.card.key-sets > 1: KeySets { }
+    if root.card.key-sets > 1: Rule { }
+    if root.card.control >= 0: JobPanel { }
+    if root.card.control < 0: VerticalLayout {
+        spacing: 4px;
+        Text {
+            text: root.board.changes ? @tr("Choose a key") : @tr("Choose a button");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
         }
-        VerticalLayout {
-            width: 320px;
-            alignment: start;
-            if root.card.control >= 0: JobPanel { }
-            if root.card.control < 0: NothingChosen { }
-        }
-    }
-    if root.mapped && !root.wide: MouseButtons { }
-    if root.mapped && !root.wide && root.card.control >= 0: JobPanel { }
-    if !root.mapped && root.board.changes: Board {
-        whole: @tr("No key chosen");
-    }
-    if !root.mapped && root.card.key-sets > 1: KeySets { }
-    if !root.mapped && root.board.changes && root.board.chosen > 0 && !root.card.of-key && root.card.control < 0: Hint {
-        text: root.board.chosen == 1 ? @tr("This key can’t be changed here.") : @tr("Select a single key to change what it does.");
-    }
-    if !root.mapped && root.listed && root.wide: HorizontalLayout {
-        spacing: 40px;
-        ControlList {
-            width: 340px;
-        }
-        VerticalLayout {
-            width: root.room - 380px;
-            alignment: start;
-            if root.card.control >= 0: JobPanel { }
-            if root.card.control < 0: Hint {
-                text: root.board.changes ? @tr("Choose a key or a button to change what it does.") : @tr("Choose a button to change what it does.");
-            }
+        Hint {
+            text: root.board.chosen == 1 ? @tr("This key can’t be changed here.") : root.board.chosen > 1 ? @tr("Select a single key to change what it does.") : root.board.changes ? @tr("Click a key on the drawing to change what it does.") : @tr("Choose a button to change what it does.");
         }
     }
-    if !root.mapped && root.listed && !root.wide: ControlList { }
-    if !root.mapped && !(root.listed && root.wide) && root.card.control >= 0: HorizontalLayout {
-        alignment: start;
-        JobPanel {
-            width: min(root.room, 720px);
-        }
-    }
-    if LibraryEditor.open: Rule { }
-    if LibraryEditor.open: LibraryPanel {
-        wide: root.wide;
-    }
-    if root.listed || root.board.changes: ButtonNotes { }
 }
 
 // The settings of a section; the rarer ones folded under them.
 export component SectionRows inherits VerticalLayout {
     in property <int> place;
     in property <length> room;
+    in property <bool> staged;
     property <bool> open;
     // The usual effects show above; these are all those of the maker.
     property <bool> effects: LogitechEditor.rest[root.place].length == 1 && LogitechEditor.rest[root.place][0].family == "light-effect";
@@ -1829,41 +2090,188 @@ export component SectionRows inherits VerticalLayout {
     SettingList {
         rows: LogitechEditor.sections[root.place];
         room: root.room;
+        staged: root.staged;
     }
-    if LogitechEditor.rest[root.place].length > 0: Folder {
-        icon: "sliders-horizontal";
-        hue: Theme.kind-pc;
-        title: root.effects ? @tr("All its effects") : @tr("Other settings");
-        state: root.effects ? @tr("{} effects", LogitechEditor.rest[root.place][0].values.length) : LogitechEditor.rest[root.place].length;
-        open: root.open;
-        fold => {
-            root.open = !root.open;
+    if LogitechEditor.rest[root.place].length > 0: HorizontalLayout {
+        alignment: start;
+        SecondaryButton {
+            text: root.open ? @tr("Fewer settings") : root.effects ? @tr("All its effects") : @tr("More settings");
+            icon: "sliders-horizontal"; // icon
+            clicked => {
+                root.open = !root.open;
+            }
         }
-        if root.open: SettingList {
-            rows: LogitechEditor.rest[root.place];
-            room: root.room;
+    }
+    if root.open: SettingList {
+        rows: LogitechEditor.rest[root.place];
+        room: root.room;
+    }
+}
+
+// The headset's own equalizer: its bands, as a curve.
+component Equalizer inherits VerticalLayout {
+    property <[DeviceSettingRow]> rows: LogitechEditor.equalizer;
+    property <length> tall: 200px;
+    property <length> gutter: 40px;
+    property <length> column: (self.width - self.gutter) / max(1, self.rows.length);
+    // The path is asked in whole units: no decimal comma in it.
+    property <int> across: max(1, floor((self.width - self.gutter) / 1px));
+
+    spacing: 8px;
+    HorizontalLayout {
+        height: 30px;
+        Text {
+            text: @tr("Equalizer, saved in the headset");
+            font-size: Theme.heading-size;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        LinkButton {
+            text: @tr("Back to flat");
+            icon: "arrow-counter-clockwise";
+            clicked => { LogitechEditor.flatten(); }
+        }
+    }
+    Rectangle {
+        height: root.tall + 44px;
+        for part in [0, 1, 2, 3, 4]: Rectangle {
+            x: 0px;
+            y: 20px + root.tall * part / 4;
+            height: 1px;
+            background: transparent;
+            Rectangle {
+                x: root.gutter;
+                width: parent.width - root.gutter;
+                height: 1px;
+                background: Theme.line;
+            }
+            if mod(part, 2) == 0 && root.rows.length > 0: Text {
+                x: 0px;
+                y: -9px;
+                width: root.gutter - 8px;
+                height: 18px;
+                text: HeadsetSound.decibels(root.rows[0].maximum - (root.rows[0].maximum - root.rows[0].minimum) * part / 4);
+                font-size: Theme.small-size;
+                color: Theme.text-label;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
+        }
+        for filled in [true, false]: Path {
+            x: root.gutter;
+            y: 20px;
+            width: root.across * 1px;
+            height: root.tall;
+            viewbox-width: root.across;
+            viewbox-height: root.tall / 1px;
+            commands: LogitechEditor.curve(root.rows, root.across, root.tall / 1px, filled);
+            fill: filled ? Theme.tint.with-alpha(0.07) : transparent;
+            stroke: filled ? transparent : Theme.tint;
+            stroke-width: filled ? 0px : 2.4px;
+            stroke-line-join: round;
+        }
+        for row[index] in root.rows: Band {
+            x: root.gutter + index * root.column;
+            width: root.column;
+            height: root.tall + 44px;
+            tall: root.tall;
+            index: index;
+            gain: row.value;
+            least: row.minimum;
+            most: row.maximum;
+            level: LogitechText.number(row, row.value);
+            hertz: LogitechText.band(row);
+            enabled: true;
+            set(value) => { LogitechEditor.set(row.from, row.setting, value); }
         }
     }
 }
 
-component Equalizer inherits VerticalLayout {
-    in property <length> room;
-    // Alone in its section, it is what the user came for.
-    property <bool> open: Places.count(Places.sound) == 0;
+// How far the pointer goes, from a slow hand to a fast one: the user pulls the points.
+component SpeedCurve inherits VerticalLayout {
+    property <[DeviceSettingRow]> rows: LogitechEditor.speed-curve;
+    property <bool> on: LogitechEditor.speed-kind.length > 0 && LogitechEditor.speed-kind[0].value == 4;
+    property <length> tall: 130px;
+    property <length> column: self.width / max(1, self.rows.length);
+    property <int> across: max(1, floor(self.width / 1px));
+    property <duration> turn;
 
-    Folder {
-        icon: "wave-sine";
-        hue: Theme.kind-media;
-        title: @tr("Equalizer, saved in the headset");
-        state: @tr("{} bands", LogitechEditor.equalizer.length);
-        open: root.open;
-        fold => {
-            root.open = !root.open;
+    spacing: 6px;
+    for kind in LogitechEditor.speed-kind: ListedChoice { item: kind; }
+    if root.rows.length > 0: Hint {
+        text: root.on ? @tr("Your curve: pull the points to change it.") : @tr("Choose “My own curve” to draw it yourself.");
+    }
+    if root.rows.length > 0: Rectangle {
+        height: root.tall + 48px;
+        opacity: root.on ? 1 : 0.4;
+        animate opacity { duration: Motion.awake ? 220ms : 0ms; }
+        Rectangle {
+            x: 0px;
+            y: 20px;
+            width: 1px;
+            height: root.tall;
+            background: Theme.line;
         }
-        if root.open: SettingList {
-            rows: LogitechEditor.equalizer;
-            room: root.room;
+        Rectangle {
+            x: 0px;
+            y: 20px + root.tall;
+            height: 1px;
+            background: Theme.line;
         }
+        Path {
+            x: 0px;
+            y: 20px;
+            width: root.across * 1px;
+            height: root.tall;
+            viewbox-width: root.across;
+            viewbox-height: root.tall / 1px;
+            commands: LogitechEditor.curve(root.rows, root.across, root.tall / 1px, false);
+            stroke: Theme.tint;
+            stroke-width: 3px;
+            stroke-line-join: round;
+        }
+        // The hand, slow then fast, and where it is on the curve.
+        if root.on: Rectangle {
+            property <float> along: 0.5 - 0.5 * cos(mod(root.turn / 4833ms, 1) * 360deg);
+            x: self.along * parent.width - 4.5px;
+            y: 20px + root.tall * LogitechEditor.curve-at(root.rows, self.along) - 4.5px;
+            width: 9px;
+            height: 9px;
+            border-radius: 4.5px;
+            background: Theme.text;
+        }
+        for row[index] in root.rows: Band {
+            x: index * root.column;
+            width: root.column;
+            height: root.tall + 44px;
+            tall: root.tall;
+            index: index;
+            filled: false;
+            gain: row.value;
+            least: row.minimum;
+            most: row.maximum;
+            level: LogitechText.number(row, row.value);
+            step: row.step;
+            name: LogitechText.setting(row);
+            enabled: root.on;
+            set(value) => { LogitechEditor.set(row.from, row.setting, round(value / max(1, row.step)) * max(1, row.step)); }
+        }
+        for side in 2: Text {
+            y: 24px + root.tall;
+            width: 100%;
+            text: side == 0 ? @tr("slow hand") : @tr("fast hand");
+            font-size: Theme.small-size;
+            color: Theme.text-label;
+            horizontal-alignment: side == 0 ? left : right;
+        }
+    }
+    Timer {
+        interval: 33ms;
+        running: root.on && Motion.awake;
+        triggered => { root.turn += 33ms; }
     }
 }
 
@@ -1886,9 +2294,7 @@ export component LogitechPage inherits VerticalLayout {
     property <LogitechCard> card: LogitechEditor.card;
     property <DeviceKeysCard> board: LogitechEditor.board;
     property <DeviceLightCard> light: LogitechEditor.light;
-    // `page-width` leaves 16 px that this page fills, like its first line.
-    property <length> room: root.page-width + 16px;
-    property <bool> wide: root.page-width >= 700px;
+    property <bool> wide: root.page-width >= Stage.wide;
     property <bool> keyboard: root.card.kind == "keyboard";
     property <bool> headset: root.card.kind == "headset";
     // Only read (`can_change` in rigsapp-hid): the service refuses every change.
@@ -1903,47 +2309,107 @@ export component LogitechPage inherits VerticalLayout {
         { id: 0, icon: root.keyboard ? "keyboard" : root.headset ? "hand-tap" : "cursor-click", hue: root.keyboard ? Theme.kind-key : root.headset ? Theme.kind-media : Theme.kind-click, there: root.jobs > 0 || Places.count(0) > 0, name: root.keyboard ? @tr("Keys") : root.headset ? @tr("Touch controls") : @tr("Buttons"), value: root.jobs == 0 ? Places.number(0) : root.card.changed == 0 ? @tr("No changes") : root.card.changed == 1 ? @tr("1 change") : @tr("{} changes", root.card.changed) },
         { id: 1, icon: "hand-tap", hue: Theme.kind-device, there: root.board.travel > 0 || Places.count(1) > 0, name: @tr("Response"), value: root.board.travel == 0 ? Places.value(1) : root.card.depth == 0 ? @tr("Varies by key") : SetupEditor.depth(root.card.depth / 10) },
         { id: 2, icon: "gauge", hue: Theme.kind-device, there: Places.count(2) > 0, name: @tr("Sensitivity"), value: Places.value(2) },
-        { id: 3, icon: "mouse", hue: Theme.kind-key, there: Places.count(3) > 0, name: @tr("Clicks and wheel"), value: Places.value(3) },
-        { id: 4, icon: "speaker-high", hue: Theme.kind-web, there: Places.count(4) + LogitechEditor.equalizer.length > 0 || root.around, name: @tr("Sound"), value: Places.count(4) > 0 ? Places.value(4) : LogitechEditor.equalizer.length > 0 ? @tr("Equalizer") : @tr("Surround sound") },
-        { id: 5, icon: "microphone", hue: Theme.kind-click, there: Places.count(5) > 0 || root.heard, name: @tr("Microphone"), value: Places.value(5) },
+        { id: 3, icon: "mouse", hue: Theme.kind-key, there: Places.count(3) > 0 || root.card.kind == "mouse", name: @tr("Wheel and clicks"), value: Places.value(3) },
+        { id: 4, icon: "speaker-high", hue: Theme.kind-web, there: Places.count(4) + LogitechEditor.equalizer.length > 0, name: @tr("Sound"), value: Places.count(4) > 0 ? Places.value(4) : @tr("Equalizer") },
+        { id: 5, icon: "microphone", hue: Theme.kind-click, there: Places.count(5) > 0 || root.heard, name: @tr("My voice"), value: Places.value(5) },
         { id: 6, icon: "palette", hue: Theme.kind-media, there: root.light.present || Places.count(6) > 0, name: @tr("Lighting"), value: root.light.present ? LogitechText.light-name(root.light.effect) : Places.value(6) },
         { id: 7, icon: "battery-high", hue: Theme.kind-key, there: root.battery-known || Places.count(7) > 0, name: @tr("Battery"), value: root.battery-known ? @tr("{}%", BatteryEditor.story.percent) : Places.value(7) },
-        { id: 8, icon: "sliders-horizontal", hue: Theme.kind-pc, there: Places.count(8) > 0, name: @tr("Device"), value: Places.value(8) },
+        { id: 8, icon: "sliders-horizontal", hue: Theme.kind-pc, there: Places.count(8) > 0, name: root.station ? @tr("Base station") : @tr("Device"), value: Places.value(8) },
         { id: 9, icon: "windows-logo", hue: Theme.kind-web, there: root.keyboard || root.card.kind == "mouse", name: "Windows", value: root.keyboard ? @tr("Repeat and driver") : @tr("Pointer and driver") },
         // Played by the PC, for a headset that has none of its own. Last: a section is found by its
         // place here.
         { id: 10, icon: "faders", hue: Theme.kind-media, there: root.headset && !LogitechEditor.own-equalizer && (HeadsetSound.card.found || HeadsetSound.card.on), name: @tr("Equalizer"), value: HeadsetSound.state },
+        { id: 11, icon: "headphones", hue: Theme.kind-web, there: root.around, name: @tr("Around me"), value: HeadsetSound.card.surround > 0 ? @tr("On") : @tr("Off") },
+        // (A controller has the next ones.)
+        { id: 12, there: false },
+        { id: 13, there: false },
+        { id: 14, icon: "waves", hue: Theme.kind-web, there: Places.count(14) > 0, name: @tr("Noise around"), value: Places.value(14) },
     ];
+    // Its base has settings of its own.
+    property <bool> station: root.card.station;
     // A keyboard's are in the order of the keyboard page (keyboard.slint).
-    property <[SectionTab]> ordered: root.keyboard ? [root.tabs[6], root.tabs[1], root.tabs[0], root.tabs[2], root.tabs[3], root.tabs[4], root.tabs[5], root.tabs[7], root.tabs[8], root.tabs[9]] : root.tabs;
-    property <int> first: root.keyboard && root.tabs[6].there ? 6 : root.keyboard && root.tabs[1].there ? 1 : root.tabs[0].there ? 0 : root.tabs[1].there ? 1 : root.tabs[2].there ? 2 : root.tabs[3].there ? 3 : root.tabs[4].there ? 4 : root.tabs[5].there ? 5 : root.tabs[6].there ? 6 : root.tabs[7].there ? 7 : root.tabs[8].there ? 8 : root.tabs[10].there ? 10 : 9;
+    property <[SectionTab]> ordered: root.keyboard ? [root.tabs[6], root.tabs[1], root.tabs[0], root.tabs[2], root.tabs[3], root.tabs[4], root.tabs[5], root.tabs[7], root.tabs[8], root.tabs[9]] : root.headset ? [root.tabs[4], root.tabs[10], root.tabs[11], root.tabs[5], root.tabs[0], root.tabs[6], root.tabs[7], root.tabs[14], root.tabs[8]] : root.tabs;
+    property <int> first: root.keyboard && root.tabs[6].there ? 6 : root.keyboard && root.tabs[1].there ? 1 : root.headset && root.tabs[4].there ? 4 : root.headset && root.tabs[10].there ? 10 : root.tabs[0].there ? 0 : root.tabs[1].there ? 1 : root.tabs[2].there ? 2 : root.tabs[3].there ? 3 : root.tabs[4].there ? 4 : root.tabs[5].there ? 5 : root.tabs[6].there ? 6 : root.tabs[7].there ? 7 : root.tabs[8].there ? 8 : root.tabs[10].there ? 10 : root.tabs[11].there ? 11 : root.tabs[14].there ? 14 : 9;
     // Without a section for Windows, its driver goes under the last of them; alone, on the page.
     property <int> last: root.tabs[9].there ? -1 : root.tabs[8].there ? 8 : root.tabs[7].there ? 7 : root.tabs[6].there ? 6 : root.tabs[5].there ? 5 : root.tabs[4].there ? 4 : root.tabs[3].there ? 3 : root.tabs[2].there ? 2 : root.tabs[1].there ? 1 : root.tabs[0].there ? 0 : -1;
     // The one open, if this device has it.
     property <int> open: Sections.open >= 0 && root.tabs[Sections.open].there ? Sections.open : root.first;
-    // Settings alone have the device drawn beside them.
-    property <bool> pictured: root.open >= 2 && root.open != 9 && !(root.open == 6 && root.light.present && root.light.keys) && !root.keyboard;
-    property <length> column: root.pictured && root.wide ? root.room * 0.62 - 40px : min(root.room, 720px);
+    // Its keys are large, and its lights under it.
+    property <bool> broad: root.keyboard && root.open == 6 && root.light.present;
+    // The keyboard is wide: what is beside it has less room.
+    property <length> column: !root.wide || root.broad ? root.page-width : root.keyboard ? Stage.aside : Stage.column(root.page-width);
+    property <bool> mapped: root.open == 0 && root.card.top-rows > 0;
+    // The speed shows beside the mouse that has one.
+    property <int> speed: root.open == 2 && LogitechEditor.sections[2].length > 0 && LogitechEditor.sections[2][0].family == "dpi" ? LogitechEditor.sections[2][0].value : 0;
+    property <bool> reach: root.wide && root.speed > 0 && root.drawn.units > 0;
+    property <DrawnModel> drawn: Drawings.of(root.card.drawing);
+    property <bool> told;
+    property <bool> mapping: root.open == 0;
+    property <int> own-rows: root.open == 9 ? 0 : Places.count(root.open);
 
-    spacing: Theme.page-gap;
-    HorizontalLayout {
-        spacing: 16px;
-        PageTitle {
-            horizontal-stretch: 1;
-            title: Kinds.name(root.card.kind);
-            device: root.card.maker + " " + root.card.name;
-            detail: root.card.connected ? root.card.name : @tr("{}, asleep or out of range", root.card.name);
-            // No copy of what the device never told.
-            untried: root.locked ? "" : root.card.keeps && !root.card.guessed ? @tr("RigsApp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change.", root.card.name) : @tr("RigsApp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes.", root.card.name);
-        }
-        if root.card.connected && (root.card.kind == "mouse" || root.keyboard): VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            CheckButton { kind: root.keyboard ? "keyboard" : "mouse"; }
+    function follow() {
+        if (LogitechEditor.mapping != root.mapping) {
+            LogitechEditor.mapping = root.mapping;
+            LogitechEditor.capture(false);
         }
     }
+    init => { root.follow(); }
+    changed mapping => { root.follow(); }
+
+    spacing: Theme.page-gap;
+    if root.card.read: HorizontalLayout {
+        SectionBar {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            tabs: root.ordered;
+            current: root.open;
+            chosen(id) => {
+                LogitechEditor.capture(false);
+                Sections.open = id;
+            }
+        }
+        // On the same line as the sections.
+        Rectangle {
+            horizontal-stretch: 0;
+            width: tools.preferred-width;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.line;
+            }
+            tools := HorizontalLayout {
+                y: 0px;
+                height: 36px;
+                if root.card.connected && (root.card.kind == "mouse" || root.keyboard): HeadButton {
+                    text: root.page-width >= 900px ? @tr("Test") : "";
+                    label: root.keyboard ? @tr("Test this keyboard") : @tr("Test this mouse");
+                    hint: root.page-width >= 900px ? "" : self.label;
+                    icon: "check-circle"; // icon
+                    tinted: true;
+                    clicked => { Check.start(root.keyboard ? "keyboard" : "mouse"); }
+                }
+                LinkState {
+                    gear: root.gear;
+                    page: root.page;
+                    wide: root.page-width >= 900px;
+                }
+            }
+        }
+    }
+    if !root.card.connected && !root.card.read && root.card.name != "": AwayStage {
+        page-width: root.page-width;
+        page: root.page;
+        icon: "moon"; // icon
+        title: @tr("{} is asleep", root.card.name);
+        text: @tr("Move it, press a key or turn it on: its settings come back right away. It sleeps to spare its battery.");
+    }
+    if !root.card.connected && root.card.read: Text {
+        text: @tr("{}, asleep or out of range", root.card.name);
+        color: Theme.text-soft;
+        wrap: word-wrap;
+    }
     if root.locked: Text {
-        text: @tr("RigsApp only changes the {} with firmware 2.13 or later. Update it in Wootility, then come back here.", root.card.name);
+        text: @tr("Rigsapp only changes the {} with firmware 2.13 or later. Update it in Wootility, then come back here.", root.card.name);
         color: Theme.warning;
         wrap: word-wrap;
     }
@@ -1952,7 +2418,17 @@ export component LogitechPage inherits VerticalLayout {
         color: Theme.warning;
         wrap: word-wrap;
     }
-    if root.card.error != "": HorizontalLayout {
+    if root.card.error != "" && !root.card.read && root.card.connected: AwayStage {
+        page-width: root.page-width;
+        page: root.page;
+        icon: "warning"; // icon
+        title: @tr("{} isn’t responding", root.card.name);
+        text: Plain.say(root.card.error);
+        cause: root.card.error;
+        action: @tr("Try again");
+        acted => { LogitechEditor.retry(); }
+    }
+    if root.card.error != "" && root.card.read: HorizontalLayout {
         spacing: 20px;
         Problem {
             text: @tr("It couldn’t be read: {}", Plain.say(root.card.error));
@@ -1969,120 +2445,119 @@ export component LogitechPage inherits VerticalLayout {
             }
         }
     }
-    if root.card.error == "" && !root.card.read: Hint {
+    if root.card.error == "" && root.card.connected && !root.card.read: Hint {
         text: @tr("Reading the device…");
     }
-    if root.card.read: SectionBar {
-        tabs: root.ordered;
-        current: root.open;
-        chosen(id) => {
-            LogitechEditor.capture(false);
-            Sections.open = id;
-        }
-    }
-
-    if root.card.read && root.open == 0 && root.jobs > 0: ButtonsPart {
-        wide: root.wide;
-        room: root.room;
-    }
-    if root.card.read && root.open == 1 && root.board.travel > 0: Locked {
-        on: root.locked;
-        Board {
-            whole: @tr("The whole keyboard");
-        }
-    }
-    if root.card.read && root.open == 1 && root.board.travel > 0: Locked {
-        on: root.locked;
-        HorizontalLayout {
-            alignment: start;
-            Depths {
-                width: root.column;
-                wide: root.wide;
-            }
-        }
-    }
-    if root.card.read && root.open == 1 && root.board.travel == 0 && root.card.maker == "Wooting": Hint {
-        text: @tr("RigsApp can’t read the depth of this keyboard’s keys, so it leaves it as it is.");
-    }
     if root.card.read && root.open == 6: FollowsNote { device: LogitechEditor.key; }
-    if root.card.read && root.open == 6 && root.light.present && !(root.pictured && root.wide): Locked {
-        on: root.locked;
-        Lighting {
-            room: root.room;
+
+    if root.card.read: HorizontalLayout {
+        spacing: root.wide && !root.broad ? 28px : 0px;
+        if root.wide && root.mapped: VerticalLayout {
+            opacity: Motion.shown();
+            padding-top: 96px;
+            horizontal-stretch: 1;
+            MouseButtons { }
         }
-    }
-    if root.card.read && root.open != 9 && Places.count(root.open) + (root.open == 4 ? LogitechEditor.equalizer.length : 0) + (root.open == 6 && root.light.present && root.pictured && root.wide ? 1 : 0) + (root.open == 7 && root.battery-known ? 1 : 0) + ((root.open == 4 && root.around) || (root.open == 5 && root.heard) || root.open == 10 ? 1 : 0) > 0: Locked {
-        on: root.locked;
-        HorizontalLayout {
+        if root.reach: ReachStage {
+            opacity: Motion.shown();
+            dpi: root.speed;
+            drawn: root.drawn;
+        }
+        if root.wide && root.headset && !root.mapped: SoundStage {
+            gear: root.gear;
+            page: root.page;
+            loud: root.open == 4 || root.open == 10 ? Mixer.loudest : 0;
+            around: root.open == 11;
+            lit: HeadsetSound.card.surround > 0;
+            film: HeadsetSound.scene == 1;
+            comparing: root.open == 10 && HeadsetSound.card.on;
+            held => { HeadsetSound.set-on(false); }
+            let-go => { HeadsetSound.set-on(true); }
+        }
+        if root.wide && !root.headset && !root.keyboard && !root.mapped && !root.reach: DeviceStage {
+            gear: root.gear;
+            page: root.page;
+        }
+        if root.wide && root.keyboard && !root.broad: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
             alignment: start;
-            spacing: 40px;
-            if root.pictured && root.wide: VerticalLayout {
-                width: root.room * 0.38;
-                alignment: start;
-                Rectangle {
-                    height: 260px;
-                    for item in root.gear: Rectangle {
-                        if item.page == root.page: DevicePicture {
-                            x: (parent.width - self.width) / 2;
-                            width: min(parent.width, parent.height);
-                            height: parent.height;
-                            gear: item;
-                            widest: 260px;
-                        }
-                    }
-                }
+            spacing: 20px;
+            KeyStage {
+                faint: root.open != 1;
+                set: root.open <= 1;
+                choosable: root.open <= 1 && !root.locked;
             }
-            VerticalLayout {
-                width: root.column;
-                alignment: start;
-                if root.open == 6 && root.light.present && root.pictured && root.wide: VerticalLayout {
-                    padding-bottom: 16px;
-                    Lighting {
-                        room: root.column;
-                    }
+            Locked {
+                on: root.locked;
+                if root.open == 0 && root.jobs > 0: JobPart { opacity: Motion.shown(); }
+                if root.open == 1 && root.board.travel > 0: DepthUnder { opacity: Motion.shown(); }
+                if root.open == 9: RepeatUnder { opacity: Motion.shown(); }
+            }
+        }
+        VerticalLayout {
+            opacity: Motion.shown();
+            padding-top: root.broad ? 0px : 12px;
+            width: root.column;
+            alignment: start;
+            spacing: 12px;
+            if !root.wide && root.mapped: MouseButtons { }
+            if !root.wide && root.keyboard && !root.broad && root.open <= 1: KeyStage {
+                faint: root.open != 1;
+                set: root.open <= 1;
+                choosable: !root.locked;
+            }
+            Locked {
+                on: root.locked;
+                if root.open == 0 && !root.mapped && LogitechEditor.controls.length > 0: ControlList { opacity: Motion.shown(); }
+                if root.open == 0 && root.jobs > 0 && !(root.wide && root.keyboard): JobPart { opacity: Motion.shown(); }
+                if root.open == 1 && root.board.travel > 0 && !root.wide: DepthUnder { opacity: Motion.shown(); }
+                if root.open == 1 && root.board.travel > 0: DepthAside { opacity: Motion.shown(); }
+                if root.open == 6 && root.light.present: VerticalLayout {
+                    opacity: Motion.shown();
+                    padding-bottom: 10px;
+                    Lighting { room: root.column; }
                 }
-                if root.open == 7 && root.battery-known: VerticalLayout {
-                    padding-bottom: 16px;
-                    BatteryPart { ruled: Places.count(7) > 0; }
+                if root.open == 7 && root.battery-known: BatteryPart { opacity: Motion.shown(); ruled: root.own-rows > 0; }
+                if root.open == 4 && LogitechEditor.equalizer.length > 0: Equalizer { opacity: Motion.shown(); }
+                if root.open == 3 && root.card.kind == "mouse": WheelPart {
+                    opacity: Motion.shown();
+                    rows: LogitechEditor.sections[3];
                 }
-                SectionRows {
+                if root.own-rows > 0: SectionRows {
                     place: root.open;
                     room: root.column;
+                    staged: root.reach;
                 }
-                if root.open == 4 && LogitechEditor.equalizer.length > 0: Equalizer {
-                    room: root.column;
+                if root.open == 2 && LogitechEditor.speed-curve.length + LogitechEditor.speed-kind.length > 0: SpeedCurve { opacity: Motion.shown(); }
+                if root.open == 0 && root.keyboard && !LogitechEditor.blocks-windows: WindowsKey { opacity: Motion.shown(); }
+                if root.open == 5 && root.heard: SidetonePart { opacity: Motion.shown(); }
+                if root.open == 10: EqualizerPart { opacity: Motion.shown(); room: root.column; }
+                if root.open == 11: SurroundPart { opacity: Motion.shown(); }
+                if root.open == 9 && root.keyboard: RepeatAside {
+                    opacity: Motion.shown();
+                    page: root.page;
+                    subject: root.card.name;
                 }
-                if root.open == 4 && root.around: SurroundPart { }
-                if root.open == 5 && root.heard: SidetonePart { }
-                if root.open == 10: EqualizerPart {
-                    room: root.column;
-                }
+                if root.open == 9 && !root.wide && root.keyboard: RepeatUnder { opacity: Motion.shown(); }
+                if root.open == 9 && root.card.kind == "mouse": PointerPart { opacity: Motion.shown(); }
+            }
+            if root.open == 1 && root.board.travel == 0 && root.card.maker == "Wooting": Hint {
+                opacity: Motion.shown();
+                text: @tr("Rigsapp can’t read the depth of this keyboard’s keys, so it leaves it as it is.");
+            }
+            if root.open == root.last || (root.open == 9 && !root.keyboard): DriverCard {
+                opacity: Motion.shown();
+                page: root.page;
+                subject: root.card.name;
             }
         }
     }
-    if root.card.read && root.open == 9: HorizontalLayout {
-        alignment: start;
-        VerticalLayout {
-            width: root.column;
-            if root.keyboard: RepeatPart { }
-            if root.card.kind == "mouse": PointerPart { }
-        }
-    }
-    if root.card.read && root.open == root.last: HorizontalLayout {
-        alignment: start;
-        DriverFolder {
-            width: root.column;
-            page: root.page;
-            subject: root.card.name;
-        }
-    }
-    if root.card.read && root.open == 9: DriverCard {
-        page: root.page;
-        subject: root.card.name;
-    }
+    if root.card.read && root.open == 0 && LibraryEditor.open: LibraryPanel { wide: root.wide; }
+    if root.card.read && root.open == 0 && root.jobs > 0: ButtonNotes { }
 
     if root.card.read && root.open != 9 && root.card.guessed: Hint {
-        text: root.card.kind == "mouse" ? @tr("This mouse can’t report its settings. Anything you haven’t changed here is shown as on a new one.") : root.card.kind == "keyboard" ? @tr("This keyboard can’t report its settings: it’s shown as new. A change may reset what you set in the maker’s app, and RigsApp can’t keep a copy.") : @tr("This headset can’t report all its settings. Anything you haven’t changed here is shown as on a new one.");
+        text: root.card.kind == "mouse" ? @tr("This mouse can’t report its settings. Anything you haven’t changed here is shown as on a new one.") : root.card.kind == "keyboard" ? @tr("This keyboard can’t report its settings: it’s shown as new. A change may reset what you set in the maker’s app, and Rigsapp can’t keep a copy.") : @tr("This headset can’t report all its settings. Anything you haven’t changed here is shown as on a new one.");
     }
     if root.open != 9: PageFoot {
         folds: false;
@@ -2091,5 +2566,17 @@ export component LogitechPage inherits VerticalLayout {
         undo => {
             LogitechEditor.undo();
         }
+    }
+    if root.card.read && !root.locked: HorizontalLayout {
+        opacity: Motion.shown();
+        alignment: start;
+        UntriedMark {
+            // No copy of what the device never told.
+            about: root.card.keeps && !root.card.guessed ? @tr("Rigsapp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change.", root.card.name) : @tr("Rigsapp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes.", root.card.name);
+            open <=> root.told;
+        }
+    }
+    if root.told: Hint {
+        text: root.card.keeps && !root.card.guessed ? @tr("Rigsapp hasn’t been tested on a real {} yet. A copy of its settings is saved on this PC before your first change.", root.card.name) : @tr("Rigsapp hasn’t been tested on a real {} yet. If something looks wrong, undo your changes.", root.card.name);
     }
 }

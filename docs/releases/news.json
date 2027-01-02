@@ -3,18 +3,37 @@
     "version": "0.1.3",
     "new": [
       {
+        "about": "",
+        "en": "Rigsapp has a new face: your devices on the left, a page for each, and its color all around.",
+        "fr": "Rigsapp change de visage : tes appareils à gauche, une page pour chacun, et sa couleur tout autour."
+      },
+      {
+        "about": "headset",
+        "en": "Mixer: the other apps can get quieter when someone talks to you, and the loudest ones come down to the level of the rest.",
+        "fr": "Mixeur : les autres applications peuvent baisser quand on te parle, et les plus fortes redescendre au niveau des autres."
+      },
+      {
+        "about": "",
+        "en": "Profiles also change the headset, the webcam and the lights, and can start at the time you choose.",
+        "fr": "Les profils changent aussi le casque, la webcam et les lumières, et peuvent se mettre à l’heure que tu choisis."
+      },
+      {
+        "about": "looks",
         "en": "Looks move on many more keyboards: Fnatic miniSTREAK, Razer, Logitech, Corsair K70 LUX RGB, Wooting, Keychron, ASUS and some AULA.",
         "fr": "Les ambiances bougent sur bien plus de claviers : Fnatic miniSTREAK, Razer, Logitech, Corsair K70 LUX RGB, Wooting, Keychron, ASUS et des AULA."
       },
       {
+        "about": "sorted",
         "en": "Looks are sorted for your keyboard: the animated ones first, then the static ones.",
         "fr": "Les ambiances sont triées pour ton clavier : les animées d’abord, puis les fixes."
       },
       {
+        "about": "case",
         "en": "Gigabyte motherboards: a real rainbow that turns, and looks, on the lights plugged into the 5 V headers.",
         "fr": "Cartes mères Gigabyte : un vrai arc-en-ciel qui tourne, et les ambiances, sur les lumières branchées aux prises 5 V."
       },
       {
+        "about": "case",
         "en": "MSI Z370 GAMING PRO CARBON: its lights can change color, once the fan driver is turned on.",
         "fr": "MSI Z370 GAMING PRO CARBON : ses lumières changent de couleur, une fois le pilote des ventilateurs activé."
       }
@@ -24,10 +43,12 @@
     "version": "0.1.2",
     "new": [
       {
-        "en": "RigsApp looks for updates by itself and offers them on the home page. This window then tells you what changed.",
-        "fr": "RigsApp cherche ses mises à jour tout seul et te les propose sur l’accueil. Cette fenêtre te dit ensuite ce qui a changé."
+        "about": "updates",
+        "en": "Rigsapp looks for updates by itself and offers them on the home page. This window then tells you what changed.",
+        "fr": "Rigsapp cherche ses mises à jour tout seul et te les propose sur l’accueil. Cette fenêtre te dit ensuite ce qui a changé."
       },
       {
+        "about": "case",
         "en": "The colors of the lights in your PC look like they do on the screen, no longer pale.",
         "fr": "Les couleurs des lumières du PC ressemblent à celles de l’écran, elles ne sont plus pâles."
       }
