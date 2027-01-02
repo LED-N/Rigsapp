@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="318" alt="Télécharger Rigsapp 0.1.2 pour Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.3/Rigsapp-0.1.3-windows-x64.exe"><img src="docs/apercu/fr/download.svg" width="318" alt="Télécharger Rigsapp 0.1.3 pour Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.2-8BAEFF?labelColor=1C1B1A" alt="Bêta 0.1.2 · Notes de version et empreinte SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=1C1B1A&amp;color=8BAEFF" alt="Téléchargements de l’installateur 0.1.2"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3"><img src="https://img.shields.io/badge/b%C3%AAta-v0.1.3-8BAEFF?labelColor=1C1B1A" alt="Bêta 0.1.3 · Notes de version et empreinte SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.3/Rigsapp-0.1.3-windows-x64.exe?displayAssetName=false&amp;label=t%C3%A9l%C3%A9chargements&amp;labelColor=1C1B1A&amp;color=8BAEFF" alt="Téléchargements de l’installateur 0.1.3"></a>
 </p>
 
 Ta souris est venue avec son application. Ton clavier aussi, ton casque et ta webcam aussi. **Rigsapp les remplace par une seule petite application Windows**, quelle que soit la marque. Pas de compte, pas de pub, et rien ne part nulle part sans toi.
@@ -179,5 +179,5 @@ Le moteur des manettes contient du code adapté de [SteamlessController](https:/
 
 <sub>Rigsapp n’est lié à aucune des marques citées. Leurs noms et leurs logos leur appartiennent.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe
-[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.3/Rigsapp-0.1.3-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3

@@ -11,10 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="318" alt="Download Rigsapp 0.1.2 for Windows 10 / 11 x64 (.exe)"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/download/v0.1.3/Rigsapp-0.1.3-windows-x64.exe"><img src="docs/apercu/en/download.svg" width="318" alt="Download Rigsapp 0.1.3 for Windows 10 / 11 x64 (.exe)"></a>
   <br>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/badge/beta-v0.1.2-8BAEFF?labelColor=1C1B1A" alt="Beta 0.1.2 · Release notes and SHA-256"></a>
-  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.2/Rigsapp-0.1.2-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=1C1B1A&amp;color=8BAEFF" alt="Installer downloads for 0.1.2"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3"><img src="https://img.shields.io/badge/beta-v0.1.3-8BAEFF?labelColor=1C1B1A" alt="Beta 0.1.3 · Release notes and SHA-256"></a>
+  <a href="https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3"><img src="https://img.shields.io/github/downloads/LED-N/Rigsapp/v0.1.3/Rigsapp-0.1.3-windows-x64.exe?displayAssetName=false&amp;label=downloads&amp;labelColor=1C1B1A&amp;color=8BAEFF" alt="Installer downloads for 0.1.3"></a>
 </p>
 
 Your mouse came with an app. So did your keyboard, your headset and your webcam. **Rigsapp replaces them with a single small Windows app**, whatever the brand. No account, no ads, and nothing sent anywhere without you.
@@ -179,5 +179,5 @@ The controller engine includes code adapted from [SteamlessController](https://g
 
 <sub>Rigsapp isn't affiliated with any of the brands named here. Their names and logos belong to them.</sub>
 
-[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.2/Rigsapp-0.1.2-windows-x64.exe
-[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.2
+[download]: https://github.com/LED-N/Rigsapp/releases/download/v0.1.3/Rigsapp-0.1.3-windows-x64.exe
+[release]: https://github.com/LED-N/Rigsapp/releases/tag/v0.1.3
