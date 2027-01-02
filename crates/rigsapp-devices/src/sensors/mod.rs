@@ -2,6 +2,8 @@
 //! fan control, bus probing or model-derived temperature estimates.
 #[cfg(windows)]
 pub(crate) mod nvml;
+#[cfg(any(windows, test))]
+mod parts;
 #[cfg(windows)]
 mod win32;
 #[cfg(windows)]
@@ -112,6 +114,29 @@ fn memory_speed(mut tables: &[u8]) -> Option<u32> {
         tables = &texts[end + 2..];
     }
     slowest
+}
+
+/// The parts of this PC, for [`rigsapp_core::tuning`]. Only reads; nothing measured in a game.
+#[cfg(windows)]
+pub fn parts() -> rigsapp_core::tuning::Pc {
+    use rigsapp_core::tuning::{Card, Pc};
+    let tables = win32::firmware().unwrap_or_default();
+    let mut limits = nvml::Reader::open().map(|reader| reader.limits()).unwrap_or_default();
+    let cards = win32::graphics().into_iter().map(|Graphics { name, .. }| {
+        let own = limits.iter().position(|card| card.name.eq_ignore_ascii_case(&name));
+        own.map(|at| limits.swap_remove(at)).unwrap_or(Card {
+            name,
+            ..Card::default()
+        })
+    });
+    Pc {
+        processor: win32::cpu_name(),
+        board: win32::board_name(),
+        laptop: parts::is_laptop(&tables),
+        cards: cards.collect(),
+        memory: parts::modules(&tables),
+        ..Pc::default()
+    }
 }
 
 #[cfg(windows)]

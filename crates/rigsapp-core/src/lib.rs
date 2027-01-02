@@ -48,6 +48,7 @@ pub mod storage;
 pub mod taskbar_theme;
 pub mod tray_memory;
 pub mod trusted;
+pub mod tuning;
 pub mod user_folders;
 
 /// UTF-16 with a terminating NUL, as Win32 `W` functions expect.

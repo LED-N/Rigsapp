@@ -15,12 +15,25 @@ type Value = unsafe extern "C" fn(Device, *mut u32) -> i32;
 type Temp = unsafe extern "C" fn(Device, *mut Temperature) -> i32;
 type Clock = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
 type LegacyTemp = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
+type Constraints = unsafe extern "C" fn(Device, *mut u32, *mut u32) -> i32;
+type Offsets = unsafe extern "C" fn(Device, *mut ClockOffset) -> i32;
 type Util = unsafe extern "C" fn(Device, *mut Utilization) -> i32;
 #[derive(Default)]
 #[repr(C)]
 struct Utilization {
     gpu: u32,
     memory: u32,
+}
+/// nvmlClockOffset_v1_t.
+#[derive(Default)]
+#[repr(C)]
+struct ClockOffset {
+    version: u32,
+    clock: u32,
+    state: u32,
+    now: i32,
+    least: i32,
+    most: i32,
 }
 #[repr(C)]
 struct Temperature {
@@ -40,6 +53,9 @@ pub(crate) struct Reader {
     fan: Option<Value>,
     power: Option<Value>,
     clock: Option<Clock>,
+    usual_power: Option<Value>,
+    power_range: Option<Constraints>,
+    offsets: Option<Offsets>,
     _module: Library,
 }
 
@@ -61,6 +77,15 @@ impl Reader {
             let fan = module.get::<Value>(b"nvmlDeviceGetFanSpeed\0").ok().map(|s| *s);
             let power = module.get::<Value>(b"nvmlDeviceGetPowerUsage\0").ok().map(|s| *s);
             let clock = module.get::<Clock>(b"nvmlDeviceGetClockInfo\0").ok().map(|s| *s);
+            let usual_power = module
+                .get::<Value>(b"nvmlDeviceGetPowerManagementDefaultLimit\0")
+                .ok()
+                .map(|s| *s);
+            let power_range = module
+                .get::<Constraints>(b"nvmlDeviceGetPowerManagementLimitConstraints\0")
+                .ok()
+                .map(|s| *s);
+            let offsets = module.get::<Offsets>(b"nvmlDeviceGetClockOffsets\0").ok().map(|s| *s);
             let load = module.get::<Util>(b"nvmlDeviceGetUtilizationRates\0").ok().map(|s| *s);
             if init() != 0 {
                 return None;
@@ -76,6 +101,9 @@ impl Reader {
                 fan,
                 power,
                 clock,
+                usual_power,
+                power_range,
+                offsets,
                 _module: module,
             })
         }
@@ -89,7 +117,7 @@ impl Reader {
         }
         (0..count.min(16)).filter_map(|i| self.card(i)).collect()
     }
-    fn card(&self, i: u32) -> Option<Graphics> {
+    fn device(&self, i: u32) -> Option<(Device, String)> {
         let mut device = std::ptr::null_mut();
         // SAFETY: the index is checked by the live NVML implementation.
         if unsafe { (self.handle)(i, &raw mut device) } != 0 || device.is_null() {
@@ -106,6 +134,59 @@ impl Reader {
         if name.is_empty() {
             return None;
         }
+        Some((device, name))
+    }
+
+    /// What each card lets be changed. Only asked, never set.
+    pub fn limits(&self) -> Vec<rigsapp_core::tuning::Card> {
+        let mut count = 0;
+        // SAFETY: the initialized library fills a single u32.
+        if unsafe { (self.count)(&raw mut count) } != 0 {
+            return vec![];
+        }
+        (0..count.min(16)).filter_map(|i| self.limits_of(i)).collect()
+    }
+
+    fn limits_of(&self, i: u32) -> Option<rigsapp_core::tuning::Card> {
+        use rigsapp_core::tuning::{Card, Power};
+        const GRAPHICS: u32 = 0;
+        const MEMORY: u32 = 2;
+        let (device, name) = self.device(i)?;
+        let power = self.usual_power.zip(self.power_range).and_then(|(usual, range)| {
+            let (mut normal, mut least, mut most) = (0, 0, 0);
+            // SAFETY: a device of this reader, and live locals, one u32 each.
+            let read =
+                unsafe { usual(device, &raw mut normal) == 0 && range(device, &raw mut least, &raw mut most) == 0 };
+            // In milliwatts.
+            (read && least > 0 && least <= normal && normal <= most && most < 3_000_000).then_some(Power {
+                least: least.div_ceil(1000),
+                usual: normal / 1000,
+                most: most / 1000,
+            })
+        });
+        let offsets = |clock: u32| {
+            let mut data = ClockOffset {
+                version: (1 << 24) | size_of::<ClockOffset>() as u32,
+                clock,
+                // The fastest of its states, the one of games.
+                state: 0,
+                ..ClockOffset::default()
+            };
+            // SAFETY: versioned nvmlClockOffset_v1_t, live across the call.
+            let read = unsafe { (self.offsets?)(device, &raw mut data) } == 0;
+            (read && data.least <= data.most).then_some((data.least, data.most))
+        };
+        Some(Card {
+            name,
+            power,
+            core: offsets(GRAPHICS),
+            // Not proven on a real card: taken for MT/s, the smaller of the two readings.
+            memory: offsets(MEMORY),
+        })
+    }
+
+    fn card(&self, i: u32) -> Option<Graphics> {
+        let (device, name) = self.device(i)?;
         let value = |query: Value| {
             let mut out = 0;
             // SAFETY: the query fills one u32 and the device belongs to this reader.

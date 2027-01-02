@@ -26,6 +26,7 @@ mod pointer;
 mod profiles;
 mod rongyuan;
 mod service;
+mod tuning;
 mod webcam;
 mod writes;
 
@@ -46,6 +47,10 @@ Usage:
   rigsapp-cli lights openrgb            Read the optional local SDK on port 6742
   rigsapp-cli mixer [summary]           Windows application volumes and available output count
   rigsapp-cli sensors                   Read CPU, memory, GPUs and optional local sensors
+  rigsapp-cli tuning [<power supply's watts>] [watch <seconds>]
+                                        What could be tuned in this PC, and the dangers; nothing is
+                                        changed. watch: look at it first while a game runs
+  rigsapp-cli tuning examples           The same for simulated PCs
   rigsapp-cli cooling                   Read connected H100i Platinum sensors
   rigsapp-cli adaptive [dpi <key> <n>]  Detect generic HID++ mice, set supported live DPI
   rigsapp-cli controllers [status|on|off|steamless-preview|priority steam|priority rigsapp|priority steam-game]
@@ -460,6 +465,7 @@ fn run(args: &[&str], device: Option<&str>) -> Option<CliResult> {
         ["mixer", args @ ..] => info::mixer(args),
         #[cfg(windows)]
         ["sensors"] => info::sensors(),
+        ["tuning", rest @ ..] => tuning::run(rest),
         ["cooling"] => info::cooling(),
         #[cfg(windows)]
         ["lights"] => info::lights(),
